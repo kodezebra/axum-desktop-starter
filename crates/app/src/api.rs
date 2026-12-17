@@ -46,6 +46,8 @@ pub struct AppState {
     pub started: std::time::Instant,
     pub local_mode: bool,
     pub login_attempts: Arc<std::sync::Mutex<std::collections::HashMap<String, (u32, std::time::Instant)>>>,
+    pub restart_exe: Option<std::path::PathBuf>,
+    pub restart_args: Vec<String>,
 }
 
 /// Authenticated user attached to requests by the auth middleware.
@@ -154,6 +156,7 @@ pub fn router(state: AppState) -> Router {
         .route("/api/roles", get(list_roles).post(create_role))
         .route("/api/roles/{id}/permissions", axum::routing::put(set_role_permissions))
         .route("/api/system/quit", post(quit))
+        .route("/api/system/restart", post(restart))
         .layer(middleware::from_fn_with_state(middleware_state, check_host))
         .layer(middleware::from_fn(request_id))
         .with_state(state)
@@ -905,24 +908,54 @@ async fn restore(
     })))
 }
 
-async fn quit(
-    State(state): State<AppState>,
-    Extension(session): Extension<SessionUser>,
-    headers: HeaderMap,
-) -> Result<impl IntoResponse, ApiError> {
-    require_permission(&session, "diagnostics.view")?;
+fn require_local_admin(
+    session: &SessionUser,
+    headers: &HeaderMap,
+) -> Result<(), ApiError> {
+    require_permission(session, "diagnostics.view")?;
     let host = headers
         .get(axum::http::header::HOST)
         .and_then(|v| v.to_str().ok())
         .unwrap_or("");
     if !is_loopback_host(host_without_port(host)) {
         return Err(ApiError(anyhow!(CoreError::Forbidden(
-            "shutdown is only allowed from this machine".into()
+            "shutdown/restart is only allowed from this machine".into()
         ))));
     }
+    Ok(())
+}
+
+async fn quit(
+    State(state): State<AppState>,
+    Extension(session): Extension<SessionUser>,
+    headers: HeaderMap,
+) -> Result<impl IntoResponse, ApiError> {
+    require_local_admin(&session, &headers)?;
     audit(&state, Some(&session), "system.quit", "system", "", "").await;
     state.shutdown.notify_one();
     Ok(Json(serde_json::json!({ "status": "shutting down" })))
+}
+
+async fn restart(
+    State(state): State<AppState>,
+    Extension(session): Extension<SessionUser>,
+    headers: HeaderMap,
+) -> Result<impl IntoResponse, ApiError> {
+    require_local_admin(&session, &headers)?;
+    let Some(exe) = state.restart_exe.clone() else {
+        return Err(ApiError(anyhow!(CoreError::Database(
+            "cannot locate own executable to restart".into()
+        ))));
+    };
+    let mut cmd = std::process::Command::new(exe);
+    cmd.args(&state.restart_args).arg("--restart-child");
+    // The replacement waits to acquire the single-instance lock (retrying
+    // while this process still holds it), then takes over the same port.
+    cmd.spawn()
+        .map_err(|e| ApiError(anyhow!(CoreError::Database(format!("spawn replacement: {e}")))))?;
+    audit(&state, Some(&session), "system.restart", "system", "", "").await;
+    state.shutdown.notify_one();
+    Ok(Json(serde_json::json!({ "status": "restarting" })))
 }
 
 struct ApiError(anyhow::Error);

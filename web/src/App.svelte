@@ -17,8 +17,10 @@
     login,
     logout,
     previewImport,
+    restartServer,
     restoreDatabase,
     setupAdmin,
+    shutdownServer,
     setupStatus,
     setRolePermissions,
     updateNote,
@@ -339,6 +341,32 @@
     }
   }
 
+  const isLoopbackHost = ['127.0.0.1', 'localhost', '::1'].includes(location.hostname);
+
+  async function onRestartServer() {
+    if (!confirm('Restart the server now? Connected clients will reconnect in a few seconds.')) return;
+    try {
+      await restartServer();
+      diagStatus = 'Server is restarting — reopen this page in a few seconds.';
+    } catch (e) {
+      diagStatus = e instanceof TypeError
+        ? 'Server is restarting — reopen this page in a few seconds.'
+        : e instanceof Error ? e.message : 'Restart failed';
+    }
+  }
+
+  async function onShutdownServer() {
+    if (!confirm('Shut down the server now? It will stay down until someone starts it again.')) return;
+    try {
+      await shutdownServer();
+      diagStatus = 'Server is shutting down.';
+    } catch (e) {
+      diagStatus = e instanceof TypeError
+        ? 'Server is shutting down.'
+        : e instanceof Error ? e.message : 'Shutdown failed';
+    }
+  }
+
   async function onRestoreFile(event: Event) {
     const input = event.currentTarget as HTMLInputElement;
     const file = input.files?.[0];
@@ -582,9 +610,19 @@
       <div class="mx-auto max-w-2xl space-y-4">
         <div class="flex items-center justify-between">
           <h2 class="text-base font-semibold">Diagnostics</h2>
-          <button class="rounded-md border border-stone-300 px-3 py-1.5 text-sm hover:bg-stone-100" onclick={loadDiag}>
-            Refresh
-          </button>
+          <div class="flex items-center gap-2">
+            {#if isLoopbackHost}
+              <button class="rounded-md border border-stone-300 px-3 py-1.5 text-sm hover:bg-stone-100" onclick={onRestartServer}>
+                Restart server
+              </button>
+              <button class="rounded-md border border-red-300 px-3 py-1.5 text-sm text-red-700 hover:bg-red-50" onclick={onShutdownServer}>
+                Shut down
+              </button>
+            {/if}
+            <button class="rounded-md border border-stone-300 px-3 py-1.5 text-sm hover:bg-stone-100" onclick={loadDiag}>
+              Refresh
+            </button>
+          </div>
         </div>
         {#if diagStatus}<p class="rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-800">{diagStatus}</p>{/if}
         {#if diag}
