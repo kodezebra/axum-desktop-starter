@@ -1,5 +1,5 @@
 use std::net::SocketAddr;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use anyhow::{anyhow, Context};
@@ -133,6 +133,8 @@ pub async fn run() -> anyhow::Result<()> {
         info!("LAN mode on: http://{lan_hostname}:{port} (also reachable on this machine's LAN IP)");
     }
 
+    tokio::spawn(auto_backup_loop(services.clone(), paths.data_dir.clone()));
+
     let shutdown = Arc::new(Notify::new());
     let (events, _events_rx) = tokio::sync::broadcast::channel(256);
     let state = api::AppState {
@@ -169,4 +171,65 @@ pub async fn run() -> anyhow::Result<()> {
 
     platform::remove_runtime(&paths);
     result.map_err(anyhow::Error::from)
+}
+
+/// Daily verified backup (and one at startup when the newest is over a day
+/// old), keeping the newest 7 backup files. Integrity of the host database
+/// outranks convenience: no other scheduled work exists.
+async fn auto_backup_loop(services: Arc<Services>, data_dir: PathBuf) {
+    loop {
+        let services = services.clone();
+        let dir = data_dir.clone();
+        let outcome =
+            tokio::task::spawn_blocking(move || backup_once(&services, &dir)).await;
+        match outcome {
+            Ok(Ok(())) => {}
+            Ok(Err(e)) => tracing::warn!("auto-backup failed: {e:#}"),
+            Err(e) => tracing::warn!("auto-backup task failed: {e}"),
+        }
+        tokio::time::sleep(std::time::Duration::from_secs(24 * 60 * 60)).await;
+    }
+}
+
+fn backup_once(services: &Services, data_dir: &Path) -> anyhow::Result<()> {
+    let backups = data_dir.join("backups");
+    std::fs::create_dir_all(&backups)?;
+    let day = std::time::Duration::from_secs(24 * 60 * 60);
+    let newest_age = backup_files(&backups)
+        .iter()
+        .filter_map(|p| std::fs::metadata(p).ok().and_then(|m| m.modified().ok()))
+        .map(|t| t.elapsed().unwrap_or_default())
+        .min();
+    if newest_age.is_none_or(|age| age > day) {
+        let dest = backups.join(format!("auto-{}.db", app_core::db::now_ms()));
+        services.backup_to(dest)?;
+        info!("auto-backup written");
+    }
+    prune_backups(&backups, 7);
+    Ok(())
+}
+
+fn backup_files(dir: &Path) -> Vec<PathBuf> {
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return Vec::new();
+    };
+    entries
+        .flatten()
+        .map(|e| e.path())
+        .filter(|p| p.extension().is_some_and(|x| x == "db"))
+        .collect()
+}
+
+fn prune_backups(dir: &Path, keep: usize) {
+    let mut files: Vec<(std::time::SystemTime, PathBuf)> = backup_files(dir)
+        .into_iter()
+        .filter_map(|p| {
+            let modified = std::fs::metadata(&p).ok()?.modified().ok()?;
+            Some((modified, p))
+        })
+        .collect();
+    files.sort_by_key(|f| std::cmp::Reverse(f.0));
+    for (_, path) in files.into_iter().skip(keep) {
+        let _ = std::fs::remove_file(path);
+    }
 }

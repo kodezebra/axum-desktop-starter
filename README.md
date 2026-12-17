@@ -38,6 +38,20 @@ cargo test && cargo clippy --workspace --all-targets -- -D warnings
 cd web && bun run check && bun run build
 ```
 
+## Host runbook (integrity first)
+
+The host database is the only source of truth. Protect it above convenience:
+
+- Diagnostics shows the live `integrity_check` result; backups are verified
+  before being handed out, and restores are verified *before* staging.
+- The server writes a verified auto-backup at startup when the newest is
+  over a day old, then daily, keeping the newest 7 in `backups/`.
+- Move the host: stop the server, copy the whole data directory (or restore
+  a downloaded backup on the new machine via Diagnostics → Restore), start
+  the server there with `--lan`, and repoint clients to the new address.
+- After any restore, confirm Diagnostics shows `integrity: ok` and the
+  expected note count before resuming operations.
+
 ## Clone for a new project
 
 Copy the folder, delete `.git`/`target`/`node_modules`/build outputs, start a

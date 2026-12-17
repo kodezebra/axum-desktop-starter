@@ -25,16 +25,35 @@ impl Services {
         })
     }
 
+    /// `PRAGMA integrity_check` on the live database ("ok" when healthy).
+    pub fn integrity_check(&self) -> Result<String> {
+        self.db.run(|conn| integrity_of_conn(conn))
+    }
+
+    /// Verify a database file without disturbing the live connection.
+    pub fn verify_db_file(path: &std::path::Path) -> Result<String> {
+        let conn = rusqlite::Connection::open(path)?;
+        integrity_of_conn(&conn)
+    }
+
     /// Consistent copy of the database file (checkpointed inside the DB
-    /// worker job, so no write can interleave with the copy).
+    /// worker job, so no write can interleave with the copy), verified with
+    /// an integrity check before it is handed out.
     pub fn backup_to(&self, dest: std::path::PathBuf) -> Result<()> {
         let source = self.paths.db_path();
+        let verify_path = dest.clone();
         self.db.run(move |conn| {
             conn.execute_batch("PRAGMA wal_checkpoint(TRUNCATE);")?;
             if let Some(parent) = dest.parent() {
                 std::fs::create_dir_all(parent)?;
             }
             std::fs::copy(&source, &dest)?;
+            let result = Self::verify_db_file(&verify_path)?;
+            if result != "ok" {
+                return Err(CoreError::Database(format!(
+                    "backup failed integrity check: {result}"
+                )));
+            }
             Ok(())
         })
     }
@@ -155,6 +174,14 @@ impl Services {
     }
 }
 
+fn integrity_of_conn(conn: &rusqlite::Connection) -> Result<String> {
+    let mut stmt = conn.prepare("PRAGMA integrity_check")?;
+    let rows: Vec<String> = stmt
+        .query_map([], |r| r.get::<_, String>(0))?
+        .collect::<std::result::Result<_, _>>()?;
+    Ok(rows.join("; "))
+}
+
 fn validate_title(title: &str) -> Result<String> {
     let title = title.trim().to_string();
     if title.is_empty() {
@@ -256,6 +283,22 @@ mod tests {
             .unwrap();
         assert_eq!(first.id, second.id);
         assert_eq!(svc.list_notes(None).unwrap().len(), 1);
+        let _ = std::fs::remove_dir_all(&paths.data_dir);
+    }
+
+    #[test]
+    fn backup_is_verified() {
+        let (svc, paths) = test_services();
+        svc.create_note(NewNote {
+            id: None,
+            title: "Kept".into(),
+            body: "in backup".into(),
+        })
+        .unwrap();
+        assert_eq!(svc.integrity_check().unwrap(), "ok");
+        let dest = paths.data_dir.join("backups/test.db");
+        svc.backup_to(dest.clone()).unwrap();
+        assert_eq!(Services::verify_db_file(&dest).unwrap(), "ok");
         let _ = std::fs::remove_dir_all(&paths.data_dir);
     }
 

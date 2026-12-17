@@ -275,9 +275,11 @@ async fn diagnostics(
     State(state): State<AppState>,
 ) -> Result<impl IntoResponse, ApiError> {
     let services = state.services.clone();
-    let note_count = tokio::task::spawn_blocking(move || services.note_count())
-        .await
-        .map_err(|e| ApiError(anyhow!(e)))??;
+    let (note_count, integrity) = tokio::task::spawn_blocking(move || {
+        Ok::<_, CoreError>((services.note_count()?, services.integrity_check()?))
+    })
+    .await
+    .map_err(|e| ApiError(anyhow!(e)))??;
     let db_path = state.paths.db_path();
     let db_size = std::fs::metadata(&db_path).map(|m| m.len()).unwrap_or(0);
     Ok(Json(serde_json::json!({
@@ -290,6 +292,7 @@ async fn diagnostics(
         "dbPath": db_path.to_string_lossy(),
         "dbSizeBytes": db_size,
         "noteCount": note_count,
+        "integrity": integrity,
         "uptimeSecs": state.started.elapsed().as_secs(),
     })))
 }
@@ -378,11 +381,36 @@ async fn restore(
             "not a SQLite database file".into()
         ))));
     }
-    let dest = state.paths.data_dir.join("restore-pending.db");
-    tokio::task::spawn_blocking(move || std::fs::write(&dest, &body))
+    // Verify before staging: a corrupt upload must never become the database.
+    let check_path = state.paths.data_dir.join("restore-upload-check.db");
+    let write_path = check_path.clone();
+    tokio::task::spawn_blocking(move || std::fs::write(&write_path, &body))
         .await
         .map_err(|e| ApiError(anyhow!(e)))?
         .map_err(|e| ApiError(anyhow!(e)))?;
+    let verify_path = check_path.clone();
+    let verdict = tokio::task::spawn_blocking(move || Services::verify_db_file(&verify_path)).await;
+    match verdict {
+        Ok(Ok(result)) if result == "ok" => {}
+        Ok(Ok(result)) => {
+            let _ = std::fs::remove_file(&check_path);
+            return Err(ApiError(anyhow!(CoreError::InvalidInput(format!(
+                "backup failed integrity check: {result}"
+            )))));
+        }
+        Ok(Err(e)) => {
+            let _ = std::fs::remove_file(&check_path);
+            return Err(ApiError(anyhow!(CoreError::InvalidInput(format!(
+                "backup failed integrity check: {e}"
+            )))));
+        }
+        Err(e) => {
+            let _ = std::fs::remove_file(&check_path);
+            return Err(ApiError(anyhow!(e)));
+        }
+    }
+    let dest = state.paths.data_dir.join("restore-pending.db");
+    std::fs::rename(&check_path, &dest).map_err(|e| ApiError(anyhow!(e)))?;
     state.shutdown.notify_one();
     Ok(Json(serde_json::json!({
         "status": "staged",

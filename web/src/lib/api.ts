@@ -72,6 +72,7 @@ export interface Diagnostics {
   dbPath: string;
   dbSizeBytes: number;
   noteCount: number;
+  integrity: string;
   uptimeSecs: number;
 }
 
