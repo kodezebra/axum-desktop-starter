@@ -74,7 +74,10 @@ function renderHosts(hosts: DiscoveredHost[]) {
   }
 }
 
+const connectFailed = new URLSearchParams(window.location.search).get('error') === 'connect';
+
 function maybeAutoConnect(hosts: DiscoveredHost[]): boolean {
+  if (connectFailed) return false; // just bounced back from a failed host; let the user choose
   try {
     const raw = localStorage.getItem(LAST_HOST_KEY);
     if (!raw) return false;
@@ -105,9 +108,17 @@ async function refreshHosts(): Promise<boolean> {
 app.querySelector('#manual')?.addEventListener('submit', (event) => {
   event.preventDefault();
   const input = app.querySelector<HTMLInputElement>('#addr');
-  const value = input?.value.trim() ?? '';
-  if (value) connect(null, `http://${value}`);
+  let value = (input?.value.trim() ?? '').replace(/^https?:\/\//, '').replace(/\/+$/, '');
+  if (!value) return;
+  // Append the default port when the user typed a bare IP/host name.
+  const hostPart = value.split('/')[0];
+  if (!hostPart.includes(':')) value = `${value.split('/')[0]}:8899${value.slice(hostPart.length)}`;
+  connect(null, `http://${value}`);
 });
+
+if (connectFailed && statusEl) {
+  statusEl.textContent = 'Could not connect to that host. It may be offline — pick another or retry.';
+}
 
 void refreshHosts().then((inShell) => {
   if (inShell) {
