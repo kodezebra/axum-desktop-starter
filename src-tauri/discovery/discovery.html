@@ -34,6 +34,7 @@
         </label>
         <button type="submit">Connect</button>
       </form>
+      <button id="offlineBtn" type="button" style="display:none;margin-top:1rem;padding:0.5rem 1rem;border:1px solid #d6d3d1;border-radius:0.375rem;background:#fff;font-size:0.875rem;cursor:pointer;">Work offline on this device</button>
       <p class="hint">The host is a machine running the server app with LAN mode on. To use a different host later, just enter its address here.</p>
     </main>
     <script>
@@ -53,11 +54,23 @@
         return 'http://' + v;
       }
 
+      const offlineBtn = document.getElementById('offlineBtn');
+      offlineBtn?.addEventListener('click', async () => {
+        statusEl.textContent = 'Starting local offline mode…';
+        try {
+          const url = await invoke('start_local_server');
+          location.href = url;
+        } catch (e) {
+          statusEl.textContent = 'Could not start offline mode: ' + e;
+        }
+      });
+
       async function init() {
         if (!invoke) {
           statusEl.textContent = 'Enter a host address to connect.';
           return;
         }
+        if (offlineBtn) offlineBtn.style.display = 'inline-block';
         let saved = null;
         try { saved = await invoke('get_saved_url'); } catch {}
         if (saved) {

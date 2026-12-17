@@ -16,6 +16,7 @@
   import { onChange } from './lib/realtime';
 
   let appName = $state('App');
+  let healthMode = $state('');
   let notes = $state<Note[]>([]);
   let selectedId = $state<string | null>(null);
   let draftTitle = $state('');
@@ -302,6 +303,7 @@
       try {
         const info = await getHealth();
         appName = info.appName;
+        healthMode = info.mode ?? '';
         document.title = info.appName;
       } catch {
         // keep generic title
@@ -356,6 +358,12 @@
 
   {#if error}
     <p class="mx-4 mt-3 rounded-md bg-red-50 px-3 py-2 text-sm text-red-700" role="alert">{error}</p>
+  {/if}
+
+  {#if healthMode === 'local'}
+    <p class="mx-4 mt-3 rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-800" role="status">
+      Working locally on this device — changes are not on the host yet.
+    </p>
   {/if}
 
   {#if !online || outbox.length > 0}

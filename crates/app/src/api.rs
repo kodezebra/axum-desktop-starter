@@ -44,6 +44,7 @@ pub struct AppState {
     pub paths: app_core::AppPaths,
     pub port: u16,
     pub started: std::time::Instant,
+    pub local_mode: bool,
 }
 
 fn publish(state: &AppState, entity: &str, id: &str, action: &str, room_id: Option<String>) {
@@ -168,11 +169,12 @@ async fn check_host(
     next.run(request).await
 }
 
-async fn health() -> impl IntoResponse {
+async fn health(State(state): State<AppState>) -> impl IntoResponse {
     Json(serde_json::json!({
         "status": "ok",
         "appName": app_core::identity::APP_NAME,
         "version": env!("CARGO_PKG_VERSION"),
+        "mode": if state.local_mode { "local" } else { "host" },
     }))
 }
 

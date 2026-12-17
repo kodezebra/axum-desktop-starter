@@ -16,6 +16,7 @@ struct Args {
     no_browser: bool,
     lan: bool,
     no_lan: bool,
+    local_mode: bool,
 }
 
 fn parse_args() -> anyhow::Result<Args> {
@@ -25,6 +26,7 @@ fn parse_args() -> anyhow::Result<Args> {
         no_browser: false,
         lan: false,
         no_lan: false,
+        local_mode: false,
     };
     let mut it = std::env::args().skip(1);
     while let Some(arg) = it.next() {
@@ -32,6 +34,7 @@ fn parse_args() -> anyhow::Result<Args> {
             "--no-browser" => args.no_browser = true,
             "--lan" => args.lan = true,
             "--no-lan" => args.no_lan = true,
+            "--offline-local" => args.local_mode = true,
             "--data-dir" => {
                 args.data_dir = Some(PathBuf::from(it.next().context("--data-dir needs a value")?))
             }
@@ -40,7 +43,7 @@ fn parse_args() -> anyhow::Result<Args> {
                 args.port = Some(value.parse().context("--port must be a number")?);
             }
             "--help" | "-h" => {
-                println!("Usage: app-server [--port N] [--data-dir PATH] [--no-browser] [--lan] [--no-lan]");
+                println!("Usage: app-server [--port N] [--data-dir PATH] [--no-browser] [--lan] [--no-lan] [--offline-local]");
                 std::process::exit(0);
             }
             other => return Err(anyhow!("unknown argument: {other}")),
@@ -147,6 +150,7 @@ pub async fn run() -> anyhow::Result<()> {
         paths: paths.clone(),
         port,
         started: std::time::Instant::now(),
+        local_mode: args.local_mode,
     };
     let app = axum::Router::new()
         .merge(api::router(state))

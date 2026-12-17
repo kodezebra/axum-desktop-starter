@@ -12,6 +12,7 @@ export interface AppInfo {
   status: string;
   appName: string;
   version: string;
+  mode?: string;
 }
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
