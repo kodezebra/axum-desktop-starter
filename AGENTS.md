@@ -30,6 +30,11 @@
   successful mutations. Clients refetch state on events and on window focus,
   never treat an event payload as state, and never overwrite a dirty draft
   when the open item changes elsewhere (show a notice instead).
+- Offline (within an open session): clients show last-known cached data with
+  a stale banner, autosave drafts to localStorage, and queue only *creates*
+  in an outbox (client-generated UUIDs; server create is idempotent on id).
+  Edits/deletes stay online-only. No full edit-sync or local servers without
+  a fresh decision — that complexity is deliberately deferred.
 - Keep it simple: minimal, well-maintained crates only; no new dependency
   without a concrete need; no repository/controller/manager abstraction layers;
   no Docker/Redis/PostgreSQL/microservices/message brokers; no client state

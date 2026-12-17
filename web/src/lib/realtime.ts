@@ -12,10 +12,15 @@ export interface ChangeEvent {
  * Connect to the server's SSE change stream. The browser reconnects
  * automatically after drops; treat every event (including `resync`) as a
  * hint to refetch state — never as the state itself.
- * Returns an unsubscribe function.
+ * `onStatus` reports connection state for offline UI. Returns unsubscribe.
  */
-export function onChange(handler: (event: ChangeEvent) => void): () => void {
+export function onChange(
+  handler: (event: ChangeEvent) => void,
+  onStatus?: (connected: boolean) => void,
+): () => void {
   const source = new EventSource('/api/events');
+  source.onopen = () => onStatus?.(true);
+  source.onerror = () => onStatus?.(false);
   source.onmessage = (message) => {
     try {
       handler(JSON.parse(message.data) as ChangeEvent);

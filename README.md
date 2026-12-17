@@ -20,7 +20,9 @@ For frontend hot-reload instead: `cd web && bun run dev` (Vite proxies
 Realtime: `GET /api/events` is a Server-Sent Events stream of change
 events (`{seq, entity, id, action}`). Clients refetch state on events
 (never treat an event as the state itself) and also refetch on window
-focus. See `AGENTS.md` for the pattern.
+focus. If the server drops mid-session, clients show last-known cached data
+with a banner, keep drafts locally, and queue new notes for sync when the
+server returns (creates only; edits require being online). See `AGENTS.md`.
 
 Useful flags: `--no-browser`, `--port N`, `--data-dir PATH`, `--lan`.
 
