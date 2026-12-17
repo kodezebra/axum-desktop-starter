@@ -446,6 +446,7 @@
         <div class="flex flex-wrap items-center gap-2">
           <a href="/api/backup" class="rounded-md bg-teal-700 px-3 py-1.5 text-sm font-medium text-white hover:bg-teal-800">Download backup</a>
           <a href="/api/export" class="rounded-md border border-stone-300 px-3 py-1.5 text-sm hover:bg-stone-100">Export JSON</a>
+          <span class="text-xs text-stone-500">Downloads go to your Downloads folder.</span>
           <label class="cursor-pointer rounded-md border border-stone-300 px-3 py-1.5 text-sm hover:bg-stone-100">
             Restore backup…
             <input type="file" accept=".db" class="hidden" onchange={onRestoreFile} />

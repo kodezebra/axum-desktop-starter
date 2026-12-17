@@ -375,12 +375,26 @@ async fn export_notes(
     let deleted = tokio::task::spawn_blocking(move || services.list_tombstones())
         .await
         .map_err(|e| ApiError(anyhow!(e)))??;
-    Ok(Json(serde_json::json!({
+    let payload = serde_json::json!({
         "exportedAt": app_core::db::now_ms(),
         "app": app_core::identity::APP_NAME,
         "notes": notes,
         "deleted": deleted,
-    })))
+    });
+    let bytes = serde_json::to_vec(&payload).map_err(|e| ApiError(anyhow!(e)))?;
+    let filename = format!("notes-export-{}.json", app_core::db::now_ms());
+    Ok((
+        StatusCode::OK,
+        [
+            (axum::http::header::CONTENT_TYPE, "application/json"),
+            (
+                axum::http::header::CONTENT_DISPOSITION,
+                &format!("attachment; filename=\"{filename}\""),
+            ),
+        ],
+        bytes,
+    )
+        .into_response())
 }
 
 async fn import_preview(
