@@ -76,6 +76,7 @@ dependencies = [
  "tracing",
  "tracing-appender",
  "tracing-subscriber 0.3.24",
+ "uuid",
  "webbrowser",
 ]
 
