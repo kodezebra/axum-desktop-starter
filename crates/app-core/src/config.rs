@@ -39,4 +39,18 @@ impl AppPaths {
     pub fn runtime_path(&self) -> PathBuf {
         self.data_dir.join("runtime.json")
     }
+
+    /// Stable per-install host identity, persisted on first use.
+    pub fn host_id(&self) -> Result<String> {
+        let path = self.data_dir.join("host-id.txt");
+        if let Ok(existing) = std::fs::read_to_string(&path) {
+            let existing = existing.trim();
+            if !existing.is_empty() {
+                return Ok(existing.to_string());
+            }
+        }
+        let id = uuid::Uuid::new_v4().to_string();
+        std::fs::write(&path, &id)?;
+        Ok(id)
+    }
 }

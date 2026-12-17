@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "discovery",
+  "description": "The bundled discovery page may call the app's list_hosts command. Remote (LAN host) content gets no permissions: no remote URLs are listed here, and withGlobalTauri is false.",
+  "windows": ["main"],
+  "permissions": []
+}
