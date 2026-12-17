@@ -1,0 +1,99 @@
+pub mod accounts_service;
+pub mod billing_service;
+pub mod clinical_service;
+pub mod dispensing;
+pub mod lab_results;
+pub mod lab_service;
+pub mod patients_service;
+pub mod payroll_service;
+pub mod pharmacy_service;
+pub mod staff_service;
+pub mod users_service;
+pub mod visits_service;
+
+use rusqlite::Connection;
+use std::sync::{Arc, Mutex};
+
+/// All clinic services over the one host database lock.
+#[derive(Clone)]
+pub struct ClinicServices {
+    pub accounts: accounts_service::AccountsService,
+    pub patients: patients_service::PatientsService,
+    pub visits: visits_service::VisitsService,
+    pub clinical: clinical_service::ClinicalService,
+    pub pharmacy: pharmacy_service::PharmacyService,
+    pub billing: billing_service::BillingService,
+    pub laboratory: lab_service::LaboratoryService,
+    pub staff: staff_service::StaffService,
+    pub payroll: payroll_service::PayrollService,
+    pub users: users_service::UsersService,
+}
+
+impl ClinicServices {
+    pub fn new(db: Arc<Mutex<Connection>>) -> Self {
+        Self {
+            accounts: accounts_service::AccountsService::new(db.clone()),
+            patients: patients_service::PatientsService::new(db.clone()),
+            visits: visits_service::VisitsService::new(db.clone()),
+            clinical: clinical_service::ClinicalService::new(db.clone()),
+            pharmacy: pharmacy_service::PharmacyService::new(db.clone()),
+            laboratory: lab_service::LaboratoryService::new(db.clone()),
+            staff: staff_service::StaffService::new(db.clone()),
+            payroll: payroll_service::PayrollService::new(db.clone()),
+            users: users_service::UsersService::new(db.clone()),
+            billing: billing_service::BillingService::new(db),
+        }
+    }
+}
+
+/// Server-facing facade: owns the one host connection and exposes the
+/// clinic services plus whole-database operations (backup, integrity).
+/// One connection behind a mutex, always called from blocking threads
+/// in the server crate — never held across an `.await`.
+#[derive(Clone)]
+pub struct Services {
+    pub clinic: ClinicServices,
+    db: Arc<Mutex<Connection>>,
+}
+
+impl Services {
+    pub fn new(paths: &crate::config::AppPaths) -> crate::error::Result<Self> {
+        let conn = crate::db::open_ready(&paths.db_path())?;
+        let db = Arc::new(Mutex::new(conn));
+        Ok(Self {
+            clinic: ClinicServices::new(db.clone()),
+            db,
+        })
+    }
+
+    /// In-memory database for tests: full clinic schema, no files.
+    pub fn in_memory() -> Self {
+        let conn = Connection::open_in_memory().expect("in-memory db");
+        crate::db::init_schema(&conn).expect("clinic schema");
+        let _ = conn.pragma_update(None, "user_version", crate::db::SCHEMA_VERSION);
+        let db = Arc::new(Mutex::new(conn));
+        Self {
+            clinic: ClinicServices::new(db.clone()),
+            db,
+        }
+    }
+
+    pub fn backup_to(&self, dest: std::path::PathBuf) -> crate::error::Result<()> {
+        let conn = self.db.lock().expect("db lock poisoned");
+        crate::db::backup_to(&conn, &dest)
+    }
+
+    pub fn integrity_check(&self) -> crate::error::Result<String> {
+        let conn = self.db.lock().expect("db lock poisoned");
+        crate::db::integrity_check(&conn)
+    }
+
+    pub fn verify_db_file(path: &std::path::Path) -> crate::error::Result<String> {
+        crate::db::verify_db_file(path)
+    }
+
+    /// Raw handle for whole-database operations in the server crate.
+    pub fn db(&self) -> Arc<Mutex<Connection>> {
+        self.db.clone()
+    }
+}

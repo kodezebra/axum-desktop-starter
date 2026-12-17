@@ -1,0 +1,30 @@
+use super::SeedRow;
+
+#[rustfmt::skip]
+pub const ROWS: &[SeedRow] = &[
+    ("D50.9", "Iron deficiency anaemia unspecified", "Blood & immune", "Anaemia nutritional", "iron deficiency anaemia low iron pale tired hb low", "SPECIFIC"),
+    ("D50.0", "Iron deficiency anaemia secondary to chronic blood loss", "Blood & immune", "Anaemia nutritional", "chronic blood loss iron anaemia low hb bleeding", "SPECIFIC"),
+    ("D51.0", "Vitamin B12 deficiency anaemia due to intrinsic factor deficiency", "Blood & immune", "Anaemia nutritional", "pernicious anaemia b12 deficiency numbness low b12", "SPECIFIC"),
+    ("D52.9", "Folate deficiency anaemia unspecified", "Blood & immune", "Anaemia nutritional", "folate deficiency anaemia low folate diet pregnancy", "SPECIFIC"),
+    ("D63.8", "Anaemia in other chronic diseases classified elsewhere", "Blood & immune", "Anaemia nutritional", "anaemia chronic disease infection kidney chronic inflammation", "SPECIFIC"),
+    ("D62", "Acute posthaemorrhagic anaemia", "Blood & immune", "Anaemia nutritional", "acute blood loss bleeding hb drop transfusion", "SPECIFIC"),
+    ("D61.9", "Aplastic anaemia unspecified", "Blood & immune", "Anaemia nutritional", "aplastic anaemia marrow failure low blood counts", "RARE"),
+    ("D57.0", "Sickle cell disease with crisis", "Blood & immune", "Anaemia haemolytic & inherited", "sickle cell crisis pain swelling sickle anaemia", "SPECIFIC"),
+    ("D57.1", "Sickle cell anaemia without crisis", "Blood & immune", "Anaemia haemolytic & inherited", "sickle cell anaemia sickle disease hbss", "SPECIFIC"),
+    ("D57.2", "Sickle cell disease with other complications", "Blood & immune", "Anaemia haemolytic & inherited", "sickle cell complications ulcer stroke chest", "SPECIFIC"),
+    ("D57.3", "Sickle cell trait", "Blood & immune", "Anaemia haemolytic & inherited", "sickle trait as carrier sickle cell trait", "SPECIFIC"),
+    ("D56.1", "Beta thalassaemia", "Blood & immune", "Anaemia haemolytic & inherited", "thalassaemia major beta transfusion dependent anaemia", "SPECIFIC"),
+    ("D55.0", "Anaemia due to glucose 6 phosphate dehydrogenase deficiency", "Blood & immune", "Anaemia haemolytic & inherited", "g6pd deficiency favism jaundice haemolysis beans", "RARE"),
+    ("D58.0", "Hereditary spherocytosis", "Blood & immune", "Anaemia haemolytic & inherited", "spherocytosis jaundice gallstones spleen haemolysis", "RARE"),
+    ("D61.8", "Pancytopenia", "Blood & immune", "Marrow & cytopenias", "pancytopenia low all blood counts anaemia neutropenia", "SPECIFIC"),
+    ("D70", "Agranulocytosis", "Blood & immune", "Marrow & cytopenias", "agranulocytosis low neutrophils neutropenia low white cells", "SPECIFIC"),
+    ("D69.6", "Thrombocytopenia unspecified", "Blood & immune", "Marrow & cytopenias", "low platelets thrombocytopenia bruising bleeding", "SPECIFIC"),
+    ("D69.3", "Immune thrombocytopenic purpura", "Blood & immune", "Marrow & cytopenias", "itp immune thrombocytopenia low platelets purpura", "SPECIFIC"),
+    ("D66", "Hereditary factor VIII deficiency", "Blood & immune", "Coagulation & other blood", "haemophilia a factor 8 bleeding joints", "SPECIFIC"),
+    ("D67", "Hereditary factor IX deficiency", "Blood & immune", "Coagulation & other blood", "haemophilia b christmas disease factor 9 bleeding", "SPECIFIC"),
+    ("D68.0", "Von Willebrand disease", "Blood & immune", "Coagulation & other blood", "von willebrand bleeding nosebleed heavy periods bruising", "SPECIFIC"),
+    ("D65", "Disseminated intravascular coagulation", "Blood & immune", "Coagulation & other blood", "dic disseminated coagulation clotting bleeding sepsis", "RARE"),
+    ("D68.9", "Coagulation defect unspecified", "Blood & immune", "Coagulation & other blood", "clotting problem bleeding coagulation defect", "FALLBACK"),
+    ("D45", "Polycythaemia vera", "Blood & immune", "Coagulation & other blood", "polycythaemia vera high haemoglobin thick blood itching", "RARE"),
+    ("D80.2", "Selective deficiency of immunoglobulin A", "Blood & immune", "Coagulation & other blood", "iga deficiency selective immunoglobulin recurrent infections", "RARE"),
+];

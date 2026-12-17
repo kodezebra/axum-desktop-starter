@@ -1,0 +1,331 @@
+//! Appointments, queue, encounters, vitals, notes, diagnoses.
+//! Status transitions are enforced here on the host.
+
+use crate::db::{patients_repo, queue_repo, support, visits_repo};
+use crate::domain::clinical::*;
+use crate::domain::numbering;
+use crate::error::{AppError, Result};
+use chrono::Utc;
+use rusqlite::Connection;
+use std::sync::{Arc, Mutex};
+use uuid::Uuid;
+
+pub const QUEUE_PRIORITIES: [&str; 5] = ["LOW", "NORMAL", "HIGH", "URGENT", "EMERGENCY"];
+
+#[derive(Clone)]
+pub struct VisitsService {
+    db: Arc<Mutex<Connection>>,
+}
+
+impl VisitsService {
+    pub fn new(db: Arc<Mutex<Connection>>) -> Self {
+        Self { db }
+    }
+
+    // -- Appointments -------------------------------------------------
+
+    pub fn create_appointment(&self, input: AppointmentInput, actor: &str) -> Result<Appointment> {
+        let appointment_date = crate::domain::dates::normalize_date(&input.appointment_date)
+            .map_err(|_| {
+                AppError::validation(
+                    "appointment date must be a valid date (e.g. 2026-12-15 or 15/12/2026)",
+                )
+            })?;
+        let appointment_time = match &input.appointment_time {
+            Some(raw) if !raw.trim().is_empty() => {
+                Some(crate::domain::dates::parse_time(raw).map_err(|_| {
+                    AppError::validation("appointment time must look like 09:00 or 9:30 AM")
+                })?)
+            }
+            _ => None,
+        };
+        let mut db = self.db.lock().expect("db lock poisoned");
+        let tx = db.transaction()?;
+        patients_repo::require(&tx, input.patient_id)?;
+        let appt = Appointment {
+            id: Uuid::new_v4(),
+            patient_id: input.patient_id,
+            appointment_date,
+            appointment_time,
+            reason: input.reason.filter(|r| !r.trim().is_empty()),
+            status: APPT_BOOKED.to_string(),
+            created_by: Some(actor.to_string()),
+            created_at: Utc::now(),
+        };
+        queue_repo::insert_appointment(&tx, &appt)?;
+        support::audit(
+            &tx,
+            actor,
+            "APPOINTMENT_CREATED",
+            "appointment",
+            &appt.id.to_string(),
+            Some(format!(
+                "{} {}",
+                appt.appointment_date,
+                appt.appointment_time.as_deref().unwrap_or("")
+            )),
+        )?;
+        tx.commit()?;
+        Ok(appt)
+    }
+
+    pub fn list_appointments(
+        &self,
+        date: Option<&str>,
+        patient_id: Option<Uuid>,
+    ) -> Result<Vec<Appointment>> {
+        let db = self.db.lock().expect("db lock poisoned");
+        queue_repo::list_appointments(&db, date, patient_id)
+    }
+
+    pub fn cancel_appointment(&self, id: Uuid, actor: &str) -> Result<Appointment> {
+        let db = self.db.lock().expect("db lock poisoned");
+        let appt = queue_repo::require_appointment(&db, id)?;
+        if appt.status == APPT_COMPLETED || appt.status == APPT_CANCELLED {
+            return Err(AppError::validation(format!(
+                "appointment already {}",
+                appt.status.to_lowercase()
+            )));
+        }
+        queue_repo::set_appointment_status(&db, id, APPT_CANCELLED)?;
+        support::audit(
+            &db,
+            actor,
+            "APPOINTMENT_CANCELLED",
+            "appointment",
+            &id.to_string(),
+            None,
+        )?;
+        queue_repo::require_appointment(&db, id)
+    }
+
+    /// Check-in turns a booked appointment into today's queue entry.
+    pub fn check_in_appointment(&self, id: Uuid, actor: &str) -> Result<QueueEntry> {
+        let mut db = self.db.lock().expect("db lock poisoned");
+        let tx = db.transaction()?;
+        let appt = queue_repo::require_appointment(&tx, id)?;
+        // Idempotent retry / already queued via walk-in: return the
+        // active entry instead of creating a duplicate.
+        if appt.status == APPT_CHECKED_IN {
+            if let Some(existing) = queue_repo::find_active_for_patient_date(
+                &tx,
+                appt.patient_id,
+                &support::today_local(),
+            )? {
+                return Ok(existing);
+            }
+        }
+        if appt.status != APPT_BOOKED {
+            return Err(AppError::validation(format!(
+                "appointment is {}, not BOOKED",
+                appt.status
+            )));
+        }
+        if let Some(existing) =
+            queue_repo::find_active_for_patient_date(&tx, appt.patient_id, &support::today_local())?
+        {
+            queue_repo::set_appointment_status(&tx, id, APPT_CHECKED_IN)?;
+            support::audit(
+                &tx,
+                actor,
+                "APPOINTMENT_CHECKED_IN",
+                "appointment",
+                &id.to_string(),
+                Some(existing.id.to_string()),
+            )?;
+            tx.commit()?;
+            return Ok(existing);
+        }
+        queue_repo::set_appointment_status(&tx, id, APPT_CHECKED_IN)?;
+        let entry = new_queue_entry(appt.patient_id, Some(id), "Outpatient", "NORMAL");
+        queue_repo::insert_queue(&tx, &entry, Some(id))?;
+        support::audit(
+            &tx,
+            actor,
+            "APPOINTMENT_CHECKED_IN",
+            "appointment",
+            &id.to_string(),
+            Some(entry.id.to_string()),
+        )?;
+        tx.commit()?;
+        Ok(entry)
+    }
+
+    // -- Queue --------------------------------------------------------
+
+    pub fn create_queue_entry(&self, input: QueueInput, actor: &str) -> Result<QueueEntry> {
+        let priority = input
+            .priority
+            .as_deref()
+            .unwrap_or("NORMAL")
+            .trim()
+            .to_uppercase();
+        if !QUEUE_PRIORITIES.contains(&priority.as_str()) {
+            return Err(AppError::validation(format!(
+                "priority must be one of {}",
+                QUEUE_PRIORITIES.join(", ")
+            )));
+        }
+        let department = input
+            .department
+            .filter(|d| !d.trim().is_empty())
+            .unwrap_or_else(|| "Outpatient".to_string());
+        let mut db = self.db.lock().expect("db lock poisoned");
+        let tx = db.transaction()?;
+        patients_repo::require(&tx, input.patient_id)?;
+        // Duplicate guard: an active entry for today is returned
+        // as-is (double-clicks/retries/second stations cannot create
+        // a second waiting visit). Completed/cancelled/no-show
+        // entries do not block a later visit the same day.
+        if let Some(existing) = queue_repo::find_active_for_patient_date(
+            &tx,
+            input.patient_id,
+            &support::today_local(),
+        )? {
+            support::audit(
+                &tx,
+                actor,
+                "QUEUE_DUPLICATE_IGNORED",
+                "queue_entry",
+                &existing.id.to_string(),
+                Some(existing.status.clone()),
+            )?;
+            tx.commit()?;
+            return Ok(existing);
+        }
+        let entry = new_queue_entry(
+            input.patient_id,
+            input.appointment_id,
+            &department,
+            &priority,
+        );
+        queue_repo::insert_queue(&tx, &entry, input.appointment_id)?;
+        support::audit(
+            &tx,
+            actor,
+            "QUEUE_CREATED",
+            "queue_entry",
+            &entry.id.to_string(),
+            Some(format!("{department} {priority}")),
+        )?;
+        tx.commit()?;
+        Ok(entry)
+    }
+
+    pub fn list_queue(&self, date: Option<&str>) -> Result<Vec<QueueEntryView>> {
+        let db = self.db.lock().expect("db lock poisoned");
+        queue_repo::list_queue_day(&db, date.unwrap_or(&support::today_local()))
+    }
+
+    pub fn call_queue(&self, id: Uuid, actor: &str) -> Result<QueueEntry> {
+        let db = self.db.lock().expect("db lock poisoned");
+        let entry = queue_repo::require_queue(&db, id)?;
+        if entry.status != QUEUE_WAITING {
+            return Err(AppError::validation(format!(
+                "queue entry is {}, not WAITING",
+                entry.status
+            )));
+        }
+        queue_repo::set_queue_status(
+            &db,
+            id,
+            QUEUE_CALLED,
+            Some(Utc::now().to_rfc3339()),
+            None,
+            None,
+        )?;
+        support::audit(
+            &db,
+            actor,
+            "QUEUE_CALLED",
+            "queue_entry",
+            &id.to_string(),
+            None,
+        )?;
+        queue_repo::require_queue(&db, id)
+    }
+
+    /// Starting a queue entry creates the encounter for the visit.
+    pub fn start_queue(&self, id: Uuid, actor: &str) -> Result<Encounter> {
+        let mut db = self.db.lock().expect("db lock poisoned");
+        let tx = db.transaction()?;
+        let entry = queue_repo::require_queue(&tx, id)?;
+        if entry.status != QUEUE_WAITING && entry.status != QUEUE_CALLED {
+            return Err(AppError::validation(format!(
+                "queue entry is {}, cannot start",
+                entry.status
+            )));
+        }
+        let basic = numbering::today_basic();
+        let seq = support::next_number(&tx, &format!("visit:{basic}"))?;
+        let now = Utc::now();
+        let encounter = Encounter {
+            id: Uuid::new_v4(),
+            patient_id: entry.patient_id,
+            encounter_number: numbering::format_visit(&basic, seq as u64),
+            encounter_type: "OUTPATIENT".to_string(),
+            status: ENCOUNTER_IN_PROGRESS.to_string(),
+            clinician_id: None,
+            started_at: now,
+            closed_at: None,
+            created_at: now,
+        };
+        visits_repo::insert_encounter(&tx, &encounter)?;
+        queue_repo::set_queue_status(&tx, id, QUEUE_IN_PROGRESS, None, None, Some(encounter.id))?;
+        support::audit(
+            &tx,
+            actor,
+            "ENCOUNTER_CREATED",
+            "encounter",
+            &encounter.id.to_string(),
+            Some(encounter.encounter_number.clone()),
+        )?;
+        tx.commit()?;
+        Ok(encounter)
+    }
+
+    pub fn end_queue(&self, id: Uuid, status: &str, actor: &str) -> Result<QueueEntry> {
+        if !matches!(status, QUEUE_CANCELLED | QUEUE_NO_SHOW) {
+            return Err(AppError::validation("invalid queue end status"));
+        }
+        let db = self.db.lock().expect("db lock poisoned");
+        let entry = queue_repo::require_queue(&db, id)?;
+        if entry.status != QUEUE_WAITING && entry.status != QUEUE_CALLED {
+            return Err(AppError::validation(format!(
+                "queue entry is {}, cannot be ended",
+                entry.status
+            )));
+        }
+        queue_repo::set_queue_status(&db, id, status, None, Some(Utc::now().to_rfc3339()), None)?;
+        support::audit(
+            &db,
+            actor,
+            "QUEUE_ENDED",
+            "queue_entry",
+            &id.to_string(),
+            Some(status.to_string()),
+        )?;
+        queue_repo::require_queue(&db, id)
+    }
+}
+
+fn new_queue_entry(
+    patient_id: Uuid,
+    _appointment_id: Option<Uuid>,
+    department: &str,
+    priority: &str,
+) -> QueueEntry {
+    let now = Utc::now();
+    QueueEntry {
+        id: Uuid::new_v4(),
+        patient_id,
+        encounter_id: None,
+        queue_date: support::today_local(),
+        department: department.to_string(),
+        priority: priority.to_string(),
+        status: QUEUE_WAITING.to_string(),
+        created_at: now,
+        called_at: None,
+        completed_at: None,
+    }
+}

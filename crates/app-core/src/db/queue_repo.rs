@@ -1,0 +1,247 @@
+use crate::db::support::parse_time;
+use crate::domain::clinical::{Appointment, QueueEntry, QueueEntryView};
+use crate::error::{AppError, Result};
+use rusqlite::{params, Connection, OptionalExtension};
+use uuid::Uuid;
+
+const APPT_COLUMNS: &str =
+    "id, patient_id, appointment_date, appointment_time, reason, status, created_by, created_at";
+const QUEUE_COLUMNS: &str = "id, patient_id, encounter_id, queue_date, department, priority, \
+    status, created_at, called_at, completed_at";
+
+fn parse_uuid(text: String) -> Uuid {
+    Uuid::parse_str(&text).unwrap_or_default()
+}
+
+fn row_to_appointment(row: &rusqlite::Row<'_>) -> rusqlite::Result<Appointment> {
+    Ok(Appointment {
+        id: parse_uuid(row.get(0)?),
+        patient_id: parse_uuid(row.get(1)?),
+        appointment_date: row.get(2)?,
+        appointment_time: row.get(3)?,
+        reason: row.get(4)?,
+        status: row.get(5)?,
+        created_by: row.get(6)?,
+        created_at: parse_time(row.get(7)?),
+    })
+}
+
+fn row_to_queue(row: &rusqlite::Row<'_>) -> rusqlite::Result<QueueEntry> {
+    Ok(QueueEntry {
+        id: parse_uuid(row.get(0)?),
+        patient_id: parse_uuid(row.get(1)?),
+        encounter_id: row
+            .get::<_, Option<String>>(2)?
+            .and_then(|s| Uuid::parse_str(&s).ok()),
+        queue_date: row.get(3)?,
+        department: row.get(4)?,
+        priority: row.get(5)?,
+        status: row.get(6)?,
+        created_at: parse_time(row.get(7)?),
+        called_at: row.get::<_, Option<String>>(8)?.map(parse_time),
+        completed_at: row.get::<_, Option<String>>(9)?.map(parse_time),
+    })
+}
+
+pub fn insert_appointment(conn: &Connection, appt: &Appointment) -> Result<()> {
+    conn.execute(
+        &format!(
+            "INSERT INTO appointments ({APPT_COLUMNS}) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)"
+        ),
+        params![
+            appt.id.to_string(),
+            appt.patient_id.to_string(),
+            appt.appointment_date,
+            appt.appointment_time,
+            appt.reason,
+            appt.status,
+            appt.created_by,
+            appt.created_at.to_rfc3339()
+        ],
+    )?;
+    Ok(())
+}
+
+pub fn get_appointment(conn: &Connection, id: Uuid) -> Result<Option<Appointment>> {
+    Ok(conn
+        .query_row(
+            &format!("SELECT {APPT_COLUMNS} FROM appointments WHERE id = ?1"),
+            params![id.to_string()],
+            row_to_appointment,
+        )
+        .optional()?)
+}
+
+pub fn require_appointment(conn: &Connection, id: Uuid) -> Result<Appointment> {
+    get_appointment(conn, id)?.ok_or_else(|| AppError::not_found("appointment not found"))
+}
+
+pub fn list_appointments(
+    conn: &Connection,
+    date: Option<&str>,
+    patient_id: Option<Uuid>,
+) -> Result<Vec<Appointment>> {
+    let mut sql = format!("SELECT {APPT_COLUMNS} FROM appointments WHERE 1 = 1");
+    let mut clauses: Vec<String> = Vec::new();
+    if date.is_some() {
+        sql.push_str(" AND appointment_date = ?");
+        clauses.push("date".into());
+    }
+    if patient_id.is_some() {
+        sql.push_str(" AND patient_id = ?");
+        clauses.push("patient".into());
+    }
+    sql.push_str(" ORDER BY appointment_date, appointment_time, created_at");
+    let mut stmt = conn.prepare(&sql)?;
+    let mut params_vec: Vec<rusqlite::types::Value> = Vec::new();
+    for clause in &clauses {
+        if clause == "date" {
+            params_vec.push(date.unwrap_or("").to_string().into());
+        } else {
+            params_vec.push(patient_id.unwrap_or_default().to_string().into());
+        }
+    }
+    let rows = stmt.query_map(rusqlite::params_from_iter(params_vec), row_to_appointment)?;
+    let mut out = Vec::new();
+    for row in rows {
+        out.push(row?);
+    }
+    Ok(out)
+}
+
+pub fn set_appointment_status(conn: &Connection, id: Uuid, status: &str) -> Result<()> {
+    conn.execute(
+        "UPDATE appointments SET status = ?2 WHERE id = ?1",
+        params![id.to_string(), status],
+    )?;
+    Ok(())
+}
+
+pub fn insert_queue(
+    conn: &Connection,
+    entry: &QueueEntry,
+    appointment_id: Option<Uuid>,
+) -> Result<()> {
+    conn.execute(
+        "INSERT INTO queue_entries (id, patient_id, appointment_id, encounter_id, queue_date, \
+             department, priority, status, created_at, called_at, completed_at) \
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)",
+        params![
+            entry.id.to_string(),
+            entry.patient_id.to_string(),
+            appointment_id.map(|u| u.to_string()),
+            entry.encounter_id.map(|u| u.to_string()),
+            entry.queue_date,
+            entry.department,
+            entry.priority,
+            entry.status,
+            entry.created_at.to_rfc3339(),
+            entry.called_at.map(|t| t.to_rfc3339()),
+            entry.completed_at.map(|t| t.to_rfc3339()),
+        ],
+    )?;
+    Ok(())
+}
+
+pub fn get_queue(conn: &Connection, id: Uuid) -> Result<Option<QueueEntry>> {
+    Ok(conn
+        .query_row(
+            &format!("SELECT {QUEUE_COLUMNS} FROM queue_entries WHERE id = ?1"),
+            params![id.to_string()],
+            row_to_queue,
+        )
+        .optional()?)
+}
+
+/// The patient's active queue entry for a date (WAITING/CALLED/
+/// IN_PROGRESS), if any — the duplicate guard for add-to-queue.
+pub fn find_active_for_patient_date(
+    conn: &Connection,
+    patient_id: Uuid,
+    date: &str,
+) -> Result<Option<QueueEntry>> {
+    Ok(conn
+        .query_row(
+            &format!(
+                "SELECT {QUEUE_COLUMNS} FROM queue_entries
+                 WHERE patient_id = ?1 AND queue_date = ?2
+                   AND status IN ('WAITING', 'CALLED', 'IN_PROGRESS')
+                 ORDER BY created_at LIMIT 1"
+            ),
+            params![patient_id.to_string(), date],
+            row_to_queue,
+        )
+        .optional()?)
+}
+
+pub fn require_queue(conn: &Connection, id: Uuid) -> Result<QueueEntry> {
+    get_queue(conn, id)?.ok_or_else(|| AppError::not_found("queue entry not found"))
+}
+
+/// Queue for one day with patient identity, in arrival order.
+pub fn list_queue_day(conn: &Connection, date: &str) -> Result<Vec<QueueEntryView>> {
+    let mut stmt = conn.prepare(
+        "SELECT q.id, q.patient_id, q.encounter_id, q.queue_date, q.department, q.priority,
+                q.status, q.created_at, q.called_at, q.completed_at,
+                p.patient_number,
+                (p.first_name || ' ' || coalesce(p.middle_name || ' ', '') || p.last_name)
+         FROM queue_entries q JOIN patients p ON p.id = q.patient_id
+         WHERE q.queue_date = ?1
+         ORDER BY CASE q.status WHEN 'WAITING' THEN 0 WHEN 'CALLED' THEN 1
+                                 WHEN 'IN_PROGRESS' THEN 2 ELSE 3 END,
+                  q.created_at",
+    )?;
+    let rows = stmt.query_map(params![date], |row| {
+        Ok(QueueEntryView {
+            entry: row_to_queue(row)?,
+            patient_number: row.get(10)?,
+            patient_name: row.get(11)?,
+        })
+    })?;
+    let mut out = Vec::new();
+    for row in rows {
+        out.push(row?);
+    }
+    Ok(out)
+}
+
+pub fn find_queue_by_encounter(
+    conn: &Connection,
+    encounter_id: Uuid,
+) -> Result<Option<QueueEntry>> {
+    Ok(conn
+        .query_row(
+            &format!(
+                "SELECT {QUEUE_COLUMNS} FROM queue_entries WHERE encounter_id = ?1 \
+                 ORDER BY created_at DESC LIMIT 1"
+            ),
+            params![encounter_id.to_string()],
+            row_to_queue,
+        )
+        .optional()?)
+}
+
+pub fn set_queue_status(
+    conn: &Connection,
+    id: Uuid,
+    status: &str,
+    called_at: Option<String>,
+    completed_at: Option<String>,
+    encounter_id: Option<Uuid>,
+) -> Result<()> {
+    conn.execute(
+        "UPDATE queue_entries SET status = ?2,
+            called_at = coalesce(?3, called_at),
+            completed_at = ?4,
+            encounter_id = coalesce(?5, encounter_id)
+         WHERE id = ?1",
+        params![
+            id.to_string(),
+            status,
+            called_at,
+            completed_at,
+            encounter_id.map(|u| u.to_string())
+        ],
+    )?;
+    Ok(())
+}

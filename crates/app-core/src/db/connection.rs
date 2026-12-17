@@ -1,0 +1,197 @@
+use crate::error::Result;
+use rusqlite::Connection;
+use std::path::Path;
+
+/// Open the host database with the settings every product here needs:
+/// WAL for concurrent readers, a busy timeout for local write contention.
+pub fn open(path: &Path) -> Result<Connection> {
+    if let Some(parent) = path.parent() {
+        if !parent.as_os_str().is_empty() {
+            std::fs::create_dir_all(parent)?;
+        }
+    }
+    let conn = Connection::open(path)?;
+    conn.pragma_update(None, "journal_mode", "WAL")?;
+    conn.pragma_update(None, "busy_timeout", 5000)?;
+    conn.pragma_update(None, "foreign_keys", "ON")?;
+    Ok(conn)
+}
+
+/// Highest clinic schema this build knows. `PRAGMA user_version` is
+/// stamped after `init_schema` so the backup in `open_ready` runs only
+/// once per upgrade, not on every startup.
+pub const SCHEMA_VERSION: i64 = 13;
+
+pub fn now_ms() -> i64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_millis() as i64)
+        .unwrap_or(0)
+}
+
+/// Open, back up (when an older schema is detected), initialise, stamp.
+/// Databases created by the egui build have `user_version = 0` and the
+/// idempotent `IF NOT EXISTS` schema, so they upgrade in place.
+pub fn open_ready(path: &Path) -> Result<Connection> {
+    let conn = open(path)?;
+    let version: i64 = conn.query_row("PRAGMA user_version", [], |r| r.get(0))?;
+    if version > SCHEMA_VERSION {
+        return Err(crate::error::AppError::conflict(format!(
+            "database version {version} is newer than this app supports ({SCHEMA_VERSION})"
+        )));
+    }
+    if version < SCHEMA_VERSION {
+        let populated = std::fs::metadata(path)
+            .map(|m| m.len() > 4096)
+            .unwrap_or(false);
+        if populated {
+            let _ = conn.execute_batch("PRAGMA wal_checkpoint(TRUNCATE);");
+            if let Some(parent) = path.parent() {
+                let dir = parent.join("backups");
+                let _ = std::fs::create_dir_all(&dir);
+                let dest = dir.join(format!("pre-clinic-{version}.{}.bak", now_ms()));
+                let _ = std::fs::copy(path, dest);
+            }
+        }
+        init_schema(&conn)?;
+        conn.pragma_update(None, "user_version", SCHEMA_VERSION)?;
+    }
+    Ok(conn)
+}
+
+/// Consistent snapshot of the open database via `VACUUM INTO`.
+pub fn backup_to(conn: &Connection, dest: &Path) -> Result<()> {
+    if let Some(parent) = dest.parent() {
+        if !parent.as_os_str().is_empty() {
+            std::fs::create_dir_all(parent)?;
+        }
+    }
+    let sql = format!(
+        "VACUUM INTO '{}'",
+        dest.display().to_string().replace('\'', "''")
+    );
+    conn.execute_batch(&sql)?;
+    Ok(())
+}
+
+pub fn integrity_check(conn: &Connection) -> Result<String> {
+    let out: String = conn.query_row("PRAGMA integrity_check", [], |r| r.get(0))?;
+    Ok(out)
+}
+
+/// Verify a database file without touching the live one (restore uploads).
+pub fn verify_db_file(path: &Path) -> Result<String> {
+    let conn = Connection::open(path)?;
+    integrity_check(&conn)
+}
+
+/// Product schema. Migrations are versioned files applied in order;
+/// every statement is `IF NOT EXISTS`, so re-running on an existing
+/// database is a no-op upgrade.
+pub fn init_schema(conn: &Connection) -> Result<()> {
+    conn.execute_batch(include_str!("migrations/0002_settings_counters.sql"))?;
+    conn.execute_batch(include_str!("migrations/0003_patients.sql"))?;
+    conn.execute_batch(include_str!("migrations/0004_visits.sql"))?;
+    conn.execute_batch(include_str!("migrations/0005_pharmacy.sql"))?;
+    conn.execute_batch(include_str!("migrations/0006_billing.sql"))?;
+    conn.execute_batch(include_str!("migrations/0007_audit.sql"))?;
+    conn.execute_batch(include_str!("migrations/0008_accounts_and_discounts.sql"))?;
+    conn.execute_batch(include_str!("migrations/0009_laboratory.sql"))?;
+    conn.execute_batch(include_str!("migrations/0010_lab_quick_comments.sql"))?;
+    conn.execute_batch(include_str!("migrations/0011_staff.sql"))?;
+    conn.execute_batch(include_str!("migrations/0012_payroll.sql"))?;
+    conn.execute_batch(include_str!("migrations/0013_users.sql"))?;
+    conn.execute_batch(include_str!("migrations/0014_diagnosis_catalogue.sql"))?;
+    add_catalogue_id_column_if_missing(conn)?;
+    add_int_column_if_missing(conn, "staff", "monthly_gross_ugx")?;
+    rename_column_if_present(conn, "staff", "department", "job_title")?;
+    rename_column_if_present(conn, "payroll_items", "department", "job_title")?;
+    add_column_if_missing(conn, "lab_tests", "quick_comments")?;
+    crate::db::lab_seed::seed_catalogue(conn)?;
+    crate::db::diagnosis_seed::seed_catalogue(conn)?;
+    crate::db::lab_seed::backfill_quick_comments(conn)?;
+    // Columns on pre-existing tables (0008): ALTER is not idempotent,
+    // so add each only when PRAGMA shows it missing. Table/column
+    // names here are compile-time constants, never user input.
+    add_column_if_missing(conn, "patients", "billing_account_id")?;
+    add_column_if_missing(conn, "invoices", "discount_reason")?;
+    add_column_if_missing(conn, "invoices", "billing_account_id")?;
+    add_column_if_missing(conn, "invoices", "due_date")?;
+    add_column_if_missing(conn, "payments", "account_payment_id")?;
+    conn.execute_batch(
+        "CREATE INDEX IF NOT EXISTS idx_invoices_account
+             ON invoices (billing_account_id, created_at);
+         CREATE INDEX IF NOT EXISTS idx_invoices_due_date
+             ON invoices (due_date);
+         CREATE INDEX IF NOT EXISTS idx_payments_account_payment
+             ON payments (account_payment_id);",
+    )?;
+    Ok(())
+}
+
+/// `ALTER TABLE … ADD COLUMN … INTEGER NOT NULL DEFAULT 0` unless
+/// the column already exists (staff salary on pre-existing databases).
+fn add_int_column_if_missing(conn: &Connection, table: &str, column: &str) -> Result<()> {
+    let mut stmt = conn.prepare(&format!("PRAGMA table_info({table})"))?;
+    let names: Vec<String> = stmt
+        .query_map([], |row| row.get::<_, String>(1))?
+        .collect::<std::result::Result<_, _>>()?;
+    if !names.iter().any(|n| n == column) {
+        conn.execute(
+            &format!("ALTER TABLE {table} ADD COLUMN {column} INTEGER NOT NULL DEFAULT 0"),
+            [],
+        )?;
+    }
+    Ok(())
+}
+
+/// `ALTER TABLE … RENAME COLUMN` when the old name exists and the
+/// new one does not (staff `department` → free-text `job_title`).
+fn rename_column_if_present(conn: &Connection, table: &str, old: &str, new: &str) -> Result<()> {
+    let mut stmt = conn.prepare(&format!("PRAGMA table_info({table})"))?;
+    let names: Vec<String> = stmt
+        .query_map([], |row| row.get::<_, String>(1))?
+        .collect::<std::result::Result<_, _>>()?;
+    if names.iter().any(|n| n == old) && !names.iter().any(|n| n == new) {
+        conn.execute(
+            &format!("ALTER TABLE {table} RENAME COLUMN {old} TO {new}"),
+            [],
+        )?;
+    }
+    Ok(())
+}
+
+/// Add `diagnoses.catalogue_id` (optional link to the diagnosis
+/// catalogue) unless present. Uncoded diagnoses keep
+/// `icd10_code = ''` in the legacy NOT NULL column and surface as
+/// `None` in the domain/API layer — no table rebuild on live DBs.
+fn add_catalogue_id_column_if_missing(conn: &Connection) -> Result<()> {
+    let mut stmt = conn.prepare("PRAGMA table_info(diagnoses)")?;
+    let names: Vec<String> = stmt
+        .query_map([], |row| row.get::<_, String>(1))?
+        .collect::<std::result::Result<_, _>>()?;
+    if !names.iter().any(|n| n == "catalogue_id") {
+        conn.execute(
+            "ALTER TABLE diagnoses ADD COLUMN catalogue_id TEXT \
+             REFERENCES diagnosis_catalogue (id)",
+            [],
+        )?;
+    }
+    conn.execute_batch(
+        "CREATE INDEX IF NOT EXISTS idx_diagnoses_catalogue \
+         ON diagnoses (catalogue_id);",
+    )?;
+    Ok(())
+}
+
+/// `ALTER TABLE … ADD COLUMN` unless the column already exists.
+fn add_column_if_missing(conn: &Connection, table: &str, column: &str) -> Result<()> {
+    let mut stmt = conn.prepare(&format!("PRAGMA table_info({table})"))?;
+    let names: Vec<String> = stmt
+        .query_map([], |row| row.get::<_, String>(1))?
+        .collect::<std::result::Result<_, _>>()?;
+    if !names.iter().any(|n| n == column) {
+        conn.execute(&format!("ALTER TABLE {table} ADD COLUMN {column} TEXT"), [])?;
+    }
+    Ok(())
+}

@@ -6,5 +6,5 @@ pub mod identity;
 pub mod services;
 
 pub use config::AppPaths;
-pub use error::CoreError;
-pub use services::Services;
+pub use error::{AppError, CoreError, Result};
+pub use services::{ClinicServices, Services};
