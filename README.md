@@ -52,12 +52,28 @@ The host database is the only source of truth. Protect it above convenience:
 - After any restore, confirm Diagnostics shows `integrity: ok` and the
   expected note count before resuming operations.
 
-## Clone for a new project
+## Create a new app from this template
 
-Copy the folder, delete `.git`/`target`/`node_modules`/build outputs, start a
-new repo. Rename by editing the constants in
-`crates/app-core/src/identity.rs` (`APP_NAME`, `APP_SLUG`, `DEFAULT_PORT`).
-Replace the demo notes slice (`crates/app-core/src/domain.rs`,
-`services.rs`, `api.rs` notes routes, `web/src/App.svelte`,
-`web/src/lib/api.ts`, migration `0001_notes.sql`) with your own feature
-before first release.
+```bash
+python3 scripts/clone_app.py --name Clinic --slug clinic \
+  --id com.example.clinic --port 8899 --target ../clinic [--dry-run] [--init-git]
+```
+
+The script (stdlib only, no downloads) copies the tree without build
+artifacts and renames the identity surface: `identity.rs` constants, the
+desktop connect page default port, Tauri product/identifier/title, web
+package name, and this heading. Internal crate/folder names stay generic
+(`app-core`, `app`, `app-ui`) in every clone by design.
+
+Then, in the clone (manual steps the script prints for you):
+
+1. Replace the demo notes slice with your domain —
+   `crates/app-core/src/domain.rs`, `services.rs`, migration
+   `0001_notes.sql` (rewrite it freely before first release), the note
+   routes in `crates/app/src/api.rs`, `web/src/App.svelte`,
+   `web/src/lib/api.ts`.
+2. `cd web && bun install && bun run build`, then `cargo test --workspace`.
+3. Run the server, create the first admin account, and adjust the seeded
+   role permissions (Diagnostics → Users/Roles) for your deployment.
+4. Before shipping: replace icons, and give the installers fresh GUIDs
+   (packaging `.iss` files arrive with the release workflow).
