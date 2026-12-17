@@ -78,9 +78,12 @@ function maybeAutoConnect(hosts: DiscoveredHost[]): boolean {
   try {
     const raw = localStorage.getItem(LAST_HOST_KEY);
     if (!raw) return false;
-    const last = JSON.parse(raw) as { hostId?: string; url?: string };
-    if (last.hostId && hosts.some((h) => h.hostId === last.hostId)) {
-      window.location.href = last.url ?? '';
+    const last = JSON.parse(raw) as { hostId?: string };
+    // Always navigate to the host's currently discovered address; a stored
+    // URL may point at a stale IP (e.g. 127.0.0.1 from an earlier session).
+    const host = last.hostId ? hosts.find((h) => h.hostId === last.hostId) : undefined;
+    if (host) {
+      window.location.href = `http://${host.address}:${host.port}`;
       return true;
     }
   } catch {
