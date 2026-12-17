@@ -2,15 +2,18 @@
   import { onMount } from 'svelte';
   import { Activity, Plus, Search, Trash2 } from 'lucide-svelte';
   import {
+    applyImport,
     createNote,
     deleteNote,
     getDiagnostics,
     getHealth,
     getLogs,
     listNotes,
+    previewImport,
     restoreDatabase,
     updateNote,
     type Diagnostics,
+    type ImportPreview,
     type Note,
   } from './lib/api';
   import { onChange } from './lib/realtime';
@@ -51,6 +54,8 @@
   let diag = $state<Diagnostics | null>(null);
   let logs = $state('');
   let diagStatus = $state('');
+  let importPayload = $state<unknown>(null);
+  let importPreview = $state<ImportPreview | null>(null);
   let remoteNotice = $state(false);
   const dirty = $derived(
     selectedId !== null && (draftTitle !== savedTitle || draftBody !== savedBody),
@@ -199,6 +204,37 @@
       logs = await getLogs();
     } catch (e) {
       diagStatus = e instanceof Error ? e.message : 'Could not load diagnostics';
+    }
+  }
+
+  async function onImportFile(event: Event) {
+    const input = event.currentTarget as HTMLInputElement;
+    const file = input.files?.[0];
+    importPreview = null;
+    importPayload = null;
+    if (!file) return;
+    try {
+      const payload: unknown = JSON.parse(await file.text());
+      importPayload = payload;
+      importPreview = await previewImport(payload);
+      diagStatus = '';
+    } catch (e) {
+      diagStatus = e instanceof Error ? e.message : 'Could not read import file';
+    }
+    input.value = '';
+  }
+
+  async function onApplyImport() {
+    if (!importPayload) return;
+    try {
+      const report = await applyImport(importPayload);
+      diagStatus = `Imported: ${report.creates} created, ${report.updates} updated, ${report.deletes} deleted, ${report.skips} skipped.`;
+      importPayload = null;
+      importPreview = null;
+      await loadDiag();
+      await load();
+    } catch (e) {
+      diagStatus = e instanceof Error ? e.message : 'Import failed';
     }
   }
 
@@ -415,6 +451,37 @@
             <input type="file" accept=".db" class="hidden" onchange={onRestoreFile} />
           </label>
         </div>
+        <section class="rounded-md bg-white p-4">
+          <h3 class="text-sm font-semibold">Import from an offline device</h3>
+          <p class="mt-1 text-xs text-stone-500">
+            Choose a JSON export taken from a device that worked offline. Nothing is applied until you confirm the preview; a backup is taken first.
+          </p>
+          <div class="mt-2 flex flex-wrap items-center gap-2">
+            <label class="cursor-pointer rounded-md border border-stone-300 px-3 py-1.5 text-sm hover:bg-stone-100">
+              Choose export…
+              <input type="file" accept=".json,application/json" class="hidden" onchange={onImportFile} />
+            </label>
+            {#if importPreview}
+              <button
+                class="rounded-md bg-teal-700 px-3 py-1.5 text-sm font-medium text-white hover:bg-teal-800"
+                onclick={onApplyImport}
+              >
+                Apply import
+              </button>
+            {/if}
+          </div>
+          {#if importPreview}
+            <p class="mt-2 text-sm">
+              Preview: {importPreview.creates} to create, {importPreview.updates} to update,
+              {importPreview.deletes} to delete, {importPreview.skips} skipped.
+              {#if importPreview.conflicts.length > 0}
+                <span class="font-medium text-amber-700">
+                  {importPreview.conflicts.length} conflict(s) will be skipped (host copy is newer).
+                </span>
+              {/if}
+            </p>
+          {/if}
+        </section>
         <section>
           <h3 class="mb-2 text-sm font-semibold">Recent log</h3>
           <pre class="max-h-64 overflow-auto rounded-md bg-stone-900 p-3 text-xs leading-relaxed text-stone-100">{logs || 'No log lines yet.'}</pre>

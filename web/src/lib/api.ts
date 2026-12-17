@@ -87,6 +87,28 @@ export async function getLogs(n = 200): Promise<string> {
   return res.text();
 }
 
+export interface ImportPreview {
+  creates: number;
+  updates: number;
+  deletes: number;
+  skips: number;
+  conflicts: string[];
+}
+
+export function previewImport(payload: unknown): Promise<ImportPreview> {
+  return request<ImportPreview>('/api/import/preview', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export function applyImport(payload: unknown): Promise<ImportPreview> {
+  return request<ImportPreview>('/api/import/apply', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
 export async function restoreDatabase(file: File): Promise<void> {
   const res = await fetch('/api/restore', {
     method: 'POST',

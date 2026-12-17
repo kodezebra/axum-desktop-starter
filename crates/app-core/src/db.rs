@@ -9,8 +9,9 @@ use crate::error::{CoreError, Result};
 const MIGRATIONS: &[(i64, &str)] = &[
     (1, include_str!("migrations/0001_notes.sql")),
     (2, include_str!("migrations/0002_messages.sql")),
+    (3, include_str!("migrations/0003_tombstones.sql")),
 ];
-const CURRENT_VERSION: i64 = 2;
+const CURRENT_VERSION: i64 = 3;
 
 pub fn now_ms() -> i64 {
     SystemTime::now()
