@@ -23,10 +23,13 @@ jobs:
           bun install --frozen-lockfile
           bun run check
           bun run build
+      # Linux job covers the server crates only; the Tauri shell needs
+      # GTK/WebKit system libraries that Ubuntu runners lack. The Windows
+      # job below builds the full workspace, including the shell.
       - name: Test and lint Rust
         run: |
-          cargo test --workspace
-          cargo clippy --workspace --all-targets -- -D warnings
+          cargo test -p app-core -p app
+          cargo clippy -p app-core -p app --all-targets -- -D warnings
 
   windows:
     runs-on: windows-latest
