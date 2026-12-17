@@ -2,7 +2,7 @@ use rusqlite::params;
 
 use crate::config::AppPaths;
 use crate::db::{now_ms, DbHandle};
-use crate::domain::{Message, NewMessage, NewNote, Note, UpdateNote};
+use crate::domain::{NewNote, Note, UpdateNote};
 use crate::error::{CoreError, Result};
 
 pub struct Services {
@@ -100,56 +100,6 @@ impl Services {
         })
     }
 
-    pub fn create_message(&self, input: NewMessage) -> Result<Message> {
-        let sender_name = input.sender_name.trim().to_string();
-        let body = input.body.trim().to_string();
-        if sender_name.is_empty() {
-            return Err(CoreError::InvalidInput("sender name must not be empty".into()));
-        }
-        if body.is_empty() {
-            return Err(CoreError::InvalidInput("message must not be empty".into()));
-        }
-        if body.chars().count() > 4000 {
-            return Err(CoreError::InvalidInput("message is too long".into()));
-        }
-        let room_id = input.room_id.trim().to_string();
-        let message = Message {
-            id: uuid::Uuid::new_v4().to_string(),
-            room_id: if room_id.is_empty() {
-                "general".to_string()
-            } else {
-                room_id
-            },
-            sender_name,
-            body,
-            created_at: now_ms(),
-        };
-        let stored = message.clone();
-        self.db.run(move |conn| {
-            conn.execute(
-                "INSERT INTO messages (id, room_id, sender_name, body, created_at) VALUES (?1, ?2, ?3, ?4, ?5)",
-                params![stored.id, stored.room_id, stored.sender_name, stored.body, stored.created_at],
-            )?;
-            Ok(stored)
-        })
-    }
-
-    /// Most recent `limit` messages of a room, oldest first for display.
-    pub fn list_messages(&self, room_id: String, limit: usize) -> Result<Vec<Message>> {
-        let limit = limit.clamp(1, 200);
-        self.db.run(move |conn| {
-            let mut stmt = conn.prepare(
-                "SELECT id, room_id, sender_name, body, created_at FROM messages \
-                 WHERE room_id = ?1 ORDER BY created_at DESC, rowid DESC LIMIT ?2",
-            )?;
-            let mut rows: Vec<Message> = stmt
-                .query_map(params![room_id, limit as i64], row_to_message)?
-                .collect::<std::result::Result<_, _>>()?;
-            rows.reverse();
-            Ok(rows)
-        })
-    }
-
     pub fn delete_note(&self, id: String) -> Result<()> {
         self.db.run(move |conn| {
             let changed = conn.execute("DELETE FROM notes WHERE id = ?1", params![id])?;
@@ -167,16 +117,6 @@ fn validate_title(title: &str) -> Result<String> {
         return Err(CoreError::InvalidInput("title must not be empty".into()));
     }
     Ok(title)
-}
-
-fn row_to_message(row: &rusqlite::Row) -> rusqlite::Result<Message> {
-    Ok(Message {
-        id: row.get(0)?,
-        room_id: row.get(1)?,
-        sender_name: row.get(2)?,
-        body: row.get(3)?,
-        created_at: row.get(4)?,
-    })
 }
 
 fn row_to_note(row: &rusqlite::Row) -> rusqlite::Result<Note> {
@@ -235,31 +175,6 @@ mod tests {
             svc.get_note(note.id),
             Err(CoreError::NotFound(_))
         ));
-        let _ = std::fs::remove_dir_all(&paths.data_dir);
-    }
-
-    #[test]
-    fn messages_round_trip() {
-        use crate::domain::NewMessage;
-        let (svc, paths) = test_services();
-        let first = svc
-            .create_message(NewMessage {
-                room_id: "general".into(),
-                sender_name: "Ada".into(),
-                body: "hello".into(),
-            })
-            .unwrap();
-        svc.create_message(NewMessage {
-            room_id: "general".into(),
-            sender_name: "Bo".into(),
-            body: "hi ada".into(),
-        })
-        .unwrap();
-        let list = svc.list_messages("general".into(), 50).unwrap();
-        assert_eq!(list.len(), 2);
-        assert_eq!(list[0].id, first.id); // oldest first
-        assert_eq!(list[1].sender_name, "Bo");
-        assert!(svc.list_messages("other".into(), 50).unwrap().is_empty());
         let _ = std::fs::remove_dir_all(&paths.data_dir);
     }
 

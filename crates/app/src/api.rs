@@ -2,7 +2,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use anyhow::anyhow;
-use app_core::domain::{NewMessage, NewNote, UpdateNote};
+use app_core::domain::{NewNote, UpdateNote};
 use app_core::{CoreError, Services};
 use axum::{
     extract::{Path, Query, State},
@@ -61,7 +61,6 @@ pub fn router(state: AppState) -> Router {
         .route("/api/health", get(health))
         .route("/api/notes", get(list_notes).post(create_note))
         .route("/api/notes/{id}", get(get_note).put(update_note).delete(delete_note))
-        .route("/api/messages", get(list_messages).post(create_message))
         .route("/api/events", get(events))
         .route("/api/system/quit", post(quit))
         .layer(middleware::from_fn_with_state(middleware_state, check_host))
@@ -213,47 +212,6 @@ async fn delete_note(
         .map_err(|e| ApiError(anyhow!(e)))??;
     publish(&state, "note", &event_id, "deleted", None);
     Ok(StatusCode::NO_CONTENT)
-}
-
-#[derive(Deserialize)]
-pub struct MessagesQuery {
-    #[serde(default = "default_room")]
-    pub room_id: String,
-    pub limit: Option<usize>,
-}
-
-fn default_room() -> String {
-    "general".to_string()
-}
-
-async fn list_messages(
-    State(state): State<AppState>,
-    Query(query): Query<MessagesQuery>,
-) -> Result<impl IntoResponse, ApiError> {
-    let limit = query.limit.unwrap_or(50);
-    let room_id = query.room_id;
-    let messages = tokio::task::spawn_blocking(move || state.services.list_messages(room_id, limit))
-        .await
-        .map_err(|e| ApiError(anyhow!(e)))??;
-    Ok(Json(messages))
-}
-
-async fn create_message(
-    State(state): State<AppState>,
-    Json(input): Json<NewMessage>,
-) -> Result<impl IntoResponse, ApiError> {
-    let services = state.services.clone();
-    let created = tokio::task::spawn_blocking(move || services.create_message(input))
-        .await
-        .map_err(|e| ApiError(anyhow!(e)))??;
-    publish(
-        &state,
-        "message",
-        &created.id,
-        "created",
-        Some(created.room_id.clone()),
-    );
-    Ok((StatusCode::CREATED, Json(created)))
 }
 
 /// Server-Sent Events stream of change notifications. Clients reconnect
