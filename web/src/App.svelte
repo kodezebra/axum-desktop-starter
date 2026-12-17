@@ -20,7 +20,6 @@
     restartServer,
     restoreDatabase,
     setupAdmin,
-    shutdownServer,
     setupStatus,
     setRolePermissions,
     updateNote,
@@ -355,18 +354,6 @@
     }
   }
 
-  async function onShutdownServer() {
-    if (!confirm('Shut down the server now? It will stay down until someone starts it again.')) return;
-    try {
-      await shutdownServer();
-      diagStatus = 'Server is shutting down.';
-    } catch (e) {
-      diagStatus = e instanceof TypeError
-        ? 'Server is shutting down.'
-        : e instanceof Error ? e.message : 'Shutdown failed';
-    }
-  }
-
   async function onRestoreFile(event: Event) {
     const input = event.currentTarget as HTMLInputElement;
     const file = input.files?.[0];
@@ -615,9 +602,7 @@
               <button class="rounded-md border border-stone-300 px-3 py-1.5 text-sm hover:bg-stone-100" onclick={onRestartServer}>
                 Restart server
               </button>
-              <button class="rounded-md border border-red-300 px-3 py-1.5 text-sm text-red-700 hover:bg-red-50" onclick={onShutdownServer}>
-                Shut down
-              </button>
+              <span class="text-xs text-stone-500">To stop the server, close the app.</span>
             {/if}
             <button class="rounded-md border border-stone-300 px-3 py-1.5 text-sm hover:bg-stone-100" onclick={loadDiag}>
               Refresh
