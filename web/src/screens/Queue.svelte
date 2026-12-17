@@ -14,8 +14,14 @@
     type QueueEntryView,
   } from '../lib/api';
   import PatientPicker from '../lib/components/PatientPicker.svelte';
-  import { Tabs } from 'bits-ui';
+  import Button from '../lib/components/ui/Button.svelte';
+  import Field from '../lib/components/ui/Field.svelte';
+  import Tabs from '../lib/components/ui/Tabs.svelte';
+  import DatePicker from '../lib/components/ui/DatePicker.svelte';
+  import Select from '../lib/components/ui/Select.svelte';
+  import Badge, { badgeVariant } from '../lib/components/ui/Badge.svelte';
   import { selectPatient, showToast, store } from '../lib/store.svelte';
+  import { Plus } from 'lucide-svelte';
 
   let tab = $state('queue');
   let appointments = $state<Appointment[]>([]);
@@ -92,13 +98,7 @@
   }
 </script>
 
-<Tabs.Root bind:value={tab}>
-  <Tabs.List class="bits-tabs-list mb-4">
-    <Tabs.Trigger value="queue" class="bits-tabs-trigger">Queue</Tabs.Trigger>
-    <Tabs.Trigger value="appointments" class="bits-tabs-trigger">Appointments</Tabs.Trigger>
-  </Tabs.List>
-
-  <Tabs.Content value="queue">
+{#snippet queuePanel()}
     <div class="grid gap-4 xl:grid-cols-2">
       <section class="card">
         <h3 class="mb-3 font-semibold">Today's queue</h3>
@@ -109,16 +109,16 @@
               <tr>
                 <td>{q.patient_number}<br /><span class="muted">{q.patient_name}</span></td>
                 <td>{q.department}</td>
-                <td><span class="badge">{q.priority}</span></td>
-                <td><span class="badge" class:badge-ok={q.status === 'IN_PROGRESS'}>{q.status}</span></td>
+                <td><Badge variant={badgeVariant(q.priority)}>{q.priority}</Badge></td>
+                <td><Badge variant={badgeVariant(q.status)}>{q.status}</Badge></td>
                 <td class="whitespace-nowrap">
                   {#if q.status === 'WAITING'}
-                    <button class="btn" onclick={() => run(() => callQueue(q.id), 'Called')}>Call</button>
+                    <Button onclick={() => run(() => callQueue(q.id), 'Called')}>Call</Button>
                   {/if}
                   {#if q.status === 'CALLED' || q.status === 'WAITING'}
-                    <button class="btn btn-primary" onclick={() => start(q)}>Start</button>
-                    <button class="btn" onclick={() => run(() => noShowQueue(q.id), 'Marked no-show')}>No-show</button>
-                    <button class="btn btn-danger" onclick={() => run(() => cancelQueue(q.id), 'Cancelled')}>Cancel</button>
+                    <Button variant="primary" onclick={() => start(q)}>Start</Button>
+                    <Button onclick={() => run(() => noShowQueue(q.id), 'Marked no-show')}>No-show</Button>
+                    <Button variant="danger" onclick={() => run(() => cancelQueue(q.id), 'Cancelled')}>Cancel</Button>
                   {/if}
                 </td>
               </tr>
@@ -137,17 +137,17 @@
           }}
         />
         <div class="mt-3 grid grid-cols-2 gap-2">
-          <label class="field"><span class="label">Department</span><input class="input" bind:value={department} placeholder="General, Dental…" /></label>
-          <label class="field"><span class="label">Priority</span>
-            <select class="input" bind:value={priority}><option>NORMAL</option><option>URGENT</option><option>EMERGENCY</option></select>
-          </label>
+          <Field label="Department" forId="qu-department"><input id="qu-department" class="input" bind:value={department} placeholder="General, Dental…" /></Field>
+          <Field label="Priority">
+            <Select ariaLabel="Priority" bind:value={priority} options={['NORMAL', 'URGENT', 'EMERGENCY'].map((v) => ({ value: v, label: v }))} />
+          </Field>
         </div>
-        <button class="btn btn-primary mt-3" onclick={walkIn}>Add to queue</button>
+        <Button variant="primary" onclick={walkIn} class="mt-3"><Plus size={14} aria-hidden="true" /> Add to queue</Button>
       </section>
     </div>
-  </Tabs.Content>
+{/snippet}
 
-  <Tabs.Content value="appointments">
+{#snippet appointmentsPanel()}
     <div class="grid gap-4 xl:grid-cols-2">
       <section class="card h-fit">
         <h3 class="mb-3 font-semibold">Book appointment</h3>
@@ -159,11 +159,11 @@
         />
         <form class="mt-3" onsubmit={bookAppointment}>
           <div class="grid grid-cols-2 gap-2">
-            <label class="field"><span class="label">Date</span><input class="input" type="date" required bind:value={apptDate} /></label>
-            <label class="field"><span class="label">Time</span><input class="input" type="time" bind:value={apptTime} /></label>
+            <Field label="Date"><DatePicker bind:value={apptDate} label="Appointment date" /></Field>
+            <Field label="Time" forId="qu-time"><input id="qu-time" class="input" type="time" bind:value={apptTime} /></Field>
           </div>
-          <label class="field mt-2"><span class="label">Reason</span><input class="input" bind:value={apptReason} /></label>
-          <button class="btn mt-3" type="submit">Book</button>
+          <Field label="Reason" forId="qu-reason" class="mt-2"><input id="qu-reason" class="input" bind:value={apptReason} /></Field>
+          <Button type="submit" class="mt-3">Book</Button>
         </form>
       </section>
 
@@ -176,11 +176,11 @@
               <tr>
                 <td>{a.appointment_date} {a.appointment_time ?? ''}</td>
                 <td>{a.patient_id.slice(0, 8)}…{#if a.reason}<br /><span class="muted">{a.reason}</span>{/if}</td>
-                <td><span class="badge">{a.status}</span></td>
+                <td><Badge variant={badgeVariant(a.status)}>{a.status}</Badge></td>
                 <td class="whitespace-nowrap">
                   {#if a.status === 'BOOKED'}
-                    <button class="btn btn-primary" onclick={() => run(() => checkInAppointment(a.id), 'Checked in')}>Check in</button>
-                    <button class="btn btn-danger" onclick={() => run(() => cancelAppointment(a.id), 'Cancelled')}>Cancel</button>
+                    <Button variant="primary" onclick={() => run(() => checkInAppointment(a.id), 'Checked in')}>Check in</Button>
+                    <Button variant="danger" onclick={() => run(() => cancelAppointment(a.id), 'Cancelled')}>Cancel</Button>
                   {/if}
                 </td>
               </tr>
@@ -190,5 +190,6 @@
         </table>
       </section>
     </div>
-  </Tabs.Content>
-</Tabs.Root>
+{/snippet}
+
+<Tabs bind:value={tab} tabs={[{ value: 'queue', label: 'Queue' }, { value: 'appointments', label: 'Appointments' }]} panels={{ queue: queuePanel, appointments: appointmentsPanel }} />

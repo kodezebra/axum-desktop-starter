@@ -10,8 +10,12 @@
     publicUsers,
     type PublicUser,
   } from './lib/api';
+  import { DropdownMenu } from 'bits-ui';
+  import Button from './lib/components/ui/Button.svelte';
+  import Field from './lib/components/ui/Field.svelte';
   import { onChange } from './lib/realtime';
-  import { applyTheme, go, roleCan, roleLabel, showToast, store, type Screen } from './lib/store.svelte';
+  import { applyTheme, dismissToast, go, roleCan, roleLabel, showToast, store, type Screen } from './lib/store.svelte';
+  import Menu from './lib/components/ui/Menu.svelte';
   import Dashboard from './screens/Dashboard.svelte';
   import Patients from './screens/Patients.svelte';
   import Queue from './screens/Queue.svelte';
@@ -26,9 +30,10 @@
   import Network from './screens/Network.svelte';
   import Settings from './screens/Settings.svelte';
   import {
-    Activity, Building2, FlaskConical, IdCard, KeyRound, LayoutGrid, ListOrdered,
-    Network as NetworkIcon, Pill, Plus, Receipt, Settings as SettingsIcon,
-    Stethoscope, Users as UsersIcon, Wallet, WifiOff,
+    Activity, Bell, Building2, ChevronDown, CircleCheck, FlaskConical, IdCard, KeyRound,
+    LayoutGrid, ListOrdered, LogOut, Network as NetworkIcon, Pill, Plus, Receipt,
+    RotateCcw, Settings as SettingsIcon, Stethoscope, TriangleAlert, Users as UsersIcon, Wallet,
+    WifiOff, X,
   } from 'lucide-svelte';
   import { onMount } from 'svelte';
 
@@ -45,29 +50,50 @@
   let bootstrapName = $state('');
   let bootstrapCred = $state('');
 
-  const NAV: { screen: Screen; label: string; icon: typeof Activity; area?: string }[] = [
-    { screen: 'dashboard', label: 'Overview', icon: LayoutGrid },
-    { screen: 'patients', label: 'Patients', icon: UsersIcon, area: 'patients' },
-    { screen: 'queue', label: 'Queue', icon: ListOrdered, area: 'queue' },
-    { screen: 'consultation', label: 'Consultation', icon: Stethoscope, area: 'consultation' },
-    { screen: 'pharmacy', label: 'Pharmacy', icon: Pill, area: 'pharmacy' },
-    { screen: 'laboratory', label: 'Laboratory', icon: FlaskConical, area: 'laboratory' },
-    { screen: 'billing', label: 'Billing & Finance', icon: Receipt, area: 'billing' },
-    { screen: 'accounts', label: 'Accounts', icon: Building2, area: 'accounts' },
-    { screen: 'staff', label: 'Staff', icon: IdCard, area: 'staff' },
-    { screen: 'payroll', label: 'Payroll', icon: Wallet, area: 'payroll' },
-    { screen: 'users', label: 'Users', icon: KeyRound, area: 'users' },
-    { screen: 'network', label: 'Network', icon: NetworkIcon },
-    { screen: 'settings', label: 'Settings', icon: SettingsIcon },
+  const NAV: { screen: Screen; label: string; icon: typeof Activity; area?: string; group: string }[] = [
+    { screen: 'dashboard', label: 'Overview', icon: LayoutGrid, group: '' },
+    { screen: 'patients', label: 'Patients', icon: UsersIcon, area: 'patients', group: 'Front desk' },
+    { screen: 'queue', label: 'Queue', icon: ListOrdered, area: 'queue', group: 'Front desk' },
+    { screen: 'consultation', label: 'Consultation', icon: Stethoscope, area: 'consultation', group: 'Clinical' },
+    { screen: 'pharmacy', label: 'Pharmacy', icon: Pill, area: 'pharmacy', group: 'Clinical' },
+    { screen: 'laboratory', label: 'Laboratory', icon: FlaskConical, area: 'laboratory', group: 'Clinical' },
+    { screen: 'billing', label: 'Billing & Finance', icon: Receipt, area: 'billing', group: 'Finance' },
+    { screen: 'accounts', label: 'Accounts', icon: Building2, area: 'accounts', group: 'Finance' },
+    { screen: 'payroll', label: 'Payroll', icon: Wallet, area: 'payroll', group: 'Finance' },
+    { screen: 'staff', label: 'Staff', icon: IdCard, area: 'staff', group: 'Administration' },
+    { screen: 'users', label: 'Users', icon: KeyRound, area: 'users', group: 'Administration' },
+    { screen: 'network', label: 'Network', icon: NetworkIcon, group: 'Administration' },
+    { screen: 'settings', label: 'Settings', icon: SettingsIcon, group: 'Administration' },
   ];
+  const NAV_GROUPS = ['Front desk', 'Clinical', 'Finance', 'Administration'];
   const TITLES: Record<Screen, string> = {
     dashboard: 'Overview', patients: 'Patients', queue: 'Appointments & Queue',
     consultation: 'Consultation', pharmacy: 'Pharmacy', laboratory: 'Laboratory',
     billing: 'Billing & Finance', accounts: 'Company Accounts', staff: 'Staff',
     payroll: 'Payroll', users: 'Users', network: 'Network', settings: 'Settings',
   };
+  const SUBTITLES: Record<Screen, string> = {
+    dashboard: "Today's activity, queues and exceptions",
+    patients: 'Register patients and view records',
+    queue: 'Appointments and the waiting queue',
+    consultation: 'Encounters, vitals, notes and orders',
+    pharmacy: 'Prescriptions and dispensing',
+    laboratory: 'Orders, samples and results',
+    billing: 'Invoices, payments and receipts',
+    accounts: 'Company accounts and balances',
+    staff: 'Staff records',
+    payroll: 'Payroll runs and previews',
+    users: 'Application users and access',
+    network: 'Host, diagnostics and service control',
+    settings: 'Appearance, data and diagnostics',
+  };
   const visibleNav = $derived(
     NAV.filter((n) => !n.area || roleCan(store.user?.role, n.area)),
+  );
+  const visibleGroups = $derived(
+    NAV_GROUPS.map((label) => ({ label, items: visibleNav.filter((n) => n.group === label) })).filter(
+      (g) => g.items.length > 0,
+    ),
   );
 
   async function boot() {
@@ -198,10 +224,10 @@
       {#if needsSetup}
         <p class="muted mb-4 text-sm">First run on this computer: create the administrator account (on this machine only).</p>
         <form class="space-y-3" onsubmit={submitBootstrap}>
-          <label class="field"><span class="label">Administrator username</span><input class="input" required bind:value={bootstrapName} autocomplete="username" /></label>
-          <label class="field"><span class="label">Password (8+ characters)</span><input class="input" type="password" required minlength="8" bind:value={bootstrapCred} autocomplete="new-password" /></label>
-          {#if loginError}<p style="color:var(--danger)">{loginError}</p>{/if}
-          <button class="btn btn-primary w-full justify-center" disabled={busy} type="submit">Create administrator</button>
+          <Field label="Administrator username" forId="ap-administrator-username" required><input id="ap-administrator-username" class="input" required bind:value={bootstrapName} autocomplete="username" /></Field>
+          <Field label="Password (8+ characters)" forId="ap-password-8-characters" required><input id="ap-password-8-characters" class="input" type="password" required minlength="8" bind:value={bootstrapCred} autocomplete="new-password" /></Field>
+          {#if loginError}<p class="text-danger">{loginError}</p>{/if}
+          <Button variant="primary" disabled={busy} type="submit" class="w-full justify-center">Create administrator</Button>
         </form>
       {:else}
         <p class="muted mb-4 text-sm">Who is signing in?</p>
@@ -219,21 +245,20 @@
             {/each}
           </div>
           <form class="space-y-3" onsubmit={submitLogin}>
-            <label class="field">
-              <span class="label">{selectedUser?.credential_kind === 'PIN' ? 'PIN' : 'Password'}</span>
-              <input
+            <Field label={selectedUser?.credential_kind === 'PIN' ? 'PIN' : 'Password'} forId="ap-field" required>
+              <input id="ap-field"
                 class="input" type="password" required bind:value={credential}
                 autocomplete="current-password"
                 inputmode={selectedUser?.credential_kind === 'PIN' ? 'numeric' : undefined}
                 placeholder={selectedUser ? `Credential for ${selectedUser.username}` : ''}
               />
-            </label>
-            {#if loginError}<p style="color:var(--danger)">{loginError}</p>{/if}
-            <button class="btn btn-primary w-full justify-center" disabled={busy || !selectedUser} type="submit">Sign in</button>
+            </Field>
+            {#if loginError}<p class="text-danger">{loginError}</p>{/if}
+            <Button variant="primary" disabled={busy || !selectedUser} type="submit" class="w-full justify-center">Sign in</Button>
           </form>
         {:else}
           <p class="muted text-sm">No users yet, and setup is not available from here. Open the app on the host computer to create the first administrator (setup is loopback-only).</p>
-          {#if loginError}<p style="color:var(--danger)">{loginError}</p>{/if}
+          {#if loginError}<p class="text-danger">{loginError}</p>{/if}
         {/if}
       {/if}
     </div>
@@ -244,66 +269,150 @@
       <h1 class="mb-1 text-xl font-semibold">Set a new credential</h1>
       <p class="muted mb-4 text-sm">Signed in as {store.user.username}. Please replace the temporary credential before continuing.</p>
       <form class="space-y-3" onsubmit={submitChange}>
-        <label class="field"><span class="label">Current credential</span><input class="input" type="password" required bind:value={curCred} autocomplete="current-password" /></label>
-        <label class="field"><span class="label">New credential</span><input class="input" type="password" required bind:value={newCred} autocomplete="new-password" /></label>
-        {#if loginError}<p style="color:var(--danger)">{loginError}</p>{/if}
-        <button class="btn btn-primary w-full justify-center" disabled={busy} type="submit">Update credential</button>
-        <button class="btn w-full justify-center" type="button" onclick={doLogout}>Sign out</button>
+        <Field label="Current credential" forId="ap-current-credential" required><input id="ap-current-credential" class="input" type="password" required bind:value={curCred} autocomplete="current-password" /></Field>
+        <Field label="New credential" forId="ap-new-credential" required><input id="ap-new-credential" class="input" type="password" required bind:value={newCred} autocomplete="new-password" /></Field>
+        {#if loginError}<p class="text-danger">{loginError}</p>{/if}
+        <Button variant="primary" disabled={busy} type="submit" class="w-full justify-center">Update credential</Button>
+        <Button type="button" onclick={doLogout} class="w-full justify-center">Sign out</Button>
       </form>
     </div>
   </div>
 {:else}
   <div class="flex h-full">
-    <aside class="flex w-60 shrink-0 flex-col border-r" style="background:var(--surface);border-color:var(--border)">
-      <div class="px-4 pt-4 pb-2">
-        <p class="text-lg font-semibold">{appName}</p>
-        <p class="muted text-xs">Signed in · {roleLabel(store.user.role)}</p>
+    <a href="#main-content" class="skip-link">Skip to main content</a>
+    <aside class="flex w-[68px] shrink-0 flex-col border-r lg:w-60 bg-surface border-border" aria-label="Application sidebar">
+      <div class="flex items-center gap-2.5 px-3 pt-4 pb-3 lg:px-4">
+        <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-sm font-bold bg-accent text-accent-ink" aria-hidden="true">{initials(appName)}</span>
+        <div class="hidden min-w-0 lg:block">
+          <p class="truncate font-semibold">{appName}</p>
+          <p class="muted truncate text-xs">Signed in · {roleLabel(store.user.role)}</p>
+        </div>
       </div>
-      <nav class="flex-1 space-y-0.5 overflow-y-auto px-2 pb-2">
-        {#each visibleNav as item (item.screen)}
-          <button class="navitem" class:active={store.screen === item.screen} onclick={() => go(item.screen)}>
-            <item.icon size={17} /> {item.label}
+      <nav class="flex-1 overflow-y-auto px-2 pb-2" aria-label="Primary">
+        {#each visibleNav.filter((n) => n.group === '') as item (item.screen)}
+          <button class="navitem justify-center lg:justify-start" class:active={store.screen === item.screen} aria-current={store.screen === item.screen ? 'page' : undefined} title={item.label} onclick={() => go(item.screen)}>
+            <item.icon size={17} aria-hidden="true" /> <span class="hidden lg:inline">{item.label}</span>
           </button>
         {/each}
+        {#each visibleGroups as group (group.label)}
+          <p class="navgroup hidden lg:block">{group.label}</p>
+          {#each group.items as item (item.screen)}
+            <button class="navitem justify-center lg:justify-start" class:active={store.screen === item.screen} aria-current={store.screen === item.screen ? 'page' : undefined} title={item.label} onclick={() => go(item.screen)}>
+              <item.icon size={17} aria-hidden="true" /> <span class="hidden lg:inline">{item.label}</span>
+            </button>
+          {/each}
+        {/each}
       </nav>
-      <div class="border-t px-3 py-3" style="border-color:var(--border)">
+      <div class="border-t px-2 py-3 lg:px-3 border-border">
         {#if roleCan(store.user.role, 'patients')}
-          <button class="btn btn-primary w-full justify-center" onclick={() => go('patients')}><Plus size={15} /> New Patient</button>
+          <Button variant="primary" label="New Patient" title="New Patient" onclick={() => go('patients')} class="w-full justify-center"><Plus size={15} aria-hidden="true" /> <span class="hidden lg:inline">New Patient</span></Button>
         {/if}
-        <p class="muted mt-2 truncate text-xs">{store.user.username}</p>
+        <p class="muted mt-2 hidden truncate text-xs lg:block">{store.user.username}</p>
       </div>
     </aside>
 
     <main class="flex min-w-0 flex-1 flex-col">
       <header
-        class="flex h-14 shrink-0 items-center gap-3 border-b px-4"
-        style="background:var(--surface);border-color:var(--border)"
+        class="flex h-14 shrink-0 items-center gap-3 border-b px-3 lg:px-4 bg-surface border-border"
       >
-        <h1 class="text-base font-semibold">{TITLES[store.screen]}</h1>
-        <div class="ml-auto flex items-center gap-3">
-          <span class="muted text-sm">{store.user.username} · {roleLabel(store.user.role)}</span>
+        <div class="min-w-0">
+          <h1 class="truncate text-base font-semibold">{TITLES[store.screen]}</h1>
+          <p class="muted hidden truncate text-xs md:block">{SUBTITLES[store.screen]}</p>
+        </div>
+        {#if store.patient && store.screen !== 'consultation' && store.screen !== 'patients' && roleCan(store.user.role, 'consultation')}
+          <button
+            class="ml-2 hidden items-center gap-1.5 rounded-full border px-2.5 py-1 text-sm lg:flex border-border bg-surface-2"
+            title="Open patient in Consultation"
+            onclick={() => go('consultation')}
+          >
+            <span class="font-semibold">{store.patient.patient_number}</span>
+            <span class="max-w-40 truncate">{store.patient.first_name} {store.patient.last_name}</span>
+            {#if store.patient.allergies}<span class="flex items-center gap-0.5 font-semibold text-danger"><TriangleAlert size={12} aria-hidden="true" /> Allergy</span>{/if}
+          </button>
+        {/if}
+        <div class="ml-auto flex items-center gap-2">
           <span
-            class="flex h-9 w-9 items-center justify-center rounded-full text-sm font-bold"
-            style="background:var(--accent);color:var(--accent-ink)"
-            title={store.user.username}
-          >{initials(store.user.username)}</span>
-          <button class="btn" onclick={doLogout}>Log out</button>
+            class="hidden items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold sm:flex"
+            style="border-color:{store.online ? 'var(--success)' : 'var(--danger)'};color:{store.online ? 'var(--success)' : 'var(--danger)'}"
+            role="status"
+          >
+            <span class="h-2 w-2 rounded-full bg-current" aria-hidden="true"></span>
+            {store.online ? 'Online' : 'Offline'}
+          </span>
+          <Menu triggerClass="btn relative px-2" triggerLabel="Notifications" triggerTitle="Notifications" contentClass="w-80 max-w-[92vw]">
+            {#snippet trigger()}
+              <Bell size={17} aria-hidden="true" />
+              {#if !store.online || store.toasts.length > 0}
+                <span class="absolute top-1 right-1 h-2 w-2 rounded-full bg-danger" aria-hidden="true"></span>
+              {/if}
+            {/snippet}
+            <p class="px-2 pt-1 pb-1 text-sm font-semibold">Notifications</p>
+            {#if !store.online}
+              <div class="menu-note text-danger"><WifiOff size={15} aria-hidden="true" /> <span>Disconnected from the host. Showing last loaded data; changes will fail until it reconnects.</span></div>
+            {:else}
+              <div class="menu-note text-success"><CircleCheck size={15} aria-hidden="true" /> <span>Connected to the host.</span></div>
+            {/if}
+            {#if store.toasts.length > 0}
+              {@const t = store.toasts[store.toasts.length - 1]}
+              <div class="menu-note" class:text-danger={t.kind === 'err'} class:text-accent-ink-text={t.kind === 'ok'}>
+                {#if t.kind === 'err'}<TriangleAlert size={15} aria-hidden="true" />{:else}<CircleCheck size={15} aria-hidden="true" />{/if}
+                <span>{t.message}</span>
+              </div>
+            {:else if store.online}
+              <div class="menu-note muted"><span>No new notifications.</span></div>
+            {/if}
+            <DropdownMenu.Separator class="menu-separator" />
+            <DropdownMenu.Item class="menu-item" onSelect={() => go('settings')}>
+              <SettingsIcon size={15} aria-hidden="true" /> Open settings
+            </DropdownMenu.Item>
+          </Menu>
+          <Menu triggerClass="btn px-2" triggerLabel="Account menu for {store.user.username}" triggerTitle={store.user.username} contentClass="w-56">
+            {#snippet trigger()}
+              <span class="flex h-7 w-7 items-center justify-center rounded-full text-xs font-bold bg-accent text-accent-ink" aria-hidden="true">{initials(store.user?.username ?? '?')}</span>
+              <span class="hidden text-sm font-medium md:inline">{store.user?.username}</span>
+              <ChevronDown size={14} class="muted" aria-hidden="true" />
+            {/snippet}
+            <div class="border-b border-border px-3 py-2">
+              <p class="truncate text-sm font-semibold">{store.user.username}</p>
+              <p class="muted text-xs">{roleLabel(store.user.role)}</p>
+            </div>
+            <DropdownMenu.Item class="menu-item" onSelect={() => go('settings')}>
+              <SettingsIcon size={15} aria-hidden="true" /> Settings
+            </DropdownMenu.Item>
+            <DropdownMenu.Item class="menu-item" onSelect={() => void doLogout()}>
+              <LogOut size={15} aria-hidden="true" /> Log out
+            </DropdownMenu.Item>
+          </Menu>
         </div>
       </header>
 
       {#if !store.online}
-        <div class="flex items-center gap-2 px-4 py-2 text-sm" style="background:var(--surface2);color:var(--danger)">
-          <WifiOff size={15} /> Disconnected from the host — showing last loaded data. Changes will fail until it reconnects.
+        <div class="flex items-center gap-2 px-4 py-2 text-sm bg-surface-2 text-danger" role="status">
+          <WifiOff size={15} aria-hidden="true" /> Disconnected from the host — showing last loaded data. Changes will fail until it reconnects.
         </div>
       {/if}
-      {#if store.toast}
-        <div
-          class="px-4 py-2 text-sm"
-          style="background:var(--surface2);color:{store.toastKind === 'err' ? 'var(--danger)' : 'var(--accent)'}"
-        >{store.toast}</div>
-      {/if}
+      <div class="pointer-events-none fixed right-4 bottom-4 z-[60] w-[min(92vw,380px)] space-y-2" aria-live="polite">
+        {#each store.toasts as t (t.id)}
+          <div
+            class="card pointer-events-auto flex items-start gap-2 border-l-4 shadow-xl"
+            class:border-l-success={t.kind === 'ok'}
+            class:border-l-danger={t.kind === 'err'}
+            role={t.kind === 'err' ? 'alert' : 'status'}
+          >
+            <span class="mt-0.5 shrink-0" class:text-success={t.kind === 'ok'} class:text-danger={t.kind === 'err'} aria-hidden="true">
+              {#if t.kind === 'err'}<TriangleAlert size={16} />{:else}<CircleCheck size={16} />{/if}
+            </span>
+            <span class="min-w-0 flex-1 text-sm">{t.message}</span>
+            {#if t.undo}
+              <Button variant="ghost" size="sm" onclick={() => { t.undo?.(); dismissToast(t.id); }}><RotateCcw size={13} aria-hidden="true" /> Undo</Button>
+            {/if}
+            <Button variant="ghost" size="sm" label="Dismiss notification" onclick={() => dismissToast(t.id)} class="px-1"><X size={14} aria-hidden="true" /></Button>
+          </div>
+        {/each}
+      </div>
 
-      <div class="min-h-0 flex-1 overflow-y-auto p-4">
+      <div id="main-content" tabindex="-1" class="min-h-0 flex-1 overflow-y-auto p-4 xl:p-6">
+        <div class="mx-auto w-full max-w-[1600px]">
         {#key store.screen}
           {#if store.screen === 'dashboard'}<Dashboard />
           {:else if store.screen === 'patients'}<Patients />
@@ -320,6 +429,7 @@
           {:else if store.screen === 'settings'}<Settings />
           {/if}
         {/key}
+        </div>
       </div>
     </main>
   </div>

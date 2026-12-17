@@ -8,8 +8,10 @@
     restoreDatabase,
     type Diagnostics,
   } from '../lib/api';
-  import { applyTheme, showToast, store } from '../lib/store.svelte';
-  import { Contrast, Moon, Sun } from 'lucide-svelte';
+  import { applyTheme, showToast, store, type Palette } from '../lib/store.svelte';
+  import Button from '../lib/components/ui/Button.svelte';
+  import { Contrast, Download, Moon, Sun } from 'lucide-svelte';
+  import SegmentedControl from '../lib/components/ui/SegmentedControl.svelte';
 
   let diag = $state<Diagnostics | null>(null);
   let logs = $state('');
@@ -32,10 +34,13 @@
     void loadDiag();
   });
 
-  function setTheme(t: 'light' | 'dark' | 'contrast') {
-    store.theme = t;
-    applyTheme();
-  }
+
+  const PALETTES: { id: Palette; label: string; swatch: string }[] = [
+    { id: 'ember', label: 'Ember', swatch: '#c75109' },
+    { id: 'forest', label: 'Forest', swatch: '#1b5e43' },
+    { id: 'plum', label: 'Plum', swatch: '#5b2a86' },
+    { id: 'rose', label: 'Rose', swatch: '#be3455' },
+  ];
   function stepZoom(delta: number) {
     store.zoom = Math.min(150, Math.max(75, store.zoom + delta));
     applyTheme();
@@ -146,17 +151,47 @@
   <div class="space-y-4">
     <section class="card">
       <h3 class="mb-3 font-semibold">Appearance</h3>
-      <div class="flex gap-2">
-        <button class="btn" class:btn-primary={store.theme === 'light'} onclick={() => setTheme('light')}><Sun size={15} /> Light</button>
-        <button class="btn" class:btn-primary={store.theme === 'dark'} onclick={() => setTheme('dark')}><Moon size={15} /> Dark</button>
-        <button class="btn" class:btn-primary={store.theme === 'contrast'} onclick={() => setTheme('contrast')}><Contrast size={15} /> Contrast</button>
+      <span class="label">Theme</span>
+      <SegmentedControl
+        ariaLabel="Theme"
+        bind:value={store.theme}
+        onchange={() => applyTheme()}
+        options={[
+          { value: 'light', label: 'Light', icon: Sun },
+          { value: 'dark', label: 'Dark', icon: Moon },
+          { value: 'contrast', label: 'Contrast', icon: Contrast },
+        ]}
+      />
+      <div class="mt-4">
+        <span class="label">Colour palette</span>
+        <SegmentedControl
+          ariaLabel="Colour palette"
+          bind:value={store.palette}
+          onchange={() => applyTheme()}
+          options={PALETTES.map((p) => ({ value: p.id, label: p.label, swatch: p.swatch }))}
+        />
+        <p class="muted mt-1 text-xs">Palette applies to Light and Dark. Contrast stays as-is.</p>
+      </div>
+      <div class="mt-4">
+        <span class="label">Table density</span>
+        <SegmentedControl
+          ariaLabel="Table density"
+          bind:value={store.density}
+          onchange={() => applyTheme()}
+          options={[
+            { value: 'compact', label: 'Compact' },
+            { value: 'comfortable', label: 'Comfortable' },
+            { value: 'large', label: 'Large' },
+          ]}
+        />
+        <p class="muted mt-1 text-xs">Row spacing for all tables. Large is easiest to read at a distance.</p>
       </div>
       <div class="mt-3 flex items-center gap-2">
         <span class="label">Display zoom</span>
-        <button class="btn" onclick={() => stepZoom(-10)}>−</button>
+        <Button onclick={() => stepZoom(-10)}>−</Button>
         <span>{store.zoom}%</span>
-        <button class="btn" onclick={() => stepZoom(10)}>+</button>
-        <button class="btn" onclick={() => { store.zoom = 100; applyTheme(); }}>Reset</button>
+        <Button onclick={() => stepZoom(10)}>+</Button>
+        <Button onclick={() => { store.zoom = 100; applyTheme(); }}>Reset</Button>
       </div>
     </section>
 
@@ -167,12 +202,12 @@
         fresh numbers. Backups/restores are whole-database snapshots (administrator only).
       </p>
       <div class="flex flex-wrap gap-2">
-        <button class="btn" disabled={busy} onclick={exportPatients}>Export patients JSON</button>
+        <Button disabled={busy} onclick={exportPatients}><Download size={14} aria-hidden="true" /> Export patients JSON</Button>
         <label class="btn" class:btn-primary={false}>
           Import patients…
           <input type="file" accept=".json,application/json" class="hidden" onchange={importPatients} />
         </label>
-        <button class="btn" disabled={busy} onclick={doBackup}>Download backup</button>
+        <Button disabled={busy} onclick={doBackup}>Download backup</Button>
         <label class="btn btn-danger">
           Restore database…
           <input type="file" accept=".db,application/octet-stream" class="hidden" onchange={doRestore} />
@@ -190,8 +225,8 @@
   <section class="card">
     <div class="mb-2 flex items-center gap-2">
       <h3 class="font-semibold">Recent log</h3>
-      <button class="btn ml-auto" onclick={loadDiag}>Refresh</button>
+      <Button onclick={loadDiag} class="ml-auto">Refresh</Button>
     </div>
-    <pre class="max-h-[480px] overflow-auto rounded-lg border p-3 text-xs" style="border-color:var(--border);background:var(--surface2)">{logs || 'No log lines available (administrator sign-in required).'}</pre>
+    <pre class="max-h-[480px] overflow-auto rounded-lg border p-3 text-xs border-border bg-surface-2">{logs || 'No log lines available (administrator sign-in required).'}</pre>
   </section>
 </div>

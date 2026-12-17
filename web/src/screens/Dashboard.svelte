@@ -34,7 +34,7 @@
 </script>
 
 {#if error}
-  <div class="card mb-4" style="color:var(--danger)">{error} — check connection, then refresh.</div>
+  <div class="card mb-4 text-danger">{error} — check connection, then refresh.</div>
 {/if}
 
 {#if summary}

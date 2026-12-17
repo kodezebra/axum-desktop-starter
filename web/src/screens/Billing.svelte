@@ -15,8 +15,14 @@
     type InvoiceDetail,
   } from '../lib/api';
   import PatientPicker from '../lib/components/PatientPicker.svelte';
+  import Button from '../lib/components/ui/Button.svelte';
+  import Field from '../lib/components/ui/Field.svelte';
   import EncounterPicker from '../lib/components/EncounterPicker.svelte';
   import { selectPatient, showToast, store } from '../lib/store.svelte';
+  import { Wallet } from 'lucide-svelte';
+  import DatePicker from '../lib/components/ui/DatePicker.svelte';
+  import Badge, { badgeVariant } from '../lib/components/ui/Badge.svelte';
+  import Select from '../lib/components/ui/Select.svelte';
 
   let invoices = $state<Invoice[]>([]);
   let detail = $state<InvoiceDetail | null>(null);
@@ -127,13 +133,10 @@
 <div class="mb-4 flex flex-wrap items-end gap-3">
   <PatientPicker label="Patient (for encounter invoices)" onselect={(p) => selectPatient(p)} />
   <EncounterPicker />
-  <button class="btn btn-primary" onclick={generate}>Generate invoice from encounter</button>
-  <label class="field">
-    <span class="label">Filter</span>
-    <select class="input" bind:value={statusFilter}>
-      <option value="">All</option><option>UNPAID</option><option>PARTIALLY_PAID</option><option>PAID</option>
-    </select>
-  </label>
+  <Button variant="primary" onclick={generate}>Generate invoice from encounter</Button>
+  <Field label="Filter">
+    <Select ariaLabel="Filter" allowEmpty bind:value={statusFilter} options={[{ value: '', label: 'All' }, ...['UNPAID', 'PARTIALLY_PAID', 'PAID'].map((v) => ({ value: v, label: v }))]} />
+  </Field>
 </div>
 
 <div class="grid gap-4 xl:grid-cols-2">
@@ -145,7 +148,7 @@
         {#each invoices as inv (inv.id)}
           <tr class="cursor-pointer" onclick={() => openInvoice(inv.id)}>
             <td class="font-semibold">{inv.invoice_number}</td>
-            <td><span class="badge" class:badge-ok={inv.status === 'PAID'}>{inv.status}</span></td>
+            <td><Badge variant={badgeVariant(inv.status)}>{inv.status}</Badge></td>
             <td>{ugx(inv.total)}{#if inv.discount}<br /><span class="muted text-xs">incl. −{ugx(inv.discount)} discount</span>{/if}</td>
             <td>{inv.due_date ?? '—'}{#if inv.billing_account_id}<br /><span class="muted text-xs">on account</span>{/if}</td>
           </tr>
@@ -167,7 +170,7 @@
         <thead><tr><th>Item</th><th>Qty</th><th>Unit</th><th>Total</th></tr></thead>
         <tbody>
           {#each detail.items as it (it.id)}
-            <tr><td>{it.description} <span class="badge">{it.item_type}</span></td><td>{it.quantity}</td><td>{ugx(it.unit_price)}</td><td>{ugx(it.total)}</td></tr>
+            <tr><td>{it.description} <Badge>{it.item_type}</Badge></td><td>{it.quantity}</td><td>{ugx(it.unit_price)}</td><td>{ugx(it.total)}</td></tr>
           {/each}
         </tbody>
       </table>
@@ -183,32 +186,27 @@
 
       {#if detail.invoice.status !== 'PAID'}
         <form class="mt-4 grid grid-cols-3 gap-2" onsubmit={submitPayment}>
-          <label class="field"><span class="label">Amount UGX</span><input class="input" type="number" min="1" required bind:value={payment.amount} /></label>
-          <label class="field"><span class="label">Method</span>
-            <select class="input" bind:value={payment.payment_method}>
-              <option>CASH</option><option>MTN_MOMO</option><option>AIRTEL_MONEY</option><option>BANK</option><option>CARD</option>
-            </select>
-          </label>
-          <label class="field"><span class="label">Reference</span><input class="input" bind:value={payment.reference_number} /></label>
-          <div class="col-span-3"><button class="btn btn-primary" type="submit">Record payment</button></div>
+          <Field label="Amount UGX" forId="bi-amount-ugx" required><input id="bi-amount-ugx" class="input" type="number" min="1" required bind:value={payment.amount} /></Field>
+          <Field label="Method">
+            <Select ariaLabel="Method" bind:value={payment.payment_method} options={['CASH', 'MTN_MOMO', 'AIRTEL_MONEY', 'BANK', 'CARD'].map((v) => ({ value: v, label: v }))} />
+          </Field>
+          <Field label="Reference" forId="bi-reference"><input id="bi-reference" class="input" bind:value={payment.reference_number} /></Field>
+          <div class="col-span-3"><Button variant="primary" type="submit"><Wallet size={14} aria-hidden="true" /> Record payment</Button></div>
         </form>
 
         <form class="mt-3 grid grid-cols-2 gap-2" onsubmit={submitDiscount}>
-          <label class="field"><span class="label">Discount UGX</span><input class="input" type="number" min="1" required bind:value={discount.amount} /></label>
-          <label class="field"><span class="label">Reason</span><input class="input" bind:value={discount.reason} /></label>
-          <div><button class="btn" type="submit">Apply discount</button></div>
+          <Field label="Discount UGX" forId="bi-discount-ugx" required><input id="bi-discount-ugx" class="input" type="number" min="1" required bind:value={discount.amount} /></Field>
+          <Field label="Reason" forId="bi-reason"><input id="bi-reason" class="input" bind:value={discount.reason} /></Field>
+          <div><Button type="submit">Apply discount</Button></div>
         </form>
 
         <div class="mt-3 grid grid-cols-2 gap-2">
-          <label class="field"><span class="label">Assign to account</span>
-            <select class="input" bind:value={assignAccountId}>
-              <option value="">— patient pays —</option>
-              {#each accounts as a (a.account.id)}<option value={a.account.id}>{a.account.name}</option>{/each}
-            </select>
-          </label>
-          <div class="flex items-end"><button class="btn" onclick={applyAssign}>Assign</button></div>
-          <label class="field"><span class="label">Due date</span><input class="input" type="date" bind:value={dueDate} /></label>
-          <div class="flex items-end"><button class="btn" onclick={applyDueDate}>Set due date</button></div>
+          <Field label="Assign to account">
+            <Select ariaLabel="Assign to account" allowEmpty bind:value={assignAccountId} options={[{ value: '', label: '— patient pays —' }, ...accounts.map((a) => ({ value: a.account.id, label: a.account.name }))]} />
+          </Field>
+          <div class="flex items-end"><Button onclick={applyAssign}>Assign</Button></div>
+          <Field label="Due date"><DatePicker bind:value={dueDate} label="Due date" /></Field>
+          <div class="flex items-end"><Button onclick={applyDueDate}>Set due date</Button></div>
         </div>
       {/if}
     {:else}

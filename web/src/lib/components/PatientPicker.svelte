@@ -1,5 +1,6 @@
 <script lang="ts">
   import { listPatients, type Patient } from '../api';
+  import Field from './ui/Field.svelte';
 
   let {
     onselect,
@@ -20,19 +21,18 @@
   }
 </script>
 
-<div class="field relative">
-  <span class="label">{label}</span>
+<Field {label} class="relative">
   <input
     class="input"
     placeholder="Search name or patient number…"
+    aria-label={label}
     bind:value={query}
     oninput={search}
     onfocus={search}
   />
   {#if open && results.length}
     <div
-      class="absolute z-20 mt-1 max-h-56 w-full overflow-auto rounded-lg border shadow-lg"
-      style="background:var(--surface);border-color:var(--border);top:100%"
+      class="absolute top-full z-20 mt-1 max-h-56 w-full overflow-auto rounded-lg border border-border bg-surface shadow-lg"
     >
       {#each results as p (p.id)}
         <button
@@ -49,4 +49,4 @@
       {/each}
     </div>
   {/if}
-</div>
+</Field>

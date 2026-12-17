@@ -9,6 +9,8 @@
     type StaffMember,
   } from '../lib/api';
   import { roleLabel, showToast, store } from '../lib/store.svelte';
+  import Button from '../lib/components/ui/Button.svelte';
+  import Field from '../lib/components/ui/Field.svelte';
   import Switch from '../lib/components/ui/Switch.svelte';
   import Select from '../lib/components/ui/Select.svelte';
 
@@ -100,7 +102,7 @@
             <td><Switch checked={u.active} label={`Activate ${u.username}`} onchange={(v) => toggle(u, v)} /></td>
             <td>{u.must_change ? 'Yes' : '—'}</td>
             <td class="whitespace-nowrap">
-              <button class="btn" onclick={() => { resetFor = u; resetValue = ''; }}>Reset credential</button>
+              <Button onclick={() => { resetFor = u; resetValue = ''; }}>Reset credential</Button>
             </td>
           </tr>
         {/each}
@@ -109,12 +111,12 @@
     </table>
 
     {#if resetFor}
-      <form class="mt-4 border-t pt-3" style="border-color:var(--border)" onsubmit={doReset}>
+      <form class="mt-4 border-t pt-3 border-border" onsubmit={doReset}>
         <p class="label">Reset credential for {resetFor.username} ({resetFor.credential_kind})</p>
         <div class="flex gap-2">
           <input class="input" required bind:value={resetValue} placeholder={resetFor.credential_kind === 'PIN' ? 'New PIN (4–8 digits)' : 'New password (8+ chars)'} />
-          <button class="btn btn-primary" type="submit">Reset</button>
-          <button class="btn" type="button" onclick={() => (resetFor = null)}>Cancel</button>
+          <Button variant="primary" type="submit">Reset</Button>
+          <Button type="button" onclick={() => (resetFor = null)}>Cancel</Button>
         </div>
       </form>
     {/if}
@@ -123,21 +125,21 @@
   <form class="card h-fit" onsubmit={submit}>
     <h3 class="mb-3 font-semibold">Create user</h3>
     <div class="space-y-2">
-      <label class="field"><span class="label">Username *</span><input class="input" required bind:value={form.username} /></label>
-      <div class="field"><span class="label">Role</span>
-        <Select options={ROLES.map((r) => ({ value: r, label: roleLabel(r) }))} bind:value={form.role} />
+      <Field label="Username" forId="us-username" required><input id="us-username" class="input" required bind:value={form.username} /></Field>
+      <Field label="Role">
+        <Select ariaLabel="Role" options={ROLES.map((r) => ({ value: r, label: roleLabel(r) }))} bind:value={form.role} />
         <span class="muted text-xs">{HINTS[form.role]}</span>
-      </div>
-      <div class="field"><span class="label">Linked staff member (optional)</span>
-        <Select
+      </Field>
+      <Field label="Linked staff member (optional)">
+        <Select ariaLabel="Linked staff member (optional)"
           options={[{ value: '', label: '— none —' }, ...staff.map((s) => ({ value: s.id, label: `${s.full_name} (${s.job_title})` }))]}
           bind:value={form.staff_id}
         />
-      </div>
-      <label class="field"><span class="label">{credentialKind} *</span>
-        <input class="input" required bind:value={form.credential} placeholder={credentialKind === 'PIN' ? '4–8 digits' : 'At least 8 characters'} />
-      </label>
+      </Field>
+      <Field label={credentialKind} forId="us-field" required>
+        <input id="us-field" class="input" required bind:value={form.credential} placeholder={credentialKind === 'PIN' ? '4–8 digits' : 'At least 8 characters'} />
+      </Field>
     </div>
-    <button class="btn btn-primary mt-3" type="submit">Create user</button>
+    <Button variant="primary" type="submit" class="mt-3">Create user</Button>
   </form>
 </div>

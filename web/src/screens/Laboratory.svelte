@@ -20,8 +20,13 @@
     type LabTest,
   } from '../lib/api';
   import PatientPicker from '../lib/components/PatientPicker.svelte';
+  import Button from '../lib/components/ui/Button.svelte';
+  import Field from '../lib/components/ui/Field.svelte';
   import EncounterPicker from '../lib/components/EncounterPicker.svelte';
   import { selectPatient, showToast, store } from '../lib/store.svelte';
+  import { Check, FlaskConical, Plus, TestTubeDiagonal } from 'lucide-svelte';
+  import Badge, { badgeVariant } from '../lib/components/ui/Badge.svelte';
+  import Select from '../lib/components/ui/Select.svelte';
 
   let tests = $state<LabTest[]>([]);
   let orders = $state<LabOrder[]>([]);
@@ -205,47 +210,44 @@
           </label>
         {/each}
       </div>
-      <button class="btn btn-primary mt-3" onclick={submitOrder}>Create order</button>
+      <Button variant="primary" onclick={submitOrder} class="mt-3">Create order</Button>
     </section>
 
     <section class="card">
       <h4 class="mb-2 font-semibold">Custom test</h4>
       <form class="grid grid-cols-2 gap-2" onsubmit={submitTest}>
-        <label class="field col-span-2"><span class="label">Display name *</span><input class="input" required bind:value={newTest.display_name} /></label>
-        <label class="field"><span class="label">Category</span><input class="input" bind:value={newTest.category} /></label>
-        <label class="field"><span class="label">Specimen</span><input class="input" bind:value={newTest.specimen_type} placeholder="Serum, Whole blood…" /></label>
-        <label class="field"><span class="label">Unit</span><input class="input" bind:value={newTest.unit} /></label>
-        <label class="field"><span class="label">Price UGX</span><input class="input" type="number" min="0" bind:value={newTest.price_ugx} /></label>
-        <label class="field"><span class="label">Ref low</span><input class="input" type="number" step="any" bind:value={newTest.ref_low} /></label>
-        <label class="field"><span class="label">Ref high</span><input class="input" type="number" step="any" bind:value={newTest.ref_high} /></label>
-        <div><button class="btn" type="submit">Add test</button></div>
+        <Field label="Display name" forId="la-display-name" required class="col-span-2"><input id="la-display-name" class="input" required bind:value={newTest.display_name} /></Field>
+        <Field label="Category" forId="la-category"><input id="la-category" class="input" bind:value={newTest.category} /></Field>
+        <Field label="Specimen" forId="la-specimen"><input id="la-specimen" class="input" bind:value={newTest.specimen_type} placeholder="Serum, Whole blood…" /></Field>
+        <Field label="Unit" forId="la-unit"><input id="la-unit" class="input" bind:value={newTest.unit} /></Field>
+        <Field label="Price UGX" forId="la-price-ugx"><input id="la-price-ugx" class="input" type="number" min="0" bind:value={newTest.price_ugx} /></Field>
+        <Field label="Ref low" forId="la-ref-low"><input id="la-ref-low" class="input" type="number" step="any" bind:value={newTest.ref_low} /></Field>
+        <Field label="Ref high" forId="la-ref-high"><input id="la-ref-high" class="input" type="number" step="any" bind:value={newTest.ref_high} /></Field>
+        <div><Button type="submit"><Plus size={14} aria-hidden="true" /> Add test</Button></div>
       </form>
     </section>
 
     <section class="card">
       <h4 class="mb-2 font-semibold">Patient results & trend</h4>
       {#if store.patient}
-        <button class="btn mb-2" onclick={loadPatientResults}>Load results for {store.patient.patient_number}</button>
+        <Button onclick={loadPatientResults} class="mb-2">Load results for {store.patient.patient_number}</Button>
         {#if patientResults.length}
           <table class="tbl">
             <thead><tr><th>Test</th><th>Value</th><th>Flag</th><th>Status</th><th>Date</th></tr></thead>
             <tbody>
               {#each patientResults as r (r.id)}
                 <tr><td>{r.display_name_snapshot}</td><td>{r.value_numeric ?? r.value_text ?? '—'} {r.unit_snapshot ?? ''}</td>
-                <td><span class="badge" class:badge-bad={r.flag === 'HH' || r.flag === 'LL'}>{r.flag_label}</span></td>
+                <td><Badge variant={badgeVariant(r.flag)}>{r.flag_label}</Badge></td>
                 <td>{r.status}</td><td>{fmtDate(r.created_at)}</td></tr>
               {/each}
             </tbody>
           </table>
         {/if}
         <div class="mt-3 flex items-end gap-2">
-          <label class="field flex-1"><span class="label">Trend by test</span>
-            <select class="input" bind:value={trendTestId}>
-              <option value="">— select test —</option>
-              {#each tests as t (t.id)}<option value={t.id}>{t.display_name}</option>{/each}
-            </select>
-          </label>
-          <button class="btn" onclick={loadTrend}>Show trend</button>
+          <Field label="Trend by test" class="flex-1">
+            <Select ariaLabel="Trend by test" allowEmpty bind:value={trendTestId} placeholder="— select test —" options={[{ value: '', label: '— select test —' }, ...tests.map((t) => ({ value: t.id, label: t.display_name }))]} />
+          </Field>
+          <Button onclick={loadTrend}>Show trend</Button>
         </div>
         {#if trend.length}
           <table class="tbl mt-2">
@@ -263,10 +265,7 @@
     <section class="card">
       <div class="mb-2 flex items-center gap-2">
         <h3 class="font-semibold">Orders</h3>
-        <select class="input ml-auto w-44" bind:value={statusFilter} onchange={load}>
-          <option value="">All statuses</option><option>ORDERED</option><option>SAMPLE_COLLECTED</option>
-          <option>RESULTS_ENTERED</option><option>VERIFIED</option><option>CANCELLED</option>
-        </select>
+        <Select class="ml-auto w-44" allowEmpty bind:value={statusFilter} placeholder="All statuses" onchange={load} options={[{ value: '', label: 'All statuses' }, ...['ORDERED', 'SAMPLE_COLLECTED', 'RESULTS_ENTERED', 'VERIFIED', 'CANCELLED'].map((v) => ({ value: v, label: v }))]} />
       </div>
       <table class="tbl">
         <thead><tr><th>Order</th><th>Patient</th><th>Status</th></tr></thead>
@@ -275,7 +274,7 @@
             <tr class="cursor-pointer" onclick={() => openOrder(o.id)}>
               <td class="font-semibold">{o.order_number}</td>
               <td>{o.patient_id.slice(0, 8)}…</td>
-              <td><span class="badge" class:badge-ok={o.status === 'VERIFIED'}>{o.status}</span></td>
+              <td><Badge variant={badgeVariant(o.status)}>{o.status}</Badge></td>
             </tr>
           {/each}
           {#if !orders.length}<tr><td colspan="3" class="muted">No orders.</td></tr>{/if}
@@ -286,7 +285,7 @@
     {#if view}
       <section class="card">
         <h3 class="font-semibold">{view.order.order_number} — {view.patient_name} ({view.patient_number})</h3>
-        <p class="muted text-sm">Status: <span class="badge">{view.order.status}</span> · Priority {view.order.priority}</p>
+        <p class="muted text-sm">Status: <Badge variant={badgeVariant(view.order.status)}>{view.order.status}</Badge> · Priority {view.order.priority}</p>
         <p class="label mt-3">Items</p>
         <ul class="text-sm">{#each view.items as it (it.id)}<li>{it.display_name_snapshot} — {ugx(it.price_snapshot)}</li>{/each}</ul>
 
@@ -295,10 +294,10 @@
           <ul class="text-sm">{#each view.samples as s (s.id)}<li>{s.accession_number} · {s.specimen_type} · {s.status}</li>{/each}</ul>
         {/if}
         <form class="mt-2 grid grid-cols-3 gap-2" onsubmit={submitSample}>
-          <label class="field"><span class="label">Specimen</span><input class="input" bind:value={sample.specimen_type} /></label>
-          <label class="field"><span class="label">Tube</span><input class="input" bind:value={sample.tube_type} /></label>
-          <label class="field"><span class="label">Condition</span><input class="input" bind:value={sample.condition} /></label>
-          <div><button class="btn" type="submit">Record sample</button></div>
+          <Field label="Specimen" forId="la-specimen-2"><input id="la-specimen-2" class="input" bind:value={sample.specimen_type} /></Field>
+          <Field label="Tube" forId="la-tube"><input id="la-tube" class="input" bind:value={sample.tube_type} /></Field>
+          <Field label="Condition" forId="la-condition"><input id="la-condition" class="input" bind:value={sample.condition} /></Field>
+          <div><Button type="submit"><TestTubeDiagonal size={14} aria-hidden="true" /> Record sample</Button></div>
         </form>
 
         <p class="label mt-4">Results</p>
@@ -308,43 +307,37 @@
             <tbody>
               {#each view.results as r (r.id)}
                 <tr><td>{r.display_name_snapshot}</td><td>{r.value_numeric ?? r.value_text ?? '—'} {r.unit_snapshot ?? ''}</td>
-                <td><span class="badge" class:badge-bad={r.flag === 'HH' || r.flag === 'LL'}>{r.flag_label}</span></td><td>{r.status}</td></tr>
+                <td><Badge variant={badgeVariant(r.flag)}>{r.flag_label}</Badge></td><td>{r.status}</td></tr>
               {/each}
             </tbody>
           </table>
         {/if}
         <form class="mt-2 grid grid-cols-3 gap-2" onsubmit={submitResult}>
-          <label class="field"><span class="label">Component test</span>
-            <select class="input" required bind:value={result.component_test_id}>
-              <option value="">— select —</option>
-              {#each view.tests as t (t.id)}<option value={t.id}>{t.display_name}{t.unit ? ` (${t.unit})` : ''}</option>{/each}
-            </select>
-          </label>
-          <label class="field"><span class="label">Numeric value</span><input class="input" type="number" step="any" bind:value={result.value_numeric} /></label>
-          <label class="field"><span class="label">Text value</span><input class="input" bind:value={result.value_text} /></label>
-          <div><button class="btn" type="submit">Enter result</button></div>
+          <Field label="Component test" required>
+            <Select ariaLabel="Component test" required allowEmpty bind:value={result.component_test_id} options={[{ value: '', label: '— select —' }, ...view.tests.map((t) => ({ value: t.id, label: `${t.display_name}${t.unit ? ` (${t.unit})` : ''}` }))]} />
+          </Field>
+          <Field label="Numeric value" forId="la-numeric-value"><input id="la-numeric-value" class="input" type="number" step="any" bind:value={result.value_numeric} /></Field>
+          <Field label="Text value" forId="la-text-value"><input id="la-text-value" class="input" bind:value={result.value_text} /></Field>
+          <div><Button type="submit"><FlaskConical size={14} aria-hidden="true" /> Enter result</Button></div>
         </form>
 
         <form class="mt-3 grid grid-cols-2 gap-2" onsubmit={submitVerify}>
-          <label class="field"><span class="label">Verify comment</span><input class="input" bind:value={verify.comment} /></label>
-          <label class="field"><span class="label">Critical notified to (if HH/LL)</span><input class="input" bind:value={verify.critical_notified_to} /></label>
-          <div><button class="btn btn-primary" type="button" onclick={submitVerify}>Verify order & charge</button></div>
+          <Field label="Verify comment" forId="la-verify-comment"><input id="la-verify-comment" class="input" bind:value={verify.comment} /></Field>
+          <Field label="Critical notified to (if HH/LL)" forId="la-critical-notified-to-if-hh-ll"><input id="la-critical-notified-to-if-hh-ll" class="input" bind:value={verify.critical_notified_to} /></Field>
+          <div><Button variant="primary" type="button" onclick={submitVerify}>Verify order & charge</Button></div>
         </form>
 
-        <form class="mt-3 border-t pt-3" style="border-color:var(--border)" onsubmit={submitAmend}>
+        <form class="mt-3 border-t pt-3 border-border" onsubmit={submitAmend}>
           <p class="label">Amend a result (creates a new row)</p>
           <div class="grid grid-cols-2 gap-2">
-            <label class="field"><span class="label">Result</span>
-              <select class="input" required bind:value={amend.result_id}>
-                <option value="">— select —</option>
-                {#each view.results as r (r.id)}<option value={r.id}>{r.display_name_snapshot} — {r.value_numeric ?? r.value_text ?? '—'}</option>{/each}
-              </select>
-            </label>
-            <label class="field"><span class="label">Reason *</span><input class="input" required bind:value={amend.reason} /></label>
-            <label class="field"><span class="label">New numeric</span><input class="input" type="number" step="any" bind:value={amend.value_numeric} /></label>
-            <label class="field"><span class="label">New text</span><input class="input" bind:value={amend.value_text} /></label>
+            <Field label="Result" required>
+              <Select ariaLabel="Result" required allowEmpty bind:value={amend.result_id} options={[{ value: '', label: '— select —' }, ...view.results.map((r) => ({ value: r.id, label: `${r.display_name_snapshot} — ${r.value_numeric ?? r.value_text ?? '—'}` }))]} />
+            </Field>
+            <Field label="Reason" forId="la-reason" required><input id="la-reason" class="input" required bind:value={amend.reason} /></Field>
+            <Field label="New numeric" forId="la-new-numeric"><input id="la-new-numeric" class="input" type="number" step="any" bind:value={amend.value_numeric} /></Field>
+            <Field label="New text" forId="la-new-text"><input id="la-new-text" class="input" bind:value={amend.value_text} /></Field>
           </div>
-          <button class="btn mt-2" type="submit">Save amendment</button>
+          <Button type="submit" class="mt-2"><Check size={14} aria-hidden="true" /> Save amendment</Button>
         </form>
       </section>
     {/if}

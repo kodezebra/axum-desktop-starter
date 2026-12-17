@@ -10,12 +10,18 @@
   } from '../lib/api';
   import { go, selectPatient, showToast, store } from '../lib/store.svelte';
   import Dialog from '../lib/components/ui/Dialog.svelte';
+  import { Plus, Settings as SettingsIcon } from 'lucide-svelte';
+  import DatePicker from '../lib/components/ui/DatePicker.svelte';
+  import Select from '../lib/components/ui/Select.svelte';
+  import Button from '../lib/components/ui/Button.svelte';
+  import Field from '../lib/components/ui/Field.svelte';
 
   let patients = $state<Patient[]>([]);
   let encounters = $state<Encounter[]>([]);
   let query = $state('');
   let editing = $state<Patient | null>(null);
   let dialogOpen = $state(false);
+  let saving = $state(false);
   let form = $state({
     first_name: '',
     middle_name: '',
@@ -100,6 +106,7 @@
       chronic_conditions: opt(form.chronic_conditions),
       billing_account_id: null,
     };
+    saving = true;
     try {
       if (editing) {
         const updated = await updatePatient(editing.id, input);
@@ -114,6 +121,8 @@
       await load();
     } catch (e) {
       showToast(e instanceof Error ? e.message : 'Save failed', 'err');
+    } finally {
+      saving = false;
     }
   }
 </script>
@@ -122,7 +131,7 @@
   <div class="card">
     <div class="mb-3 flex items-center gap-2">
       <input class="input" placeholder="Search name or patient number (e.g. PT-000124)…" bind:value={query} oninput={load} />
-      <button class="btn" onclick={startNew}>New patient</button>
+      <Button onclick={startNew}><Plus size={14} aria-hidden="true" /> New patient</Button>
     </div>
     <div class="max-h-[60vh] overflow-auto">
       <table class="tbl">
@@ -137,11 +146,11 @@
               <td>{p.phone ?? '—'}</td>
               <td>{p.blood_group ?? '—'}</td>
               <td class="whitespace-nowrap">
-                <button class="btn" onclick={() => loadEncounters(p)}>Open</button>
-                <button class="btn" onclick={() => startEdit(p)}>Edit</button>
+                <Button onclick={() => loadEncounters(p)}>Open</Button>
+                <Button size="sm" onclick={() => startEdit(p)}><SettingsIcon size={13} aria-hidden="true" /> Edit</Button>
               </td>
             </tr>
-            {#if p.allergies}<tr><td colspan="7" style="color:var(--danger)">Allergy: {p.allergies}</td></tr>{/if}
+            {#if p.allergies}<tr><td class="text-danger" colspan="7">Allergy: {p.allergies}</td></tr>{/if}
           {/each}
           {#if !patients.length}<tr><td colspan="7" class="muted">No patients found.</td></tr>{/if}
         </tbody>
@@ -149,13 +158,13 @@
     </div>
 
     {#if store.patient}
-      <div class="mt-4 border-t pt-3" style="border-color:var(--border)">
+      <div class="mt-4 border-t pt-3 border-border">
         <h4 class="font-semibold">
           {store.patient.patient_number} — {store.patient.first_name} {store.patient.last_name}
         </h4>
         <p class="muted text-sm">
           {store.patient.blood_group ?? 'Blood group not recorded'}
-          {#if store.patient.allergies} · <span style="color:var(--danger)">Allergy: {store.patient.allergies}</span>{/if}
+          {#if store.patient.allergies} · <span class="text-danger">Allergy: {store.patient.allergies}</span>{/if}
           {#if store.patient.chronic_conditions} · {store.patient.chronic_conditions}{/if}
         </p>
         <p class="label mt-2">Past encounters</p>
@@ -163,9 +172,9 @@
           <ul class="space-y-1 text-sm">
             {#each encounters as e (e.id)}
               <li>
-                <button class="btn" onclick={() => { store.encounterId = e.id; go('consultation'); }}>
+                <Button onclick={() => { store.encounterId = e.id; go('consultation'); }}>
                   {e.encounter_number} · {e.status}
-                </button>
+                </Button>
               </li>
             {/each}
           </ul>
@@ -180,37 +189,30 @@
   <form onsubmit={submit}>
     <div class="space-y-2">
       <div class="grid grid-cols-2 gap-2">
-        <label class="field"><span class="label">First name *</span><input class="input" required bind:value={form.first_name} /></label>
-        <label class="field"><span class="label">Middle name</span><input class="input" bind:value={form.middle_name} /></label>
+        <Field label="First name" forId="pf-first-name" required><input id="pf-first-name" class="input" required bind:value={form.first_name} /></Field>
+        <Field label="Middle name" forId="pf-middle-name"><input id="pf-middle-name" class="input" bind:value={form.middle_name} /></Field>
       </div>
       <div class="grid grid-cols-2 gap-2">
-        <label class="field"><span class="label">Last name *</span><input class="input" required bind:value={form.last_name} /></label>
-        <label class="field"><span class="label">Sex *</span>
-          <select class="input" bind:value={form.sex}><option>F</option><option>M</option><option>U</option></select>
-        </label>
+        <Field label="Last name" forId="pf-last-name" required><input id="pf-last-name" class="input" required bind:value={form.last_name} /></Field>
+        <Field label="Sex" required><Select ariaLabel="Sex" bind:value={form.sex} options={['F', 'M', 'U'].map((v) => ({ value: v, label: v }))} /></Field>
       </div>
       <div class="grid grid-cols-2 gap-2">
-        <label class="field"><span class="label">Date of birth</span><input class="input" type="date" bind:value={form.date_of_birth} /></label>
-        <label class="field"><span class="label">Phone</span><input class="input" bind:value={form.phone} /></label>
+        <Field label="Date of birth"><DatePicker bind:value={form.date_of_birth} label="Date of birth" maxValue={new Date().toISOString().slice(0, 10)} /></Field>
+        <Field label="Phone" forId="pf-phone"><input id="pf-phone" class="input" bind:value={form.phone} /></Field>
       </div>
-      <label class="field"><span class="label">Address</span><input class="input" bind:value={form.address} /></label>
+      <Field label="Address" forId="pf-address"><input id="pf-address" class="input" bind:value={form.address} /></Field>
       <div class="grid grid-cols-2 gap-2">
-        <label class="field"><span class="label">Next of kin</span><input class="input" bind:value={form.next_of_kin} /></label>
-        <label class="field"><span class="label">Kin phone</span><input class="input" bind:value={form.next_of_kin_phone} /></label>
+        <Field label="Next of kin" forId="pf-next-of-kin"><input id="pf-next-of-kin" class="input" bind:value={form.next_of_kin} /></Field>
+        <Field label="Kin phone" forId="pf-next-of-kin-phone"><input id="pf-next-of-kin-phone" class="input" bind:value={form.next_of_kin_phone} /></Field>
       </div>
-      <label class="field"><span class="label">Allergies</span><input class="input" bind:value={form.allergies} placeholder="e.g. penicillin" /></label>
+      <Field label="Allergies" forId="pf-allergies"><input id="pf-allergies" class="input" bind:value={form.allergies} placeholder="e.g. penicillin" /></Field>
       <div class="grid grid-cols-2 gap-2">
-        <label class="field"><span class="label">Blood group</span>
-          <select class="input" bind:value={form.blood_group}>
-            <option value="">—</option><option>O+</option><option>O-</option><option>A+</option>
-            <option>A-</option><option>B+</option><option>B-</option><option>AB+</option><option>AB-</option>
-          </select>
-        </label>
-        <label class="field"><span class="label">Chronic conditions</span><input class="input" bind:value={form.chronic_conditions} /></label>
+        <Field label="Blood group"><Select allowEmpty ariaLabel="Blood group" bind:value={form.blood_group} options={[{ value: '', label: '—' }, ...['O+', 'O-', 'A+', 'A-', 'B+', 'B-', 'AB+', 'AB-'].map((v) => ({ value: v, label: v }))]} /></Field>
+        <Field label="Chronic conditions" forId="pf-chronic"><input id="pf-chronic" class="input" bind:value={form.chronic_conditions} /></Field>
       </div>
     </div>
     <div class="mt-3">
-      <button class="btn btn-primary" type="submit">{editing ? 'Save changes' : 'Register'}</button>
+      <Button type="submit" variant="primary" loading={saving}>{saving ? 'Saving…' : editing ? 'Save changes' : 'Register'}</Button>
     </div>
   </form>
   </Dialog>
