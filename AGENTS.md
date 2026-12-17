@@ -29,8 +29,7 @@
   layer owns a broadcast hub with a sequence counter; handlers publish after
   successful mutations. Clients refetch state on events and on window focus,
   never treat an event payload as state, and never overwrite a dirty draft
-  when the open item changes elsewhere (show a notice instead). Chat is a
-  demo slice on the same mechanism: messages create via REST, events notify.
+  when the open item changes elsewhere (show a notice instead).
 - Keep it simple: minimal, well-maintained crates only; no new dependency
   without a concrete need; no repository/controller/manager abstraction layers;
   no Docker/Redis/PostgreSQL/microservices/message brokers; no client state

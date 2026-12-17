@@ -59,22 +59,3 @@ export function deleteNote(id: string): Promise<void> {
   return request<void>(`/api/notes/${encodeURIComponent(id)}`, { method: 'DELETE' });
 }
 
-export interface Message {
-  id: string;
-  room_id: string;
-  sender_name: string;
-  body: string;
-  created_at: number;
-}
-
-export function listMessages(roomId = 'general', limit = 50): Promise<Message[]> {
-  const q = `?room_id=${encodeURIComponent(roomId)}&limit=${limit}`;
-  return request<Message[]>(`/api/messages${q}`);
-}
-
-export function createMessage(senderName: string, body: string, roomId = 'general'): Promise<Message> {
-  return request<Message>('/api/messages', {
-    method: 'POST',
-    body: JSON.stringify({ room_id: roomId, sender_name: senderName, body }),
-  });
-}
