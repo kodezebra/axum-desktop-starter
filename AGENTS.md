@@ -33,9 +33,10 @@
 - Product identity lives in `crates/app-core/src/identity.rs` constants
   (name, slug, service type, default port) plus the 2-line mirror in
   `src-tauri/src/identity.rs`. Renaming a clone = edit those constants.
-- The notes feature is a replaceable demo slice: `domain/notes.rs`,
-  `services/notes.rs`, `api/notes.rs`, `routes/NotesView.svelte`,
-  `lib/notes.ts`, migration `0001`.
+- The notes feature is a replaceable demo slice: `crates/app-core/src/domain.rs`
+  and `services.rs` (notes types/methods), the notes routes in
+  `crates/app/src/api.rs`, `web/src/App.svelte`, `web/src/lib/api.ts`,
+  migration `0001_notes.sql`.
 
 ## Git workflow
 
