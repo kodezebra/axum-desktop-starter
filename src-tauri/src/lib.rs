@@ -37,6 +37,11 @@ fn check_url(url: String) -> bool {
     reachable(&url)
 }
 
+#[tauri::command]
+fn start_local_server(app: tauri::AppHandle) -> Result<String, String> {
+    local_server::start(&app)
+}
+
 fn reachable(url: &str) -> bool {
     let Some(rest) = url.split("://").nth(1) else {
         return false;
@@ -57,6 +62,8 @@ fn reachable(url: &str) -> bool {
         None => false,
     }
 }
+
+mod local_server;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -98,7 +105,24 @@ pub fn run() {
                 PageLoadEvent::Started => {}
             }
         })
-        .invoke_handler(tauri::generate_handler![get_saved_url, set_saved_url, check_url])
-        .run(tauri::generate_context!())
-        .expect("error while running tauri application");
+        .manage(local_server::LocalServer(std::sync::Mutex::new(None)))
+        .invoke_handler(tauri::generate_handler![
+            get_saved_url,
+            set_saved_url,
+            check_url,
+            start_local_server
+        ])
+        .build(tauri::generate_context!())
+        .expect("error while building tauri application")
+        .run(|handle, event| {
+            if matches!(event, tauri::RunEvent::Exit) {
+                if let Some(state) = handle.try_state::<local_server::LocalServer>() {
+                    if let Ok(mut guard) = state.0.lock() {
+                        if let Some((child, _)) = guard.as_mut() {
+                            let _ = child.kill();
+                        }
+                    }
+                }
+            }
+        });
 }

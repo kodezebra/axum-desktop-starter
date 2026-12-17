@@ -18,6 +18,11 @@
   saved host is reachable (`check_url`), and navigates the webview to the
   host's Axum UI. Remote (LAN host) content gets no Tauri permissions. The
   shell must not depend on app-core, the web build, or call business logic.
+  Desktop fallback: when the saved host is unreachable the connect page can
+  start the bundled `app-server` sidecar (`--offline-local`, separate local
+  data dir, loopback only). That local DB is staging, never a second master:
+  changes rejoin the host only via reviewed import (later phase). The
+  platform seam is `src-tauri/src/local_server.rs` (mobile stub for now).
 - Database: a single worker thread in app-core owns the one
   `rusqlite::Connection`; callers send closures over a channel. Never hold the
   connection across an `.await`. Migrations are embedded SQL files applied in
