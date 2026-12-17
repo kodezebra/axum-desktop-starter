@@ -1,7 +1,218 @@
 @import "tailwindcss";
 
+:root {
+  --bg: #f4f5f3;
+  --surface: #ffffff;
+  --surface2: #eef0ec;
+  --ink: #1c2420;
+  --muted: #66706a;
+  --border: #d9ddd6;
+  --accent: #1f6f4a;
+  --accent-ink: #ffffff;
+  --danger: #b3261e;
+}
+html[data-theme='dark'] {
+  --bg: #141816;
+  --surface: #1d2220;
+  --surface2: #262c29;
+  --ink: #e8ece9;
+  --muted: #9aa79f;
+  --border: #39413d;
+  --accent: #3fa46c;
+  --accent-ink: #0c1510;
+  --danger: #ff8a80;
+}
+html[data-theme='contrast'] {
+  --bg: #ffffff;
+  --surface: #ffffff;
+  --surface2: #f0f0f0;
+  --ink: #000000;
+  --muted: #222222;
+  --border: #000000;
+  --accent: #004d25;
+  --accent-ink: #ffffff;
+  --danger: #b00020;
+}
+
 html,
 body,
 #app {
   height: 100%;
+}
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font-family: Inter, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  font-size: 14px;
+}
+
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 16px;
+}
+.btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--ink);
+  border-radius: 8px;
+  padding: 6px 12px;
+  font-size: 13px;
+  font-weight: 550;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.btn:hover {
+  background: var(--surface2);
+}
+.btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.btn-primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-ink);
+}
+.btn-primary:hover {
+  background: var(--accent);
+  filter: brightness(1.08);
+}
+.btn-danger {
+  color: var(--danger);
+  border-color: var(--danger);
+}
+.input,
+select.input,
+textarea.input {
+  width: 100%;
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 7px 10px;
+  font-size: 13px;
+}
+.input:focus {
+  outline: 2px solid var(--accent);
+  outline-offset: 0;
+}
+.label {
+  display: block;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin-bottom: 4px;
+}
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+table.tbl {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+table.tbl th {
+  text-align: left;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+  border-bottom: 1px solid var(--border);
+  padding: 6px 8px;
+}
+table.tbl td {
+  border-bottom: 1px solid var(--border);
+  padding: 6px 8px;
+  vertical-align: top;
+}
+table.tbl tr:last-child td {
+  border-bottom: none;
+}
+.badge {
+  display: inline-block;
+  border: 1px solid var(--border);
+  background: var(--surface2);
+  border-radius: 999px;
+  padding: 1px 8px;
+  font-size: 11px;
+  font-weight: 600;
+}
+.badge-ok {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.badge-bad {
+  border-color: var(--danger);
+  color: var(--danger);
+}
+.navitem {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  text-align: left;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: none;
+  background: transparent;
+  color: var(--ink);
+  font-size: 14px;
+  cursor: pointer;
+}
+.navitem:hover {
+  background: var(--surface2);
+}
+.navitem.active {
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-weight: 600;
+}
+.muted {
+  color: var(--muted);
+}
+
+/* bits-ui primitive states (headless parts get state via data attrs) */
+.bits-select-item[data-highlighted] {
+  background: var(--surface2);
+}
+.bits-switch[data-state='checked'] {
+  background: var(--accent) !important;
+  border-color: var(--accent) !important;
+}
+.bits-switch-thumb {
+  transition: transform 0.15s ease;
+}
+.bits-switch[data-state='checked'] .bits-switch-thumb {
+  transform: translateX(20px);
+}
+.bits-tabs-list {
+  display: inline-flex;
+  gap: 4px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  border-radius: 10px;
+  padding: 4px;
+}
+.bits-tabs-trigger {
+  border: none;
+  background: transparent;
+  color: var(--ink);
+  border-radius: 7px;
+  padding: 6px 14px;
+  font-size: 13px;
+  font-weight: 550;
+  cursor: pointer;
+}
+.bits-tabs-trigger[data-state='active'] {
+  background: var(--accent);
+  color: var(--accent-ink);
 }

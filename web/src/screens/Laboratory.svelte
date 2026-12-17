@@ -1,0 +1,352 @@
+<script lang="ts">
+  import {
+    amendLabResult,
+    createLabOrder,
+    createLabTest,
+    enterLabResult,
+    getLabOrder,
+    listLabOrders,
+    listLabTests,
+    patientLabResults,
+    patientLabTrend,
+    recordLabSample,
+    ugx,
+    uuid,
+    verifyLabOrder,
+    fmtDate,
+    type LabOrder,
+    type LabOrderView,
+    type LabResult,
+    type LabTest,
+  } from '../lib/api';
+  import PatientPicker from '../lib/components/PatientPicker.svelte';
+  import EncounterPicker from '../lib/components/EncounterPicker.svelte';
+  import { selectPatient, showToast, store } from '../lib/store.svelte';
+
+  let tests = $state<LabTest[]>([]);
+  let orders = $state<LabOrder[]>([]);
+  let view = $state<LabOrderView | null>(null);
+  let testQuery = $state('');
+  let statusFilter = $state('');
+  let pickedTests = $state<string[]>([]);
+  let newTest = $state({ display_name: '', category: '', specimen_type: '', unit: '', ref_low: '', ref_high: '', price_ugx: '0', value_type: 'NUMERIC' });
+  let sample = $state({ specimen_type: '', tube_type: '', condition: 'GOOD' });
+  let result = $state({ component_test_id: '', value_numeric: '', value_text: '' });
+  let verify = $state({ comment: '', critical_notified_to: '' });
+  let amend = $state({ result_id: '', reason: '', value_numeric: '', value_text: '' });
+  let patientResults = $state<LabResult[]>([]);
+  let trendTestId = $state('');
+  let trend = $state<LabResult[]>([]);
+
+  async function load() {
+    try {
+      [tests, orders] = await Promise.all([listLabTests(testQuery), listLabOrders(statusFilter)]);
+    } catch (e) {
+      showToast(e instanceof Error ? e.message : 'Load failed', 'err');
+    }
+  }
+  $effect(() => {
+    void store.refreshTick;
+    void load();
+  });
+
+  async function openOrder(id: string) {
+    try {
+      view = await getLabOrder(id);
+    } catch (e) {
+      showToast(e instanceof Error ? e.message : 'Load failed', 'err');
+    }
+  }
+
+  async function submitTest(ev: SubmitEvent) {
+    ev.preventDefault();
+    try {
+      await createLabTest({
+        display_name: newTest.display_name,
+        category: newTest.category || null,
+        specimen_type: newTest.specimen_type || null,
+        unit: newTest.unit || null,
+        ref_low: newTest.ref_low ? Number(newTest.ref_low) : null,
+        ref_high: newTest.ref_high ? Number(newTest.ref_high) : null,
+        price_ugx: Number(newTest.price_ugx),
+        value_type: newTest.value_type,
+        synonyms: null, tube_type: null, loinc_code: null,
+        critical_low: null, critical_high: null, ref_text: null,
+        allowed_values: [], normal_values: [], plain_explanation: null,
+        quick_comments: [], component_ids: [],
+      });
+      showToast('Test added to catalogue');
+      newTest = { display_name: '', category: '', specimen_type: '', unit: '', ref_low: '', ref_high: '', price_ugx: '0', value_type: 'NUMERIC' };
+      await load();
+    } catch (e) {
+      showToast(e instanceof Error ? e.message : 'Save failed', 'err');
+    }
+  }
+
+  async function submitOrder() {
+    if (!store.patient) return showToast('Pick a patient first', 'err');
+    if (!pickedTests.length) return showToast('Tick at least one test', 'err');
+    try {
+      const order = await createLabOrder({
+        patient_id: store.patient.id,
+        encounter_id: store.encounterId || null,
+        test_ids: pickedTests,
+        priority: null,
+        reason: null,
+      }, uuid());
+      showToast(`Order ${order.order_number} created`);
+      pickedTests = [];
+      await load();
+      await openOrder(order.id);
+    } catch (e) {
+      showToast(e instanceof Error ? e.message : 'Order failed', 'err');
+    }
+  }
+
+  async function submitSample(ev: SubmitEvent) {
+    ev.preventDefault();
+    if (!view) return;
+    try {
+      await recordLabSample(view.order.id, {
+        specimen_type: sample.specimen_type || null,
+        tube_type: sample.tube_type || null,
+        condition: sample.condition || null,
+        collected_at: null,
+        received_at: null,
+      });
+      showToast('Sample recorded');
+      view = await getLabOrder(view.order.id);
+    } catch (e) {
+      showToast(e instanceof Error ? e.message : 'Sample failed', 'err');
+    }
+  }
+
+  async function submitResult(ev: SubmitEvent) {
+    ev.preventDefault();
+    if (!view) return;
+    try {
+      await enterLabResult(view.order.id, {
+        component_test_id: result.component_test_id,
+        sample_id: view.samples[0]?.id ?? null,
+        value_numeric: result.value_numeric ? Number(result.value_numeric) : null,
+        value_text: result.value_text || null,
+        value_code: null,
+      });
+      showToast('Result entered');
+      result = { component_test_id: '', value_numeric: '', value_text: '' };
+      view = await getLabOrder(view.order.id);
+    } catch (e) {
+      showToast(e instanceof Error ? e.message : 'Result failed', 'err');
+    }
+  }
+
+  async function submitVerify() {
+    if (!view) return;
+    try {
+      view = await verifyLabOrder(view.order.id, {
+        comment: verify.comment || null,
+        critical_notified_to: verify.critical_notified_to || null,
+      }, uuid());
+      showToast('Order verified and charged to invoice');
+      await load();
+    } catch (e) {
+      showToast(e instanceof Error ? e.message : 'Verify failed', 'err');
+    }
+  }
+
+  async function submitAmend(ev: SubmitEvent) {
+    ev.preventDefault();
+    try {
+      await amendLabResult(amend.result_id, {
+        reason: amend.reason,
+        sample_id: null,
+        value_numeric: amend.value_numeric ? Number(amend.value_numeric) : null,
+        value_text: amend.value_text || null,
+        value_code: null,
+      });
+      showToast('Amendment saved as a new result row');
+      if (view) view = await getLabOrder(view.order.id);
+    } catch (e) {
+      showToast(e instanceof Error ? e.message : 'Amend failed', 'err');
+    }
+  }
+
+  async function loadPatientResults() {
+    if (!store.patient) return;
+    try {
+      patientResults = await patientLabResults(store.patient.id, false);
+    } catch (e) {
+      showToast(e instanceof Error ? e.message : 'Load failed', 'err');
+    }
+  }
+  async function loadTrend() {
+    if (!store.patient || !trendTestId) return;
+    try {
+      trend = await patientLabTrend(store.patient.id, trendTestId);
+    } catch (e) {
+      showToast(e instanceof Error ? e.message : 'Load failed', 'err');
+    }
+  }
+</script>
+
+<div class="grid gap-4 xl:grid-cols-2">
+  <div class="space-y-4">
+    <section class="card">
+      <h3 class="mb-3 font-semibold">New lab order</h3>
+      <PatientPicker onselect={(p) => { selectPatient(p); void loadPatientResults(); }} />
+      <div class="mt-2"><EncounterPicker /></div>
+      <p class="label mt-3">Tests (tick to order)</p>
+      <input class="input mb-2" placeholder="Search catalogue…" bind:value={testQuery} oninput={load} />
+      <div class="max-h-52 space-y-1 overflow-auto">
+        {#each tests as t (t.id)}
+          <label class="flex items-center gap-2 text-sm">
+            <input type="checkbox" bind:group={pickedTests} value={t.id} />
+            <span>{t.display_name} <span class="muted">· {t.local_code} · {t.specimen_type} · {ugx(t.price_ugx)}{t.is_panel ? ' · panel' : ''}</span></span>
+          </label>
+        {/each}
+      </div>
+      <button class="btn btn-primary mt-3" onclick={submitOrder}>Create order</button>
+    </section>
+
+    <section class="card">
+      <h4 class="mb-2 font-semibold">Custom test</h4>
+      <form class="grid grid-cols-2 gap-2" onsubmit={submitTest}>
+        <label class="field col-span-2"><span class="label">Display name *</span><input class="input" required bind:value={newTest.display_name} /></label>
+        <label class="field"><span class="label">Category</span><input class="input" bind:value={newTest.category} /></label>
+        <label class="field"><span class="label">Specimen</span><input class="input" bind:value={newTest.specimen_type} placeholder="Serum, Whole blood…" /></label>
+        <label class="field"><span class="label">Unit</span><input class="input" bind:value={newTest.unit} /></label>
+        <label class="field"><span class="label">Price UGX</span><input class="input" type="number" min="0" bind:value={newTest.price_ugx} /></label>
+        <label class="field"><span class="label">Ref low</span><input class="input" type="number" step="any" bind:value={newTest.ref_low} /></label>
+        <label class="field"><span class="label">Ref high</span><input class="input" type="number" step="any" bind:value={newTest.ref_high} /></label>
+        <div><button class="btn" type="submit">Add test</button></div>
+      </form>
+    </section>
+
+    <section class="card">
+      <h4 class="mb-2 font-semibold">Patient results & trend</h4>
+      {#if store.patient}
+        <button class="btn mb-2" onclick={loadPatientResults}>Load results for {store.patient.patient_number}</button>
+        {#if patientResults.length}
+          <table class="tbl">
+            <thead><tr><th>Test</th><th>Value</th><th>Flag</th><th>Status</th><th>Date</th></tr></thead>
+            <tbody>
+              {#each patientResults as r (r.id)}
+                <tr><td>{r.display_name_snapshot}</td><td>{r.value_numeric ?? r.value_text ?? '—'} {r.unit_snapshot ?? ''}</td>
+                <td><span class="badge" class:badge-bad={r.flag === 'HH' || r.flag === 'LL'}>{r.flag_label}</span></td>
+                <td>{r.status}</td><td>{fmtDate(r.created_at)}</td></tr>
+              {/each}
+            </tbody>
+          </table>
+        {/if}
+        <div class="mt-3 flex items-end gap-2">
+          <label class="field flex-1"><span class="label">Trend by test</span>
+            <select class="input" bind:value={trendTestId}>
+              <option value="">— select test —</option>
+              {#each tests as t (t.id)}<option value={t.id}>{t.display_name}</option>{/each}
+            </select>
+          </label>
+          <button class="btn" onclick={loadTrend}>Show trend</button>
+        </div>
+        {#if trend.length}
+          <table class="tbl mt-2">
+            <thead><tr><th>Date</th><th>Value</th><th>Flag</th></tr></thead>
+            <tbody>{#each trend as r (r.id)}<tr><td>{fmtDate(r.created_at)}</td><td>{r.value_numeric ?? r.value_text ?? '—'}</td><td>{r.flag_label}</td></tr>{/each}</tbody>
+          </table>
+        {/if}
+      {:else}
+        <p class="muted text-sm">Pick a patient above to see results.</p>
+      {/if}
+    </section>
+  </div>
+
+  <div class="space-y-4">
+    <section class="card">
+      <div class="mb-2 flex items-center gap-2">
+        <h3 class="font-semibold">Orders</h3>
+        <select class="input ml-auto w-44" bind:value={statusFilter} onchange={load}>
+          <option value="">All statuses</option><option>ORDERED</option><option>SAMPLE_COLLECTED</option>
+          <option>RESULTS_ENTERED</option><option>VERIFIED</option><option>CANCELLED</option>
+        </select>
+      </div>
+      <table class="tbl">
+        <thead><tr><th>Order</th><th>Patient</th><th>Status</th></tr></thead>
+        <tbody>
+          {#each orders as o (o.id)}
+            <tr class="cursor-pointer" onclick={() => openOrder(o.id)}>
+              <td class="font-semibold">{o.order_number}</td>
+              <td>{o.patient_id.slice(0, 8)}…</td>
+              <td><span class="badge" class:badge-ok={o.status === 'VERIFIED'}>{o.status}</span></td>
+            </tr>
+          {/each}
+          {#if !orders.length}<tr><td colspan="3" class="muted">No orders.</td></tr>{/if}
+        </tbody>
+      </table>
+    </section>
+
+    {#if view}
+      <section class="card">
+        <h3 class="font-semibold">{view.order.order_number} — {view.patient_name} ({view.patient_number})</h3>
+        <p class="muted text-sm">Status: <span class="badge">{view.order.status}</span> · Priority {view.order.priority}</p>
+        <p class="label mt-3">Items</p>
+        <ul class="text-sm">{#each view.items as it (it.id)}<li>{it.display_name_snapshot} — {ugx(it.price_snapshot)}</li>{/each}</ul>
+
+        <p class="label mt-3">Samples</p>
+        {#if view.samples.length}
+          <ul class="text-sm">{#each view.samples as s (s.id)}<li>{s.accession_number} · {s.specimen_type} · {s.status}</li>{/each}</ul>
+        {/if}
+        <form class="mt-2 grid grid-cols-3 gap-2" onsubmit={submitSample}>
+          <label class="field"><span class="label">Specimen</span><input class="input" bind:value={sample.specimen_type} /></label>
+          <label class="field"><span class="label">Tube</span><input class="input" bind:value={sample.tube_type} /></label>
+          <label class="field"><span class="label">Condition</span><input class="input" bind:value={sample.condition} /></label>
+          <div><button class="btn" type="submit">Record sample</button></div>
+        </form>
+
+        <p class="label mt-4">Results</p>
+        {#if view.results.length}
+          <table class="tbl">
+            <thead><tr><th>Test</th><th>Value</th><th>Flag</th><th>Status</th></tr></thead>
+            <tbody>
+              {#each view.results as r (r.id)}
+                <tr><td>{r.display_name_snapshot}</td><td>{r.value_numeric ?? r.value_text ?? '—'} {r.unit_snapshot ?? ''}</td>
+                <td><span class="badge" class:badge-bad={r.flag === 'HH' || r.flag === 'LL'}>{r.flag_label}</span></td><td>{r.status}</td></tr>
+              {/each}
+            </tbody>
+          </table>
+        {/if}
+        <form class="mt-2 grid grid-cols-3 gap-2" onsubmit={submitResult}>
+          <label class="field"><span class="label">Component test</span>
+            <select class="input" required bind:value={result.component_test_id}>
+              <option value="">— select —</option>
+              {#each view.tests as t (t.id)}<option value={t.id}>{t.display_name}{t.unit ? ` (${t.unit})` : ''}</option>{/each}
+            </select>
+          </label>
+          <label class="field"><span class="label">Numeric value</span><input class="input" type="number" step="any" bind:value={result.value_numeric} /></label>
+          <label class="field"><span class="label">Text value</span><input class="input" bind:value={result.value_text} /></label>
+          <div><button class="btn" type="submit">Enter result</button></div>
+        </form>
+
+        <form class="mt-3 grid grid-cols-2 gap-2" onsubmit={submitVerify}>
+          <label class="field"><span class="label">Verify comment</span><input class="input" bind:value={verify.comment} /></label>
+          <label class="field"><span class="label">Critical notified to (if HH/LL)</span><input class="input" bind:value={verify.critical_notified_to} /></label>
+          <div><button class="btn btn-primary" type="button" onclick={submitVerify}>Verify order & charge</button></div>
+        </form>
+
+        <form class="mt-3 border-t pt-3" style="border-color:var(--border)" onsubmit={submitAmend}>
+          <p class="label">Amend a result (creates a new row)</p>
+          <div class="grid grid-cols-2 gap-2">
+            <label class="field"><span class="label">Result</span>
+              <select class="input" required bind:value={amend.result_id}>
+                <option value="">— select —</option>
+                {#each view.results as r (r.id)}<option value={r.id}>{r.display_name_snapshot} — {r.value_numeric ?? r.value_text ?? '—'}</option>{/each}
+              </select>
+            </label>
+            <label class="field"><span class="label">Reason *</span><input class="input" required bind:value={amend.reason} /></label>
+            <label class="field"><span class="label">New numeric</span><input class="input" type="number" step="any" bind:value={amend.value_numeric} /></label>
+            <label class="field"><span class="label">New text</span><input class="input" bind:value={amend.value_text} /></label>
+          </div>
+          <button class="btn mt-2" type="submit">Save amendment</button>
+        </form>
+      </section>
+    {/if}
+  </div>
+</div>
