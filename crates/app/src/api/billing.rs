@@ -63,7 +63,7 @@ async fn list_invoices(
     Query(q): Query<InvoicesQuery>,
 ) -> ApiResult<Json<Vec<Invoice>>> {
     Ok(Json(
-        state.clinic.billing.list_invoices(q.status.as_deref())?,
+        crate::api::blocking(state.clinic.clone(), move |c| c.billing.list_invoices(q.status.as_deref())).await?,
     ))
 }
 
@@ -72,7 +72,7 @@ async fn get_invoice(
     Extension(_user): Extension<CurrentUser>,
     Path(id): Path<Uuid>,
 ) -> ApiResult<Json<InvoiceDetail>> {
-    Ok(Json(state.clinic.billing.get_invoice(id)?))
+    Ok(Json(crate::api::blocking(state.clinic.clone(), move |c| c.billing.get_invoice(id)).await?))
 }
 
 async fn apply_discount(
@@ -81,11 +81,11 @@ async fn apply_discount(
     Path(id): Path<Uuid>,
     Json(input): Json<DiscountInput>,
 ) -> ApiResult<Json<InvoiceDetail>> {
-    Ok(Json(state.clinic.billing.apply_discount(
+    Ok(Json(crate::api::blocking(state.clinic.clone(), move |c| c.billing.apply_discount(
         id,
         input,
         &user.user_id.to_string(),
-    )?))
+    )).await?))
 }
 
 async fn assign_account(
@@ -94,11 +94,11 @@ async fn assign_account(
     Path(id): Path<Uuid>,
     Json(input): Json<AssignAccountInput>,
 ) -> ApiResult<Json<InvoiceDetail>> {
-    Ok(Json(state.clinic.billing.assign_invoice_account(
+    Ok(Json(crate::api::blocking(state.clinic.clone(), move |c| c.billing.assign_invoice_account(
         id,
         input.billing_account_id,
         &user.user_id.to_string(),
-    )?))
+    )).await?))
 }
 
 async fn set_due_date(
@@ -107,11 +107,11 @@ async fn set_due_date(
     Path(id): Path<Uuid>,
     Json(input): Json<DueDateInput>,
 ) -> ApiResult<Json<InvoiceDetail>> {
-    Ok(Json(state.clinic.billing.set_due_date(
+    Ok(Json(crate::api::blocking(state.clinic.clone(), move |c| c.billing.set_due_date(
         id,
         input.due_date,
         &user.user_id.to_string(),
-    )?))
+    )).await?))
 }
 
 async fn record_payment(
@@ -124,11 +124,11 @@ async fn record_payment(
     let key = idempotency_key(&headers);
     Ok((
         StatusCode::CREATED,
-        Json(state.clinic.billing.record_payment(
+        Json(crate::api::blocking(state.clinic.clone(), move |c| c.billing.record_payment(
             id,
             input,
             &user.user_id.to_string(),
             key.as_deref(),
-        )?),
+        )).await?),
     ))
 }

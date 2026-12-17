@@ -501,11 +501,31 @@ export interface Diagnostics {
 }
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(path, {
-    credentials: 'same-origin',
-    ...init,
-    headers: { 'Content-Type': 'application/json', ...(init?.headers ?? {}) },
-  });
+  // Hard timeout so a busy/locked server surfaces an error instead of
+  // leaving screens on spinners forever. Caller signals still work.
+  const ctrl = new AbortController();
+  let timedOut = false;
+  const onAbort = () => ctrl.abort();
+  init?.signal?.addEventListener('abort', onAbort, { once: true });
+  const timer = window.setTimeout(() => {
+    timedOut = true;
+    ctrl.abort();
+  }, 15000);
+  let res: Response;
+  try {
+    res = await fetch(path, {
+      credentials: 'same-origin',
+      ...init,
+      signal: ctrl.signal,
+      headers: { 'Content-Type': 'application/json', ...(init?.headers ?? {}) },
+    });
+  } catch (e) {
+    if (timedOut) throw new Error('Request timed out after 15s — the server may be busy. Please try again.');
+    throw e;
+  } finally {
+    window.clearTimeout(timer);
+    init?.signal?.removeEventListener('abort', onAbort);
+  }
   if (!res.ok) {
     if (res.status === 401 && !path.startsWith('/api/v1/auth/')) {
       window.dispatchEvent(new Event('auth-expired'));

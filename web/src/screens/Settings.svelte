@@ -29,10 +29,9 @@
       logs = '';
     }
   }
-  $effect(() => {
-    void store.refreshTick;
-    void loadDiag();
-  });
+  // Diagnostics (incl. integrity_check) run only on Refresh: the check
+  // holds the DB lock while scanning, so auto-loading it on every realtime
+  // tick made the whole app hang whenever Settings was open.
 
 
   const PALETTES: { id: Palette; label: string; swatch: string }[] = [
@@ -227,6 +226,6 @@
       <h3 class="font-semibold">Recent log</h3>
       <Button onclick={loadDiag} class="ml-auto">Refresh</Button>
     </div>
-    <pre class="max-h-[480px] overflow-auto rounded-lg border p-3 text-xs border-border bg-surface-2">{logs || 'No log lines available (administrator sign-in required).'}</pre>
+    <pre class="max-h-[480px] overflow-auto rounded-lg border p-3 text-xs border-border bg-surface-2">{logs || 'Select Refresh to load diagnostics and logs (administrator sign-in required).'}</pre>
   </section>
 </div>

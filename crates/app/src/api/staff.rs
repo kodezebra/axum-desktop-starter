@@ -26,7 +26,7 @@ async fn list(
     Extension(_user): Extension<CurrentUser>,
     Query(query): Query<ListQuery>,
 ) -> ApiResult<Json<Vec<StaffMember>>> {
-    Ok(Json(state.clinic.staff.list(query.q.as_deref())?))
+    Ok(Json(crate::api::blocking(state.clinic.clone(), move |c| c.staff.list(query.q.as_deref())).await?))
 }
 
 async fn create(
@@ -48,7 +48,7 @@ async fn get_one(
     Extension(_user): Extension<CurrentUser>,
     Path(id): Path<Uuid>,
 ) -> ApiResult<Json<StaffMember>> {
-    Ok(Json(state.clinic.staff.get(id)?))
+    Ok(Json(crate::api::blocking(state.clinic.clone(), move |c| c.staff.get(id)).await?))
 }
 
 async fn update(
@@ -57,9 +57,9 @@ async fn update(
     Path(id): Path<Uuid>,
     Json(input): Json<StaffInput>,
 ) -> ApiResult<Json<StaffMember>> {
-    Ok(Json(state.clinic.staff.update(
+    Ok(Json(crate::api::blocking(state.clinic.clone(), move |c| c.staff.update(
         id,
         input,
         &user.user_id.to_string(),
-    )?))
+    )).await?))
 }

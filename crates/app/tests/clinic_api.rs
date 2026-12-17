@@ -19,7 +19,7 @@ fn test_router() -> axum::Router {
     let state = api::AppState {
         clinic: services.clinic.clone(),
         services,
-        shutdown: Arc::new(tokio::sync::Notify::new()),
+        shutdown: tokio::sync::watch::channel(false).0,
         lan: false,
         lan_hostname: "droryx-test.local".into(),
         events,
