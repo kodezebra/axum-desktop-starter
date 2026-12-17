@@ -36,6 +36,8 @@
   });
   let note = $state({ subjective: '', objective: '', assessment: '', plan: '' });
   let editingNoteId = $state('');
+  let draftSavedAt = $state('');
+  const noteDirty = $derived(Boolean(note.subjective || note.objective || note.assessment || note.plan));
   let diagnosis = $state({ icd10_code: '', description: '', diagnosis_type: 'PROVISIONAL', catalogue_id: '' });
   let rx = $state({ medicine_id: '', dose: '', route: 'oral', frequency: '', duration: '', quantity: '1', instructions: '' });
 
@@ -52,7 +54,14 @@
   $effect(() => {
     // Autosave the in-progress SOAP draft per encounter.
     if (store.encounterId && !editingNoteId) {
-      localStorage.setItem(`soap-draft-${store.encounterId}`, JSON.stringify(note));
+      const empty = !note.subjective && !note.objective && !note.assessment && !note.plan;
+      if (empty) {
+        localStorage.removeItem(`soap-draft-${store.encounterId}`);
+        draftSavedAt = '';
+      } else {
+        localStorage.setItem(`soap-draft-${store.encounterId}`, JSON.stringify(note));
+        draftSavedAt = new Date().toLocaleTimeString();
+      }
     }
   });
 
@@ -311,6 +320,11 @@
     <div class="space-y-4">
       <section class="card">
         <h4 class="mb-2 font-semibold">SOAP note {editingNoteId ? '(editing)' : ''}</h4>
+        {#if editingNoteId}
+          <p class="muted mb-2 text-xs">Editing a saved note — changes are not autosaved. Save or cancel to return to a draft.</p>
+        {:else if noteDirty}
+          <p class="muted mb-2 text-xs">Draft saved locally{draftSavedAt ? ` · ${draftSavedAt}` : ''} — restored if you leave and return.</p>
+        {/if}
         <form class="space-y-2" onsubmit={submitNote}>
           <Field label="Subjective" forId="co-subjective"><textarea id="co-subjective" class="input" rows="2" bind:value={note.subjective}></textarea></Field>
           <Field label="Objective" forId="co-objective"><textarea id="co-objective" class="input" rows="2" bind:value={note.objective}></textarea></Field>

@@ -22,7 +22,7 @@
   let editing = $state<Patient | null>(null);
   let dialogOpen = $state(false);
   let saving = $state(false);
-  let form = $state({
+  const blankForm = () => ({
     first_name: '',
     middle_name: '',
     last_name: '',
@@ -36,6 +36,9 @@
     blood_group: '',
     chronic_conditions: '',
   });
+  let form = $state(blankForm());
+  let initialForm = $state(blankForm());
+  const isDirty = $derived(JSON.stringify(form) !== JSON.stringify(initialForm));
 
   const opt = (v: string) => (v.trim() ? v.trim() : null);
 
@@ -62,12 +65,9 @@
 
   function startNew() {
     editing = null;
+    form = blankForm();
+    initialForm = blankForm();
     dialogOpen = true;
-    form = {
-      first_name: '', middle_name: '', last_name: '', sex: 'F', date_of_birth: '',
-      phone: '', address: '', next_of_kin: '', next_of_kin_phone: '',
-      allergies: '', blood_group: '', chronic_conditions: '',
-    };
   }
 
   function startEdit(p: Patient) {
@@ -86,6 +86,7 @@
       blood_group: p.blood_group ?? '',
       chronic_conditions: p.chronic_conditions ?? '',
     };
+    initialForm = { ...form };
     dialogOpen = true;
   }
 
@@ -115,7 +116,6 @@
       } else {
         const created = await createPatient(input, uuid());
         showToast(`Registered ${created.patient_number}`);
-        startNew();
       }
       dialogOpen = false;
       await load();
@@ -185,34 +185,53 @@
     {/if}
   </div>
 
-  <Dialog bind:open={dialogOpen} title={editing ? `Edit ${editing.patient_number}` : 'Register patient'}>
-  <form onsubmit={submit}>
-    <div class="space-y-2">
-      <div class="grid grid-cols-2 gap-2">
-        <Field label="First name" forId="pf-first-name" required><input id="pf-first-name" class="input" required bind:value={form.first_name} /></Field>
-        <Field label="Middle name" forId="pf-middle-name"><input id="pf-middle-name" class="input" bind:value={form.middle_name} /></Field>
-      </div>
-      <div class="grid grid-cols-2 gap-2">
-        <Field label="Last name" forId="pf-last-name" required><input id="pf-last-name" class="input" required bind:value={form.last_name} /></Field>
-        <Field label="Sex" required><Select ariaLabel="Sex" bind:value={form.sex} options={['F', 'M', 'U'].map((v) => ({ value: v, label: v }))} /></Field>
-      </div>
-      <div class="grid grid-cols-2 gap-2">
-        <Field label="Date of birth"><DatePicker bind:value={form.date_of_birth} label="Date of birth" maxValue={new Date().toISOString().slice(0, 10)} /></Field>
-        <Field label="Phone" forId="pf-phone"><input id="pf-phone" class="input" bind:value={form.phone} /></Field>
-      </div>
-      <Field label="Address" forId="pf-address"><input id="pf-address" class="input" bind:value={form.address} /></Field>
-      <div class="grid grid-cols-2 gap-2">
-        <Field label="Next of kin" forId="pf-next-of-kin"><input id="pf-next-of-kin" class="input" bind:value={form.next_of_kin} /></Field>
-        <Field label="Kin phone" forId="pf-next-of-kin-phone"><input id="pf-next-of-kin-phone" class="input" bind:value={form.next_of_kin_phone} /></Field>
-      </div>
-      <Field label="Allergies" forId="pf-allergies"><input id="pf-allergies" class="input" bind:value={form.allergies} placeholder="e.g. penicillin" /></Field>
-      <div class="grid grid-cols-2 gap-2">
-        <Field label="Blood group"><Select allowEmpty ariaLabel="Blood group" bind:value={form.blood_group} options={[{ value: '', label: '—' }, ...['O+', 'O-', 'A+', 'A-', 'B+', 'B-', 'AB+', 'AB-'].map((v) => ({ value: v, label: v }))]} /></Field>
-        <Field label="Chronic conditions" forId="pf-chronic"><input id="pf-chronic" class="input" bind:value={form.chronic_conditions} /></Field>
-      </div>
+  {#snippet patientFooter(requestClose: () => void)}
+    <div class="flex justify-end gap-2">
+      <Button type="button" onclick={() => requestClose()}>Cancel</Button>
+      <Button type="submit" form="patient-form" variant="primary" loading={saving}>{saving ? 'Saving…' : editing ? 'Save changes' : 'Register'}</Button>
     </div>
-    <div class="mt-3">
-      <Button type="submit" variant="primary" loading={saving}>{saving ? 'Saving…' : editing ? 'Save changes' : 'Register'}</Button>
+  {/snippet}
+
+  <Dialog bind:open={dialogOpen} placement="right" dirty={isDirty} title={editing ? `Edit ${editing.patient_number}` : 'Register patient'} footer={patientFooter}>
+  <form id="patient-form" onsubmit={submit}>
+    <div class="space-y-4">
+      <section>
+        <h4 class="mb-2 font-semibold">Identity</h4>
+        <div class="space-y-2">
+          <div class="grid grid-cols-2 gap-2">
+            <Field label="First name" forId="pf-first-name" required><input id="pf-first-name" class="input" required bind:value={form.first_name} /></Field>
+            <Field label="Middle name" forId="pf-middle-name"><input id="pf-middle-name" class="input" bind:value={form.middle_name} /></Field>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <Field label="Last name" forId="pf-last-name" required><input id="pf-last-name" class="input" required bind:value={form.last_name} /></Field>
+            <Field label="Sex" required><Select ariaLabel="Sex" bind:value={form.sex} options={['F', 'M', 'U'].map((v) => ({ value: v, label: v }))} /></Field>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <Field label="Date of birth"><DatePicker bind:value={form.date_of_birth} label="Date of birth" maxValue={new Date().toISOString().slice(0, 10)} /></Field>
+            <Field label="Phone" forId="pf-phone"><input id="pf-phone" class="input" bind:value={form.phone} /></Field>
+          </div>
+        </div>
+      </section>
+      <section>
+        <h4 class="mb-2 font-semibold">Clinical safety</h4>
+        <div class="space-y-2">
+          <Field label="Allergies" forId="pf-allergies" hint="Shown in red on the patient banner everywhere"><input id="pf-allergies" class="input" bind:value={form.allergies} placeholder="e.g. penicillin" /></Field>
+          <div class="grid grid-cols-2 gap-2">
+            <Field label="Blood group"><Select allowEmpty ariaLabel="Blood group" bind:value={form.blood_group} options={[{ value: '', label: '—' }, ...['O+', 'O-', 'A+', 'A-', 'B+', 'B-', 'AB+', 'AB-'].map((v) => ({ value: v, label: v }))]} /></Field>
+            <Field label="Chronic conditions" forId="pf-chronic"><input id="pf-chronic" class="input" bind:value={form.chronic_conditions} /></Field>
+          </div>
+        </div>
+      </section>
+      <section>
+        <h4 class="mb-2 font-semibold">Contact & next of kin</h4>
+        <div class="space-y-2">
+          <Field label="Address" forId="pf-address"><input id="pf-address" class="input" bind:value={form.address} /></Field>
+          <div class="grid grid-cols-2 gap-2">
+            <Field label="Next of kin" forId="pf-next-of-kin"><input id="pf-next-of-kin" class="input" bind:value={form.next_of_kin} /></Field>
+            <Field label="Kin phone" forId="pf-next-of-kin-phone"><input id="pf-next-of-kin-phone" class="input" bind:value={form.next_of_kin_phone} /></Field>
+          </div>
+        </div>
+      </section>
     </div>
   </form>
   </Dialog>

@@ -13,6 +13,8 @@
   import Field from '../lib/components/ui/Field.svelte';
   import Switch from '../lib/components/ui/Switch.svelte';
   import Select from '../lib/components/ui/Select.svelte';
+  import Dialog from '../lib/components/ui/Dialog.svelte';
+  import { Plus } from 'lucide-svelte';
 
   const ROLES = ['ADMIN', 'RECEPTION', 'CLINICIAN', 'NURSE', 'PHARMACY', 'BILLING', 'LABORATORY', 'NONE'];
   const HINTS: Record<string, string> = {
@@ -28,7 +30,11 @@
 
   let users = $state<AppUser[]>([]);
   let staff = $state<StaffMember[]>([]);
-  let form = $state({ username: '', credential: '', role: 'NURSE', staff_id: '' });
+  const blankForm = () => ({ username: '', credential: '', role: 'NURSE', staff_id: '' });
+  let form = $state(blankForm());
+  let dialogOpen = $state(false);
+  let initialForm = $state(blankForm());
+  const isDirty = $derived(JSON.stringify(form) !== JSON.stringify(initialForm));
   let resetFor = $state<AppUser | null>(null);
   let resetValue = $state('');
 
@@ -46,6 +52,12 @@
 
   const credentialKind = $derived(form.role === 'ADMIN' || form.role === 'BILLING' ? 'Password' : 'PIN');
 
+  function openCreate() {
+    form = blankForm();
+    initialForm = blankForm();
+    dialogOpen = true;
+  }
+
   async function submit(ev: SubmitEvent) {
     ev.preventDefault();
     try {
@@ -56,7 +68,9 @@
         staff_id: form.staff_id || null,
       });
       showToast('User created — they must change the credential at first login');
-      form = { username: '', credential: '', role: 'NURSE', staff_id: '' };
+      form = blankForm();
+      initialForm = blankForm();
+      dialogOpen = false;
       await load();
     } catch (e) {
       showToast(e instanceof Error ? e.message : 'Save failed', 'err');
@@ -88,9 +102,12 @@
   }
 </script>
 
-<div class="grid gap-4 xl:grid-cols-[1fr_360px]">
+<div>
   <section class="card">
-    <h3 class="mb-3 font-semibold">App users</h3>
+    <div class="mb-3 flex items-center gap-2">
+      <h3 class="font-semibold">App users</h3>
+      <Button class="ml-auto" onclick={openCreate}><Plus size={14} aria-hidden="true" /> New user</Button>
+    </div>
     <table class="tbl">
       <thead><tr><th>Username</th><th>Role</th><th>Credential</th><th>Active</th><th>Must change</th><th></th></tr></thead>
       <tbody>
@@ -122,24 +139,31 @@
     {/if}
   </section>
 
-  <form class="card h-fit" onsubmit={submit}>
-    <h3 class="mb-3 font-semibold">Create user</h3>
-    <div class="space-y-2">
-      <Field label="Username" forId="us-username" required><input id="us-username" class="input" required bind:value={form.username} /></Field>
-      <Field label="Role">
-        <Select ariaLabel="Role" options={ROLES.map((r) => ({ value: r, label: roleLabel(r) }))} bind:value={form.role} />
-        <span class="muted text-xs">{HINTS[form.role]}</span>
-      </Field>
-      <Field label="Linked staff member (optional)">
-        <Select ariaLabel="Linked staff member (optional)"
-          options={[{ value: '', label: '— none —' }, ...staff.map((s) => ({ value: s.id, label: `${s.full_name} (${s.job_title})` }))]}
-          bind:value={form.staff_id}
-        />
-      </Field>
-      <Field label={credentialKind} forId="us-field" required>
-        <input id="us-field" class="input" required bind:value={form.credential} placeholder={credentialKind === 'PIN' ? '4–8 digits' : 'At least 8 characters'} />
-      </Field>
+  {#snippet userFooter(requestClose: () => void)}
+    <div class="flex justify-end gap-2">
+      <Button type="button" onclick={() => requestClose()}>Cancel</Button>
+      <Button type="submit" form="user-form" variant="primary">Create user</Button>
     </div>
-    <Button variant="primary" type="submit" class="mt-3">Create user</Button>
-  </form>
+  {/snippet}
+
+  <Dialog bind:open={dialogOpen} placement="right" dirty={isDirty} title="Create user" footer={userFooter}>
+    <form id="user-form" onsubmit={submit}>
+      <div class="space-y-2">
+        <Field label="Username" forId="us-username" required><input id="us-username" class="input" required bind:value={form.username} /></Field>
+        <Field label="Role">
+          <Select ariaLabel="Role" options={ROLES.map((r) => ({ value: r, label: roleLabel(r) }))} bind:value={form.role} />
+          <span class="muted text-xs">{HINTS[form.role]}</span>
+        </Field>
+        <Field label="Linked staff member (optional)">
+          <Select ariaLabel="Linked staff member (optional)"
+            options={[{ value: '', label: '— none —' }, ...staff.map((s) => ({ value: s.id, label: `${s.full_name} (${s.job_title})` }))]}
+            bind:value={form.staff_id}
+          />
+        </Field>
+        <Field label={credentialKind} forId="us-field" required>
+          <input id="us-field" class="input" required bind:value={form.credential} placeholder={credentialKind === 'PIN' ? '4–8 digits' : 'At least 8 characters'} />
+        </Field>
+      </div>
+    </form>
+  </Dialog>
 </div>

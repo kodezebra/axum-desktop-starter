@@ -2,14 +2,17 @@
   import { Dialog } from 'bits-ui';
   import { X } from 'lucide-svelte';
   import type { Snippet } from 'svelte';
+  import AlertDialog from './AlertDialog.svelte';
 
   let {
     open = $bindable(false),
     title,
     description = '',
     placement = 'center',
+    dirty = false,
     onInteractOutside,
     onEscapeKeydown,
+    footer,
     children,
   }: {
     open?: boolean;
@@ -17,31 +20,88 @@
     description?: string;
     /** 'right' = side drawer anchored to the right edge (master-detail). */
     placement?: 'center' | 'right';
-    /** Forwarded to bits-ui; call event.preventDefault() to keep the dialog open. */
+    /** When true, X / overlay-click / Escape / footer Cancel ask before closing. */
+    dirty?: boolean;
+    /** Forwarded to bits-ui when not dirty; call event.preventDefault() to keep the dialog open. */
     onInteractOutside?: (event: Event) => void;
     onEscapeKeydown?: (event: Event) => void;
+    /** Pinned action bar. Receives `requestClose`, which honours the dirty guard. */
+    footer?: Snippet<[requestClose: () => void]>;
     children: Snippet;
   } = $props();
+
+  let discardOpen = $state(false);
+
+  function requestClose() {
+    if (dirty) discardOpen = true;
+    else open = false;
+  }
+
+  function handleInteractOutside(event: Event) {
+    if (dirty) {
+      event.preventDefault();
+      discardOpen = true;
+    } else {
+      onInteractOutside?.(event);
+    }
+  }
+
+  function handleOpenAutoFocus(event: Event) {
+    // Land on the first field, not the Close button, so typing works immediately.
+    const root = ((event.currentTarget ?? event.target) as HTMLElement | null)?.closest?.('[role="dialog"]')
+      ?? document.querySelector('[role="dialog"]');
+    const field = root?.querySelector<HTMLElement>('input:not([type="hidden"]), textarea, select');
+    if (field) {
+      event.preventDefault();
+      field.focus();
+    }
+  }
+
+  function handleEscapeKeydown(event: Event) {
+    if (dirty) {
+      event.preventDefault();
+      discardOpen = true;
+    } else {
+      onEscapeKeydown?.(event);
+    }
+  }
 </script>
 
 <Dialog.Root bind:open>
   <Dialog.Portal>
     <Dialog.Overlay class="fixed inset-0 z-40 bg-black/50" />
     <Dialog.Content
-      {onInteractOutside}
-      {onEscapeKeydown}
+      onOpenAutoFocus={handleOpenAutoFocus}
+      onInteractOutside={handleInteractOutside}
+      onEscapeKeydown={handleEscapeKeydown}
       class={placement === 'right'
-        ? 'fixed top-0 right-0 z-50 h-full w-[min(92vw,480px)] overflow-y-auto border-l border-border bg-surface p-5 text-ink shadow-xl'
-        : 'fixed top-1/2 left-1/2 z-50 max-h-[88vh] w-[min(92vw,580px)] -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-xl border border-border bg-surface p-5 text-ink shadow-xl'}
+        ? 'fixed top-0 right-0 z-50 flex h-full w-[min(92vw,600px)] flex-col border-l border-border bg-surface text-ink shadow-xl'
+        : 'fixed top-1/2 left-1/2 z-50 flex max-h-[88vh] w-[min(92vw,580px)] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-xl border border-border bg-surface text-ink shadow-xl'}
     >
-      <div class="mb-4 flex items-start gap-3">
+      <div class="flex shrink-0 items-start gap-3 px-5 pt-5 pb-4">
         <div class="min-w-0 flex-1">
           <Dialog.Title class="text-lg font-semibold">{title}</Dialog.Title>
           <Dialog.Description class="sr-only">{description || title}</Dialog.Description>
         </div>
-        <Dialog.Close class="btn px-2" aria-label="Close"><X size={16} /></Dialog.Close>
+        <button type="button" class="btn px-2" aria-label="Close" onclick={requestClose}><X size={16} /></button>
       </div>
-      {@render children()}
+      <div class="min-h-0 flex-1 overflow-y-auto px-5 pb-5">{@render children()}</div>
+      {#if footer}
+        <div class="shrink-0 border-t border-border bg-surface px-5 py-3">{@render footer(requestClose)}</div>
+      {/if}
     </Dialog.Content>
   </Dialog.Portal>
 </Dialog.Root>
+
+<AlertDialog
+  bind:open={discardOpen}
+  title="Discard changes?"
+  description="You have unsaved changes. Discard them and close?"
+  confirmLabel="Discard changes"
+  cancelLabel="Keep editing"
+  danger
+  onConfirm={() => {
+    discardOpen = false;
+    open = false;
+  }}
+/>
