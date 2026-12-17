@@ -6,8 +6,8 @@
   "build": {
     "frontendDist": "../web/dist-tauri",
     "devUrl": "http://127.0.0.1:5173/discovery.html",
-    "beforeDevCommand": "bun --cwd web run dev:tauri",
-    "beforeBuildCommand": "bun --cwd web run build:tauri"
+    "beforeDevCommand": "cd ../web && bun run dev:tauri",
+    "beforeBuildCommand": "cd ../web && bun run build:tauri"
   },
   "app": {
     "withGlobalTauri": false,

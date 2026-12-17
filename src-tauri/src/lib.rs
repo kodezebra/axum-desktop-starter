@@ -1,12 +1,13 @@
 pub mod identity;
 
 use std::collections::HashMap;
-use std::net::IpAddr;
+use std::net::{IpAddr, TcpStream, ToSocketAddrs};
 use std::sync::{Arc, Mutex};
+use std::time::Duration;
 
 use mdns_sd::{ServiceDaemon, ServiceEvent};
 use serde::Serialize;
-use tauri::State;
+use tauri::{webview::PageLoadEvent, State};
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -120,7 +121,56 @@ pub fn run() {
         .spawn(move || browse_task(browse_hosts))
         .ok();
 
+    // Recovery from a dead host: if a remote page finishes loading but
+    // nothing answers on its host:port (WebKit shows a bare error page with
+    // no way back), navigate back to discovery.
+    let discovery_url: Arc<Mutex<Option<tauri::Url>>> = Arc::new(Mutex::new(None));
+
     tauri::Builder::default()
+        .on_page_load(move |webview, payload| {
+                let url = payload.url().clone();
+                match payload.event() {
+                    PageLoadEvent::Finished => {
+                        if url.path().ends_with("discovery.html") {
+                            if let Ok(mut g) = discovery_url.lock() {
+                                *g = Some(url.clone());
+                            }
+                        } else if url.scheme() == "http" || url.scheme() == "https" {
+                            let discovery = discovery_url
+                                .lock()
+                                .ok()
+                                .and_then(|g| g.clone());
+                            let target = (
+                                url.host_str().unwrap_or("").to_string(),
+                                url.port_or_known_default().unwrap_or(80),
+                            );
+                            let webview = webview.clone();
+                            std::thread::spawn(move || {
+                                let reachable = target
+                                    .to_socket_addrs()
+                                    .ok()
+                                    .and_then(|mut it| it.next())
+                                    .map(|addr| {
+                                        TcpStream::connect_timeout(
+                                            &addr,
+                                            Duration::from_millis(700),
+                                        )
+                                        .is_ok()
+                                    })
+                                    .unwrap_or(false);
+                                if !reachable {
+                                    eprintln!("host {target:?} unreachable, returning to discovery");
+                                    if let Some(mut d) = discovery {
+                                        d.set_query(Some("error=connect"));
+                                        let _ = webview.navigate(d);
+                                    }
+                                }
+                            });
+                        }
+                    }
+                    PageLoadEvent::Started => {}
+                }
+        })
         .manage(DiscoveryState { hosts })
         .invoke_handler(tauri::generate_handler![list_hosts])
         .run(tauri::generate_context!())
