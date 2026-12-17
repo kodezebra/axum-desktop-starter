@@ -39,7 +39,9 @@ fn parse_args() -> anyhow::Result<Args> {
             "--offline-local" => args.local_mode = true,
             "--restart-child" => args.restart_child = true,
             "--data-dir" => {
-                args.data_dir = Some(PathBuf::from(it.next().context("--data-dir needs a value")?))
+                args.data_dir = Some(PathBuf::from(
+                    it.next().context("--data-dir needs a value")?,
+                ))
             }
             "--port" => {
                 let value = it.next().context("--port needs a value")?;
@@ -80,7 +82,10 @@ pub async fn run() -> anyhow::Result<()> {
         Some(guard) => guard,
         None => {
             if platform::reopen_existing(&paths) {
-                info!("{} is already running; opened it in your browser", identity::APP_NAME);
+                info!(
+                    "{} is already running; opened it in your browser",
+                    identity::APP_NAME
+                );
             } else {
                 info!("{} is already running", identity::APP_NAME);
             }
@@ -96,10 +101,7 @@ pub async fn run() -> anyhow::Result<()> {
         std::fs::create_dir_all(&backups)?;
         let current = paths.db_path();
         if current.exists() {
-            let dest = backups.join(format!(
-                "pre-restore-{}.db",
-                app_core::db::now_ms()
-            ));
+            let dest = backups.join(format!("pre-restore-{}.db", app_core::db::now_ms()));
             std::fs::copy(&current, &dest).context("back up before restore")?;
         }
         for suffix in ["-wal", "-shm"] {
@@ -147,7 +149,9 @@ pub async fn run() -> anyhow::Result<()> {
     // Clients connect by entering this host's address once in the desktop
     // shell or browser; the shell remembers it.
     if lan_enabled {
-        info!("LAN mode on: http://{lan_hostname}:{port} (also reachable on this machine's LAN IP)");
+        info!(
+            "LAN mode on: http://{lan_hostname}:{port} (also reachable on this machine's LAN IP)"
+        );
     }
 
     tokio::spawn(auto_backup_loop(services.clone(), paths.data_dir.clone()));
@@ -155,6 +159,7 @@ pub async fn run() -> anyhow::Result<()> {
     let shutdown = Arc::new(Notify::new());
     let (events, _events_rx) = tokio::sync::broadcast::channel(256);
     let state = api::AppState {
+        clinic: services.clinic.clone(),
         services,
         shutdown: shutdown.clone(),
         lan: lan_enabled,
@@ -165,9 +170,9 @@ pub async fn run() -> anyhow::Result<()> {
         port,
         started: std::time::Instant::now(),
         local_mode: args.local_mode,
-        login_attempts: Arc::new(std::sync::Mutex::new(std::collections::HashMap::new())),
         restart_exe: std::env::current_exe().ok(),
         restart_args: std::env::args().skip(1).collect(),
+        host_id: host_id.clone(),
     };
     let app = axum::Router::new()
         .merge(api::router(state))
@@ -175,20 +180,26 @@ pub async fn run() -> anyhow::Result<()> {
 
     let _local: SocketAddr = listener.local_addr()?;
     let url = format!("http://127.0.0.1:{port}");
-    info!("{APP_NAME} listening on {url}", APP_NAME = identity::APP_NAME);
+    info!(
+        "{APP_NAME} listening on {url}",
+        APP_NAME = identity::APP_NAME
+    );
 
     if !args.no_browser && webbrowser::open(&url).is_err() {
         info!("open this URL in your browser: {url}");
     }
 
-    let result = axum::serve(listener, app.into_make_service_with_connect_info::<SocketAddr>())
-        .with_graceful_shutdown(async move {
-            tokio::select! {
-                _ = tokio::signal::ctrl_c() => {}
-                _ = shutdown.notified() => {}
-            }
-        })
-        .await;
+    let result = axum::serve(
+        listener,
+        app.into_make_service_with_connect_info::<SocketAddr>(),
+    )
+    .with_graceful_shutdown(async move {
+        tokio::select! {
+            _ = tokio::signal::ctrl_c() => {}
+            _ = shutdown.notified() => {}
+        }
+    })
+    .await;
 
     platform::remove_runtime(&paths);
     result.map_err(anyhow::Error::from)
@@ -201,8 +212,7 @@ async fn auto_backup_loop(services: Arc<Services>, data_dir: PathBuf) {
     loop {
         let services = services.clone();
         let dir = data_dir.clone();
-        let outcome =
-            tokio::task::spawn_blocking(move || backup_once(&services, &dir)).await;
+        let outcome = tokio::task::spawn_blocking(move || backup_once(&services, &dir)).await;
         match outcome {
             Ok(Ok(())) => {}
             Ok(Err(e)) => tracing::warn!("auto-backup failed: {e:#}"),

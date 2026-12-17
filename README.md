@@ -1,9 +1,11 @@
-# Notes (template)
+# Droryx
 
-Local-first template app: one Rust executable (Axum + SQLite) serving a
-Svelte 5 SPA, with a sync `app-core` crate for domain/DB logic. Works fully
+Droryx clinic app: one Rust executable (Axum + SQLite) serving a Svelte 5
+SPA, with a sync `app-core` crate for clinic domain/DB/services (dropped in
+from the Desktop egui product; REST handlers in `crates/app`). Works fully
 offline on loopback. Add `--lan` to also bind all interfaces for trusted-LAN
-access (pairing/auth is a later phase). The Tauri desktop shell
+access — app-user auth (fixed roles, PIN/password) is the gate; there is
+deliberately no device-pairing layer. The Tauri desktop shell
 (`src-tauri/`) is a separate client app: on first run it asks for the host's
 address, remembers it, and loads the host's UI in its webview.
 
@@ -21,8 +23,9 @@ Realtime: `GET /api/events` is a Server-Sent Events stream of change
 events (`{seq, entity, id, action}`). Clients refetch state on events
 (never treat an event as the state itself) and also refetch on window
 focus. If the server drops mid-session, clients show last-known cached data
-with a banner, keep drafts locally, and queue new notes for sync when the
-server returns (creates only; edits require being online). See `AGENTS.md`.
+with a banner and keep drafts locally (e.g. SOAP notes); mutations are
+online-only, with idempotency keys on creates (patients, dispensing,
+payments) so retries are safe. See `AGENTS.md`.
 
 Useful flags: `--no-browser`, `--port N`, `--data-dir PATH`, `--lan`.
 
@@ -81,13 +84,11 @@ package name, and this heading. Internal crate/folder names stay generic
 
 Then, in the clone (manual steps the script prints for you):
 
-1. Replace the demo notes slice with your domain —
-   `crates/app-core/src/domain.rs`, `services.rs`, migration
-   `0001_notes.sql` (rewrite it freely before first release), the note
-   routes in `crates/app/src/api.rs`, `web/src/App.svelte`,
-   `web/src/lib/api.ts`.
+1. Replace the clinic slice with your domain —
+   `crates/app-core/src/domain/`, `services/`, `db/migrations/`, the REST
+   routes in `crates/app/src/api/`, `web/src/screens/`, `web/src/lib/api.ts`.
 2. `cd web && bun install && bun run build`, then `cargo test --workspace`.
-3. Run the server, create the first admin account, and adjust the seeded
-   role permissions (Diagnostics → Users/Roles) for your deployment.
+3. Run the server, create the first admin account (loopback setup), and
+   adjust users/roles (Users workspace) for your deployment.
 4. Before shipping: replace icons, and give the installers fresh GUIDs
    (packaging `.iss` files arrive with the release workflow).

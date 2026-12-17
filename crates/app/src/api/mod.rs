@@ -1,0 +1,632 @@
+//! HTTP layer: clinic REST endpoints (`/api/v1/*`, handlers fashioned
+//! from the Desktop egui product's Axum routes onto this server's
+//! state) plus the template's operational endpoints (health, SSE
+//! events, diagnostics, backup/restore, quit/restart).
+//!
+//! Auth: one app-user session (Desktop clinic users: fixed roles,
+//! PIN/password). Transport is an HttpOnly cookie, with the
+//! `x-app-session` header accepted for API clients. There is no
+//! device-pairing layer.
+
+pub mod accounts;
+pub mod billing;
+pub mod laboratory;
+pub mod patients;
+pub mod payroll;
+pub mod pharmacy;
+pub mod staff;
+pub mod users;
+pub mod visits;
+
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::Arc;
+
+use app_core::domain::users::{role_can, role_label, CurrentUser};
+use app_core::{AppError, AppPaths, ClinicServices, Services};
+use axum::{
+    extract::{Extension, Request, State},
+    http::{HeaderMap, StatusCode},
+    middleware::{self, Next},
+    response::sse::{Event, KeepAlive, Sse},
+    response::{IntoResponse, Response},
+    routing::{get, post},
+    Json, Router,
+};
+use serde::Serialize;
+use tokio::sync::{broadcast, Notify};
+use tokio_stream::wrappers::ReceiverStream;
+use tracing::warn;
+
+/// One realtime change notification. Clients treat events as hints and
+/// refetch state; `seq` lets them detect gaps after a dropped connection.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ChangeEvent {
+    pub seq: u64,
+    pub entity: String,
+    pub id: String,
+    pub action: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub room_id: Option<String>,
+}
+
+#[derive(Clone)]
+pub struct AppState {
+    pub services: Arc<Services>,
+    pub clinic: ClinicServices,
+    pub shutdown: Arc<Notify>,
+    pub lan: bool,
+    pub lan_hostname: String,
+    pub events: broadcast::Sender<ChangeEvent>,
+    pub seq: Arc<AtomicU64>,
+    pub paths: AppPaths,
+    pub port: u16,
+    pub started: std::time::Instant,
+    pub local_mode: bool,
+    pub restart_exe: Option<std::path::PathBuf>,
+    pub restart_args: Vec<String>,
+    pub host_id: String,
+}
+
+pub fn publish(state: &AppState, entity: &str, id: &str, action: &str) {
+    let seq = state.seq.fetch_add(1, Ordering::SeqCst) + 1;
+    let _ = state.events.send(ChangeEvent {
+        seq,
+        entity: entity.to_string(),
+        id: id.to_string(),
+        action: action.to_string(),
+        room_id: None,
+    });
+}
+
+/// API error wrapper: maps core errors to HTTP responses here, in the
+/// server crate, so `app-core` stays HTTP-agnostic.
+pub struct ApiError(pub AppError);
+
+impl From<AppError> for ApiError {
+    fn from(e: AppError) -> Self {
+        Self(e)
+    }
+}
+
+impl From<std::io::Error> for ApiError {
+    fn from(e: std::io::Error) -> Self {
+        Self(AppError::Io(e))
+    }
+}
+
+pub type ApiResult<T> = std::result::Result<T, ApiError>;
+
+impl IntoResponse for ApiError {
+    fn into_response(self) -> Response {
+        let (status, message) = match &self.0 {
+            AppError::Validation(m) => (StatusCode::BAD_REQUEST, m.as_str()),
+            AppError::Forbidden(m) => (StatusCode::FORBIDDEN, m.as_str()),
+            AppError::Unauthorized(m) => (StatusCode::UNAUTHORIZED, m.as_str()),
+            AppError::NotFound(_) => (StatusCode::NOT_FOUND, "not found"),
+            AppError::Conflict(m) => (StatusCode::CONFLICT, m.as_str()),
+            AppError::TooManyRequests(m) => (StatusCode::TOO_MANY_REQUESTS, m.as_str()),
+            AppError::Db(_) | AppError::Io(_) => {
+                tracing::error!("internal error: {}", self.0);
+                (StatusCode::INTERNAL_SERVER_ERROR, "internal error")
+            }
+        };
+        (status, Json(serde_json::json!({ "error": message }))).into_response()
+    }
+}
+
+fn join_err(e: tokio::task::JoinError) -> ApiError {
+    ApiError(AppError::Io(std::io::Error::other(format!("{e}"))))
+}
+
+pub(crate) fn idempotency_key(headers: &HeaderMap) -> Option<String> {
+    headers
+        .get("idempotency-key")
+        .and_then(|v| v.to_str().ok())
+        .map(|v| v.trim().to_string())
+        .filter(|v| !v.is_empty())
+}
+
+/// Session token from the `session=` cookie (browser/SSE) or the
+/// `x-app-session` header (API clients).
+pub fn token_from(headers: &HeaderMap) -> Option<String> {
+    if let Some(cookie) = headers
+        .get(axum::http::header::COOKIE)
+        .and_then(|v| v.to_str().ok())
+    {
+        for part in cookie.split(';') {
+            if let Some(tok) = part.trim().strip_prefix("session=") {
+                if !tok.is_empty() {
+                    return Some(tok.to_string());
+                }
+            }
+        }
+    }
+    headers
+        .get("x-app-session")
+        .and_then(|v| v.to_str().ok())
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty())
+}
+
+pub fn session_token(headers: &HeaderMap) -> ApiResult<String> {
+    token_from(headers).ok_or_else(|| {
+        ApiError(AppError::forbidden(
+            "session expired or invalid — please log in again",
+        ))
+    })
+}
+
+pub fn session_cookie_header(token: &str, max_age: u32) -> axum::http::HeaderValue {
+    axum::http::HeaderValue::from_str(&format!(
+        "session={token}; HttpOnly; SameSite=Strict; Path=/; Max-Age={max_age}"
+    ))
+    .unwrap_or_else(|_| axum::http::HeaderValue::from_static("session="))
+}
+
+/// Paths that never need a session: health, login/bootstrap themselves,
+/// and the public user picker used by the login screen.
+fn is_open_path(path: &str) -> bool {
+    matches!(
+        path,
+        "/api/health"
+            | "/api/v1/health"
+            | "/api/v1/auth/status"
+            | "/api/v1/auth/users"
+            | "/api/v1/auth/login"
+            | "/api/v1/auth/bootstrap-admin"
+    )
+}
+
+/// Workspace area for a product path (first segment after /api/v1).
+/// Server-side enforcement of the fixed role matrix (`role_can`).
+fn area_for_path(path: &str) -> Option<&'static str> {
+    if path.contains("/lab-results") {
+        return Some("laboratory");
+    }
+    if path.ends_with("/invoice") {
+        return Some("billing");
+    }
+    let segment = path.strip_prefix("/api/v1/")?.split('/').next()?;
+    Some(match segment {
+        "patients" => "patients",
+        "appointments" | "queue" => "queue",
+        "encounters" | "clinical-notes" | "diagnoses" => "consultation",
+        "medicines" | "prescriptions" | "stock-batches" => "pharmacy",
+        "lab-tests" | "lab-orders" => "laboratory",
+        "invoices" => "billing",
+        "accounts" => "accounts",
+        "staff" => "staff",
+        "payroll" => "payroll",
+        "users" => "users",
+        _ => return None,
+    })
+}
+
+pub fn router(state: AppState) -> Router {
+    let middleware_state = state.clone();
+    Router::new()
+        .route("/api/health", get(health))
+        .route("/api/v1/health", get(health_v1))
+        .route("/api/events", get(events))
+        .route("/api/diagnostics", get(diagnostics))
+        .route("/api/diagnostics/logs", get(log_tail))
+        .route("/api/backup", get(backup))
+        .route(
+            "/api/restore",
+            post(restore).layer(axum::extract::DefaultBodyLimit::max(64 * 1024 * 1024)),
+        )
+        .route("/api/system/quit", post(quit))
+        .route("/api/system/restart", post(restart))
+        .merge(patients::routes())
+        .merge(visits::routes())
+        .merge(pharmacy::routes())
+        .merge(billing::routes())
+        .merge(laboratory::routes())
+        .merge(accounts::routes())
+        .merge(staff::routes())
+        .merge(payroll::routes())
+        .merge(users::routes())
+        .layer(middleware::from_fn_with_state(middleware_state, check_host))
+        .layer(middleware::from_fn(request_id))
+        .with_state(state)
+}
+
+fn host_without_port(host: &str) -> &str {
+    if let Some(rest) = host.strip_prefix('[') {
+        match rest.find(']') {
+            Some(end) => &rest[..end],
+            None => host,
+        }
+    } else {
+        host.split(':').next().unwrap_or(host)
+    }
+}
+
+fn is_loopback_host(host: &str) -> bool {
+    matches!(host, "localhost" | "127.0.0.1" | "::1")
+}
+
+fn is_private_ip_literal(host: &str) -> bool {
+    host.parse::<std::net::Ipv4Addr>()
+        .map(|ip| ip.is_private())
+        .unwrap_or(false)
+}
+
+async fn request_id(request: Request, next: Next) -> Response {
+    let id = request
+        .headers()
+        .get("x-request-id")
+        .and_then(|v| v.to_str().ok())
+        .map(str::to_string)
+        .unwrap_or_else(|| uuid::Uuid::new_v4().to_string());
+    let mut response = next.run(request).await;
+    if let Ok(value) = id.parse() {
+        response.headers_mut().insert("x-request-id", value);
+    }
+    response
+}
+
+/// Host/Origin guard (DNS-rebinding + CSRF), then session + role gate.
+async fn check_host(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    mut request: Request,
+    next: Next,
+) -> Response {
+    let host_header = headers
+        .get(axum::http::header::HOST)
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or("");
+    let host = host_without_port(host_header);
+    let advertised = state.lan_hostname.trim_end_matches('.');
+    let ok = is_loopback_host(host)
+        || (state.lan && (host == advertised || is_private_ip_literal(host)));
+    if !ok {
+        warn!("rejected request with unexpected Host header: {host_header}");
+        return (
+            StatusCode::BAD_REQUEST,
+            Json(serde_json::json!({ "error": "unexpected host" })),
+        )
+            .into_response();
+    }
+
+    let method = request.method();
+    let is_mutation = !matches!(
+        method,
+        &axum::http::Method::GET | &axum::http::Method::HEAD | &axum::http::Method::OPTIONS
+    );
+    if is_mutation {
+        if let Some(origin) = headers
+            .get(axum::http::header::ORIGIN)
+            .and_then(|v| v.to_str().ok())
+        {
+            let origin_host = origin
+                .split("://")
+                .nth(1)
+                .unwrap_or(origin)
+                .split('/')
+                .next()
+                .unwrap_or("");
+            if origin_host != host_header {
+                warn!("rejected cross-origin mutation: origin {origin} host {host_header}");
+                return (
+                    StatusCode::BAD_REQUEST,
+                    Json(serde_json::json!({ "error": "unexpected origin" })),
+                )
+                    .into_response();
+            }
+        }
+    }
+
+    let path = request.uri().path().to_string();
+    if is_open_path(&path) {
+        return next.run(request).await;
+    }
+
+    let Some(token) = token_from(&headers) else {
+        return (
+            StatusCode::UNAUTHORIZED,
+            Json(serde_json::json!({ "error": "unauthorized" })),
+        )
+            .into_response();
+    };
+    let users = state.clinic.users.clone();
+    let user = match tokio::task::spawn_blocking(move || users.validate_session(&token)).await {
+        Ok(Ok(user)) => user,
+        _ => {
+            return (
+                StatusCode::UNAUTHORIZED,
+                Json(serde_json::json!({ "error": "unauthorized" })),
+            )
+                .into_response();
+        }
+    };
+    if user.must_change
+        && path != "/api/v1/auth/change-credential"
+        && path != "/api/v1/auth/logout"
+        && path != "/api/v1/auth/me"
+    {
+        return ApiError(AppError::forbidden(
+            "credential change required — set a new PIN or password",
+        ))
+        .into_response();
+    }
+    if let Some(area) = area_for_path(&path) {
+        if !role_can(&user.role, area) {
+            return ApiError(AppError::forbidden(format!(
+                "{} role cannot access this workspace",
+                role_label(&user.role)
+            )))
+            .into_response();
+        }
+    }
+    request.extensions_mut().insert(user);
+    let response = next.run(request).await;
+    // Coarse invalidation: any successful clinic mutation tells every
+    // client to refetch the state it is showing. Entity-granular
+    // events would need per-handler publish calls for no real gain at
+    // clinic scale — clients already refetch on focus/resync.
+    if is_mutation && path.starts_with("/api/v1/") && response.status().is_success() {
+        publish(&state, "*", "", "resync");
+    }
+    response
+}
+
+fn require_admin(user: &CurrentUser) -> ApiResult<()> {
+    if user.role != "ADMIN" {
+        return Err(ApiError(AppError::forbidden("admin only")));
+    }
+    Ok(())
+}
+
+async fn health(State(state): State<AppState>) -> impl IntoResponse {
+    Json(serde_json::json!({
+        "status": "ok",
+        "appName": app_core::identity::APP_NAME,
+        "version": env!("CARGO_PKG_VERSION"),
+        "mode": if state.local_mode { "local" } else { "host" },
+    }))
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct HealthV1 {
+    app_id: String,
+    display_name: String,
+    protocol_version: u32,
+    host_id: String,
+    host_name: String,
+    app_version: String,
+}
+
+async fn health_v1(State(state): State<AppState>) -> Json<HealthV1> {
+    Json(HealthV1 {
+        app_id: "com.droryx.app".to_string(),
+        display_name: app_core::identity::APP_NAME.to_string(),
+        protocol_version: 1,
+        host_id: state.host_id.clone(),
+        host_name: state.lan_hostname.trim_end_matches('.').to_string(),
+        app_version: env!("CARGO_PKG_VERSION").to_string(),
+    })
+}
+
+/// SSE stream of change notifications. Clients reconnect automatically
+/// (EventSource, cookie auth) and refetch state on `resync`.
+async fn events(
+    State(state): State<AppState>,
+) -> Sse<impl tokio_stream::Stream<Item = Result<Event, std::convert::Infallible>>> {
+    let mut rx = state.events.subscribe();
+    let (tx, rx_stream) = tokio::sync::mpsc::channel(64);
+    tokio::spawn(async move {
+        loop {
+            match rx.recv().await {
+                Ok(event) => {
+                    let data = serde_json::to_string(&event).unwrap_or_default();
+                    if tx.send(Ok(Event::default().data(data))).await.is_err() {
+                        break;
+                    }
+                }
+                Err(broadcast::error::RecvError::Lagged(_)) => {
+                    let resync = r#"{"seq":0,"entity":"*","id":"","action":"resync"}"#.to_string();
+                    if tx.send(Ok(Event::default().data(resync))).await.is_err() {
+                        break;
+                    }
+                }
+                Err(broadcast::error::RecvError::Closed) => break,
+            }
+        }
+    });
+    Sse::new(ReceiverStream::new(rx_stream)).keep_alive(
+        KeepAlive::new()
+            .interval(std::time::Duration::from_secs(20))
+            .text("ping"),
+    )
+}
+
+async fn diagnostics(
+    State(state): State<AppState>,
+    Extension(user): Extension<CurrentUser>,
+) -> ApiResult<impl IntoResponse> {
+    require_admin(&user)?;
+    let services = state.services.clone();
+    let (patient_count, integrity) = tokio::task::spawn_blocking(move || {
+        Ok::<_, AppError>((
+            services.clinic.patients.list(None)?.len(),
+            services.integrity_check()?,
+        ))
+    })
+    .await
+    .map_err(join_err)??;
+    let db_path = state.paths.db_path();
+    let db_size = std::fs::metadata(&db_path).map(|m| m.len()).unwrap_or(0);
+    Ok(Json(serde_json::json!({
+        "appName": app_core::identity::APP_NAME,
+        "version": env!("CARGO_PKG_VERSION"),
+        "port": state.port,
+        "lan": state.lan,
+        "lanHostname": state.lan_hostname,
+        "mode": if state.lan { "host" } else if state.local_mode { "local" } else { "standalone" },
+        "dataDir": state.paths.data_dir.to_string_lossy(),
+        "dbPath": db_path.to_string_lossy(),
+        "dbSizeBytes": db_size,
+        "patientCount": patient_count,
+        "noteCount": patient_count,
+        "integrity": integrity,
+        "uptimeSecs": state.started.elapsed().as_secs(),
+    })))
+}
+
+#[derive(serde::Deserialize)]
+pub struct LogsQuery {
+    pub n: Option<usize>,
+}
+
+async fn log_tail(
+    State(state): State<AppState>,
+    Extension(user): Extension<CurrentUser>,
+    axum::extract::Query(query): axum::extract::Query<LogsQuery>,
+) -> ApiResult<impl IntoResponse> {
+    require_admin(&user)?;
+    let n = query.n.unwrap_or(200).clamp(1, 1000);
+    let path = state.paths.log_dir().join("app.log");
+    let text = tokio::task::spawn_blocking(move || {
+        let content = std::fs::read_to_string(&path).unwrap_or_default();
+        let lines: Vec<&str> = content.lines().collect();
+        let start = lines.len().saturating_sub(n);
+        lines[start..].join("\n")
+    })
+    .await
+    .unwrap_or_default();
+    Ok((
+        StatusCode::OK,
+        [(
+            axum::http::header::CONTENT_TYPE,
+            "text/plain; charset=utf-8",
+        )],
+        text,
+    ))
+}
+
+async fn backup(
+    State(state): State<AppState>,
+    Extension(user): Extension<CurrentUser>,
+) -> ApiResult<Response> {
+    require_admin(&user)?;
+    let dest = state
+        .paths
+        .data_dir
+        .join("backups")
+        .join(format!("manual-{}.db", app_core::db::now_ms()));
+    let services = state.services.clone();
+    let dest_for_job = dest.clone();
+    tokio::task::spawn_blocking(move || services.backup_to(dest_for_job))
+        .await
+        .map_err(join_err)??;
+    let bytes = match tokio::task::spawn_blocking(move || std::fs::read(&dest)).await {
+        Ok(Ok(bytes)) => bytes,
+        Ok(Err(e)) => return Err(ApiError(AppError::Io(e))),
+        Err(e) => return Err(join_err(e)),
+    };
+    let filename = format!("app-backup-{}.db", app_core::db::now_ms());
+    Ok((
+        StatusCode::OK,
+        [
+            (axum::http::header::CONTENT_TYPE, "application/octet-stream"),
+            (
+                axum::http::header::CONTENT_DISPOSITION,
+                &format!("attachment; filename=\"{filename}\""),
+            ),
+        ],
+        bytes,
+    )
+        .into_response())
+}
+
+/// Stage an uploaded database file; it takes effect on next start.
+async fn restore(
+    State(state): State<AppState>,
+    Extension(user): Extension<CurrentUser>,
+    body: axum::body::Bytes,
+) -> ApiResult<impl IntoResponse> {
+    require_admin(&user)?;
+    const SQLITE_HEADER: &[u8] = b"SQLite format 3\0";
+    if !body.starts_with(SQLITE_HEADER) {
+        return Err(ApiError(AppError::validation("not a SQLite database file")));
+    }
+    let check_path = state.paths.data_dir.join("restore-upload-check.db");
+    let write_path = check_path.clone();
+    tokio::task::spawn_blocking(move || std::fs::write(&write_path, &body))
+        .await
+        .map_err(join_err)?
+        .map_err(ApiError::from)?;
+    let verify_path = check_path.clone();
+    let verdict = tokio::task::spawn_blocking(move || Services::verify_db_file(&verify_path)).await;
+    match verdict {
+        Ok(Ok(result)) if result == "ok" => {}
+        Ok(Ok(result)) => {
+            let _ = std::fs::remove_file(&check_path);
+            return Err(ApiError(AppError::validation(format!(
+                "backup failed integrity check: {result}"
+            ))));
+        }
+        Ok(Err(e)) => {
+            let _ = std::fs::remove_file(&check_path);
+            return Err(ApiError(e));
+        }
+        Err(e) => {
+            let _ = std::fs::remove_file(&check_path);
+            return Err(join_err(e));
+        }
+    }
+    let dest = state.paths.data_dir.join("restore-pending.db");
+    std::fs::rename(&check_path, &dest).map_err(ApiError::from)?;
+    state.shutdown.notify_one();
+    Ok(Json(serde_json::json!({
+        "status": "staged",
+        "message": "Restore staged. The server is restarting; reopen it in a few seconds."
+    })))
+}
+
+fn require_local_admin(user: &CurrentUser, headers: &HeaderMap) -> ApiResult<()> {
+    require_admin(user)?;
+    let host = headers
+        .get(axum::http::header::HOST)
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or("");
+    if !is_loopback_host(host_without_port(host)) {
+        return Err(ApiError(AppError::forbidden(
+            "shutdown/restart is only allowed from this machine",
+        )));
+    }
+    Ok(())
+}
+
+async fn quit(
+    State(state): State<AppState>,
+    Extension(user): Extension<CurrentUser>,
+    headers: HeaderMap,
+) -> ApiResult<impl IntoResponse> {
+    require_local_admin(&user, &headers)?;
+    state.shutdown.notify_one();
+    Ok(Json(serde_json::json!({ "status": "shutting down" })))
+}
+
+async fn restart(
+    State(state): State<AppState>,
+    Extension(user): Extension<CurrentUser>,
+    headers: HeaderMap,
+) -> ApiResult<impl IntoResponse> {
+    require_local_admin(&user, &headers)?;
+    let Some(exe) = state.restart_exe.clone() else {
+        return Err(ApiError(AppError::conflict(
+            "cannot locate own executable to restart",
+        )));
+    };
+    let mut cmd = std::process::Command::new(exe);
+    cmd.args(&state.restart_args).arg("--restart-child");
+    cmd.spawn()
+        .map_err(|e| ApiError(AppError::conflict(format!("spawn replacement: {e}"))))?;
+    state.shutdown.notify_one();
+    Ok(Json(serde_json::json!({ "status": "restarting" })))
+}

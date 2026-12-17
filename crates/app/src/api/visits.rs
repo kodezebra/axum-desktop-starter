@@ -1,0 +1,388 @@
+use crate::api::ApiError;
+use crate::api::ApiResult;
+use crate::api::AppState;
+use app_core::domain::clinical::*;
+use app_core::domain::diagnosis_catalog::{DiagnosisCatalogueEntry, DiagnosisCatalogueInput};
+use app_core::domain::users::CurrentUser;
+use app_core::AppError;
+use axum::extract::{Path, Query, State};
+use axum::http::StatusCode;
+use axum::routing::get;
+use axum::Extension;
+use axum::{Json, Router};
+use serde::Deserialize;
+use uuid::Uuid;
+
+#[derive(Debug, Deserialize)]
+pub struct AppointmentsQuery {
+    pub date: Option<String>,
+    pub patient_id: Option<Uuid>,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct QueueQuery {
+    pub date: Option<String>,
+}
+
+pub fn routes() -> Router<AppState> {
+    Router::new()
+        .route(
+            "/api/v1/appointments",
+            get(list_appointments).post(create_appointment),
+        )
+        .route(
+            "/api/v1/appointments/{id}/cancel",
+            axum::routing::post(cancel_appointment),
+        )
+        .route(
+            "/api/v1/appointments/{id}/check-in",
+            axum::routing::post(check_in),
+        )
+        .route("/api/v1/queue", get(list_queue).post(create_queue))
+        .route("/api/v1/queue/{id}/call", axum::routing::post(call_queue))
+        .route("/api/v1/queue/{id}/start", axum::routing::post(start_queue))
+        .route(
+            "/api/v1/queue/{id}/cancel",
+            axum::routing::post(cancel_queue),
+        )
+        .route(
+            "/api/v1/queue/{id}/no-show",
+            axum::routing::post(no_show_queue),
+        )
+        .route(
+            "/api/v1/patients/{id}/encounters",
+            get(list_patient_encounters),
+        )
+        .route("/api/v1/encounters/{id}", get(get_encounter))
+        .route("/api/v1/encounters/{id}/detail", get(get_detail))
+        .route(
+            "/api/v1/encounters/{id}/vitals",
+            axum::routing::post(add_vitals),
+        )
+        .route(
+            "/api/v1/encounters/{id}/notes",
+            axum::routing::post(create_note),
+        )
+        .route(
+            "/api/v1/encounters/{id}/diagnoses",
+            axum::routing::post(add_diagnosis),
+        )
+        .route(
+            "/api/v1/diagnoses/catalogue",
+            get(list_diagnosis_catalogue).post(create_diagnosis_catalogue),
+        )
+        .route(
+            "/api/v1/encounters/{id}/close",
+            axum::routing::post(close_encounter),
+        )
+        .route(
+            "/api/v1/clinical-notes/{id}",
+            axum::routing::put(update_note),
+        )
+        .route(
+            "/api/v1/clinical-notes/{id}/sign",
+            axum::routing::post(sign_note),
+        )
+        .route("/api/v1/dashboard", get(dashboard))
+}
+
+async fn create_appointment(
+    State(state): State<AppState>,
+    Extension(user): Extension<CurrentUser>,
+    Json(input): Json<AppointmentInput>,
+) -> ApiResult<(StatusCode, Json<Appointment>)> {
+    Ok((
+        StatusCode::CREATED,
+        Json(
+            state
+                .clinic
+                .visits
+                .create_appointment(input, &user.user_id.to_string())?,
+        ),
+    ))
+}
+
+async fn list_appointments(
+    State(state): State<AppState>,
+    Extension(_user): Extension<CurrentUser>,
+    Query(q): Query<AppointmentsQuery>,
+) -> ApiResult<Json<Vec<Appointment>>> {
+    Ok(Json(
+        state
+            .clinic
+            .visits
+            .list_appointments(q.date.as_deref(), q.patient_id)?,
+    ))
+}
+
+async fn cancel_appointment(
+    State(state): State<AppState>,
+    Extension(user): Extension<CurrentUser>,
+    Path(id): Path<Uuid>,
+) -> ApiResult<Json<Appointment>> {
+    Ok(Json(
+        state
+            .clinic
+            .visits
+            .cancel_appointment(id, &user.user_id.to_string())?,
+    ))
+}
+
+async fn check_in(
+    State(state): State<AppState>,
+    Extension(user): Extension<CurrentUser>,
+    Path(id): Path<Uuid>,
+) -> ApiResult<(StatusCode, Json<QueueEntry>)> {
+    Ok((
+        StatusCode::CREATED,
+        Json(
+            state
+                .clinic
+                .visits
+                .check_in_appointment(id, &user.user_id.to_string())?,
+        ),
+    ))
+}
+
+async fn create_queue(
+    State(state): State<AppState>,
+    Extension(user): Extension<CurrentUser>,
+    Json(input): Json<QueueInput>,
+) -> ApiResult<(StatusCode, Json<QueueEntry>)> {
+    Ok((
+        StatusCode::CREATED,
+        Json(
+            state
+                .clinic
+                .visits
+                .create_queue_entry(input, &user.user_id.to_string())?,
+        ),
+    ))
+}
+
+async fn list_queue(
+    State(state): State<AppState>,
+    Extension(_user): Extension<CurrentUser>,
+    Query(q): Query<QueueQuery>,
+) -> ApiResult<Json<Vec<QueueEntryView>>> {
+    Ok(Json(state.clinic.visits.list_queue(q.date.as_deref())?))
+}
+
+async fn call_queue(
+    State(state): State<AppState>,
+    Extension(user): Extension<CurrentUser>,
+    Path(id): Path<Uuid>,
+) -> ApiResult<Json<QueueEntry>> {
+    Ok(Json(
+        state
+            .clinic
+            .visits
+            .call_queue(id, &user.user_id.to_string())?,
+    ))
+}
+
+async fn start_queue(
+    State(state): State<AppState>,
+    Extension(user): Extension<CurrentUser>,
+    Path(id): Path<Uuid>,
+) -> ApiResult<(StatusCode, Json<Encounter>)> {
+    Ok((
+        StatusCode::CREATED,
+        Json(
+            state
+                .clinic
+                .visits
+                .start_queue(id, &user.user_id.to_string())?,
+        ),
+    ))
+}
+
+async fn cancel_queue(
+    State(state): State<AppState>,
+    Extension(user): Extension<CurrentUser>,
+    Path(id): Path<Uuid>,
+) -> ApiResult<Json<QueueEntry>> {
+    Ok(Json(state.clinic.visits.end_queue(
+        id,
+        QUEUE_CANCELLED,
+        &user.user_id.to_string(),
+    )?))
+}
+
+async fn no_show_queue(
+    State(state): State<AppState>,
+    Extension(user): Extension<CurrentUser>,
+    Path(id): Path<Uuid>,
+) -> ApiResult<Json<QueueEntry>> {
+    Ok(Json(state.clinic.visits.end_queue(
+        id,
+        QUEUE_NO_SHOW,
+        &user.user_id.to_string(),
+    )?))
+}
+
+async fn list_patient_encounters(
+    State(state): State<AppState>,
+    Extension(_user): Extension<CurrentUser>,
+    Path(id): Path<Uuid>,
+) -> ApiResult<Json<Vec<Encounter>>> {
+    Ok(Json(state.clinic.clinical.list_encounters(id)?))
+}
+
+async fn get_encounter(
+    State(state): State<AppState>,
+    Extension(_user): Extension<CurrentUser>,
+    Path(id): Path<Uuid>,
+) -> ApiResult<Json<Encounter>> {
+    Ok(Json(state.clinic.clinical.get_encounter(id)?))
+}
+
+async fn get_detail(
+    State(state): State<AppState>,
+    Extension(_user): Extension<CurrentUser>,
+    Path(id): Path<Uuid>,
+) -> ApiResult<Json<EncounterDetail>> {
+    Ok(Json(state.clinic.clinical.detail(id)?))
+}
+
+async fn add_vitals(
+    State(state): State<AppState>,
+    Extension(user): Extension<CurrentUser>,
+    Path(id): Path<Uuid>,
+    Json(input): Json<VitalsInput>,
+) -> ApiResult<(StatusCode, Json<Vitals>)> {
+    Ok((
+        StatusCode::CREATED,
+        Json(
+            state
+                .clinic
+                .clinical
+                .add_vitals(id, input, &user.user_id.to_string())?,
+        ),
+    ))
+}
+
+async fn create_note(
+    State(state): State<AppState>,
+    Extension(user): Extension<CurrentUser>,
+    Path(id): Path<Uuid>,
+    Json(input): Json<ClinicalNoteInput>,
+) -> ApiResult<(StatusCode, Json<ClinicalNote>)> {
+    Ok((
+        StatusCode::CREATED,
+        Json(
+            state
+                .clinic
+                .clinical
+                .create_note(id, input, &user.user_id.to_string())?,
+        ),
+    ))
+}
+
+async fn update_note(
+    State(state): State<AppState>,
+    Extension(user): Extension<CurrentUser>,
+    Path(id): Path<Uuid>,
+    Json(input): Json<ClinicalNoteInput>,
+) -> ApiResult<Json<ClinicalNote>> {
+    Ok(Json(state.clinic.clinical.update_note(
+        id,
+        input,
+        &user.user_id.to_string(),
+    )?))
+}
+
+async fn sign_note(
+    State(state): State<AppState>,
+    Extension(user): Extension<CurrentUser>,
+    Path(id): Path<Uuid>,
+) -> ApiResult<Json<ClinicalNote>> {
+    Ok(Json(
+        state
+            .clinic
+            .clinical
+            .sign_note(id, &user.user_id.to_string())?,
+    ))
+}
+
+async fn add_diagnosis(
+    State(state): State<AppState>,
+    Extension(user): Extension<CurrentUser>,
+    Path(id): Path<Uuid>,
+    Json(input): Json<DiagnosisInput>,
+) -> ApiResult<(StatusCode, Json<Diagnosis>)> {
+    if input.save_to_catalogue && !matches!(user.role.as_str(), "CLINICIAN" | "ADMIN") {
+        return Err(ApiError(AppError::forbidden(
+            "only clinicians and administrators can add diagnoses to the catalogue",
+        )));
+    }
+    Ok((
+        StatusCode::CREATED,
+        Json(
+            state
+                .clinic
+                .clinical
+                .add_diagnosis(id, input, &user.user_id.to_string())?,
+        ),
+    ))
+}
+
+#[derive(Debug, Deserialize)]
+pub struct DiagnosisCatalogueQuery {
+    pub q: Option<String>,
+    pub category: Option<String>,
+    pub limit: Option<usize>,
+}
+
+async fn list_diagnosis_catalogue(
+    State(state): State<AppState>,
+    Extension(_user): Extension<CurrentUser>,
+    Query(q): Query<DiagnosisCatalogueQuery>,
+) -> ApiResult<Json<Vec<DiagnosisCatalogueEntry>>> {
+    Ok(Json(state.clinic.clinical.search_diagnosis_catalogue(
+        q.q.as_deref().unwrap_or(""),
+        q.category.as_deref(),
+        q.limit.unwrap_or(2000),
+    )?))
+}
+
+async fn create_diagnosis_catalogue(
+    State(state): State<AppState>,
+    Extension(user): Extension<CurrentUser>,
+    Json(input): Json<DiagnosisCatalogueInput>,
+) -> ApiResult<(StatusCode, Json<DiagnosisCatalogueEntry>)> {
+    if !matches!(user.role.as_str(), "CLINICIAN" | "ADMIN") {
+        return Err(ApiError(AppError::forbidden(
+            "only clinicians and administrators can add diagnoses to the catalogue",
+        )));
+    }
+    Ok((
+        StatusCode::CREATED,
+        Json(
+            state
+                .clinic
+                .clinical
+                .create_diagnosis_catalogue(input, &user.user_id.to_string())?,
+        ),
+    ))
+}
+
+async fn close_encounter(
+    State(state): State<AppState>,
+    Extension(user): Extension<CurrentUser>,
+    Path(id): Path<Uuid>,
+) -> ApiResult<Json<Encounter>> {
+    Ok(Json(
+        state
+            .clinic
+            .clinical
+            .close_encounter(id, &user.user_id.to_string())?,
+    ))
+}
+
+async fn dashboard(
+    State(state): State<AppState>,
+    Extension(_user): Extension<CurrentUser>,
+) -> ApiResult<Json<DashboardSummary>> {
+    Ok(Json(state.clinic.clinical.dashboard()?))
+}
