@@ -22,6 +22,9 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     ...init,
   });
   if (!res.ok) {
+    if (res.status === 401 && !path.startsWith('/api/auth/')) {
+      window.dispatchEvent(new Event('auth-expired'));
+    }
     let message = `Request failed (${res.status})`;
     try {
       const data = (await res.json()) as { error?: string };
@@ -106,6 +109,96 @@ export function applyImport(payload: unknown): Promise<ImportPreview> {
   return request<ImportPreview>('/api/import/apply', {
     method: 'POST',
     body: JSON.stringify(payload),
+  });
+}
+
+export interface SessionUser {
+  id: string;
+  username: string;
+  displayName: string;
+  roleName: string;
+  permissions: string[];
+}
+
+export interface AppUser {
+  id: string;
+  username: string;
+  display_name: string;
+  role_id: string;
+  role_name: string;
+  active: boolean;
+  created_at: number;
+  permissions: string[];
+}
+
+export interface Role {
+  id: string;
+  name: string;
+  builtin: boolean;
+  permissions: string[];
+}
+
+export function getMe(): Promise<SessionUser> {
+  return request<SessionUser>('/api/auth/me');
+}
+
+export function setupStatus(): Promise<{ needsSetup: boolean }> {
+  return request<{ needsSetup: boolean }>('/api/auth/setup-status');
+}
+
+export function login(username: string, password: string): Promise<SessionUser> {
+  return request<SessionUser>('/api/auth/login', {
+    method: 'POST',
+    body: JSON.stringify({ username, password }),
+  });
+}
+
+export function setupAdmin(username: string, displayName: string, password: string): Promise<SessionUser> {
+  return request<SessionUser>('/api/auth/setup', {
+    method: 'POST',
+    body: JSON.stringify({ username, display_name: displayName, password, role_id: '' }),
+  });
+}
+
+export async function logout(): Promise<void> {
+  await request('/api/auth/logout', { method: 'POST' }).catch(() => {});
+}
+
+export function listUsers(): Promise<AppUser[]> {
+  return request<AppUser[]>('/api/users');
+}
+
+export function createUser(input: {
+  username: string;
+  display_name: string;
+  password: string;
+  role_id: string;
+}): Promise<AppUser> {
+  return request<AppUser>('/api/users', { method: 'POST', body: JSON.stringify(input) });
+}
+
+export function updateUser(
+  id: string,
+  patch: { active?: boolean; roleId?: string; password?: string },
+): Promise<AppUser> {
+  return request<AppUser>(`/api/users/${encodeURIComponent(id)}`, {
+    method: 'PATCH',
+    body: JSON.stringify(patch),
+  });
+}
+
+export function listRoles(): Promise<{ catalog: string[]; roles: Role[] }> {
+  return request<{ catalog: string[]; roles: Role[] }>('/api/roles');
+}
+
+export function createRole(name: string): Promise<Role> {
+  return request<Role>('/api/roles', { method: 'POST', body: JSON.stringify({ name }) });
+}
+
+export function setRolePermissions(id: string, permissions: string[]): Promise<Role> {
+  return request<Role>(`/api/roles/${encodeURIComponent(id)}/permissions`, {
+    method: 'PUT',
+    body: JSON.stringify({ permissions }),
   });
 }
 
