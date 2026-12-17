@@ -21,5 +21,8 @@ pub struct UpdateNote {
     pub title: String,
     #[serde(default)]
     pub body: String,
+    /// Optimistic concurrency: the `updated_at` the client last saw.
+    /// The update only applies when it still matches (else Conflict).
+    pub expected_updated_at: i64,
 }
 

@@ -48,11 +48,56 @@ export function createNote(title: string, body: string): Promise<Note> {
   });
 }
 
-export function updateNote(id: string, title: string, body: string): Promise<Note> {
+export function updateNote(
+  id: string,
+  title: string,
+  body: string,
+  expectedUpdatedAt: number,
+): Promise<Note> {
   return request<Note>(`/api/notes/${encodeURIComponent(id)}`, {
     method: 'PUT',
-    body: JSON.stringify({ title, body }),
+    body: JSON.stringify({ title, body, expected_updated_at: expectedUpdatedAt }),
   });
+}
+
+export interface Diagnostics {
+  appName: string;
+  version: string;
+  port: number;
+  lan: boolean;
+  lanHostname: string;
+  dataDir: string;
+  dbPath: string;
+  dbSizeBytes: number;
+  noteCount: number;
+  uptimeSecs: number;
+}
+
+export function getDiagnostics(): Promise<Diagnostics> {
+  return request<Diagnostics>('/api/diagnostics');
+}
+
+export async function getLogs(n = 200): Promise<string> {
+  const res = await fetch(`/api/diagnostics/logs?n=${n}`, { credentials: 'same-origin' });
+  if (!res.ok) throw new Error(`Request failed (${res.status})`);
+  return res.text();
+}
+
+export async function restoreDatabase(file: File): Promise<void> {
+  const res = await fetch('/api/restore', {
+    method: 'POST',
+    credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/octet-stream' },
+    body: await file.arrayBuffer(),
+  });
+  if (!res.ok) {
+    let message = `Request failed (${res.status})`;
+    try {
+      const data = (await res.json()) as { error?: string };
+      if (data.error) message = data.error;
+    } catch {}
+    throw new Error(message);
+  }
 }
 
 export function deleteNote(id: string): Promise<void> {

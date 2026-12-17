@@ -1,4 +1,4 @@
-use rusqlite::params;
+use rusqlite::{params, OptionalExtension};
 
 use crate::config::AppPaths;
 use crate::db::{now_ms, DbHandle};
@@ -7,12 +7,35 @@ use crate::error::{CoreError, Result};
 
 pub struct Services {
     db: DbHandle,
+    paths: AppPaths,
 }
 
 impl Services {
     pub fn new(paths: &AppPaths) -> Result<Self> {
         Ok(Self {
             db: DbHandle::open(&paths.db_path())?,
+            paths: paths.clone(),
+        })
+    }
+
+    pub fn note_count(&self) -> Result<i64> {
+        self.db.run(|conn| {
+            let count: i64 = conn.query_row("SELECT COUNT(*) FROM notes", [], |r| r.get(0))?;
+            Ok(count)
+        })
+    }
+
+    /// Consistent copy of the database file (checkpointed inside the DB
+    /// worker job, so no write can interleave with the copy).
+    pub fn backup_to(&self, dest: std::path::PathBuf) -> Result<()> {
+        let source = self.paths.db_path();
+        self.db.run(move |conn| {
+            conn.execute_batch("PRAGMA wal_checkpoint(TRUNCATE);")?;
+            if let Some(parent) = dest.parent() {
+                std::fs::create_dir_all(parent)?;
+            }
+            std::fs::copy(&source, &dest)?;
+            Ok(())
         })
     }
 
@@ -82,14 +105,23 @@ impl Services {
     pub fn update_note(&self, id: String, input: UpdateNote) -> Result<Note> {
         let title = validate_title(&input.title)?;
         let body = input.body;
+        let expected = input.expected_updated_at;
         self.db.run(move |conn| {
             let now = now_ms();
             let changed = conn.execute(
-                "UPDATE notes SET title = ?2, body = ?3, updated_at = ?4 WHERE id = ?1",
-                params![id, title, body, now],
+                "UPDATE notes SET title = ?2, body = ?3, updated_at = ?4 \
+                 WHERE id = ?1 AND updated_at = ?5",
+                params![id, title, body, now, expected],
             )?;
             if changed == 0 {
-                return Err(CoreError::NotFound("note".into()));
+                let exists: Option<i64> = conn
+                    .query_row("SELECT 1 FROM notes WHERE id = ?1", params![id], |r| r.get(0))
+                    .optional()?;
+                return Err(if exists.is_some() {
+                    CoreError::Conflict("note was changed elsewhere".into())
+                } else {
+                    CoreError::NotFound("note".into())
+                });
             }
             conn.query_row(
                 "SELECT id, title, body, created_at, updated_at FROM notes WHERE id = ?1",
@@ -155,17 +187,30 @@ mod tests {
         let found = svc.get_note(note.id.clone()).unwrap();
         assert_eq!(found.body, "milk");
 
+        let created_at = note.created_at;
         let updated = svc
             .update_note(
                 note.id.clone(),
                 UpdateNote {
                     title: "Groceries".into(),
                     body: "milk, eggs".into(),
+                    expected_updated_at: created_at,
                 },
             )
             .unwrap();
         assert_eq!(updated.title, "Groceries");
         assert!(updated.updated_at >= updated.created_at);
+
+        // Stale writers lose instead of silently overwriting.
+        let stale = svc.update_note(
+            note.id.clone(),
+            UpdateNote {
+                title: "Stale".into(),
+                body: String::new(),
+                expected_updated_at: created_at - 1000,
+            },
+        );
+        assert!(matches!(stale, Err(CoreError::Conflict(_))));
 
         assert_eq!(svc.list_notes(Some("eggs".into())).unwrap().len(), 1);
         assert_eq!(svc.list_notes(Some("nomatch".into())).unwrap().len(), 0);

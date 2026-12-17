@@ -21,12 +21,14 @@ impl Write for BothWriter {
     }
 }
 
-pub fn init(log_dir: &Path) -> anyhow::Result<WorkerGuard> {
+pub fn init(log_dir: &Path, config_level: &str) -> anyhow::Result<WorkerGuard> {
     std::fs::create_dir_all(log_dir)?;
     let file_appender = tracing_appender::rolling::never(log_dir, "app.log");
     let (file_writer, guard) = tracing_appender::non_blocking(file_appender);
 
-    let filter = EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("info"));
+    // RUST_LOG (env) wins over the config file level.
+    let filter = EnvFilter::try_from_default_env()
+        .unwrap_or_else(|_| EnvFilter::new(config_level));
 
     tracing_subscriber::fmt()
         .with_env_filter(filter)

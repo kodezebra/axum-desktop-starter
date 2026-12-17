@@ -41,6 +41,9 @@ pub struct AppState {
     pub lan_hostname: String,
     pub events: broadcast::Sender<ChangeEvent>,
     pub seq: Arc<AtomicU64>,
+    pub paths: app_core::AppPaths,
+    pub port: u16,
+    pub started: std::time::Instant,
 }
 
 fn publish(state: &AppState, entity: &str, id: &str, action: &str, room_id: Option<String>) {
@@ -62,8 +65,17 @@ pub fn router(state: AppState) -> Router {
         .route("/api/notes", get(list_notes).post(create_note))
         .route("/api/notes/{id}", get(get_note).put(update_note).delete(delete_note))
         .route("/api/events", get(events))
+        .route("/api/diagnostics", get(diagnostics))
+        .route("/api/diagnostics/logs", get(log_tail))
+        .route("/api/backup", get(backup))
+        .route("/api/export", get(export_notes))
+        .route(
+            "/api/restore",
+            post(restore).layer(axum::extract::DefaultBodyLimit::max(64 * 1024 * 1024)),
+        )
         .route("/api/system/quit", post(quit))
         .layer(middleware::from_fn_with_state(middleware_state, check_host))
+        .layer(middleware::from_fn(request_id))
         .with_state(state)
 }
 
@@ -87,6 +99,20 @@ fn is_private_ip_literal(host: &str) -> bool {
     host.parse::<std::net::Ipv4Addr>()
         .map(|ip| ip.is_private())
         .unwrap_or(false)
+}
+
+async fn request_id(request: axum::extract::Request, next: Next) -> Response {
+    let id = request
+        .headers()
+        .get("x-request-id")
+        .and_then(|v| v.to_str().ok())
+        .map(str::to_string)
+        .unwrap_or_else(|| uuid::Uuid::new_v4().to_string());
+    let mut response = next.run(request).await;
+    if let Ok(value) = id.parse() {
+        response.headers_mut().insert("x-request-id", value);
+    }
+    response
 }
 
 async fn check_host(
@@ -245,6 +271,125 @@ async fn events(
         .keep_alive(KeepAlive::new().interval(std::time::Duration::from_secs(20)).text("ping"))
 }
 
+async fn diagnostics(
+    State(state): State<AppState>,
+) -> Result<impl IntoResponse, ApiError> {
+    let services = state.services.clone();
+    let note_count = tokio::task::spawn_blocking(move || services.note_count())
+        .await
+        .map_err(|e| ApiError(anyhow!(e)))??;
+    let db_path = state.paths.db_path();
+    let db_size = std::fs::metadata(&db_path).map(|m| m.len()).unwrap_or(0);
+    Ok(Json(serde_json::json!({
+        "appName": app_core::identity::APP_NAME,
+        "version": env!("CARGO_PKG_VERSION"),
+        "port": state.port,
+        "lan": state.lan,
+        "lanHostname": state.lan_hostname,
+        "dataDir": state.paths.data_dir.to_string_lossy(),
+        "dbPath": db_path.to_string_lossy(),
+        "dbSizeBytes": db_size,
+        "noteCount": note_count,
+        "uptimeSecs": state.started.elapsed().as_secs(),
+    })))
+}
+
+#[derive(Deserialize)]
+pub struct LogsQuery {
+    pub n: Option<usize>,
+}
+
+async fn log_tail(
+    State(state): State<AppState>,
+    Query(query): Query<LogsQuery>,
+) -> impl IntoResponse {
+    let n = query.n.unwrap_or(200).clamp(1, 1000);
+    let path = state.paths.log_dir().join("app.log");
+    let text = tokio::task::spawn_blocking(move || {
+        let content = std::fs::read_to_string(&path).unwrap_or_default();
+        let lines: Vec<&str> = content.lines().collect();
+        let start = lines.len().saturating_sub(n);
+        lines[start..].join("\n")
+    })
+    .await
+    .unwrap_or_default();
+    (
+        StatusCode::OK,
+        [(axum::http::header::CONTENT_TYPE, "text/plain; charset=utf-8")],
+        text,
+    )
+}
+
+async fn backup(State(state): State<AppState>) -> Result<Response, ApiError> {
+    let dest = state
+        .paths
+        .data_dir
+        .join("backups")
+        .join(format!("manual-{}.db", app_core::db::now_ms()));
+    let services = state.services.clone();
+    let dest_for_job = dest.clone();
+    tokio::task::spawn_blocking(move || services.backup_to(dest_for_job))
+        .await
+        .map_err(|e| ApiError(anyhow!(e)))??;
+    let bytes = match tokio::task::spawn_blocking(move || std::fs::read(&dest)).await {
+        Ok(Ok(bytes)) => bytes,
+        Ok(Err(e)) => return Err(ApiError(anyhow!(e))),
+        Err(e) => return Err(ApiError(anyhow!(e))),
+    };
+    let filename = format!("app-backup-{}.db", app_core::db::now_ms());
+    Ok((
+        StatusCode::OK,
+        [
+            (axum::http::header::CONTENT_TYPE, "application/octet-stream"),
+            (
+                axum::http::header::CONTENT_DISPOSITION,
+                &format!("attachment; filename=\"{filename}\""),
+            ),
+        ],
+        bytes,
+    )
+        .into_response())
+}
+
+async fn export_notes(
+    State(state): State<AppState>,
+) -> Result<impl IntoResponse, ApiError> {
+    let services = state.services.clone();
+    let notes = tokio::task::spawn_blocking(move || services.list_notes(None))
+        .await
+        .map_err(|e| ApiError(anyhow!(e)))??;
+    Ok(Json(serde_json::json!({
+        "exportedAt": app_core::db::now_ms(),
+        "app": app_core::identity::APP_NAME,
+        "notes": notes,
+    })))
+}
+
+/// Stage an uploaded database file. It takes effect on the next start
+/// (this process shuts down; the pending file replaces app.db before the
+/// new process opens it, after the current file is backed up).
+async fn restore(
+    State(state): State<AppState>,
+    body: axum::body::Bytes,
+) -> Result<impl IntoResponse, ApiError> {
+    const SQLITE_HEADER: &[u8] = b"SQLite format 3\0";
+    if !body.starts_with(SQLITE_HEADER) {
+        return Err(ApiError(anyhow!(CoreError::InvalidInput(
+            "not a SQLite database file".into()
+        ))));
+    }
+    let dest = state.paths.data_dir.join("restore-pending.db");
+    tokio::task::spawn_blocking(move || std::fs::write(&dest, &body))
+        .await
+        .map_err(|e| ApiError(anyhow!(e)))?
+        .map_err(|e| ApiError(anyhow!(e)))?;
+    state.shutdown.notify_one();
+    Ok(Json(serde_json::json!({
+        "status": "staged",
+        "message": "Restore staged. The server is restarting; reopen it in a few seconds."
+    })))
+}
+
 async fn quit(State(state): State<AppState>) -> impl IntoResponse {
     state.shutdown.notify_one();
     Json(serde_json::json!({ "status": "shutting down" }))
@@ -264,6 +409,7 @@ impl IntoResponse for ApiError {
         if let Some(core) = err.downcast_ref::<CoreError>() {
             let (status, message) = match core {
                 CoreError::NotFound(_) => (StatusCode::NOT_FOUND, "not found"),
+                CoreError::Conflict(m) => (StatusCode::CONFLICT, m.as_str()),
                 CoreError::InvalidInput(m) => (StatusCode::BAD_REQUEST, m.as_str()),
                 _ => (StatusCode::INTERNAL_SERVER_ERROR, "internal error"),
             };

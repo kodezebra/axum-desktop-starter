@@ -1,9 +1,36 @@
 use std::path::PathBuf;
 
 use directories::ProjectDirs;
+use serde::{Deserialize, Serialize};
 
 use crate::error::{CoreError, Result};
 use crate::identity;
+
+/// Persistent server settings in `<data_dir>/config.json`.
+/// Precedence: defaults < config file < CLI flags.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct FileConfig {
+    pub port: u16,
+    pub lan: bool,
+    pub log_level: String,
+}
+
+impl Default for FileConfig {
+    fn default() -> Self {
+        Self {
+            port: identity::DEFAULT_PORT,
+            lan: false,
+            log_level: "info".to_string(),
+        }
+    }
+}
+
+#[derive(Debug, Default, Deserialize)]
+struct RawFileConfig {
+    port: Option<u16>,
+    lan: Option<bool>,
+    log_level: Option<String>,
+}
 
 #[derive(Debug, Clone)]
 pub struct AppPaths {
@@ -41,6 +68,30 @@ impl AppPaths {
     }
 
     /// Stable per-install host identity, persisted on first use.
+    pub fn config_path(&self) -> PathBuf {
+        self.data_dir.join("config.json")
+    }
+
+    /// Load config.json, creating it with defaults on first run. Missing
+    /// fields fall back to defaults.
+    pub fn load_file_config(&self) -> Result<FileConfig> {
+        let path = self.config_path();
+        if path.exists() {
+            let text = std::fs::read_to_string(&path)?;
+            let raw: RawFileConfig = serde_json::from_str(&text)
+                .map_err(|e| CoreError::Io(format!("parse {}: {e}", path.display())))?;
+            let d = FileConfig::default();
+            return Ok(FileConfig {
+                port: raw.port.unwrap_or(d.port),
+                lan: raw.lan.unwrap_or(d.lan),
+                log_level: raw.log_level.unwrap_or(d.log_level),
+            });
+        }
+        let config = FileConfig::default();
+        std::fs::write(&path, serde_json::to_string_pretty(&config).unwrap_or_default())?;
+        Ok(config)
+    }
+
     pub fn host_id(&self) -> Result<String> {
         let path = self.data_dir.join("host-id.txt");
         if let Ok(existing) = std::fs::read_to_string(&path) {

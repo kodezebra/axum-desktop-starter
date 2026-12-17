@@ -15,6 +15,7 @@ struct Args {
     port: Option<u16>,
     no_browser: bool,
     lan: bool,
+    no_lan: bool,
 }
 
 fn parse_args() -> anyhow::Result<Args> {
@@ -23,12 +24,14 @@ fn parse_args() -> anyhow::Result<Args> {
         port: None,
         no_browser: false,
         lan: false,
+        no_lan: false,
     };
     let mut it = std::env::args().skip(1);
     while let Some(arg) = it.next() {
         match arg.as_str() {
             "--no-browser" => args.no_browser = true,
             "--lan" => args.lan = true,
+            "--no-lan" => args.no_lan = true,
             "--data-dir" => {
                 args.data_dir = Some(PathBuf::from(it.next().context("--data-dir needs a value")?))
             }
@@ -37,7 +40,7 @@ fn parse_args() -> anyhow::Result<Args> {
                 args.port = Some(value.parse().context("--port must be a number")?);
             }
             "--help" | "-h" => {
-                println!("Usage: app-server [--port N] [--data-dir PATH] [--no-browser] [--lan]");
+                println!("Usage: app-server [--port N] [--data-dir PATH] [--no-browser] [--lan] [--no-lan]");
                 std::process::exit(0);
             }
             other => return Err(anyhow!("unknown argument: {other}")),
@@ -53,7 +56,8 @@ pub async fn run() -> anyhow::Result<()> {
         None => AppPaths::resolve()?,
     };
 
-    let _log_guard = logging::init(&paths.log_dir())?;
+    let file_config = paths.load_file_config().context("load config.json")?;
+    let _log_guard = logging::init(&paths.log_dir(), &file_config.log_level)?;
 
     let _lock = match platform::try_lock(&paths)? {
         Some(guard) => guard,
@@ -67,12 +71,40 @@ pub async fn run() -> anyhow::Result<()> {
         }
     };
 
+    // Apply a staged restore (if any) before opening the database: back up
+    // the current file, drop stale WAL sidecars, swap the pending file in.
+    let pending = paths.data_dir.join("restore-pending.db");
+    if pending.exists() {
+        let backups = paths.data_dir.join("backups");
+        std::fs::create_dir_all(&backups)?;
+        let current = paths.db_path();
+        if current.exists() {
+            let dest = backups.join(format!(
+                "pre-restore-{}.db",
+                app_core::db::now_ms()
+            ));
+            std::fs::copy(&current, &dest).context("back up before restore")?;
+        }
+        for suffix in ["-wal", "-shm"] {
+            let _ = std::fs::remove_file(format!("{}{suffix}", current.display()));
+        }
+        std::fs::rename(&pending, &current).context("apply staged restore")?;
+        info!("applied staged database restore");
+    }
+
     let services = Arc::new(Services::new(&paths).context("open database")?);
     let host_id = paths.host_id().context("read host id")?;
     let short: String = host_id.chars().take(6).collect();
     let lan_hostname = format!("{}-{short}.local.", identity::APP_SLUG);
-    let bind_ip: &str = if args.lan { "0.0.0.0" } else { "127.0.0.1" };
-    let preferred = args.port.unwrap_or(identity::DEFAULT_PORT);
+    let lan_enabled = if args.no_lan {
+        false
+    } else if args.lan {
+        true
+    } else {
+        file_config.lan
+    };
+    let bind_ip: &str = if lan_enabled { "0.0.0.0" } else { "127.0.0.1" };
+    let preferred = args.port.unwrap_or(file_config.port);
 
     let mut last_err = None;
     let mut listener = None;
@@ -97,7 +129,7 @@ pub async fn run() -> anyhow::Result<()> {
     // LAN is opt-in (trusted networks only; pairing/auth is a later phase).
     // Clients connect by entering this host's address once in the desktop
     // shell or browser; the shell remembers it.
-    if args.lan {
+    if lan_enabled {
         info!("LAN mode on: http://{lan_hostname}:{port} (also reachable on this machine's LAN IP)");
     }
 
@@ -106,10 +138,13 @@ pub async fn run() -> anyhow::Result<()> {
     let state = api::AppState {
         services,
         shutdown: shutdown.clone(),
-        lan: args.lan,
+        lan: lan_enabled,
         lan_hostname: lan_hostname.clone(),
         events,
         seq: Arc::new(std::sync::atomic::AtomicU64::new(0)),
+        paths: paths.clone(),
+        port,
+        started: std::time::Instant::now(),
     };
     let app = axum::Router::new()
         .merge(api::router(state))

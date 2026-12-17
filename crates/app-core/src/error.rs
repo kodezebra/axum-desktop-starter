@@ -4,6 +4,8 @@ pub enum CoreError {
     NotFound(String),
     #[error("invalid input: {0}")]
     InvalidInput(String),
+    #[error("conflict: {0}")]
+    Conflict(String),
     #[error("database error: {0}")]
     Database(String),
     #[error("io error: {0}")]
