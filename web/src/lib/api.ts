@@ -76,8 +76,8 @@ export interface QueueEntry {
   completed_at: string | null;
 }
 
-export interface QueueEntryView {
-  entry: QueueEntry;
+// Server flattens `entry` (#[serde(flatten)]): fields sit at top level.
+export interface QueueEntryView extends QueueEntry {
   patient_number: string;
   patient_name: string;
 }
@@ -162,8 +162,8 @@ export interface Medicine {
   created_at: string;
 }
 
-export interface MedicineStock {
-  medicine: Medicine;
+// Server flattens `medicine` (#[serde(flatten)]): fields at top level.
+export interface MedicineStock extends Medicine {
   quantity_remaining: number;
   nearest_expiry: string | null;
 }
@@ -310,8 +310,8 @@ export interface LabTest {
   created_at: string;
 }
 
-export interface LabTestDetail {
-  test: LabTest;
+// Server flattens `test` (#[serde(flatten)]): fields at top level.
+export interface LabTestDetail extends LabTest {
   components: LabTest[];
 }
 

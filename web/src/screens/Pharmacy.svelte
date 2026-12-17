@@ -95,9 +95,9 @@
       <table class="tbl">
         <thead><tr><th>Code</th><th>Name</th><th>Stock</th><th>Nearest expiry</th></tr></thead>
         <tbody>
-          {#each medicines as m (m.medicine.id)}
+          {#each medicines as m (m.id)}
             <tr>
-              <td>{m.medicine.code}</td><td>{m.medicine.name}</td>
+              <td>{m.code}</td><td>{m.name}</td>
               <td><span class="badge" class:badge-bad={m.quantity_remaining <= 10}>{m.quantity_remaining}</span></td>
               <td>{m.nearest_expiry ?? '—'}</td>
             </tr>
@@ -126,7 +126,7 @@
         <label class="field"><span class="label">Medicine</span>
           <select class="input" required bind:value={stock.medicine_id}>
             <option value="">— select —</option>
-            {#each medicines as m (m.medicine.id)}<option value={m.medicine.id}>{m.medicine.name}</option>{/each}
+            {#each medicines as m (m.id)}<option value={m.id}>{m.name}</option>{/each}
           </select>
         </label>
         <label class="field"><span class="label">Batch *</span><input class="input" required bind:value={stock.batch_number} /></label>
@@ -158,7 +158,7 @@
           <tbody>
             {#each selected.items as it (it.id)}
               <tr>
-                <td>{medicines.find((m) => m.medicine.id === it.medicine_id)?.medicine.name ?? it.medicine_id.slice(0, 8)}</td>
+                <td>{medicines.find((m) => m.id === it.medicine_id)?.name ?? it.medicine_id.slice(0, 8)}</td>
                 <td>{it.dose} {it.route} {it.frequency}</td>
                 <td>{it.quantity}</td><td>{it.quantity_dispensed}</td>
               </tr>
