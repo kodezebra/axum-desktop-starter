@@ -347,7 +347,7 @@
         <form class="space-y-2" onsubmit={submitPrescription}>
           <div class="field"><span class="label">Medicine</span>
             <Select
-              options={medicines.map((m) => ({ value: m.medicine.id, label: `${m.medicine.name} (stock ${m.quantity_remaining})` }))}
+              options={medicines.map((m) => ({ value: m.id, label: `${m.name} (stock ${m.quantity_remaining})` }))}
               bind:value={rx.medicine_id}
               placeholder="— select medicine —"
             />

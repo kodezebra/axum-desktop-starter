@@ -81,7 +81,7 @@
 
   async function start(entry: QueueEntryView) {
     try {
-      const encounter = await startQueue(entry.entry.id);
+      const encounter = await startQueue(entry.id);
       store.encounterId = encounter.id;
       showToast(`Encounter ${encounter.encounter_number} started`);
       store.screen = 'consultation';
@@ -105,20 +105,20 @@
         <table class="tbl">
           <thead><tr><th>Patient</th><th>Dept</th><th>Priority</th><th>Status</th><th></th></tr></thead>
           <tbody>
-            {#each queue as q (q.entry.id)}
+            {#each queue as q (q.id)}
               <tr>
                 <td>{q.patient_number}<br /><span class="muted">{q.patient_name}</span></td>
-                <td>{q.entry.department}</td>
-                <td><span class="badge">{q.entry.priority}</span></td>
-                <td><span class="badge" class:badge-ok={q.entry.status === 'IN_PROGRESS'}>{q.entry.status}</span></td>
+                <td>{q.department}</td>
+                <td><span class="badge">{q.priority}</span></td>
+                <td><span class="badge" class:badge-ok={q.status === 'IN_PROGRESS'}>{q.status}</span></td>
                 <td class="whitespace-nowrap">
-                  {#if q.entry.status === 'WAITING'}
-                    <button class="btn" onclick={() => run(() => callQueue(q.entry.id), 'Called')}>Call</button>
+                  {#if q.status === 'WAITING'}
+                    <button class="btn" onclick={() => run(() => callQueue(q.id), 'Called')}>Call</button>
                   {/if}
-                  {#if q.entry.status === 'CALLED' || q.entry.status === 'WAITING'}
+                  {#if q.status === 'CALLED' || q.status === 'WAITING'}
                     <button class="btn btn-primary" onclick={() => start(q)}>Start</button>
-                    <button class="btn" onclick={() => run(() => noShowQueue(q.entry.id), 'Marked no-show')}>No-show</button>
-                    <button class="btn btn-danger" onclick={() => run(() => cancelQueue(q.entry.id), 'Cancelled')}>Cancel</button>
+                    <button class="btn" onclick={() => run(() => noShowQueue(q.id), 'Marked no-show')}>No-show</button>
+                    <button class="btn btn-danger" onclick={() => run(() => cancelQueue(q.id), 'Cancelled')}>Cancel</button>
                   {/if}
                 </td>
               </tr>
