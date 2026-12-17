@@ -6,6 +6,7 @@
     variant = 'secondary',
     size = 'md',
     type = 'button',
+    form,
     disabled = false,
     loading = false,
     onclick,
@@ -17,6 +18,8 @@
     variant?: 'primary' | 'secondary' | 'danger' | 'ghost';
     size?: 'sm' | 'md' | 'lg';
     type?: 'button' | 'submit';
+    /** When set, submits the form with this id (used by Dialog footers outside the <form>). */
+    form?: string;
     disabled?: boolean;
     loading?: boolean;
     onclick?: (e: MouseEvent) => void;
@@ -35,6 +38,7 @@
 <button
   class="btn {variantClass} {sizeClass} {extra}"
   {type}
+  {form}
   disabled={disabled || loading}
   aria-busy={loading || undefined}
   aria-label={label}

@@ -13,12 +13,17 @@
   import Button from '../lib/components/ui/Button.svelte';
   import Field from '../lib/components/ui/Field.svelte';
   import Badge, { badgeVariant } from '../lib/components/ui/Badge.svelte';
+  import Dialog from '../lib/components/ui/Dialog.svelte';
 
   let staff = $state<StaffMember[]>([]);
   let query = $state('');
   let editing = $state<StaffMember | null>(null);
   let saving = $state(false);
-  let form = $state({ full_name: '', phone: '', job_title: '', status: 'ACTIVE', start_date: '', monthly_gross_ugx: '0' });
+  const blankForm = () => ({ full_name: '', phone: '', job_title: '', status: 'ACTIVE', start_date: '', monthly_gross_ugx: '0' });
+  let form = $state(blankForm());
+  let dialogOpen = $state(false);
+  let initialForm = $state(blankForm());
+  const isDirty = $derived(JSON.stringify(form) !== JSON.stringify(initialForm));
 
   async function load() {
     try {
@@ -34,7 +39,9 @@
 
   function startNew() {
     editing = null;
-    form = { full_name: '', phone: '', job_title: '', status: 'ACTIVE', start_date: '', monthly_gross_ugx: '0' };
+    form = blankForm();
+    initialForm = blankForm();
+    dialogOpen = true;
   }
   function startEdit(s: StaffMember) {
     editing = s;
@@ -46,6 +53,8 @@
       start_date: s.start_date ?? '',
       monthly_gross_ugx: String(s.monthly_gross_ugx),
     };
+    initialForm = { ...form };
+    dialogOpen = true;
   }
 
   async function submit(ev: SubmitEvent) {
@@ -63,12 +72,12 @@
       if (editing) {
         await updateStaff(editing.id, input);
         showToast('Staff member updated');
-        editing = null;
       } else {
         await createStaff(input);
         showToast('Staff member added');
-        startNew();
       }
+      editing = null;
+      dialogOpen = false;
       await load();
     } catch (e) {
       showToast(e instanceof Error ? e.message : 'Save failed', 'err');
@@ -78,7 +87,7 @@
   }
 </script>
 
-<div class="grid gap-4 xl:grid-cols-[1fr_360px]">
+<div>
   <section class="card">
     <div class="mb-3 flex gap-2">
       <input class="input" placeholder="Search staff…" bind:value={query} oninput={load} />
@@ -101,18 +110,25 @@
     </table>
   </section>
 
-  <form class="card h-fit" onsubmit={submit}>
-    <h3 class="mb-3 font-semibold">{editing ? 'Edit staff member' : 'Add staff member'}</h3>
-    <div class="space-y-2">
-      <Field label="Full name" forId="sf-full-name" required><input id="sf-full-name" class="input" required bind:value={form.full_name} /></Field>
-      <Field label="Job title" forId="sf-job-title" required><input id="sf-job-title" class="input" required bind:value={form.job_title} placeholder="Nurse, Cook, Driver…" /></Field>
-      <Field label="Phone" forId="sf-phone"><input id="sf-phone" class="input" bind:value={form.phone} /></Field>
-      <div class="grid grid-cols-2 gap-2">
-        <Field label="Status"><Select ariaLabel="Status" bind:value={form.status} options={['ACTIVE', 'ON_LEAVE', 'INACTIVE'].map((v) => ({ value: v, label: v }))} /></Field>
-        <Field label="Start date"><DatePicker bind:value={form.start_date} label="Start date" /></Field>
-      </div>
-      <Field label="Monthly gross UGX" forId="sf-monthly-gross"><input id="sf-monthly-gross" class="input" type="number" min="0" bind:value={form.monthly_gross_ugx} /></Field>
+  {#snippet staffFooter(requestClose: () => void)}
+    <div class="flex justify-end gap-2">
+      <Button type="button" onclick={() => requestClose()}>Cancel</Button>
+      <Button type="submit" form="staff-form" variant="primary" loading={saving}>{saving ? 'Saving…' : editing ? 'Save changes' : 'Add staff'}</Button>
     </div>
-    <Button type="submit" variant="primary" class="mt-3" loading={saving}>{saving ? 'Saving…' : editing ? 'Save changes' : 'Add staff'}</Button>
-  </form>
+  {/snippet}
+
+  <Dialog bind:open={dialogOpen} placement="right" dirty={isDirty} title={editing ? 'Edit staff member' : 'Add staff member'} footer={staffFooter}>
+    <form id="staff-form" onsubmit={submit}>
+      <div class="space-y-2">
+        <Field label="Full name" forId="sf-full-name" required><input id="sf-full-name" class="input" required bind:value={form.full_name} /></Field>
+        <Field label="Job title" forId="sf-job-title" required><input id="sf-job-title" class="input" required bind:value={form.job_title} placeholder="Nurse, Cook, Driver…" /></Field>
+        <Field label="Phone" forId="sf-phone"><input id="sf-phone" class="input" bind:value={form.phone} /></Field>
+        <div class="grid grid-cols-2 gap-2">
+          <Field label="Status"><Select ariaLabel="Status" bind:value={form.status} options={['ACTIVE', 'ON_LEAVE', 'INACTIVE'].map((v) => ({ value: v, label: v }))} /></Field>
+          <Field label="Start date"><DatePicker bind:value={form.start_date} label="Start date" /></Field>
+        </div>
+        <Field label="Monthly gross UGX" forId="sf-monthly-gross"><input id="sf-monthly-gross" class="input" type="number" min="0" bind:value={form.monthly_gross_ugx} /></Field>
+      </div>
+    </form>
+  </Dialog>
 </div>
