@@ -58,7 +58,8 @@ Push a tag matching the workspace version in `Cargo.toml`
 (e.g. `git tag v0.0.0 && git push origin v0.0.0`) and the release workflow
 builds everything on a Windows runner — frontend, server exe (UI embedded),
 desktop shell, both Inno installers, checksums — and opens a **draft**
-GitHub Release with `Notes-Setup.exe`, `NotesDesktop-Setup.exe`, a portable
+GitHub Release with versioned assets (`Notes-Setup-v<version>.exe`,
+`NotesDesktop-Setup-v<version>.exe`, a portable
 server zip, and `SHA256SUMS.txt`. Test the draft assets, then publish.
 Ordinary pushes/PRs run CI (tests, clippy, frontend check/build, Windows
 build) but never release. Version sources that must agree: `[workspace.package]`
