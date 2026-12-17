@@ -1,0 +1,539 @@
+//! Clinical documentation on an open encounter: vitals, SOAP notes,
+//! diagnoses, encounter detail/close, and the daily dashboard counts.
+//! Status rules are enforced here on the host.
+
+use crate::db::{
+    diagnosis_catalog_repo, lab_repo, patients_repo, prescriptions_repo, queue_repo, support,
+    visits_repo,
+};
+use crate::domain::clinical::*;
+use crate::domain::diagnosis_catalog::{
+    normalize_code, normalize_description, search_score, DiagnosisCatalogueEntry,
+    DiagnosisCatalogueInput, DIAGNOSIS_CATEGORIES, TIERS, TIER_SPECIFIC,
+};
+use crate::error::{AppError, Result};
+use chrono::Utc;
+use rusqlite::Connection;
+use std::sync::{Arc, Mutex};
+use uuid::Uuid;
+
+#[derive(Clone)]
+pub struct ClinicalService {
+    db: Arc<Mutex<Connection>>,
+}
+
+/// A validated + normalised catalogue-create payload.
+struct CleanedCatalogue {
+    code: Option<String>,
+    description: String,
+    category: String,
+    subcategory: Option<String>,
+    keywords: String,
+    tier: String,
+}
+
+impl ClinicalService {
+    pub fn new(db: Arc<Mutex<Connection>>) -> Self {
+        Self { db }
+    }
+
+    fn require_open_encounter(conn: &Connection, encounter_id: Uuid) -> Result<Encounter> {
+        let encounter = visits_repo::require_encounter(conn, encounter_id)?;
+        if encounter.status != ENCOUNTER_IN_PROGRESS {
+            return Err(AppError::validation("encounter is closed"));
+        }
+        Ok(encounter)
+    }
+
+    pub fn get_encounter(&self, id: Uuid) -> Result<Encounter> {
+        let db = self.db.lock().expect("db lock poisoned");
+        visits_repo::require_encounter(&db, id)
+    }
+
+    pub fn list_encounters(&self, patient_id: Uuid) -> Result<Vec<Encounter>> {
+        let db = self.db.lock().expect("db lock poisoned");
+        visits_repo::list_encounters_for_patient(&db, patient_id)
+    }
+
+    pub fn detail(&self, encounter_id: Uuid) -> Result<EncounterDetail> {
+        let db = self.db.lock().expect("db lock poisoned");
+        let encounter = visits_repo::require_encounter(&db, encounter_id)?;
+        let patient = patients_repo::require(&db, encounter.patient_id)?;
+        Ok(EncounterDetail {
+            vitals: visits_repo::list_vitals(&db, encounter_id)?,
+            notes: visits_repo::list_notes(&db, encounter_id)?,
+            diagnoses: visits_repo::list_diagnoses(&db, encounter_id)?,
+            prescriptions: prescriptions_repo::list_for_encounter(&db, encounter_id)?,
+            lab_orders: lab_repo::list_orders_for_encounter(&db, encounter_id)?,
+            encounter,
+            patient,
+        })
+    }
+
+    pub fn add_vitals(
+        &self,
+        encounter_id: Uuid,
+        input: VitalsInput,
+        actor: &str,
+    ) -> Result<Vitals> {
+        input.validate()?;
+        if input.is_empty() {
+            return Err(AppError::validation("record at least one vital sign"));
+        }
+        let db = self.db.lock().expect("db lock poisoned");
+        Self::require_open_encounter(&db, encounter_id)?;
+        let vitals = Vitals {
+            id: Uuid::new_v4(),
+            encounter_id,
+            recorded_by: Some(actor.to_string()),
+            temperature: input.temperature,
+            blood_pressure_systolic: input.blood_pressure_systolic,
+            blood_pressure_diastolic: input.blood_pressure_diastolic,
+            pulse: input.pulse,
+            respiratory_rate: input.respiratory_rate,
+            spo2: input.spo2,
+            weight: input.weight,
+            height: input.height,
+            blood_glucose: input.blood_glucose,
+            pain_score: input.pain_score,
+            recorded_at: Utc::now(),
+        };
+        visits_repo::insert_vitals(&db, &vitals)?;
+        support::audit(
+            &db,
+            actor,
+            "VITALS_RECORDED",
+            "encounter",
+            &encounter_id.to_string(),
+            None,
+        )?;
+        Ok(vitals)
+    }
+
+    pub fn create_note(
+        &self,
+        encounter_id: Uuid,
+        input: ClinicalNoteInput,
+        actor: &str,
+    ) -> Result<ClinicalNote> {
+        input.validate()?;
+        let db = self.db.lock().expect("db lock poisoned");
+        Self::require_open_encounter(&db, encounter_id)?;
+        let now = Utc::now();
+        let note = ClinicalNote {
+            id: Uuid::new_v4(),
+            encounter_id,
+            author_id: Some(actor.to_string()),
+            subjective: input.subjective,
+            objective: input.objective,
+            assessment: input.assessment,
+            plan: input.plan,
+            status: NOTE_DRAFT.to_string(),
+            created_at: now,
+            updated_at: now,
+            signed_at: None,
+        };
+        visits_repo::insert_note(&db, &note)?;
+        support::audit(
+            &db,
+            actor,
+            "NOTE_CREATED",
+            "clinical_note",
+            &note.id.to_string(),
+            Some(encounter_id.to_string()),
+        )?;
+        Ok(note)
+    }
+
+    pub fn update_note(
+        &self,
+        note_id: Uuid,
+        input: ClinicalNoteInput,
+        actor: &str,
+    ) -> Result<ClinicalNote> {
+        input.validate()?;
+        let db = self.db.lock().expect("db lock poisoned");
+        let mut note = visits_repo::require_note(&db, note_id)?;
+        if note.status != NOTE_DRAFT {
+            return Err(AppError::validation(
+                "signed notes cannot be edited; add an amendment note instead",
+            ));
+        }
+        Self::require_open_encounter(&db, note.encounter_id)?;
+        note.subjective = input.subjective;
+        note.objective = input.objective;
+        note.assessment = input.assessment;
+        note.plan = input.plan;
+        note.updated_at = Utc::now();
+        visits_repo::update_note(&db, &note)?;
+        support::audit(
+            &db,
+            actor,
+            "NOTE_UPDATED",
+            "clinical_note",
+            &note.id.to_string(),
+            None,
+        )?;
+        visits_repo::require_note(&db, note_id)
+    }
+
+    pub fn sign_note(&self, note_id: Uuid, actor: &str) -> Result<ClinicalNote> {
+        let db = self.db.lock().expect("db lock poisoned");
+        let note = visits_repo::require_note(&db, note_id)?;
+        if note.status != NOTE_DRAFT {
+            return Err(AppError::validation("note is already signed"));
+        }
+        visits_repo::sign_note(&db, note_id, &Utc::now().to_rfc3339())?;
+        support::audit(
+            &db,
+            actor,
+            "NOTE_SIGNED",
+            "clinical_note",
+            &note.id.to_string(),
+            Some(note.encounter_id.to_string()),
+        )?;
+        visits_repo::require_note(&db, note_id)
+    }
+
+    /// Validate + normalise a catalogue-create request. Shared by
+    /// the standalone catalogue endpoint and by "save this
+    /// diagnosis to the catalogue" on an encounter.
+    fn clean_catalogue_input(input: &DiagnosisCatalogueInput) -> Result<CleanedCatalogue> {
+        let code = match normalize_code(input.icd10_code.as_deref()) {
+            Some(Ok(c)) => Some(c),
+            Some(Err(e)) => return Err(AppError::validation(e)),
+            None => None,
+        };
+        let description = normalize_description(&input.description);
+        if description.is_empty() || description.chars().count() > 200 {
+            return Err(AppError::validation(
+                "diagnosis description is required (max 200 characters)",
+            ));
+        }
+        let category = DIAGNOSIS_CATEGORIES
+            .iter()
+            .find(|c| c.eq_ignore_ascii_case(input.category.trim()))
+            .map(|c| c.to_string())
+            .ok_or_else(|| {
+                AppError::validation(format!(
+                    "unknown diagnosis category '{}'",
+                    input.category.trim()
+                ))
+            })?;
+        let subcategory = input
+            .subcategory
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(str::to_string);
+        if subcategory
+            .as_deref()
+            .is_some_and(|s| s.chars().count() > 80)
+        {
+            return Err(AppError::validation("subcategory is too long"));
+        }
+        let keywords = input
+            .keywords
+            .as_deref()
+            .map(|k| k.trim().to_lowercase())
+            .filter(|k| !k.is_empty())
+            .unwrap_or_else(|| description.to_lowercase());
+        if keywords.chars().count() > 500 {
+            return Err(AppError::validation("keywords are too long"));
+        }
+        let tier = match input.tier.as_deref().map(str::trim) {
+            None | Some("") => TIER_SPECIFIC.to_string(),
+            Some(t) => {
+                let upper = t.to_uppercase();
+                if TIERS.contains(&upper.as_str()) {
+                    upper
+                } else {
+                    return Err(AppError::validation(format!("unknown tier '{t}'")));
+                }
+            }
+        };
+        Ok(CleanedCatalogue {
+            code,
+            description,
+            category,
+            subcategory,
+            keywords,
+            tier,
+        })
+    }
+
+    /// Return the existing active entry for this code (or for the
+    /// same normalised description in the same category), or insert
+    /// a new clinic-added entry. Runs inside the caller's
+    /// transaction when given one.
+    fn create_or_reuse_catalogue(
+        conn: &Connection,
+        cleaned: CleanedCatalogue,
+        actor: &str,
+    ) -> Result<DiagnosisCatalogueEntry> {
+        let CleanedCatalogue {
+            code,
+            description,
+            category,
+            subcategory,
+            keywords,
+            tier,
+        } = cleaned;
+        if let Some(code) = &code {
+            if let Some(existing) = diagnosis_catalog_repo::get_by_code(conn, code)? {
+                return Ok(existing);
+            }
+        }
+        let wanted = description.to_lowercase();
+        for existing in diagnosis_catalog_repo::list_active(conn, Some(&category))? {
+            if normalize_description(&existing.description).to_lowercase() == wanted {
+                return Ok(existing);
+            }
+        }
+        let entry = DiagnosisCatalogueEntry {
+            id: Uuid::new_v4(),
+            icd10_code: code.clone(),
+            description,
+            category,
+            subcategory,
+            keywords,
+            tier,
+            is_seeded: false,
+            is_active: true,
+            created_by: Some(actor.to_string()),
+            created_at: Utc::now(),
+        };
+        diagnosis_catalog_repo::insert_entry(conn, &entry)?;
+        support::audit(
+            conn,
+            actor,
+            "DIAGNOSIS_CATALOGUE_CREATED",
+            "diagnosis_catalogue",
+            &entry.id.to_string(),
+            Some(code.unwrap_or_else(|| "UNCODED".to_string())),
+        )?;
+        Ok(entry)
+    }
+
+    pub fn list_diagnosis_catalogue(&self) -> Result<Vec<DiagnosisCatalogueEntry>> {
+        let db = self.db.lock().expect("db lock poisoned");
+        diagnosis_catalog_repo::list_active(&db, None)
+    }
+
+    pub fn search_diagnosis_catalogue(
+        &self,
+        query: &str,
+        category: Option<&str>,
+        limit: usize,
+    ) -> Result<Vec<DiagnosisCatalogueEntry>> {
+        let db = self.db.lock().expect("db lock poisoned");
+        let mut scored: Vec<(i64, DiagnosisCatalogueEntry)> =
+            diagnosis_catalog_repo::list_active(&db, category)?
+                .into_iter()
+                .filter_map(|e| search_score(&e, query).map(|s| (s, e)))
+                .collect();
+        scored.sort_by(|a, b| {
+            b.0.cmp(&a.0)
+                .then_with(|| a.1.description.cmp(&b.1.description))
+        });
+        scored.truncate(limit.clamp(1, 2000));
+        Ok(scored.into_iter().map(|(_, e)| e).collect())
+    }
+
+    pub fn create_diagnosis_catalogue(
+        &self,
+        input: DiagnosisCatalogueInput,
+        actor: &str,
+    ) -> Result<DiagnosisCatalogueEntry> {
+        let cleaned = Self::clean_catalogue_input(&input)?;
+        let db = self.db.lock().expect("db lock poisoned");
+        Self::create_or_reuse_catalogue(&db, cleaned, actor)
+    }
+
+    pub fn add_diagnosis(
+        &self,
+        encounter_id: Uuid,
+        input: DiagnosisInput,
+        actor: &str,
+    ) -> Result<Diagnosis> {
+        let code = match normalize_code(input.icd10_code.as_deref()) {
+            Some(Ok(c)) => Some(c),
+            Some(Err(e)) => return Err(AppError::validation(e)),
+            None => None,
+        };
+        let description = normalize_description(&input.description);
+        if description.is_empty() {
+            return Err(AppError::validation("diagnosis description is required"));
+        }
+        if description.chars().count() > 500 {
+            return Err(AppError::validation(
+                "diagnosis description is too long (max 500 characters)",
+            ));
+        }
+        let dtype = input
+            .diagnosis_type
+            .as_deref()
+            .unwrap_or("PRIMARY")
+            .trim()
+            .to_uppercase();
+        if !DIAGNOSIS_TYPES.contains(&dtype.as_str()) {
+            return Err(AppError::validation(
+                "diagnosis type must be PRIMARY or SECONDARY",
+            ));
+        }
+        // Catalogue-save payload, validated before any DB write.
+        let catalogue_save = if input.save_to_catalogue && input.catalogue_id.is_none() {
+            Some(Self::clean_catalogue_input(&DiagnosisCatalogueInput {
+                icd10_code: code.clone(),
+                description: description.clone(),
+                category: input.category.clone().unwrap_or_default(),
+                subcategory: input.subcategory.clone(),
+                keywords: None,
+                tier: None,
+            })?)
+        } else {
+            None
+        };
+        let mut db = self.db.lock().expect("db lock poisoned");
+        let tx = db.transaction()?;
+        Self::require_open_encounter(&tx, encounter_id)?;
+        let entry = if let Some(catalogue_id) = input.catalogue_id {
+            let entry = diagnosis_catalog_repo::require_by_id(&tx, catalogue_id)?;
+            if !entry.is_active {
+                return Err(AppError::validation("that catalogue diagnosis is inactive"));
+            }
+            if let (Some(typed), Some(known)) = (&code, &entry.icd10_code) {
+                if typed != known {
+                    return Err(AppError::validation(
+                        "ICD-10 code does not match the catalogue entry — \
+                         pick the catalogue entry or clear the code",
+                    ));
+                }
+            }
+            Some(entry)
+        } else if let Some(cleaned) = catalogue_save {
+            Some(Self::create_or_reuse_catalogue(&tx, cleaned, actor)?)
+        } else {
+            None
+        };
+        let (final_code, final_description, catalogue_id) = match &entry {
+            Some(e) => (e.icd10_code.clone(), e.description.clone(), Some(e.id)),
+            None => (code, description, None),
+        };
+        let diagnosis = Diagnosis {
+            id: Uuid::new_v4(),
+            encounter_id,
+            icd10_code: final_code.clone(),
+            description: final_description,
+            diagnosis_type: dtype,
+            catalogue_id,
+            created_by: Some(actor.to_string()),
+            created_at: Utc::now(),
+        };
+        visits_repo::insert_diagnosis(&tx, &diagnosis)?;
+        support::audit(
+            &tx,
+            actor,
+            "DIAGNOSIS_ADDED",
+            "diagnosis",
+            &diagnosis.id.to_string(),
+            Some(final_code.unwrap_or_else(|| "UNCODED".to_string())),
+        )?;
+        tx.commit()?;
+        Ok(diagnosis)
+    }
+
+    /// Closing completes the queue entry (and linked appointment).
+    pub fn close_encounter(&self, encounter_id: Uuid, actor: &str) -> Result<Encounter> {
+        let db = self.db.lock().expect("db lock poisoned");
+        Self::require_open_encounter(&db, encounter_id)?;
+        if !visits_repo::has_signed_note(&db, encounter_id)? {
+            return Err(AppError::validation(
+                "sign a clinical note before closing the encounter",
+            ));
+        }
+        let now = Utc::now().to_rfc3339();
+        visits_repo::close_encounter(&db, encounter_id, actor, &now)?;
+        if let Some(entry) = queue_repo::find_queue_by_encounter(&db, encounter_id)? {
+            queue_repo::set_queue_status(
+                &db,
+                entry.id,
+                QUEUE_COMPLETED,
+                None,
+                Some(now.clone()),
+                None,
+            )?;
+        }
+        support::audit(
+            &db,
+            actor,
+            "ENCOUNTER_CLOSED",
+            "encounter",
+            &encounter_id.to_string(),
+            None,
+        )?;
+        visits_repo::require_encounter(&db, encounter_id)
+    }
+
+    // -- Dashboard -----------------------------------------------------
+
+    pub fn dashboard(&self) -> Result<DashboardSummary> {
+        let db = self.db.lock().expect("db lock poisoned");
+        let today = support::today_local();
+        let in_30d = (chrono::Local::now() + chrono::Duration::days(30))
+            .format("%Y-%m-%d")
+            .to_string();
+        let count = |sql: &str, params: &[String]| -> Result<i64> {
+            let params: Vec<&dyn rusqlite::ToSql> =
+                params.iter().map(|p| p as &dyn rusqlite::ToSql).collect();
+            Ok(db.query_row(sql, rusqlite::params_from_iter(params), |r| r.get(0))?)
+        };
+        let t = vec![today.clone()];
+        Ok(DashboardSummary {
+            waiting_today: count(
+                "SELECT COUNT(*) FROM queue_entries WHERE queue_date = ?1 AND status = 'WAITING'",
+                &t,
+            )?,
+            // started_at is stored UTC; compare on the clinic-local
+            // calendar day (localtime), not the UTC date part.
+            in_progress_today: count(
+                "SELECT COUNT(*) FROM encounters WHERE status = 'IN_PROGRESS' \
+                 AND substr(datetime(started_at, 'localtime'), 1, 10) = ?1",
+                &t,
+            )?,
+            encounters_today: count(
+                "SELECT COUNT(*) FROM encounters \
+                 WHERE substr(datetime(started_at, 'localtime'), 1, 10) = ?1",
+                &t,
+            )?,
+            pending_prescriptions: count(
+                "SELECT COUNT(*) FROM prescriptions \
+                 WHERE status IN ('PENDING', 'PARTIALLY_DISPENSED')",
+                &[],
+            )?,
+            pending_lab_orders: count(
+                "SELECT COUNT(*) FROM lab_orders \
+                 WHERE status IN ('ORDERED', 'IN_PROGRESS')",
+                &[],
+            )?,
+            unpaid_invoices: count("SELECT COUNT(*) FROM invoices WHERE status != 'PAID'", &[])?,
+            outstanding_ugx: count(
+                "SELECT coalesce(SUM(i.total - (SELECT coalesce(SUM(p.amount), 0) \
+                 FROM payments p WHERE p.invoice_id = i.id)), 0) \
+                 FROM invoices i WHERE i.status != 'PAID'",
+                &[],
+            )?,
+            expiring_batches_30d: count(
+                "SELECT COUNT(*) FROM stock_batches WHERE quantity_remaining > 0 \
+                 AND expiry_date <= ?1",
+                &[in_30d],
+            )?,
+            low_stock_medicines: count(
+                "SELECT COUNT(*) FROM medicines m WHERE m.is_active = 1 AND \
+                 coalesce((SELECT SUM(quantity_remaining) FROM stock_batches b \
+                           WHERE b.medicine_id = m.id), 0) <= 5",
+                &[],
+            )?,
+        })
+    }
+}

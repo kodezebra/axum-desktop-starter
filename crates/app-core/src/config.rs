@@ -3,7 +3,7 @@ use std::path::PathBuf;
 use directories::ProjectDirs;
 use serde::{Deserialize, Serialize};
 
-use crate::error::{CoreError, Result};
+use crate::error::{AppError, Result};
 use crate::identity;
 
 /// Persistent server settings in `<data_dir>/config.json`.
@@ -39,8 +39,16 @@ pub struct AppPaths {
 
 impl AppPaths {
     pub fn resolve() -> Result<Self> {
-        let dirs = ProjectDirs::from(identity::QUALIFIER, identity::ORGANIZATION, identity::APP_SLUG)
-            .ok_or_else(|| CoreError::Io("could not determine OS data directory".into()))?;
+        let dirs = ProjectDirs::from(
+            identity::QUALIFIER,
+            identity::ORGANIZATION,
+            identity::APP_SLUG,
+        )
+        .ok_or_else(|| {
+            AppError::Io(std::io::Error::other(
+                "could not determine OS data directory",
+            ))
+        })?;
         let data_dir = dirs.data_dir().to_path_buf();
         std::fs::create_dir_all(&data_dir)?;
         Ok(Self { data_dir })
@@ -52,7 +60,7 @@ impl AppPaths {
     }
 
     pub fn db_path(&self) -> PathBuf {
-        self.data_dir.join("app.db")
+        self.data_dir.join("droryx.db")
     }
 
     pub fn log_dir(&self) -> PathBuf {
@@ -78,8 +86,12 @@ impl AppPaths {
         let path = self.config_path();
         if path.exists() {
             let text = std::fs::read_to_string(&path)?;
-            let raw: RawFileConfig = serde_json::from_str(&text)
-                .map_err(|e| CoreError::Io(format!("parse {}: {e}", path.display())))?;
+            let raw: RawFileConfig = serde_json::from_str(&text).map_err(|e| {
+                AppError::Io(std::io::Error::other(format!(
+                    "parse {}: {e}",
+                    path.display()
+                )))
+            })?;
             let d = FileConfig::default();
             return Ok(FileConfig {
                 port: raw.port.unwrap_or(d.port),
@@ -88,7 +100,10 @@ impl AppPaths {
             });
         }
         let config = FileConfig::default();
-        std::fs::write(&path, serde_json::to_string_pretty(&config).unwrap_or_default())?;
+        std::fs::write(
+            &path,
+            serde_json::to_string_pretty(&config).unwrap_or_default(),
+        )?;
         Ok(config)
     }
 

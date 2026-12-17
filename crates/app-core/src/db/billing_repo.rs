@@ -1,0 +1,360 @@
+use crate::db::support::parse_time;
+use crate::domain::billing::{Invoice, InvoiceItem, Payment};
+use crate::error::{AppError, Result};
+use rusqlite::{params, Connection, OptionalExtension};
+use uuid::Uuid;
+
+const INVOICE_COLUMNS: &str = "id, patient_id, encounter_id, invoice_number, status, \
+    subtotal, discount, total, created_by, created_at, \
+    discount_reason, billing_account_id, due_date";
+const ITEM_COLUMNS: &str =
+    "id, invoice_id, description, item_type, reference_id, quantity, unit_price, total";
+const PAYMENT_COLUMNS: &str = "id, invoice_id, receipt_number, amount, payment_method, \
+    reference_number, received_by, created_at, account_payment_id";
+
+fn parse_uuid(text: String) -> Uuid {
+    Uuid::parse_str(&text).unwrap_or_default()
+}
+
+fn parse_opt_uuid(text: Option<String>) -> Option<Uuid> {
+    text.and_then(|s| Uuid::parse_str(&s).ok())
+}
+
+fn row_to_invoice(row: &rusqlite::Row<'_>) -> rusqlite::Result<Invoice> {
+    Ok(Invoice {
+        id: parse_uuid(row.get(0)?),
+        patient_id: parse_uuid(row.get(1)?),
+        encounter_id: row
+            .get::<_, Option<String>>(2)?
+            .and_then(|s| Uuid::parse_str(&s).ok()),
+        invoice_number: row.get(3)?,
+        status: row.get(4)?,
+        subtotal: row.get(5)?,
+        discount: row.get(6)?,
+        total: row.get(7)?,
+        created_by: row.get(8)?,
+        created_at: parse_time(row.get(9)?),
+        discount_reason: row.get(10)?,
+        billing_account_id: parse_opt_uuid(row.get(11)?),
+        due_date: row.get(12)?,
+    })
+}
+
+fn row_to_item(row: &rusqlite::Row<'_>) -> rusqlite::Result<InvoiceItem> {
+    Ok(InvoiceItem {
+        id: parse_uuid(row.get(0)?),
+        invoice_id: parse_uuid(row.get(1)?),
+        description: row.get(2)?,
+        item_type: row.get(3)?,
+        reference_id: row.get(4)?,
+        quantity: row.get(5)?,
+        unit_price: row.get(6)?,
+        total: row.get(7)?,
+    })
+}
+
+fn row_to_payment(row: &rusqlite::Row<'_>) -> rusqlite::Result<Payment> {
+    Ok(Payment {
+        id: parse_uuid(row.get(0)?),
+        invoice_id: parse_uuid(row.get(1)?),
+        receipt_number: row.get(2)?,
+        amount: row.get(3)?,
+        payment_method: row.get(4)?,
+        reference_number: row.get(5)?,
+        received_by: row.get(6)?,
+        created_at: parse_time(row.get(7)?),
+        account_payment_id: parse_opt_uuid(row.get(8)?),
+    })
+}
+
+pub fn insert_invoice(conn: &Connection, invoice: &Invoice) -> Result<()> {
+    conn.execute(
+        &format!("INSERT INTO invoices ({INVOICE_COLUMNS}) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13)"),
+        params![
+            invoice.id.to_string(),
+            invoice.patient_id.to_string(),
+            invoice.encounter_id.map(|u| u.to_string()),
+            invoice.invoice_number,
+            invoice.status,
+            invoice.subtotal,
+            invoice.discount,
+            invoice.total,
+            invoice.created_by,
+            invoice.created_at.to_rfc3339(),
+            invoice.discount_reason,
+            invoice.billing_account_id.map(|u| u.to_string()),
+            invoice.due_date,
+        ],
+    )?;
+    Ok(())
+}
+
+pub fn get_invoice(conn: &Connection, id: Uuid) -> Result<Option<Invoice>> {
+    Ok(conn
+        .query_row(
+            &format!("SELECT {INVOICE_COLUMNS} FROM invoices WHERE id = ?1"),
+            params![id.to_string()],
+            row_to_invoice,
+        )
+        .optional()?)
+}
+
+pub fn require_invoice(conn: &Connection, id: Uuid) -> Result<Invoice> {
+    get_invoice(conn, id)?.ok_or_else(|| AppError::not_found("invoice not found"))
+}
+
+pub fn get_by_encounter(conn: &Connection, encounter_id: Uuid) -> Result<Option<Invoice>> {
+    Ok(conn
+        .query_row(
+            &format!("SELECT {INVOICE_COLUMNS} FROM invoices WHERE encounter_id = ?1"),
+            params![encounter_id.to_string()],
+            row_to_invoice,
+        )
+        .optional()?)
+}
+
+pub fn list_invoices(conn: &Connection, status: Option<&str>) -> Result<Vec<Invoice>> {
+    let sql = match status {
+        Some(_) => format!(
+            "SELECT {INVOICE_COLUMNS} FROM invoices WHERE status = ?1 ORDER BY created_at DESC LIMIT 200"
+        ),
+        None => format!(
+            "SELECT {INVOICE_COLUMNS} FROM invoices ORDER BY created_at DESC LIMIT 200"
+        ),
+    };
+    let mut stmt = conn.prepare(&sql)?;
+    let rows = match status {
+        Some(s) => stmt.query_map(params![s], row_to_invoice)?,
+        None => stmt.query_map([], row_to_invoice)?,
+    };
+    let mut out = Vec::new();
+    for row in rows {
+        out.push(row?);
+    }
+    Ok(out)
+}
+
+pub fn insert_item(conn: &Connection, item: &InvoiceItem) -> Result<()> {
+    conn.execute(
+        &format!(
+            "INSERT INTO invoice_items ({ITEM_COLUMNS}) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)"
+        ),
+        params![
+            item.id.to_string(),
+            item.invoice_id.to_string(),
+            item.description,
+            item.item_type,
+            item.reference_id,
+            item.quantity,
+            item.unit_price,
+            item.total
+        ],
+    )?;
+    Ok(())
+}
+
+pub fn list_items(conn: &Connection, invoice_id: Uuid) -> Result<Vec<InvoiceItem>> {
+    let mut stmt = conn.prepare(&format!(
+        "SELECT {ITEM_COLUMNS} FROM invoice_items WHERE invoice_id = ?1 ORDER BY rowid"
+    ))?;
+    let rows = stmt.query_map(params![invoice_id.to_string()], row_to_item)?;
+    let mut out = Vec::new();
+    for row in rows {
+        out.push(row?);
+    }
+    Ok(out)
+}
+
+pub fn set_totals(
+    conn: &Connection,
+    invoice_id: Uuid,
+    subtotal: i64,
+    total: i64,
+    status: &str,
+) -> Result<()> {
+    conn.execute(
+        "UPDATE invoices SET subtotal = ?2, total = ?3, status = ?4 WHERE id = ?1",
+        params![invoice_id.to_string(), subtotal, total, status],
+    )?;
+    Ok(())
+}
+
+pub fn insert_payment(conn: &Connection, payment: &Payment) -> Result<()> {
+    conn.execute(
+        &format!(
+            "INSERT INTO payments ({PAYMENT_COLUMNS}) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)"
+        ),
+        params![
+            payment.id.to_string(),
+            payment.invoice_id.to_string(),
+            payment.receipt_number,
+            payment.amount,
+            payment.payment_method,
+            payment.reference_number,
+            payment.received_by,
+            payment.created_at.to_rfc3339(),
+            payment.account_payment_id.map(|u| u.to_string()),
+        ],
+    )?;
+    Ok(())
+}
+
+pub fn get_payment(conn: &Connection, id: Uuid) -> Result<Option<Payment>> {
+    Ok(conn
+        .query_row(
+            &format!("SELECT {PAYMENT_COLUMNS} FROM payments WHERE id = ?1"),
+            params![id.to_string()],
+            row_to_payment,
+        )
+        .optional()?)
+}
+
+pub fn list_payments(conn: &Connection, invoice_id: Uuid) -> Result<Vec<Payment>> {
+    let mut stmt = conn.prepare(&format!(
+        "SELECT {PAYMENT_COLUMNS} FROM payments WHERE invoice_id = ?1 ORDER BY created_at"
+    ))?;
+    let rows = stmt.query_map(params![invoice_id.to_string()], row_to_payment)?;
+    let mut out = Vec::new();
+    for row in rows {
+        out.push(row?);
+    }
+    Ok(out)
+}
+
+pub fn paid_sum(conn: &Connection, invoice_id: Uuid) -> Result<i64> {
+    let total: i64 = conn.query_row(
+        "SELECT coalesce(SUM(amount), 0) FROM payments WHERE invoice_id = ?1",
+        params![invoice_id.to_string()],
+        |row| row.get(0),
+    )?;
+    Ok(total)
+}
+
+/// Persist a flat discount (amount + reason) with its recomputed
+/// total/status. `set_totals` deliberately does not touch discount.
+pub fn set_discount(
+    conn: &Connection,
+    invoice_id: Uuid,
+    discount: i64,
+    reason: &Option<String>,
+    total: i64,
+    status: &str,
+) -> Result<()> {
+    conn.execute(
+        "UPDATE invoices SET discount = ?2, discount_reason = ?3, total = ?4, \
+         status = ?5 WHERE id = ?1",
+        params![invoice_id.to_string(), discount, reason, total, status],
+    )?;
+    Ok(())
+}
+
+pub fn set_billing_account(
+    conn: &Connection,
+    invoice_id: Uuid,
+    account_id: Option<Uuid>,
+    due_date: &Option<String>,
+) -> Result<()> {
+    conn.execute(
+        "UPDATE invoices SET billing_account_id = ?2, due_date = ?3 WHERE id = ?1",
+        params![
+            invoice_id.to_string(),
+            account_id.map(|u| u.to_string()),
+            due_date
+        ],
+    )?;
+    Ok(())
+}
+
+pub fn set_due_date(conn: &Connection, invoice_id: Uuid, due_date: &Option<String>) -> Result<()> {
+    conn.execute(
+        "UPDATE invoices SET due_date = ?2 WHERE id = ?1",
+        params![invoice_id.to_string(), due_date],
+    )?;
+    Ok(())
+}
+
+/// Open invoices on an account, oldest first — the FIFO order a
+/// lump-sum company payment is allocated in.
+pub fn list_open_account_invoices(conn: &Connection, account_id: Uuid) -> Result<Vec<Invoice>> {
+    let mut stmt = conn.prepare(&format!(
+        "SELECT {INVOICE_COLUMNS} FROM invoices \
+             WHERE billing_account_id = ?1 AND status != 'PAID' \
+             ORDER BY created_at ASC, invoice_number ASC LIMIT 1000"
+    ))?;
+    let rows = stmt.query_map(params![account_id.to_string()], row_to_invoice)?;
+    let mut out = Vec::new();
+    for row in rows {
+        out.push(row?);
+    }
+    Ok(out)
+}
+
+/// Invoices on an account created within [from, to] (inclusive,
+/// `YYYY-MM-DD` on the UTC date part), oldest first — the live
+/// statement view.
+pub fn list_account_invoices(
+    conn: &Connection,
+    account_id: Uuid,
+    from: Option<&str>,
+    to: Option<&str>,
+) -> Result<Vec<Invoice>> {
+    let mut sql = format!("SELECT {INVOICE_COLUMNS} FROM invoices WHERE billing_account_id = ?1");
+    // created_at is UTC; statement ranges are clinic-local dates.
+    if from.is_some() {
+        sql.push_str(" AND substr(datetime(created_at, 'localtime'), 1, 10) >= ?2");
+    }
+    if to.is_some() {
+        sql.push_str(&format!(
+            " AND substr(datetime(created_at, 'localtime'), 1, 10) <= ?{}",
+            if from.is_some() { 3 } else { 2 }
+        ));
+    }
+    sql.push_str(" ORDER BY created_at ASC, invoice_number ASC LIMIT 1000");
+    let mut stmt = conn.prepare(&sql)?;
+    let mut params_vec: Vec<String> = vec![account_id.to_string()];
+    if let Some(f) = from {
+        params_vec.push(f.to_string());
+    }
+    if let Some(t) = to {
+        params_vec.push(t.to_string());
+    }
+    let params_ref: Vec<&dyn rusqlite::ToSql> = params_vec
+        .iter()
+        .map(|p| p as &dyn rusqlite::ToSql)
+        .collect();
+    let rows = stmt.query_map(rusqlite::params_from_iter(params_ref), row_to_invoice)?;
+    let mut out = Vec::new();
+    for row in rows {
+        out.push(row?);
+    }
+    Ok(out)
+}
+
+/// True when any payment on this invoice came from a company
+/// lump-sum allocation (such invoices must not move accounts:
+/// the credit arithmetic follows the allocation link).
+pub fn has_account_linked_payment(conn: &Connection, invoice_id: Uuid) -> Result<bool> {
+    let found: i64 = conn.query_row(
+        "SELECT COUNT(*) FROM payments \
+         WHERE invoice_id = ?1 AND account_payment_id IS NOT NULL",
+        params![invoice_id.to_string()],
+        |row| row.get(0),
+    )?;
+    Ok(found > 0)
+}
+
+pub fn list_by_account_payment(
+    conn: &Connection,
+    account_payment_id: Uuid,
+) -> Result<Vec<Payment>> {
+    let mut stmt = conn.prepare(&format!(
+        "SELECT {PAYMENT_COLUMNS} FROM payments \
+             WHERE account_payment_id = ?1 ORDER BY created_at, receipt_number"
+    ))?;
+    let rows = stmt.query_map(params![account_payment_id.to_string()], row_to_payment)?;
+    let mut out = Vec::new();
+    for row in rows {
+        out.push(row?);
+    }
+    Ok(out)
+}

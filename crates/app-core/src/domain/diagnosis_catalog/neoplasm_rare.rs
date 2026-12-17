@@ -1,0 +1,32 @@
+use super::SeedRow;
+
+#[rustfmt::skip]
+pub const ROWS: &[SeedRow] = &[
+    ("C16", "Malignant neoplasm of stomach", "Neoplasms & rare", "Malignant neoplasms", "stomach cancer gastric cancer vomiting weight loss", "SPECIFIC"),
+    ("C18", "Malignant neoplasm of colon", "Neoplasms & rare", "Malignant neoplasms", "colon cancer bowel cancer large bowel bleeding", "SPECIFIC"),
+    ("C22.0", "Hepatocellular carcinoma", "Neoplasms & rare", "Malignant neoplasms", "liver cancer hepatocellular hcc hepatitis cirrhosis", "SPECIFIC"),
+    ("C25", "Malignant neoplasm of pancreas", "Neoplasms & rare", "Malignant neoplasms", "pancreatic cancer pancreas jaundice weight loss", "SPECIFIC"),
+    ("C34", "Malignant neoplasm of lung", "Neoplasms & rare", "Malignant neoplasms", "lung cancer cough blood smoking bronchus", "SPECIFIC"),
+    ("C43", "Malignant melanoma of skin", "Neoplasms & rare", "Malignant neoplasms", "melanoma skin mole cancer changing mole", "SPECIFIC"),
+    ("C44", "Other malignant neoplasm of skin", "Neoplasms & rare", "Malignant neoplasms", "skin cancer basal cell squamous cell carcinoma", "SPECIFIC"),
+    ("C50", "Malignant neoplasm of breast", "Neoplasms & rare", "Malignant neoplasms", "breast cancer breast lump mammogram carcinoma", "SPECIFIC"),
+    ("C53", "Malignant neoplasm of cervix", "Neoplasms & rare", "Malignant neoplasms", "cervical cancer cervix bleeding smear hpv", "SPECIFIC"),
+    ("C54.1", "Malignant neoplasm of endometrium", "Neoplasms & rare", "Malignant neoplasms", "uterine cancer womb cancer endometrial bleeding postmenopausal", "SPECIFIC"),
+    ("C56", "Malignant neoplasm of ovary", "Neoplasms & rare", "Malignant neoplasms", "ovarian cancer ovary mass ascites bloating", "SPECIFIC"),
+    ("C61", "Malignant neoplasm of prostate", "Neoplasms & rare", "Malignant neoplasms", "prostate cancer psa urine flow bones", "SPECIFIC"),
+    ("C67", "Malignant neoplasm of bladder", "Neoplasms & rare", "Malignant neoplasms", "bladder cancer blood urine haematuria", "SPECIFIC"),
+    ("C71", "Malignant neoplasm of brain", "Neoplasms & rare", "Malignant neoplasms", "brain cancer brain tumour headache fits weakness", "SPECIFIC"),
+    ("C46", "Kaposi sarcoma", "Neoplasms & rare", "Malignant neoplasms", "kaposi sarcoma hiv cancer skin purple lesions", "RARE"),
+    ("C81", "Hodgkin lymphoma", "Neoplasms & rare", "Blood cancers cross-ref", "hodgkin lymphoma swollen glands night sweats fever nodes", "SPECIFIC"),
+    ("C85", "Non-Hodgkin lymphoma", "Neoplasms & rare", "Blood cancers cross-ref", "non hodgkin lymphoma nhl swollen glands nodes", "SPECIFIC"),
+    ("C90.0", "Multiple myeloma", "Neoplasms & rare", "Blood cancers cross-ref", "myeloma multiple bone pain paraprotein plasma cell", "RARE"),
+    ("C91.0", "Acute lymphoblastic leukaemia", "Neoplasms & rare", "Blood cancers cross-ref", "all acute lymphoblastic leukaemia child fever bruising", "SPECIFIC"),
+    ("C91.1", "Chronic lymphocytic leukaemia", "Neoplasms & rare", "Blood cancers cross-ref", "cll chronic lymphocytic leukaemia lymphocytosis older", "SPECIFIC"),
+    ("C92.0", "Acute myeloid leukaemia", "Neoplasms & rare", "Blood cancers cross-ref", "aml acute myeloid leukaemia fever infection blasts", "SPECIFIC"),
+    ("C92.1", "Chronic myeloid leukaemia", "Neoplasms & rare", "Blood cancers cross-ref", "cml chronic myeloid leukaemia spleen enlarged", "SPECIFIC"),
+    ("D17.9", "Lipoma unspecified", "Neoplasms & rare", "Benign neoplasms", "lipoma fatty lump soft lump under skin benign", "SPECIFIC"),
+    ("D27", "Benign neoplasm of ovary", "Neoplasms & rare", "Benign neoplasms", "ovarian benign dermoid cyst teratoma ovary lump", "SPECIFIC"),
+    ("D06", "Carcinoma in situ of cervix", "Neoplasms & rare", "In-situ & uncertain", "cin cervical in situ abnormal smear precancer cervix", "SPECIFIC"),
+    ("Q54.9", "Hypospadias unspecified", "Neoplasms & rare", "Congenital anomalies selected", "hypospadias urethral opening penis baby congenital", "SPECIFIC"),
+    ("Q85.0", "Neurofibromatosis", "Neoplasms & rare", "Rare & metabolic other", "nf1 neurofibromatosis cafe au lait spots nerve tumours", "RARE"),
+];

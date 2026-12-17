@@ -1,0 +1,181 @@
+use crate::db::support::parse_time;
+use crate::domain::pharmacy::{Medicine, MedicineStock, StockBatch, StockMovement};
+use crate::error::{AppError, Result};
+use rusqlite::{params, Connection, OptionalExtension};
+use uuid::Uuid;
+
+const MEDICINE_COLUMNS: &str =
+    "id, code, name, generic_name, strength, dosage_form, unit, is_active, created_at";
+const BATCH_COLUMNS: &str = "id, medicine_id, batch_number, expiry_date, purchase_price, \
+    selling_price, quantity_received, quantity_remaining, created_at";
+
+fn parse_uuid(text: String) -> Uuid {
+    Uuid::parse_str(&text).unwrap_or_default()
+}
+
+fn row_to_medicine(row: &rusqlite::Row<'_>) -> rusqlite::Result<Medicine> {
+    Ok(Medicine {
+        id: parse_uuid(row.get(0)?),
+        code: row.get(1)?,
+        name: row.get(2)?,
+        generic_name: row.get(3)?,
+        strength: row.get(4)?,
+        dosage_form: row.get(5)?,
+        unit: row.get(6)?,
+        is_active: row.get::<_, i64>(7)? != 0,
+        created_at: parse_time(row.get(8)?),
+    })
+}
+
+fn row_to_batch(row: &rusqlite::Row<'_>) -> rusqlite::Result<StockBatch> {
+    Ok(StockBatch {
+        id: parse_uuid(row.get(0)?),
+        medicine_id: parse_uuid(row.get(1)?),
+        batch_number: row.get(2)?,
+        expiry_date: row.get(3)?,
+        purchase_price: row.get(4)?,
+        selling_price: row.get(5)?,
+        quantity_received: row.get(6)?,
+        quantity_remaining: row.get(7)?,
+        created_at: parse_time(row.get(8)?),
+    })
+}
+
+pub fn insert_medicine(conn: &Connection, medicine: &Medicine) -> Result<()> {
+    match conn.execute(
+        &format!("INSERT INTO medicines ({MEDICINE_COLUMNS}) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)"),
+        params![
+            medicine.id.to_string(),
+            medicine.code,
+            medicine.name,
+            medicine.generic_name,
+            medicine.strength,
+            medicine.dosage_form,
+            medicine.unit,
+            if medicine.is_active { 1 } else { 0 },
+            medicine.created_at.to_rfc3339()
+        ],
+    ) {
+        Ok(_) => Ok(()),
+        Err(rusqlite::Error::SqliteFailure(err, _))
+            if err.extended_code == rusqlite::ffi::SQLITE_CONSTRAINT_UNIQUE =>
+        {
+            Err(AppError::validation("medicine code already exists"))
+        }
+        Err(e) => Err(e.into()),
+    }
+}
+
+pub fn get_medicine(conn: &Connection, id: Uuid) -> Result<Option<Medicine>> {
+    Ok(conn
+        .query_row(
+            &format!("SELECT {MEDICINE_COLUMNS} FROM medicines WHERE id = ?1"),
+            params![id.to_string()],
+            row_to_medicine,
+        )
+        .optional()?)
+}
+
+pub fn require_medicine(conn: &Connection, id: Uuid) -> Result<Medicine> {
+    get_medicine(conn, id)?.ok_or_else(|| AppError::not_found("medicine not found"))
+}
+
+pub fn list_medicines(conn: &Connection, active_only: bool) -> Result<Vec<MedicineStock>> {
+    let sql = format!(
+        "SELECT {MEDICINE_COLUMNS},
+                (SELECT coalesce(SUM(quantity_remaining), 0) FROM stock_batches b WHERE b.medicine_id = m.id),
+                (SELECT MIN(b2.expiry_date) FROM stock_batches b2
+                 WHERE b2.medicine_id = m.id AND b2.quantity_remaining > 0)
+         FROM medicines m
+         WHERE (?1 = 0 OR m.is_active = 1)
+         ORDER BY m.name"
+    );
+    let mut stmt = conn.prepare(&sql)?;
+    let rows = stmt.query_map(params![if active_only { 1 } else { 0 }], |row| {
+        Ok(MedicineStock {
+            medicine: row_to_medicine(row)?,
+            quantity_remaining: row.get(9)?,
+            nearest_expiry: row.get(10)?,
+        })
+    })?;
+    let mut out = Vec::new();
+    for row in rows {
+        out.push(row?);
+    }
+    Ok(out)
+}
+
+pub fn insert_batch(conn: &Connection, batch: &StockBatch) -> Result<()> {
+    conn.execute(
+        &format!("INSERT INTO stock_batches ({BATCH_COLUMNS}) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)"),
+        params![
+            batch.id.to_string(),
+            batch.medicine_id.to_string(),
+            batch.batch_number,
+            batch.expiry_date,
+            batch.purchase_price,
+            batch.selling_price,
+            batch.quantity_received,
+            batch.quantity_remaining,
+            batch.created_at.to_rfc3339()
+        ],
+    )?;
+    Ok(())
+}
+
+pub fn get_batch(conn: &Connection, id: Uuid) -> Result<Option<StockBatch>> {
+    Ok(conn
+        .query_row(
+            &format!("SELECT {BATCH_COLUMNS} FROM stock_batches WHERE id = ?1"),
+            params![id.to_string()],
+            row_to_batch,
+        )
+        .optional()?)
+}
+
+/// Batches with stock, first-expiry-first-out order.
+pub fn fefo_batches(conn: &Connection, medicine_id: Uuid) -> Result<Vec<StockBatch>> {
+    let mut stmt = conn.prepare(&format!(
+        "SELECT {BATCH_COLUMNS} FROM stock_batches
+             WHERE medicine_id = ?1 AND quantity_remaining > 0
+             ORDER BY expiry_date, created_at"
+    ))?;
+    let rows = stmt.query_map(params![medicine_id.to_string()], row_to_batch)?;
+    let mut out = Vec::new();
+    for row in rows {
+        out.push(row?);
+    }
+    Ok(out)
+}
+
+/// Decrement one batch; the guard makes concurrent oversell impossible
+/// inside the caller's transaction. Returns false when insufficient.
+pub fn decrement_batch(conn: &Connection, batch_id: Uuid, quantity: i64) -> Result<bool> {
+    let changed = conn.execute(
+        "UPDATE stock_batches SET quantity_remaining = quantity_remaining - ?2 \
+         WHERE id = ?1 AND quantity_remaining >= ?2",
+        params![batch_id.to_string(), quantity],
+    )?;
+    Ok(changed > 0)
+}
+
+pub fn insert_movement(conn: &Connection, movement: &StockMovement) -> Result<()> {
+    conn.execute(
+        "INSERT INTO stock_movements (id, medicine_id, batch_id, movement_type, quantity, \
+         reference_type, reference_id, reason, performed_by, created_at)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
+        params![
+            movement.id.to_string(),
+            movement.medicine_id.to_string(),
+            movement.batch_id.map(|u| u.to_string()),
+            movement.movement_type,
+            movement.quantity,
+            movement.reference_type,
+            movement.reference_id,
+            movement.reason,
+            movement.performed_by,
+            movement.created_at.to_rfc3339()
+        ],
+    )?;
+    Ok(())
+}

@@ -1,18 +1,503 @@
-export interface Note {
-  id: string;
-  title: string;
-  body: string;
-  created_at: number;
-  updated_at: number;
-  /** Client-only: created offline, waiting to sync. */
-  pending?: boolean;
+// Clinic REST client. Wire shapes mirror the Rust domain types
+// (snake_case fields, UUIDs as strings, timestamps as RFC3339).
+
+export interface CurrentUser {
+  user_id: string;
+  username: string;
+  role: string;
+  staff_id: string | null;
+  must_change: boolean;
 }
 
-export interface AppInfo {
+export interface PublicUser {
+  username: string;
+  display_name: string;
+  role: string;
+  credential_kind: string;
+}
+
+export interface AppUser {
+  id: string;
+  staff_id: string | null;
+  username: string;
+  role: string;
+  credential_kind: string;
+  active: boolean;
+  must_change: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface LoginResult extends CurrentUser {
+  token: string;
+}
+
+export interface Patient {
+  id: string;
+  patient_number: string;
+  first_name: string;
+  middle_name: string | null;
+  last_name: string;
+  sex: string;
+  date_of_birth: string | null;
+  phone: string | null;
+  address: string | null;
+  next_of_kin: string | null;
+  next_of_kin_phone: string | null;
+  allergies: string | null;
+  blood_group: string | null;
+  chronic_conditions: string | null;
+  billing_account_id: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface Appointment {
+  id: string;
+  patient_id: string;
+  appointment_date: string;
+  appointment_time: string | null;
+  reason: string | null;
   status: string;
+  created_by: string | null;
+  created_at: string;
+}
+
+export interface QueueEntry {
+  id: string;
+  patient_id: string;
+  encounter_id: string | null;
+  queue_date: string;
+  department: string;
+  priority: string;
+  status: string;
+  created_at: string;
+  called_at: string | null;
+  completed_at: string | null;
+}
+
+export interface QueueEntryView {
+  entry: QueueEntry;
+  patient_number: string;
+  patient_name: string;
+}
+
+export interface Encounter {
+  id: string;
+  patient_id: string;
+  encounter_number: string;
+  encounter_type: string;
+  status: string;
+  clinician_id: string | null;
+  started_at: string;
+  closed_at: string | null;
+  created_at: string;
+}
+
+export interface Vitals {
+  id: string;
+  encounter_id: string;
+  recorded_by: string | null;
+  temperature: number | null;
+  blood_pressure_systolic: number | null;
+  blood_pressure_diastolic: number | null;
+  pulse: number | null;
+  respiratory_rate: number | null;
+  spo2: number | null;
+  weight: number | null;
+  height: number | null;
+  blood_glucose: number | null;
+  pain_score: number | null;
+  recorded_at: string;
+}
+
+export interface ClinicalNote {
+  id: string;
+  encounter_id: string;
+  author_id: string | null;
+  subjective: string;
+  objective: string;
+  assessment: string;
+  plan: string;
+  status: string;
+  created_at: string;
+  updated_at: string;
+  signed_at: string | null;
+}
+
+export interface Diagnosis {
+  id: string;
+  encounter_id: string;
+  icd10_code: string | null;
+  description: string;
+  diagnosis_type: string;
+  catalogue_id: string | null;
+  created_by: string | null;
+  created_at: string;
+}
+
+export interface DiagnosisCatalogueEntry {
+  id: string;
+  icd10_code: string | null;
+  description: string;
+  category: string;
+  subcategory: string | null;
+  keywords: string;
+  tier: string;
+  is_seeded: boolean;
+  is_active: boolean;
+  created_by: string | null;
+  created_at: string;
+}
+
+export interface Medicine {
+  id: string;
+  code: string;
+  name: string;
+  generic_name: string | null;
+  strength: string | null;
+  dosage_form: string | null;
+  unit: string;
+  is_active: boolean;
+  created_at: string;
+}
+
+export interface MedicineStock {
+  medicine: Medicine;
+  quantity_remaining: number;
+  nearest_expiry: string | null;
+}
+
+export interface StockBatch {
+  id: string;
+  medicine_id: string;
+  batch_number: string;
+  expiry_date: string;
+  purchase_price: number;
+  selling_price: number;
+  quantity_received: number;
+  quantity_remaining: number;
+  created_at: string;
+}
+
+export interface Prescription {
+  id: string;
+  prescription_number: string;
+  encounter_id: string;
+  patient_id: string;
+  prescribed_by: string | null;
+  status: string;
+  created_at: string;
+}
+
+export interface PrescriptionItem {
+  id: string;
+  prescription_id: string;
+  medicine_id: string;
+  dose: string;
+  route: string;
+  frequency: string;
+  duration: string;
+  quantity: number;
+  instructions: string | null;
+  quantity_dispensed: number;
+}
+
+export interface PrescriptionView {
+  prescription: Prescription;
+  patient_number: string;
+  patient_name: string;
+  encounter_number: string;
+  items: PrescriptionItem[];
+}
+
+export interface Invoice {
+  id: string;
+  patient_id: string;
+  encounter_id: string | null;
+  invoice_number: string;
+  status: string;
+  subtotal: number;
+  discount: number;
+  discount_reason: string | null;
+  total: number;
+  billing_account_id: string | null;
+  due_date: string | null;
+  created_by: string | null;
+  created_at: string;
+}
+
+export interface InvoiceItem {
+  id: string;
+  invoice_id: string;
+  description: string;
+  item_type: string;
+  reference_id: string | null;
+  quantity: number;
+  unit_price: number;
+  total: number;
+}
+
+export interface Payment {
+  id: string;
+  invoice_id: string;
+  receipt_number: string;
+  amount: number;
+  payment_method: string;
+  reference_number: string | null;
+  received_by: string | null;
+  created_at: string;
+  account_payment_id: string | null;
+}
+
+export interface InvoiceDetail {
+  invoice: Invoice;
+  items: InvoiceItem[];
+  payments: Payment[];
+  paid_total: number;
+  balance: number;
+}
+
+export interface BillingAccount {
+  id: string;
+  account_number: string;
+  name: string;
+  account_type: string;
+  contact_person: string | null;
+  phone: string | null;
+  payment_terms: string;
+  terms_days: number | null;
+  notes: string | null;
+  active: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface AccountSummary {
+  account: BillingAccount;
+  total_billed: number;
+  total_paid: number;
+  balance_owed: number;
+  unallocated_credit: number;
+  overdue_count: number;
+  open_invoice_count: number;
+}
+
+export interface LabTest {
+  id: string;
+  local_code: string;
+  display_name: string;
+  synonyms: string | null;
+  category: string;
+  specimen_type: string;
+  tube_type: string | null;
+  loinc_code: string | null;
+  value_type: string;
+  unit: string | null;
+  ref_low: number | null;
+  ref_high: number | null;
+  ref_text: string | null;
+  critical_low: number | null;
+  critical_high: number | null;
+  allowed_values: string[];
+  normal_values: string[];
+  plain_explanation: string | null;
+  quick_comments: string[];
+  price_ugx: number;
+  is_panel: boolean;
+  is_active: boolean;
+  is_seeded: boolean;
+  created_at: string;
+}
+
+export interface LabTestDetail {
+  test: LabTest;
+  components: LabTest[];
+}
+
+export interface LabOrder {
+  id: string;
+  order_number: string;
+  patient_id: string;
+  encounter_id: string | null;
+  ordered_by: string | null;
+  reason: string | null;
+  priority: string;
+  status: string;
+  comment: string | null;
+  critical_notified_to: string | null;
+  critical_notified_at: string | null;
+  verified_by: string | null;
+  verified_at: string | null;
+  charged_at: string | null;
+  created_at: string;
+}
+
+export interface LabSample {
+  id: string;
+  accession_number: string;
+  order_id: string;
+  specimen_type: string;
+  tube_type: string | null;
+  collected_at: string | null;
+  received_at: string | null;
+  condition: string;
+  status: string;
+  received_by: string | null;
+  created_at: string;
+}
+
+export interface LabResult {
+  id: string;
+  order_id: string;
+  order_item_id: string;
+  patient_id: string;
+  component_test_id: string;
+  sample_id: string | null;
+  display_name_snapshot: string;
+  value_numeric: number | null;
+  value_text: string | null;
+  value_code: string | null;
+  unit_snapshot: string | null;
+  ref_low_snapshot: number | null;
+  ref_high_snapshot: number | null;
+  ref_text_snapshot: string | null;
+  flag: string;
+  flag_label: string;
+  status: string;
+  entered_by: string | null;
+  verified_by: string | null;
+  verified_at: string | null;
+  supersedes_id: string | null;
+  amendment_reason: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface LabOrderItem {
+  id: string;
+  order_id: string;
+  test_id: string;
+  display_name_snapshot: string;
+  local_code_snapshot: string;
+  category_snapshot: string | null;
+  specimen_type_snapshot: string | null;
+  tube_type_snapshot: string | null;
+  price_snapshot: number;
+  sort_order: number;
+}
+
+export interface LabOrderView {
+  order: LabOrder;
+  patient_number: string;
+  patient_name: string;
+  encounter_number: string | null;
+  items: LabOrderItem[];
+  samples: LabSample[];
+  tests: LabTest[];
+  results: LabResult[];
+}
+
+export interface StaffMember {
+  id: string;
+  full_name: string;
+  phone: string | null;
+  job_title: string;
+  status: string;
+  start_date: string | null;
+  monthly_gross_ugx: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface PayrollPreviewItem {
+  staff_id: string;
+  staff_name: string;
+  job_title: string;
+  status: string;
+  payable: boolean;
+  gross_ugx: number;
+  paye_ugx: number;
+  nssf_employee_ugx: number;
+  nssf_employer_ugx: number;
+  net_ugx: number;
+}
+
+export interface PayrollPreview {
+  period: string;
+  items: PayrollPreviewItem[];
+  total_gross_ugx: number;
+  total_paye_ugx: number;
+  total_nssf_employee_ugx: number;
+  total_nssf_employer_ugx: number;
+  total_net_ugx: number;
+}
+
+export interface PayrollRun {
+  id: string;
+  period: string;
+  total_gross_ugx: number;
+  total_paye_ugx: number;
+  total_nssf_employee_ugx: number;
+  total_nssf_employer_ugx: number;
+  total_net_ugx: number;
+  created_at: string;
+}
+
+export interface PayrollItem {
+  id: string;
+  payroll_run_id: string;
+  staff_id: string;
+  staff_name: string;
+  job_title: string;
+  gross_ugx: number;
+  paye_ugx: number;
+  nssf_employee_ugx: number;
+  nssf_employer_ugx: number;
+  net_ugx: number;
+  created_at: string;
+}
+
+export interface PayrollRunDetail {
+  run: PayrollRun;
+  items: PayrollItem[];
+}
+
+export interface EncounterDetail {
+  encounter: Encounter;
+  patient: Patient;
+  vitals: Vitals[];
+  notes: ClinicalNote[];
+  diagnoses: Diagnosis[];
+  prescriptions: Prescription[];
+  lab_orders: LabOrder[];
+}
+
+export interface DashboardSummary {
+  waiting_today: number;
+  in_progress_today: number;
+  encounters_today: number;
+  pending_prescriptions: number;
+  pending_lab_orders: number;
+  unpaid_invoices: number;
+  outstanding_ugx: number;
+  expiring_batches_30d: number;
+  low_stock_medicines: number;
+}
+
+export interface Diagnostics {
   appName: string;
   version: string;
+  port: number;
+  lan: boolean;
+  lanHostname: string;
   mode?: string;
+  dataDir: string;
+  dbPath: string;
+  dbSizeBytes: number;
+  patientCount: number;
+  integrity: string;
+  uptimeSecs: number;
 }
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
@@ -22,7 +507,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     ...init,
   });
   if (!res.ok) {
-    if (res.status === 401 && !path.startsWith('/api/auth/')) {
+    if (res.status === 401 && !path.startsWith('/api/v1/auth/')) {
       window.dispatchEvent(new Event('auth-expired'));
     }
     let message = `Request failed (${res.status})`;
@@ -38,174 +523,351 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   return (await res.json()) as T;
 }
 
-export function getHealth(): Promise<AppInfo> {
-  return request<AppInfo>('/api/health');
-}
+const enc = encodeURIComponent;
+const V1 = '/api/v1';
 
-export function listNotes(search = ''): Promise<Note[]> {
-  const q = search.trim() ? `?search=${encodeURIComponent(search)}` : '';
-  return request<Note[]>(`/api/notes${q}`);
-}
-
-export function createNote(title: string, body: string, id?: string): Promise<Note> {
-  return request<Note>('/api/notes', {
+// ---- auth (app users: fixed roles, PIN/password by role) ----
+export const authStatus = () => request<{ needs_setup: boolean }>(`${V1}/auth/status`);
+export const publicUsers = () => request<PublicUser[]>(`${V1}/auth/users`);
+export const login = (username: string, credential: string) =>
+  request<LoginResult>(`${V1}/auth/login`, {
     method: 'POST',
-    body: JSON.stringify({ id, title, body }),
+    body: JSON.stringify({ username, credential }),
   });
-}
+export const bootstrapAdmin = (input: {
+  username: string;
+  credential: string;
+  role?: string;
+}) =>
+  request<AppUser>(`${V1}/auth/bootstrap-admin`, {
+    method: 'POST',
+    body: JSON.stringify({ role: 'ADMIN', ...input }),
+  });
+export const logout = () =>
+  request(`${V1}/auth/logout`, { method: 'POST' }).catch(() => {});
+export const me = () => request<CurrentUser>(`${V1}/auth/me`);
+export const changeCredential = (current: string, next: string) =>
+  request<CurrentUser>(`${V1}/auth/change-credential`, {
+    method: 'POST',
+    body: JSON.stringify({ current, new_credential: next }),
+  });
+export const listAppUsers = () => request<AppUser[]>(`${V1}/users`);
+export const createAppUser = (input: {
+  username: string;
+  credential: string;
+  role: string;
+  staff_id?: string | null;
+}) =>
+  request<AppUser>(`${V1}/users`, {
+    method: 'POST',
+    body: JSON.stringify({ staff_id: null, ...input }),
+  });
+export const resetCredential = (id: string, credential: string) =>
+  request<AppUser>(`${V1}/users/${enc(id)}/credential`, {
+    method: 'POST',
+    body: JSON.stringify({ credential }),
+  });
+export const setUserActive = (id: string, active: boolean) =>
+  request<AppUser>(`${V1}/users/${enc(id)}/active`, {
+    method: 'POST',
+    body: JSON.stringify({ active }),
+  });
 
-export function updateNote(
-  id: string,
-  title: string,
-  body: string,
-  expectedUpdatedAt: number,
-): Promise<Note> {
-  return request<Note>(`/api/notes/${encodeURIComponent(id)}`, {
+// ---- patients ----
+export const listPatients = (q = '') =>
+  request<Patient[]>(`${V1}/patients${q.trim() ? `?q=${enc(q.trim())}` : ''}`);
+export const getPatient = (id: string) => request<Patient>(`${V1}/patients/${enc(id)}`);
+export const createPatient = (input: Record<string, unknown>, idempotencyKey?: string) =>
+  request<Patient>(`${V1}/patients`, {
+    method: 'POST',
+    headers: idempotencyKey ? { 'idempotency-key': idempotencyKey } : {},
+    body: JSON.stringify(input),
+  });
+export const updatePatient = (id: string, input: Record<string, unknown>) =>
+  request<Patient>(`${V1}/patients/${enc(id)}`, {
     method: 'PUT',
-    body: JSON.stringify({ title, body, expected_updated_at: expectedUpdatedAt }),
+    body: JSON.stringify(input),
   });
-}
+export const patientEncounters = (id: string) =>
+  request<Encounter[]>(`${V1}/patients/${enc(id)}/encounters`);
 
-export interface Diagnostics {
-  appName: string;
-  version: string;
-  port: number;
-  lan: boolean;
-  lanHostname: string;
-  dataDir: string;
-  dbPath: string;
-  dbSizeBytes: number;
-  noteCount: number;
-  integrity: string;
-  uptimeSecs: number;
-}
+// ---- queue & appointments ----
+export const listAppointments = (date?: string) =>
+  request<Appointment[]>(`${V1}/appointments${date ? `?date=${enc(date)}` : ''}`);
+export const createAppointment = (input: Record<string, unknown>) =>
+  request<Appointment>(`${V1}/appointments`, {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
+export const cancelAppointment = (id: string) =>
+  request<Appointment>(`${V1}/appointments/${enc(id)}/cancel`, { method: 'POST' });
+export const checkInAppointment = (id: string) =>
+  request<QueueEntry>(`${V1}/appointments/${enc(id)}/check-in`, { method: 'POST' });
+export const listQueue = (date?: string) =>
+  request<QueueEntryView[]>(`${V1}/queue${date ? `?date=${enc(date)}` : ''}`);
+export const createQueueEntry = (input: Record<string, unknown>) =>
+  request<QueueEntry>(`${V1}/queue`, {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
+export const callQueue = (id: string) =>
+  request<QueueEntry>(`${V1}/queue/${enc(id)}/call`, { method: 'POST' });
+export const startQueue = (id: string) =>
+  request<Encounter>(`${V1}/queue/${enc(id)}/start`, { method: 'POST' });
+export const cancelQueue = (id: string) =>
+  request<QueueEntry>(`${V1}/queue/${enc(id)}/cancel`, { method: 'POST' });
+export const noShowQueue = (id: string) =>
+  request<QueueEntry>(`${V1}/queue/${enc(id)}/no-show`, { method: 'POST' });
 
-export function getDiagnostics(): Promise<Diagnostics> {
-  return request<Diagnostics>('/api/diagnostics');
-}
+// ---- consultation ----
+export const getEncounter = (id: string) => request<Encounter>(`${V1}/encounters/${enc(id)}`);
+export const encounterDetail = (id: string) =>
+  request<EncounterDetail>(`${V1}/encounters/${enc(id)}/detail`);
+export const addVitals = (id: string, input: Record<string, unknown>) =>
+  request<Vitals>(`${V1}/encounters/${enc(id)}/vitals`, {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
+export const createClinicalNote = (id: string, input: Record<string, unknown>) =>
+  request<ClinicalNote>(`${V1}/encounters/${enc(id)}/notes`, {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
+export const updateClinicalNote = (id: string, input: Record<string, unknown>) =>
+  request<ClinicalNote>(`${V1}/clinical-notes/${enc(id)}`, {
+    method: 'PUT',
+    body: JSON.stringify(input),
+  });
+export const signClinicalNote = (id: string) =>
+  request<ClinicalNote>(`${V1}/clinical-notes/${enc(id)}/sign`, { method: 'POST' });
+export const addDiagnosis = (id: string, input: Record<string, unknown>) =>
+  request<Diagnosis>(`${V1}/encounters/${enc(id)}/diagnoses`, {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
+export const listDiagnosisCatalogue = (q = '', category = '') => {
+  const params = new URLSearchParams();
+  if (q) params.set('q', q);
+  if (category) params.set('category', category);
+  const qs = params.toString();
+  return request<DiagnosisCatalogueEntry[]>(`${V1}/diagnoses/catalogue${qs ? `?${qs}` : ''}`);
+};
+export const createDiagnosisCatalogue = (input: Record<string, unknown>) =>
+  request<DiagnosisCatalogueEntry>(`${V1}/diagnoses/catalogue`, {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
+export const closeEncounter = (id: string) =>
+  request<Encounter>(`${V1}/encounters/${enc(id)}/close`, { method: 'POST' });
+export const dashboard = () => request<DashboardSummary>(`${V1}/dashboard`);
 
+// ---- pharmacy ----
+export const listMedicines = (activeOnly = false) =>
+  request<MedicineStock[]>(`${V1}/medicines?active=${activeOnly ? 'true' : 'false'}`);
+export const createMedicine = (input: Record<string, unknown>) =>
+  request<Medicine>(`${V1}/medicines`, {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
+export const receiveStock = (input: Record<string, unknown>) =>
+  request<StockBatch>(`${V1}/stock-batches`, {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
+export const createPrescription = (encounterId: string, input: Record<string, unknown>) =>
+  request<Prescription>(`${V1}/encounters/${enc(encounterId)}/prescriptions`, {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
+export const listPendingPrescriptions = () =>
+  request<PrescriptionView[]>(`${V1}/prescriptions`);
+export const getPrescription = (id: string) =>
+  request<PrescriptionView>(`${V1}/prescriptions/${enc(id)}`);
+export const dispensePrescription = (
+  id: string,
+  input?: Record<string, unknown>,
+  idempotencyKey?: string,
+) =>
+  request<{ record: unknown; prescription: Prescription }>(
+    `${V1}/prescriptions/${enc(id)}/dispense`,
+    {
+      method: 'POST',
+      headers: idempotencyKey ? { 'idempotency-key': idempotencyKey } : {},
+      body: JSON.stringify(input ?? {}),
+    },
+  );
+
+// ---- billing & accounts ----
+export const ensureInvoice = (encounterId: string, idempotencyKey?: string) =>
+  request<InvoiceDetail>(`${V1}/encounters/${enc(encounterId)}/invoice`, {
+    method: 'POST',
+    headers: idempotencyKey ? { 'idempotency-key': idempotencyKey } : {},
+    body: '{}',
+  });
+export const listInvoices = (status = '') =>
+  request<Invoice[]>(`${V1}/invoices${status ? `?status=${enc(status)}` : ''}`);
+export const getInvoice = (id: string) => request<InvoiceDetail>(`${V1}/invoices/${enc(id)}`);
+export const recordInvoicePayment = (
+  id: string,
+  input: Record<string, unknown>,
+  idempotencyKey?: string,
+) =>
+  request<Payment>(`${V1}/invoices/${enc(id)}/payments`, {
+    method: 'POST',
+    headers: idempotencyKey ? { 'idempotency-key': idempotencyKey } : {},
+    body: JSON.stringify(input),
+  });
+export const applyInvoiceDiscount = (id: string, input: Record<string, unknown>) =>
+  request<InvoiceDetail>(`${V1}/invoices/${enc(id)}/discount`, {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
+export const assignInvoiceAccount = (id: string, billingAccountId: string | null) =>
+  request<InvoiceDetail>(`${V1}/invoices/${enc(id)}/account`, {
+    method: 'POST',
+    body: JSON.stringify({ billing_account_id: billingAccountId }),
+  });
+export const setInvoiceDueDate = (id: string, dueDate: string | null) =>
+  request<InvoiceDetail>(`${V1}/invoices/${enc(id)}/due-date`, {
+    method: 'POST',
+    body: JSON.stringify({ due_date: dueDate }),
+  });
+export const listAccounts = () => request<AccountSummary[]>(`${V1}/accounts`);
+export const createAccount = (input: Record<string, unknown>) =>
+  request<BillingAccount>(`${V1}/accounts`, {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
+export const getAccount = (id: string) => request<BillingAccount>(`${V1}/accounts/${enc(id)}`);
+export const updateAccount = (id: string, input: Record<string, unknown>) =>
+  request<BillingAccount>(`${V1}/accounts/${enc(id)}`, {
+    method: 'PUT',
+    body: JSON.stringify(input),
+  });
+export const accountSummary = (id: string) =>
+  request<AccountSummary>(`${V1}/accounts/${enc(id)}/summary`);
+export const accountInvoices = (id: string) =>
+  request<Invoice[]>(`${V1}/accounts/${enc(id)}/invoices`);
+export const recordAccountPayment = (
+  id: string,
+  input: Record<string, unknown>,
+  idempotencyKey?: string,
+) =>
+  request<Payment>(`${V1}/accounts/${enc(id)}/payments`, {
+    method: 'POST',
+    headers: idempotencyKey ? { 'idempotency-key': idempotencyKey } : {},
+    body: JSON.stringify(input),
+  });
+
+// ---- laboratory ----
+export const listLabTests = (q = '', active = '') => {
+  const params = new URLSearchParams();
+  if (q) params.set('q', q);
+  if (active) params.set('active', active);
+  const qs = params.toString();
+  return request<LabTest[]>(`${V1}/lab-tests${qs ? `?${qs}` : ''}`);
+};
+export const getLabTest = (id: string) => request<LabTestDetail>(`${V1}/lab-tests/${enc(id)}`);
+export const createLabTest = (input: Record<string, unknown>) =>
+  request<LabTestDetail>(`${V1}/lab-tests`, {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
+export const updateLabTest = (id: string, input: Record<string, unknown>) =>
+  request<LabTestDetail>(`${V1}/lab-tests/${enc(id)}`, {
+    method: 'PUT',
+    body: JSON.stringify(input),
+  });
+export const listLabOrders = (status = '', patientId = '') => {
+  const params = new URLSearchParams();
+  if (status) params.set('status', status);
+  if (patientId) params.set('patient_id', patientId);
+  const qs = params.toString();
+  return request<LabOrder[]>(`${V1}/lab-orders${qs ? `?${qs}` : ''}`);
+};
+export const createLabOrder = (input: Record<string, unknown>, idempotencyKey?: string) =>
+  request<LabOrder>(`${V1}/lab-orders`, {
+    method: 'POST',
+    headers: idempotencyKey ? { 'idempotency-key': idempotencyKey } : {},
+    body: JSON.stringify(input),
+  });
+export const getLabOrder = (id: string) => request<LabOrderView>(`${V1}/lab-orders/${enc(id)}`);
+export const recordLabSample = (id: string, input: Record<string, unknown>) =>
+  request<LabSample>(`${V1}/lab-orders/${enc(id)}/samples`, {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
+export const enterLabResult = (id: string, input: Record<string, unknown>) =>
+  request<LabResult>(`${V1}/lab-orders/${enc(id)}/results`, {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
+export const verifyLabOrder = (
+  id: string,
+  input: Record<string, unknown>,
+  idempotencyKey?: string,
+) =>
+  request<LabOrderView>(`${V1}/lab-orders/${enc(id)}/verify`, {
+    method: 'POST',
+    headers: idempotencyKey ? { 'idempotency-key': idempotencyKey } : {},
+    body: JSON.stringify(input),
+  });
+export const amendLabResult = (id: string, input: Record<string, unknown>) =>
+  request<LabResult>(`${V1}/lab-results/${enc(id)}/amend`, {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
+export const patientLabResults = (patientId: string, verifiedOnly = true) =>
+  request<LabResult[]>(
+    `${V1}/patients/${enc(patientId)}/lab-results?verified_only=${verifiedOnly}`,
+  );
+export const patientLabTrend = (patientId: string, testId: string) =>
+  request<LabResult[]>(`${V1}/patients/${enc(patientId)}/lab-results/trend?test_id=${enc(testId)}`);
+
+// ---- staff & payroll ----
+export const listStaff = (q = '') =>
+  request<StaffMember[]>(`${V1}/staff${q.trim() ? `?q=${enc(q.trim())}` : ''}`);
+export const createStaff = (input: Record<string, unknown>) =>
+  request<StaffMember>(`${V1}/staff`, {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
+export const updateStaff = (id: string, input: Record<string, unknown>) =>
+  request<StaffMember>(`${V1}/staff/${enc(id)}`, {
+    method: 'PUT',
+    body: JSON.stringify(input),
+  });
+export const payrollPreview = (period: string) =>
+  request<PayrollPreview>(`${V1}/payroll/preview?period=${enc(period)}`);
+export const listPayrollRuns = () => request<PayrollRun[]>(`${V1}/payroll/runs`);
+export const finalizePayroll = (period: string, idempotencyKey?: string) =>
+  request<PayrollRunDetail>(`${V1}/payroll/runs`, {
+    method: 'POST',
+    headers: idempotencyKey ? { 'idempotency-key': idempotencyKey } : {},
+    body: JSON.stringify({ period }),
+  });
+export const getPayrollRun = (id: string) =>
+  request<PayrollRunDetail>(`${V1}/payroll/runs/${enc(id)}`);
+
+// ---- operations (diagnostics / backup / restore / system) ----
+export const getHealth = () => request<{ status: string; appName: string; version: string; mode?: string }>('/api/health');
+export const getDiagnostics = () => request<Diagnostics>('/api/diagnostics');
 export async function getLogs(n = 200): Promise<string> {
   const res = await fetch(`/api/diagnostics/logs?n=${n}`, { credentials: 'same-origin' });
   if (!res.ok) throw new Error(`Request failed (${res.status})`);
   return res.text();
 }
-
-export interface ImportPreview {
-  creates: number;
-  updates: number;
-  deletes: number;
-  skips: number;
-  conflicts: string[];
+export async function downloadBackup(): Promise<void> {
+  const res = await fetch('/api/backup', { credentials: 'same-origin' });
+  if (!res.ok) throw new Error(`Request failed (${res.status})`);
+  const blob = await res.blob();
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `droryx-backup-${Date.now()}.db`;
+  a.click();
+  URL.revokeObjectURL(url);
 }
-
-export function previewImport(payload: unknown): Promise<ImportPreview> {
-  return request<ImportPreview>('/api/import/preview', {
-    method: 'POST',
-    body: JSON.stringify(payload),
-  });
-}
-
-export function applyImport(payload: unknown): Promise<ImportPreview> {
-  return request<ImportPreview>('/api/import/apply', {
-    method: 'POST',
-    body: JSON.stringify(payload),
-  });
-}
-
-export interface SessionUser {
-  id: string;
-  username: string;
-  displayName: string;
-  roleName: string;
-  permissions: string[];
-}
-
-export interface AppUser {
-  id: string;
-  username: string;
-  display_name: string;
-  role_id: string;
-  role_name: string;
-  active: boolean;
-  created_at: number;
-  permissions: string[];
-}
-
-export interface Role {
-  id: string;
-  name: string;
-  builtin: boolean;
-  permissions: string[];
-}
-
-export function getMe(): Promise<SessionUser> {
-  return request<SessionUser>('/api/auth/me');
-}
-
-export function setupStatus(): Promise<{ needsSetup: boolean }> {
-  return request<{ needsSetup: boolean }>('/api/auth/setup-status');
-}
-
-export function login(username: string, password: string): Promise<SessionUser> {
-  return request<SessionUser>('/api/auth/login', {
-    method: 'POST',
-    body: JSON.stringify({ username, password }),
-  });
-}
-
-export function setupAdmin(username: string, displayName: string, password: string): Promise<SessionUser> {
-  return request<SessionUser>('/api/auth/setup', {
-    method: 'POST',
-    body: JSON.stringify({ username, display_name: displayName, password, role_id: '' }),
-  });
-}
-
-export async function logout(): Promise<void> {
-  await request('/api/auth/logout', { method: 'POST' }).catch(() => {});
-}
-
-export function listUsers(): Promise<AppUser[]> {
-  return request<AppUser[]>('/api/users');
-}
-
-export function createUser(input: {
-  username: string;
-  display_name: string;
-  password: string;
-  role_id: string;
-}): Promise<AppUser> {
-  return request<AppUser>('/api/users', { method: 'POST', body: JSON.stringify(input) });
-}
-
-export function updateUser(
-  id: string,
-  patch: { active?: boolean; roleId?: string; password?: string },
-): Promise<AppUser> {
-  return request<AppUser>(`/api/users/${encodeURIComponent(id)}`, {
-    method: 'PATCH',
-    body: JSON.stringify(patch),
-  });
-}
-
-export function listRoles(): Promise<{ catalog: string[]; roles: Role[] }> {
-  return request<{ catalog: string[]; roles: Role[] }>('/api/roles');
-}
-
-export function createRole(name: string): Promise<Role> {
-  return request<Role>('/api/roles', { method: 'POST', body: JSON.stringify({ name }) });
-}
-
-export function setRolePermissions(id: string, permissions: string[]): Promise<Role> {
-  return request<Role>(`/api/roles/${encodeURIComponent(id)}/permissions`, {
-    method: 'PUT',
-    body: JSON.stringify({ permissions }),
-  });
-}
-
-export function restartServer(): Promise<unknown> {
-  return request('/api/system/restart', { method: 'POST' });
-}
-
 export async function restoreDatabase(file: File): Promise<void> {
   const res = await fetch('/api/restore', {
     method: 'POST',
@@ -222,8 +884,18 @@ export async function restoreDatabase(file: File): Promise<void> {
     throw new Error(message);
   }
 }
+export const restartServer = () => request('/api/system/restart', { method: 'POST' });
+export const quitServer = () => request('/api/system/quit', { method: 'POST' });
 
-export function deleteNote(id: string): Promise<void> {
-  return request<void>(`/api/notes/${encodeURIComponent(id)}`, { method: 'DELETE' });
-}
-
+// ---- formatting helpers ----
+export const ugx = (n: number) => `UGX ${n.toLocaleString()}`;
+export const fmtDate = (iso: string | null | undefined) =>
+  iso ? new Date(iso).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }) : '—';
+export const fmtDateOnly = (iso: string | null | undefined) =>
+  iso ? new Date(iso).toLocaleDateString([], { dateStyle: 'medium' }) : '—';
+export const uuid = () =>
+  crypto.randomUUID?.() ??
+  'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
+    const r = (Math.random() * 16) | 0;
+    return (c === 'x' ? r : (r & 0x3) | 0x8).toString(16);
+  });

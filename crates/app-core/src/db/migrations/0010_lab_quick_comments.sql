@@ -1,0 +1,4 @@
+-- Per-test quick-comment pills (Tier 1). The column itself is added
+-- in Rust via add_column_if_missing in connection.rs because a bare
+-- ALTER is not idempotent on re-runs; seed phrases are applied by
+-- lab_seed on every startup to seeded rows that have none yet.

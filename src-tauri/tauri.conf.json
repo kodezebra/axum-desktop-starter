@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Notes",
+  "productName": "Droryx",
   "version": "0.0.0",
-  "identifier": "com.example.notes",
+  "identifier": "com.example.droryx",
   "build": {
     "frontendDist": "discovery"
   },
@@ -11,7 +11,7 @@
     "windows": [
       {
         "label": "main",
-        "title": "Notes",
+        "title": "Droryx",
         "url": "discovery.html",
         "width": 560,
         "height": 520,

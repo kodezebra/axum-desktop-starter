@@ -1,0 +1,134 @@
+use crate::api::ApiResult;
+use crate::api::{idempotency_key, AppState};
+use app_core::domain::billing::*;
+use app_core::domain::users::CurrentUser;
+use axum::extract::{Path, Query, State};
+use axum::http::{HeaderMap, StatusCode};
+use axum::routing::get;
+use axum::Extension;
+use axum::{Json, Router};
+use serde::Deserialize;
+use uuid::Uuid;
+
+#[derive(Debug, Deserialize)]
+pub struct InvoicesQuery {
+    pub status: Option<String>,
+}
+
+pub fn routes() -> Router<AppState> {
+    Router::new()
+        .route(
+            "/api/v1/encounters/{id}/invoice",
+            axum::routing::post(ensure_invoice),
+        )
+        .route("/api/v1/invoices", get(list_invoices))
+        .route("/api/v1/invoices/{id}", get(get_invoice))
+        .route(
+            "/api/v1/invoices/{id}/payments",
+            axum::routing::post(record_payment),
+        )
+        .route(
+            "/api/v1/invoices/{id}/discount",
+            axum::routing::post(apply_discount),
+        )
+        .route(
+            "/api/v1/invoices/{id}/account",
+            axum::routing::post(assign_account),
+        )
+        .route(
+            "/api/v1/invoices/{id}/due-date",
+            axum::routing::post(set_due_date),
+        )
+}
+
+async fn ensure_invoice(
+    State(state): State<AppState>,
+    Extension(user): Extension<CurrentUser>,
+    Path(id): Path<Uuid>,
+) -> ApiResult<(StatusCode, Json<InvoiceDetail>)> {
+    Ok((
+        StatusCode::CREATED,
+        Json(
+            state
+                .clinic
+                .billing
+                .ensure_invoice(id, &user.user_id.to_string())?,
+        ),
+    ))
+}
+
+async fn list_invoices(
+    State(state): State<AppState>,
+    Extension(_user): Extension<CurrentUser>,
+    Query(q): Query<InvoicesQuery>,
+) -> ApiResult<Json<Vec<Invoice>>> {
+    Ok(Json(
+        state.clinic.billing.list_invoices(q.status.as_deref())?,
+    ))
+}
+
+async fn get_invoice(
+    State(state): State<AppState>,
+    Extension(_user): Extension<CurrentUser>,
+    Path(id): Path<Uuid>,
+) -> ApiResult<Json<InvoiceDetail>> {
+    Ok(Json(state.clinic.billing.get_invoice(id)?))
+}
+
+async fn apply_discount(
+    State(state): State<AppState>,
+    Extension(user): Extension<CurrentUser>,
+    Path(id): Path<Uuid>,
+    Json(input): Json<DiscountInput>,
+) -> ApiResult<Json<InvoiceDetail>> {
+    Ok(Json(state.clinic.billing.apply_discount(
+        id,
+        input,
+        &user.user_id.to_string(),
+    )?))
+}
+
+async fn assign_account(
+    State(state): State<AppState>,
+    Extension(user): Extension<CurrentUser>,
+    Path(id): Path<Uuid>,
+    Json(input): Json<AssignAccountInput>,
+) -> ApiResult<Json<InvoiceDetail>> {
+    Ok(Json(state.clinic.billing.assign_invoice_account(
+        id,
+        input.billing_account_id,
+        &user.user_id.to_string(),
+    )?))
+}
+
+async fn set_due_date(
+    State(state): State<AppState>,
+    Extension(user): Extension<CurrentUser>,
+    Path(id): Path<Uuid>,
+    Json(input): Json<DueDateInput>,
+) -> ApiResult<Json<InvoiceDetail>> {
+    Ok(Json(state.clinic.billing.set_due_date(
+        id,
+        input.due_date,
+        &user.user_id.to_string(),
+    )?))
+}
+
+async fn record_payment(
+    State(state): State<AppState>,
+    Extension(user): Extension<CurrentUser>,
+    headers: HeaderMap,
+    Path(id): Path<Uuid>,
+    Json(input): Json<PaymentInput>,
+) -> ApiResult<(StatusCode, Json<Payment>)> {
+    let key = idempotency_key(&headers);
+    Ok((
+        StatusCode::CREATED,
+        Json(state.clinic.billing.record_payment(
+            id,
+            input,
+            &user.user_id.to_string(),
+            key.as_deref(),
+        )?),
+    ))
+}

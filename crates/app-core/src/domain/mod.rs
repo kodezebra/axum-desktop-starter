@@ -1,0 +1,15 @@
+pub mod accounts;
+pub mod audit;
+pub mod billing;
+pub mod clinical;
+pub mod dates;
+pub mod diagnosis_catalog;
+pub mod lab_catalog;
+pub mod laboratory;
+pub mod laboratory_rules;
+pub mod numbering;
+pub mod patients;
+pub mod payroll;
+pub mod pharmacy;
+pub mod staff;
+pub mod users;

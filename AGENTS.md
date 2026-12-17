@@ -9,8 +9,11 @@
   by Axum from the same process. No SvelteKit (no SSR/SEO needed).
 - JavaScript tooling is **Bun** (`bun install`, `bun run dev`, `bun run build`).
   Do not use npm/yarn/pnpm; do not commit their lockfiles.
-- `crates/app-core` holds domain, services, config, and DB. It is synchronous
-  and must not depend on Axum or Tokio. `crates/app` is the server binary
+- `crates/app-core` holds the clinic domain, services, config, and DB
+  (`domain/`, `db/` repos+migrations, `services/` — dropped in from the
+  Desktop DrOryx egui product, foundations only; HTTP handlers live in
+  `crates/app`). It is synchronous and must not depend on Axum or Tokio.
+  `crates/app` is the server binary
   (HTTP, static assets, process lifecycle). The `src-tauri` desktop shell is
   a stored-URL client: its bundled connect page (plain static HTML in
   `src-tauri/discovery/`, no web build) asks for the host address once, saves
@@ -25,13 +28,18 @@
   confirm → `/api/import/apply`, backup first, tombstones carry deletes,
   newer host copies win and are reported as conflicts). The
   platform seam is `src-tauri/src/local_server.rs` (mobile stub for now).
-- Database: a single worker thread in app-core owns the one
-  `rusqlite::Connection`; callers send closures over a channel. Never hold the
-  connection across an `.await`. Migrations are embedded SQL files applied in
-  order by `PRAGMA user_version`, forward-only, with a backup before migrating.
-- Defaults: loopback-only bind, LAN is opt-in later, discovery is not
-  authentication, never disable the Windows firewall, app data lives in the
-  OS app-data directory (never beside the exe).
+- Database: one `rusqlite::Connection` behind `Arc<Mutex<Connection>>` owned
+  by `Services` (the dropped-in clinic services lock it per call). Never hold
+  it across an `.await`: server handlers call services via `spawn_blocking`
+  or synchronously without awaiting while locked. Migrations are idempotent
+  embedded SQL files (`IF NOT EXISTS`) applied by `init_schema`, stamped in
+  `PRAGMA user_version`, forward-only, with a backup before upgrading.
+- Defaults: loopback-only bind, LAN is opt-in (`--lan`), discovery is not
+  authentication. There is deliberately **no device-pairing layer**: app-user
+  auth (fixed roles, PIN/password, DB lockout, loopback-only bootstrap) is
+  the gate, trust boundary is the private LAN. Revisit only for untrusted
+  LANs. Never disable the Windows firewall, app data lives in the OS
+  app-data directory (never beside the exe).
 - Realtime: Server-Sent Events (`GET /api/events`), no WebSockets. The Axum
   layer owns a broadcast hub with a sequence counter; handlers publish after
   successful mutations. Clients refetch state on events and on window focus,
@@ -42,10 +50,11 @@
   back up before every destructive/schema operation, keep auto-backups
   (startup + daily, newest 7). No new crates for any of this.
 - Offline (within an open session): clients show last-known cached data with
-  a stale banner, autosave drafts to localStorage, and queue only *creates*
-  in an outbox (client-generated UUIDs; server create is idempotent on id).
-  Edits/deletes stay online-only. No full edit-sync or local servers without
-  a fresh decision — that complexity is deliberately deferred.
+  a stale banner and autosave drafts to localStorage (e.g. SOAP notes).
+  Mutations stay online-only; server creates accept idempotency keys
+  (patients, dispensing, payments) so retries are safe. No full edit-sync or
+  local servers without a fresh decision — that complexity is deferred. The
+  desktop `--offline-local` sidecar remains staging-only via reviewed import.
 - Keep it simple: minimal, well-maintained crates only; no new dependency
   without a concrete need; no repository/controller/manager abstraction layers;
   no Docker/Redis/PostgreSQL/microservices/message brokers; no client state
@@ -59,10 +68,12 @@
 - Product identity lives in `crates/app-core/src/identity.rs` constants
   (name, slug, default port). Renaming a clone = edit those constants (and
   the `DEFAULT_PORT` in `src-tauri/discovery/discovery.html`).
-- The notes feature is a replaceable demo slice: `crates/app-core/src/domain.rs`
-  and `services.rs` (notes types/methods), the notes routes in
-  `crates/app/src/api.rs`, `web/src/App.svelte`, `web/src/lib/api.ts`,
-  migration `0001_notes.sql`.
+- The clinic feature (replacing the former notes demo) spans
+  `crates/app-core/src/domain/`, `db/`, `services/`, migrations in
+  `crates/app-core/src/db/migrations/`, REST handlers in
+  `crates/app/src/api/` (`/api/v1/*`), and Svelte screens in
+  `web/src/screens/` with the client in `web/src/lib/api.ts` and reusable
+  primitives in `web/src/lib/components/` (bits-ui wrappers).
 
 ## Git workflow
 

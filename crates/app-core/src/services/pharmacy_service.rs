@@ -1,0 +1,179 @@
+//! Medicines, stock receiving, and prescriptions. Dispensing itself
+//! lives in `dispensing.rs` (same service, its own module).
+
+use crate::db::{pharmacy_repo, prescriptions_repo, support, visits_repo};
+use crate::domain::clinical::ENCOUNTER_IN_PROGRESS;
+use crate::domain::numbering;
+use crate::domain::pharmacy::*;
+use crate::error::{AppError, Result};
+use chrono::Utc;
+use rusqlite::Connection;
+use std::sync::{Arc, Mutex};
+use uuid::Uuid;
+
+#[derive(Clone)]
+pub struct PharmacyService {
+    pub(crate) db: Arc<Mutex<Connection>>,
+}
+
+impl PharmacyService {
+    pub fn new(db: Arc<Mutex<Connection>>) -> Self {
+        Self { db }
+    }
+
+    pub fn create_medicine(&self, input: MedicineInput, actor: &str) -> Result<Medicine> {
+        let cleaned = validate_medicine(&input)?;
+        let db = self.db.lock().expect("db lock poisoned");
+        let medicine = Medicine {
+            id: Uuid::new_v4(),
+            code: cleaned.code,
+            name: cleaned.name,
+            generic_name: cleaned.generic_name,
+            strength: cleaned.strength,
+            dosage_form: cleaned.dosage_form,
+            unit: cleaned.unit.unwrap_or_else(|| "unit".to_string()),
+            is_active: true,
+            created_at: Utc::now(),
+        };
+        pharmacy_repo::insert_medicine(&db, &medicine)?;
+        support::audit(
+            &db,
+            actor,
+            "MEDICINE_CREATED",
+            "medicine",
+            &medicine.id.to_string(),
+            Some(medicine.code.clone()),
+        )?;
+        Ok(medicine)
+    }
+
+    pub fn list_medicines(&self, active_only: bool) -> Result<Vec<MedicineStock>> {
+        let db = self.db.lock().expect("db lock poisoned");
+        pharmacy_repo::list_medicines(&db, active_only)
+    }
+
+    pub fn receive_stock(&self, input: ReceiveStockInput, actor: &str) -> Result<StockBatch> {
+        let expiry_date = validate_receive(&input)?;
+        let mut db = self.db.lock().expect("db lock poisoned");
+        let tx = db.transaction()?;
+        pharmacy_repo::require_medicine(&tx, input.medicine_id)?;
+        let batch = StockBatch {
+            id: Uuid::new_v4(),
+            medicine_id: input.medicine_id,
+            batch_number: input.batch_number.trim().to_string(),
+            expiry_date,
+            purchase_price: input.purchase_price,
+            selling_price: input.selling_price,
+            quantity_received: input.quantity,
+            quantity_remaining: input.quantity,
+            created_at: Utc::now(),
+        };
+        pharmacy_repo::insert_batch(&tx, &batch)?;
+        pharmacy_repo::insert_movement(
+            &tx,
+            &StockMovement {
+                id: Uuid::new_v4(),
+                medicine_id: batch.medicine_id,
+                batch_id: Some(batch.id),
+                movement_type: MOVE_PURCHASE.to_string(),
+                quantity: batch.quantity_received,
+                reference_type: Some("STOCK_BATCH".to_string()),
+                reference_id: Some(batch.id.to_string()),
+                reason: None,
+                performed_by: Some(actor.to_string()),
+                created_at: Utc::now(),
+            },
+        )?;
+        support::audit(
+            &tx,
+            actor,
+            "STOCK_RECEIVED",
+            "stock_batch",
+            &batch.id.to_string(),
+            Some(format!(
+                "{} x{}",
+                batch.batch_number, batch.quantity_received
+            )),
+        )?;
+        tx.commit()?;
+        Ok(batch)
+    }
+
+    pub fn create_prescription(
+        &self,
+        encounter_id: Uuid,
+        input: CreatePrescriptionInput,
+        actor: &str,
+    ) -> Result<Prescription> {
+        validate_prescription_items(&input.items)?;
+        let mut db = self.db.lock().expect("db lock poisoned");
+        let tx = db.transaction()?;
+        let encounter = visits_repo::require_encounter(&tx, encounter_id)?;
+        if encounter.status != ENCOUNTER_IN_PROGRESS {
+            return Err(AppError::validation("encounter is closed"));
+        }
+        for item in &input.items {
+            let medicine = pharmacy_repo::require_medicine(&tx, item.medicine_id)?;
+            if !medicine.is_active {
+                return Err(AppError::validation(format!(
+                    "medicine {} is inactive",
+                    medicine.code
+                )));
+            }
+        }
+        let basic = numbering::today_basic();
+        let seq = support::next_number(&tx, &format!("prescription:{basic}"))?;
+        let rx = Prescription {
+            id: Uuid::new_v4(),
+            prescription_number: numbering::format_prescription(&basic, seq as u64),
+            encounter_id,
+            patient_id: encounter.patient_id,
+            prescribed_by: Some(actor.to_string()),
+            status: RX_PENDING.to_string(),
+            created_at: Utc::now(),
+        };
+        prescriptions_repo::insert_prescription(&tx, &rx)?;
+        for item in &input.items {
+            prescriptions_repo::insert_item(
+                &tx,
+                &PrescriptionItem {
+                    id: Uuid::new_v4(),
+                    prescription_id: rx.id,
+                    medicine_id: item.medicine_id,
+                    dose: item.dose.trim().to_string(),
+                    route: item.route.trim().to_string(),
+                    frequency: item.frequency.trim().to_string(),
+                    duration: item.duration.trim().to_string(),
+                    quantity: item.quantity,
+                    instructions: item
+                        .instructions
+                        .as_ref()
+                        .map(|s| s.trim().to_string())
+                        .filter(|s| !s.is_empty()),
+                    quantity_dispensed: 0,
+                },
+            )?;
+        }
+        support::audit(
+            &tx,
+            actor,
+            "PRESCRIPTION_CREATED",
+            "prescription",
+            &rx.id.to_string(),
+            Some(rx.prescription_number.clone()),
+        )?;
+        tx.commit()?;
+        Ok(rx)
+    }
+
+    pub fn list_pending(&self) -> Result<Vec<PrescriptionView>> {
+        let db = self.db.lock().expect("db lock poisoned");
+        prescriptions_repo::list_pending_views(&db)
+    }
+
+    pub fn get_view(&self, id: Uuid) -> Result<PrescriptionView> {
+        let db = self.db.lock().expect("db lock poisoned");
+        prescriptions_repo::get_view(&db, id)?
+            .ok_or_else(|| AppError::not_found("prescription not found"))
+    }
+}

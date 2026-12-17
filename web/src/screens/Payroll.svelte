@@ -1,0 +1,119 @@
+<script lang="ts">
+  import {
+    finalizePayroll,
+    getPayrollRun,
+    listPayrollRuns,
+    payrollPreview,
+    ugx,
+    uuid,
+    type PayrollPreview,
+    type PayrollRun,
+    type PayrollRunDetail,
+  } from '../lib/api';
+  import { showToast, store } from '../lib/store.svelte';
+
+  let period = $state(new Date().toISOString().slice(0, 7));
+  let preview = $state<PayrollPreview | null>(null);
+  let runs = $state<PayrollRun[]>([]);
+  let detail = $state<PayrollRunDetail | null>(null);
+
+  async function loadRuns() {
+    try {
+      runs = await listPayrollRuns();
+    } catch (e) {
+      showToast(e instanceof Error ? e.message : 'Load failed', 'err');
+    }
+  }
+  $effect(() => {
+    void store.refreshTick;
+    void loadRuns();
+  });
+
+  async function doPreview() {
+    try {
+      preview = await payrollPreview(period);
+    } catch (e) {
+      showToast(e instanceof Error ? e.message : 'Preview failed', 'err');
+    }
+  }
+
+  async function doFinalize() {
+    if (!confirm(`Finalize payroll for ${period}? This cannot be undone.`)) return;
+    try {
+      detail = await finalizePayroll(period, uuid());
+      showToast(`Payroll ${period} finalized`);
+      await loadRuns();
+    } catch (e) {
+      showToast(e instanceof Error ? e.message : 'Finalize failed', 'err');
+    }
+  }
+
+  async function openRun(id: string) {
+    try {
+      detail = await getPayrollRun(id);
+    } catch (e) {
+      showToast(e instanceof Error ? e.message : 'Load failed', 'err');
+    }
+  }
+</script>
+
+<div class="grid gap-4 xl:grid-cols-2">
+  <section class="card h-fit">
+    <h3 class="mb-3 font-semibold">Preview & finalize</h3>
+    <div class="flex items-end gap-2">
+      <label class="field"><span class="label">Period (YYYY-MM)</span><input class="input" bind:value={period} placeholder="2026-12" /></label>
+      <button class="btn" onclick={doPreview}>Preview</button>
+      <button class="btn btn-primary" onclick={doFinalize}>Finalize</button>
+    </div>
+
+    {#if preview}
+      <table class="tbl mt-3">
+        <thead><tr><th>Staff</th><th>Gross</th><th>PAYE</th><th>NSSF emp</th><th>Net</th></tr></thead>
+        <tbody>
+          {#each preview.items as it (it.staff_id)}
+            <tr class:muted={!it.payable}>
+              <td>{it.staff_name}<br /><span class="text-xs">{it.job_title} · {it.status}{it.payable ? '' : ' · not payable'}</span></td>
+              <td>{ugx(it.gross_ugx)}</td><td>{ugx(it.paye_ugx)}</td><td>{ugx(it.nssf_employee_ugx)}</td>
+              <td><strong>{ugx(it.net_ugx)}</strong></td>
+            </tr>
+          {/each}
+        </tbody>
+        <tfoot>
+          <tr>
+            <td><strong>Totals</strong></td><td>{ugx(preview.total_gross_ugx)}</td><td>{ugx(preview.total_paye_ugx)}</td>
+            <td>{ugx(preview.total_nssf_employee_ugx)}</td><td><strong>{ugx(preview.total_net_ugx)}</strong></td>
+          </tr>
+        </tfoot>
+      </table>
+      <p class="muted mt-2 text-sm">Employer NSSF: {ugx(preview.total_nssf_employer_ugx)}</p>
+    {:else}
+      <p class="muted mt-3 text-sm">Choose a period and preview before finalizing.</p>
+    {/if}
+  </section>
+
+  <section class="card h-fit">
+    <h3 class="mb-3 font-semibold">Finalized runs</h3>
+    <table class="tbl">
+      <thead><tr><th>Period</th><th>Gross</th><th>Net</th><th></th></tr></thead>
+      <tbody>
+        {#each runs as r (r.id)}
+          <tr><td class="font-semibold">{r.period}</td><td>{ugx(r.total_gross_ugx)}</td><td>{ugx(r.total_net_ugx)}</td>
+          <td><button class="btn" onclick={() => openRun(r.id)}>View</button></td></tr>
+        {/each}
+        {#if !runs.length}<tr><td colspan="4" class="muted">No runs yet.</td></tr>{/if}
+      </tbody>
+    </table>
+
+    {#if detail}
+      <p class="label mt-4">Run {detail.run.period}</p>
+      <table class="tbl">
+        <thead><tr><th>Staff</th><th>Gross</th><th>PAYE</th><th>NSSF</th><th>Net</th></tr></thead>
+        <tbody>
+          {#each detail.items as it (it.id)}
+            <tr><td>{it.staff_name}</td><td>{ugx(it.gross_ugx)}</td><td>{ugx(it.paye_ugx)}</td><td>{ugx(it.nssf_employee_ugx)}</td><td>{ugx(it.net_ugx)}</td></tr>
+          {/each}
+        </tbody>
+      </table>
+    {/if}
+  </section>
+</div>
