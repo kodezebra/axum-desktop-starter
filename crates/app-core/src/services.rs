@@ -2,7 +2,13 @@ use rusqlite::{params, OptionalExtension};
 
 use crate::config::AppPaths;
 use crate::db::{now_ms, DbHandle};
-use crate::domain::{ImportPayload, ImportPreview, NewNote, Note, Tombstone, UpdateNote};
+use argon2::password_hash::{PasswordHash, PasswordHasher, PasswordVerifier, SaltString};
+use argon2::Argon2;
+use sha2::{Digest, Sha256};
+
+use crate::domain::{
+    ImportPayload, ImportPreview, NewNote, NewUser, Note, Role, Tombstone, UpdateNote, UserPublic,
+};
 use crate::error::{CoreError, Result};
 
 pub struct Services {
@@ -12,10 +18,12 @@ pub struct Services {
 
 impl Services {
     pub fn new(paths: &AppPaths) -> Result<Self> {
-        Ok(Self {
+        let services = Self {
             db: DbHandle::open(&paths.db_path())?,
             paths: paths.clone(),
-        })
+        };
+        services.db.run(|conn| seed_roles(conn))?;
+        Ok(services)
     }
 
     pub fn note_count(&self) -> Result<i64> {
@@ -231,6 +239,504 @@ impl Services {
             Ok(preview)
         })
     }
+}
+
+/// The fixed permission catalog. Roles map to subsets of this list;
+/// admins can edit role mappings in the UI, but new permissions require code.
+pub const PERMISSION_CATALOG: &[&str] = &[
+    "notes.read",
+    "notes.create",
+    "notes.edit",
+    "notes.delete",
+    "import.apply",
+    "diagnostics.view",
+    "backup.create",
+    "backup.restore",
+    "users.manage",
+    "roles.manage",
+];
+
+const SESSION_TTL_MS: i64 = 12 * 60 * 60 * 1000;
+
+fn seed_roles(conn: &rusqlite::Connection) -> Result<()> {
+    let seeds: &[(&str, &[&str])] = &[
+        ("admin", PERMISSION_CATALOG),
+        (
+            "reception",
+            &[
+                "notes.read",
+                "notes.create",
+                "notes.edit",
+                "notes.delete",
+                "import.apply",
+                "diagnostics.view",
+            ],
+        ),
+        (
+            "clinician",
+            &["notes.read", "notes.create", "notes.edit", "diagnostics.view"],
+        ),
+        (
+            "lab",
+            &["notes.read", "notes.create", "notes.edit", "diagnostics.view"],
+        ),
+        ("viewer", &["notes.read"]),
+    ];
+    for (name, perms) in seeds {
+        let id: String = match conn
+            .query_row("SELECT id FROM roles WHERE name = ?1", params![name], |r| {
+                r.get::<_, String>(0)
+            })
+            .optional()?
+        {
+            Some(id) => id,
+            None => {
+                let id = uuid::Uuid::new_v4().to_string();
+                conn.execute(
+                    "INSERT INTO roles (id, name, builtin, created_at) VALUES (?1, ?2, 1, ?3)",
+                    params![id, name, now_ms()],
+                )?;
+                id
+            }
+        };
+        for p in *perms {
+            conn.execute(
+                "INSERT OR IGNORE INTO role_permissions (role_id, permission) VALUES (?1, ?2)",
+                params![id, p],
+            )?;
+        }
+    }
+    Ok(())
+}
+
+fn hash_password(password: &str) -> Result<String> {
+    // 16 random bytes from a UUID make a fine salt (122 bits of entropy).
+    let salt = SaltString::encode_b64(&uuid::Uuid::new_v4().into_bytes())
+        .map_err(|e| CoreError::Database(e.to_string()))?;
+    Argon2::default()
+        .hash_password(password.as_bytes(), &salt)
+        .map(|h| h.to_string())
+        .map_err(|e| CoreError::Database(e.to_string()))
+}
+
+fn verify_password(password: &str, stored_hash: &str) -> bool {
+    let Ok(parsed) = PasswordHash::new(stored_hash) else {
+        return false;
+    };
+    Argon2::default()
+        .verify_password(password.as_bytes(), &parsed)
+        .is_ok()
+}
+
+fn sha256_hex(input: &str) -> String {
+    Sha256::digest(input.as_bytes())
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect()
+}
+
+fn normalize_username(username: &str) -> Result<String> {
+    let username = username.trim().to_lowercase();
+    let valid = (3..=32).contains(&username.len())
+        && username
+            .chars()
+            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || matches!(c, '.' | '_' | '-'));
+    if !valid {
+        return Err(CoreError::InvalidInput(
+            "username must be 3-32 chars of a-z, 0-9, . _ -".into(),
+        ));
+    }
+    Ok(username)
+}
+
+fn validate_password(password: &str) -> Result<()> {
+    if password.chars().count() < 8 {
+        return Err(CoreError::InvalidInput(
+            "password must be at least 8 characters".into(),
+        ));
+    }
+    Ok(())
+}
+
+fn permissions_of(conn: &rusqlite::Connection, role_id: &str) -> Result<Vec<String>> {
+    let mut stmt = conn.prepare(
+        "SELECT permission FROM role_permissions WHERE role_id = ?1 ORDER BY permission",
+    )?;
+    let rows = stmt.query_map(params![role_id], |r| r.get::<_, String>(0))?;
+    Ok(rows.collect::<std::result::Result<Vec<_>, _>>()?)
+}
+
+const USER_SELECT: &str = "SELECT u.id, u.username, u.display_name, u.role_id, r.name, u.active, u.created_at \
+     FROM users u JOIN roles r ON r.id = u.role_id";
+
+fn row_to_user(row: &rusqlite::Row) -> rusqlite::Result<UserPublic> {
+    Ok(UserPublic {
+        id: row.get(0)?,
+        username: row.get(1)?,
+        display_name: row.get(2)?,
+        role_id: row.get(3)?,
+        role_name: row.get(4)?,
+        active: row.get::<_, i64>(5)? != 0,
+        created_at: row.get(6)?,
+        permissions: Vec::new(),
+    })
+}
+
+fn with_permissions(conn: &rusqlite::Connection, mut user: UserPublic) -> Result<UserPublic> {
+    user.permissions = permissions_of(conn, &user.role_id)?;
+    Ok(user)
+}
+
+fn active_admin_count(conn: &rusqlite::Connection) -> Result<i64> {
+    let count: i64 = conn.query_row(
+        "SELECT COUNT(*) FROM users u JOIN roles r ON r.id = u.role_id \
+         WHERE r.name = 'admin' AND u.active = 1",
+        [],
+        |r| r.get(0),
+    )?;
+    Ok(count)
+}
+
+fn guard_not_last_admin(conn: &rusqlite::Connection, user_id: &str) -> Result<()> {
+    let role_name: Option<String> = conn
+        .query_row(
+            "SELECT r.name FROM users u JOIN roles r ON r.id = u.role_id WHERE u.id = ?1",
+            params![user_id],
+            |r| r.get(0),
+        )
+        .optional()?;
+    if role_name.as_deref() == Some("admin") && active_admin_count(conn)? <= 1 {
+        return Err(CoreError::Conflict(
+            "cannot demote or deactivate the last admin".into(),
+        ));
+    }
+    Ok(())
+}
+
+impl Services {
+    pub fn count_users(&self) -> Result<i64> {
+        self.db.run(|conn| {
+            let n: i64 = conn.query_row("SELECT COUNT(*) FROM users", [], |r| r.get(0))?;
+            Ok(n)
+        })
+    }
+
+    pub fn create_user(&self, input: NewUser) -> Result<UserPublic> {
+        let username = normalize_username(&input.username)?;
+        let display_name = input.display_name.trim().to_string();
+        if display_name.is_empty() {
+            return Err(CoreError::InvalidInput("display name must not be empty".into()));
+        }
+        validate_password(&input.password)?;
+        let hash = hash_password(&input.password)?;
+        let id = uuid::Uuid::new_v4().to_string();
+        let created_at = now_ms();
+        self.db.run(move |conn| {
+            let role_exists: bool = conn
+                .query_row("SELECT 1 FROM roles WHERE id = ?1", params![input.role_id], |r| {
+                    r.get::<_, i64>(0)
+                })
+                .optional()?
+                .is_some();
+            if !role_exists {
+                return Err(CoreError::InvalidInput("unknown role".into()));
+            }
+            conn.execute(
+                "INSERT INTO users (id, username, display_name, password_hash, role_id, active, created_at) \
+                 VALUES (?1, ?2, ?3, ?4, ?5, 1, ?6)",
+                params![id, username, display_name, hash, input.role_id, created_at],
+            )
+            .map_err(|e| {
+                if e.to_string().contains("UNIQUE") {
+                    CoreError::Conflict("username already exists".into())
+                } else {
+                    CoreError::from(e)
+                }
+            })?;
+            let user = conn.query_row(
+                &format!("{USER_SELECT} WHERE u.id = ?1"),
+                params![id],
+                row_to_user,
+            )?;
+            with_permissions(conn, user)
+        })
+    }
+
+    pub fn authenticate(&self, username: &str, password: &str) -> Result<UserPublic> {
+        let username = username.trim().to_lowercase();
+        let password = password.to_string();
+        self.db.run(move |conn| {
+            let found: Option<(UserPublic, String)> = conn
+                .query_row(
+                    "SELECT u.id, u.username, u.display_name, u.role_id, r.name, u.active, u.created_at, u.password_hash \
+                     FROM users u JOIN roles r ON r.id = u.role_id WHERE u.username = ?1",
+                    params![username],
+                    |r| Ok((row_to_user(r)?, r.get::<_, String>(7)?)),
+                )
+                .optional()?;
+            let Some((user, hash)) = found else {
+                return Err(CoreError::Unauthorized("invalid credentials".into()));
+            };
+            if !user.active || !verify_password(&password, &hash) {
+                return Err(CoreError::Unauthorized("invalid credentials".into()));
+            }
+            with_permissions(conn, user)
+        })
+    }
+
+    pub fn user_for_token(&self, token: &str) -> Result<Option<UserPublic>> {
+        let hash = sha256_hex(token);
+        self.db.run(move |conn| {
+            let now = now_ms();
+            let user: Option<UserPublic> = conn
+                .query_row(
+                    &format!(
+                        "{USER_SELECT} JOIN sessions s ON s.user_id = u.id \
+                         WHERE s.token_hash = ?1 AND s.expires_at > ?2"
+                    ),
+                    params![hash, now],
+                    row_to_user,
+                )
+                .optional()?;
+            match user {
+                Some(u) => Ok(Some(with_permissions(conn, u)?)),
+                None => Ok(None),
+            }
+        })
+    }
+
+    pub fn create_session(&self, user_id: &str) -> Result<String> {
+        let token = format!(
+            "{}{}",
+            uuid::Uuid::new_v4().simple(),
+            uuid::Uuid::new_v4().simple()
+        );
+        let hash = sha256_hex(&token);
+        let user_id = user_id.to_string();
+        self.db.run(move |conn| {
+            conn.execute(
+                "INSERT INTO sessions (token_hash, user_id, expires_at, created_at) VALUES (?1, ?2, ?3, ?4)",
+                params![hash, user_id, now_ms() + SESSION_TTL_MS, now_ms()],
+            )?;
+            Ok(token)
+        })
+    }
+
+    pub fn delete_session(&self, token: &str) {
+        let hash = sha256_hex(token);
+        let _ = self.db.run(move |conn| {
+            conn.execute("DELETE FROM sessions WHERE token_hash = ?1", params![hash])?;
+            Ok(())
+        });
+    }
+
+    pub fn list_users(&self) -> Result<Vec<UserPublic>> {
+        self.db.run(|conn| {
+            let mut stmt = conn.prepare(&format!("{USER_SELECT} ORDER BY u.username"))?;
+            let mut users = Vec::new();
+            let rows = stmt.query_map([], row_to_user)?;
+            for r in rows {
+                users.push(with_permissions(conn, r?)?);
+            }
+            Ok(users)
+        })
+    }
+
+    pub fn set_user_active(&self, user_id: &str, active: bool) -> Result<UserPublic> {
+        let user_id = user_id.to_string();
+        self.db.run(move |conn| {
+            if !active {
+                guard_not_last_admin(conn, &user_id)?;
+            }
+            let changed = conn.execute(
+                "UPDATE users SET active = ?2 WHERE id = ?1",
+                params![user_id, active as i64],
+            )?;
+            if changed == 0 {
+                return Err(CoreError::NotFound("user".into()));
+            }
+            if !active {
+                conn.execute("DELETE FROM sessions WHERE user_id = ?1", params![user_id])?;
+            }
+            let user = conn.query_row(
+                &format!("{USER_SELECT} WHERE u.id = ?1"),
+                params![user_id],
+                row_to_user,
+            )?;
+            with_permissions(conn, user)
+        })
+    }
+
+    pub fn set_user_role(&self, user_id: &str, role_id: &str) -> Result<UserPublic> {
+        let user_id = user_id.to_string();
+        let role_id = role_id.to_string();
+        self.db.run(move |conn| {
+            guard_not_last_admin(conn, &user_id)?;
+            let changed = conn.execute(
+                "UPDATE users SET role_id = ?2 WHERE id = ?1",
+                params![user_id, role_id],
+            )?;
+            if changed == 0 {
+                return Err(CoreError::NotFound("user".into()));
+            }
+            let user = conn.query_row(
+                &format!("{USER_SELECT} WHERE u.id = ?1"),
+                params![user_id],
+                row_to_user,
+            )?;
+            with_permissions(conn, user)
+        })
+    }
+
+    pub fn reset_password(&self, user_id: &str, new_password: &str) -> Result<()> {
+        validate_password(new_password)?;
+        let hash = hash_password(new_password)?;
+        let user_id = user_id.to_string();
+        self.db.run(move |conn| {
+            let changed = conn.execute(
+                "UPDATE users SET password_hash = ?2 WHERE id = ?1",
+                params![user_id, hash],
+            )?;
+            if changed == 0 {
+                return Err(CoreError::NotFound("user".into()));
+            }
+            conn.execute("DELETE FROM sessions WHERE user_id = ?1", params![user_id])?;
+            Ok(())
+        })
+    }
+
+    pub fn list_roles(&self) -> Result<Vec<Role>> {
+        self.db.run(|conn| {
+            let mut stmt =
+                conn.prepare("SELECT id, name, builtin FROM roles ORDER BY builtin DESC, name")?;
+            let mut roles = Vec::new();
+            let rows = stmt.query_map([], |r| {
+                Ok((
+                    r.get::<_, String>(0)?,
+                    r.get::<_, String>(1)?,
+                    r.get::<_, i64>(2)? != 0,
+                ))
+            })?;
+            for r in rows {
+                let (id, name, builtin) = r?;
+                roles.push(Role {
+                    permissions: permissions_of(conn, &id)?,
+                    id,
+                    name,
+                    builtin,
+                });
+            }
+            Ok(roles)
+        })
+    }
+
+    pub fn create_role(&self, name: &str) -> Result<Role> {
+        let name = validate_role_name(name)?;
+        let id = uuid::Uuid::new_v4().to_string();
+        self.db.run(move |conn| {
+            conn.execute(
+                "INSERT INTO roles (id, name, builtin, created_at) VALUES (?1, ?2, 0, ?3)",
+                params![id, name, now_ms()],
+            )
+            .map_err(|e| {
+                if e.to_string().contains("UNIQUE") {
+                    CoreError::Conflict("role name already exists".into())
+                } else {
+                    CoreError::from(e)
+                }
+            })?;
+            Ok(Role {
+                id,
+                name,
+                builtin: false,
+                permissions: Vec::new(),
+            })
+        })
+    }
+
+    pub fn set_role_permissions(&self, role_id: &str, permissions: Vec<String>) -> Result<Role> {
+        for p in &permissions {
+            if !PERMISSION_CATALOG.contains(&p.as_str()) {
+                return Err(CoreError::InvalidInput(format!("unknown permission: {p}")));
+            }
+        }
+        let role_id = role_id.to_string();
+        self.db.run(move |conn| {
+            let role_name: Option<String> = conn
+                .query_row("SELECT name FROM roles WHERE id = ?1", params![role_id], |r| {
+                    r.get(0)
+                })
+                .optional()?;
+            let Some(role_name) = role_name else {
+                return Err(CoreError::NotFound("role".into()));
+            };
+            if role_name == "admin" && !permissions.iter().any(|p| p == "users.manage") {
+                return Err(CoreError::Conflict(
+                    "the admin role must keep users.manage".into(),
+                ));
+            }
+            let tx = conn.transaction()?;
+            tx.execute("DELETE FROM role_permissions WHERE role_id = ?1", params![role_id])?;
+            for p in &permissions {
+                tx.execute(
+                    "INSERT INTO role_permissions (role_id, permission) VALUES (?1, ?2)",
+                    params![role_id, p],
+                )?;
+            }
+            tx.commit()?;
+            let builtin: i64 = conn.query_row(
+                "SELECT builtin FROM roles WHERE id = ?1",
+                params![role_id],
+                |r| r.get(0),
+            )?;
+            Ok(Role {
+                id: role_id.clone(),
+                name: role_name,
+                builtin: builtin != 0,
+                permissions: permissions_of(conn, &role_id)?,
+            })
+        })
+    }
+
+    pub fn record_audit(
+        &self,
+        actor_user_id: Option<&str>,
+        actor_name: &str,
+        action: &str,
+        entity: &str,
+        entity_id: &str,
+        detail: &str,
+    ) -> Result<()> {
+        let id = uuid::Uuid::new_v4().to_string();
+        let actor_user_id = actor_user_id.map(str::to_string);
+        let actor_name = actor_name.to_string();
+        let action = action.to_string();
+        let entity = entity.to_string();
+        let entity_id = entity_id.to_string();
+        let detail = detail.to_string();
+        self.db.run(move |conn| {
+            conn.execute(
+                "INSERT INTO audit_log (id, actor_user_id, actor_name, action, entity, entity_id, detail, created_at) \
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+                params![id, actor_user_id, actor_name, action, entity, entity_id, detail, now_ms()],
+            )?;
+            Ok(())
+        })
+    }
+}
+
+fn validate_role_name(name: &str) -> Result<String> {
+    let name = name.trim().to_lowercase();
+    let valid = (2..=32).contains(&name.len())
+        && name
+            .chars()
+            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || matches!(c, '_' | '-'));
+    if !valid {
+        return Err(CoreError::InvalidInput(
+            "role name must be 2-32 chars of a-z, 0-9, _ -".into(),
+        ));
+    }
+    Ok(name)
 }
 
 fn classify_import(conn: &rusqlite::Connection, payload: &ImportPayload) -> Result<ImportPreview> {
@@ -464,6 +970,43 @@ mod tests {
             .unwrap();
         assert_eq!(report.deletes, 1);
         assert!(svc.get_note(base.id).is_err());
+        let _ = std::fs::remove_dir_all(&paths.data_dir);
+    }
+
+    #[test]
+    fn auth_flow_and_role_guards() {
+        use crate::domain::NewUser;
+        let (svc, paths) = test_services();
+        let roles = svc.list_roles().unwrap();
+        let admin_role = roles.iter().find(|r| r.name == "admin").unwrap();
+        assert!(admin_role.permissions.iter().any(|p| p == "users.manage"));
+        assert!(roles.iter().any(|r| r.name == "reception"));
+
+        let user = svc
+            .create_user(NewUser {
+                username: "Ada".into(),
+                display_name: "Ada Lovelace".into(),
+                password: "correct horse battery".into(),
+                role_id: admin_role.id.clone(),
+            })
+            .unwrap();
+        assert_eq!(user.username, "ada");
+
+        assert!(svc.authenticate("ada", "wrong password").is_err());
+        let authed = svc.authenticate("ADA", "correct horse battery").unwrap();
+        assert_eq!(authed.id, user.id);
+
+        let token = svc.create_session(&user.id).unwrap();
+        let by_token = svc.user_for_token(&token).unwrap().unwrap();
+        assert_eq!(by_token.username, "ada");
+        svc.delete_session(&token);
+        assert!(svc.user_for_token(&token).unwrap().is_none());
+
+        // Last admin cannot be demoted/deactivated.
+        let viewer = roles.iter().find(|r| r.name == "viewer").unwrap();
+        assert!(svc.set_user_role(&user.id, &viewer.id).is_err());
+        assert!(svc.set_user_active(&user.id, false).is_err());
+
         let _ = std::fs::remove_dir_all(&paths.data_dir);
     }
 

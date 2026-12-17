@@ -2,10 +2,10 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use anyhow::anyhow;
-use app_core::domain::{ImportPayload, NewNote, UpdateNote};
+use app_core::domain::{ImportPayload, NewNote, NewUser, UpdateNote, UserPublic};
 use app_core::{CoreError, Services};
 use axum::{
-    extract::{Path, Query, State},
+    extract::{ConnectInfo, Extension, Path, Query, State},
     http::{HeaderMap, StatusCode},
     middleware::{self, Next},
     response::sse::{Event, KeepAlive, Sse},
@@ -45,6 +45,68 @@ pub struct AppState {
     pub port: u16,
     pub started: std::time::Instant,
     pub local_mode: bool,
+    pub login_attempts: Arc<std::sync::Mutex<std::collections::HashMap<String, (u32, std::time::Instant)>>>,
+}
+
+/// Authenticated user attached to requests by the auth middleware.
+#[derive(Debug, Clone, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SessionUser {
+    pub id: String,
+    pub username: String,
+    pub display_name: String,
+    pub role_name: String,
+    pub permissions: Vec<String>,
+}
+
+impl From<&UserPublic> for SessionUser {
+    fn from(u: &UserPublic) -> Self {
+        Self {
+            id: u.id.clone(),
+            username: u.username.clone(),
+            display_name: u.display_name.clone(),
+            role_name: u.role_name.clone(),
+            permissions: u.permissions.clone(),
+        }
+    }
+}
+
+fn require_permission(session: &SessionUser, permission: &str) -> Result<(), ApiError> {
+    if session.permissions.iter().any(|p| p == permission) {
+        Ok(())
+    } else {
+        Err(ApiError(anyhow!(CoreError::Forbidden(format!(
+            "missing permission: {permission}"
+        )))))
+    }
+}
+
+async fn audit(
+    state: &AppState,
+    actor: Option<&SessionUser>,
+    action: &str,
+    entity: &str,
+    entity_id: &str,
+    detail: &str,
+) {
+    let services = state.services.clone();
+    let actor_id = actor.map(|a| a.id.clone());
+    let actor_name = actor.map(|a| a.username.clone()).unwrap_or_default();
+    let action = action.to_string();
+    let entity = entity.to_string();
+    let entity_id = entity_id.to_string();
+    let detail = detail.to_string();
+    let _ = tokio::task::spawn_blocking(move || {
+        services.record_audit(
+            actor_id.as_deref(),
+            &actor_name,
+            &action,
+            &entity,
+            &entity_id,
+            &detail,
+        )
+    })
+    .await;
 }
 
 fn publish(state: &AppState, entity: &str, id: &str, action: &str, room_id: Option<String>) {
@@ -82,6 +144,15 @@ pub fn router(state: AppState) -> Router {
             "/api/restore",
             post(restore).layer(axum::extract::DefaultBodyLimit::max(64 * 1024 * 1024)),
         )
+        .route("/api/auth/login", post(login))
+        .route("/api/auth/logout", post(logout))
+        .route("/api/auth/me", get(me))
+        .route("/api/auth/setup", post(setup))
+        .route("/api/auth/setup-status", get(setup_status))
+        .route("/api/users", get(list_users).post(create_user))
+        .route("/api/users/{id}", axum::routing::patch(update_user))
+        .route("/api/roles", get(list_roles).post(create_role))
+        .route("/api/roles/{id}/permissions", axum::routing::put(set_role_permissions))
         .route("/api/system/quit", post(quit))
         .layer(middleware::from_fn_with_state(middleware_state, check_host))
         .layer(middleware::from_fn(request_id))
@@ -174,7 +245,329 @@ async fn check_host(
             }
         }
     }
+
+    // Auth gate: everything except health and the auth endpoints themselves
+    // requires a valid session cookie.
+    let path = request.uri().path().to_string();
+    let public = matches!(
+        path.as_str(),
+        "/api/health"
+            | "/api/auth/login"
+            | "/api/auth/setup"
+            | "/api/auth/setup-status"
+            | "/api/auth/logout"
+    );
+    if public {
+        return next.run(request).await;
+    }
+    let token = headers
+        .get(axum::http::header::COOKIE)
+        .and_then(|v| v.to_str().ok())
+        .and_then(|cookies| {
+            cookies.split(';').find_map(|part| {
+                let part = part.trim();
+                part.strip_prefix("session=").map(str::to_string)
+            })
+        });
+    let Some(token) = token else {
+        return (
+            StatusCode::UNAUTHORIZED,
+            Json(serde_json::json!({ "error": "unauthorized" })),
+        )
+            .into_response();
+    };
+    let services = state.services.clone();
+    let user = match tokio::task::spawn_blocking(move || services.user_for_token(&token)).await {
+        Ok(Ok(Some(user))) => user,
+        _ => {
+            return (
+                StatusCode::UNAUTHORIZED,
+                Json(serde_json::json!({ "error": "unauthorized" })),
+            )
+                .into_response();
+        }
+    };
+    let mut request = request;
+    request.extensions_mut().insert(SessionUser::from(&user));
     next.run(request).await
+}
+
+fn session_cookie_header(token: &str, max_age: u32) -> axum::http::HeaderValue {
+    axum::http::HeaderValue::from_str(&format!(
+        "session={token}; HttpOnly; SameSite=Strict; Path=/; Max-Age={max_age}"
+    ))
+    .unwrap_or_else(|_| axum::http::HeaderValue::from_static("session="))
+}
+
+fn login_response(user: &UserPublic, token: String) -> Response {
+    (
+        StatusCode::OK,
+        [(axum::http::header::SET_COOKIE, session_cookie_header(&token, 43200))],
+        Json(SessionUser::from(user)),
+    )
+        .into_response()
+}
+
+fn cookie_token(headers: &HeaderMap) -> Option<String> {
+    headers
+        .get(axum::http::header::COOKIE)
+        .and_then(|v| v.to_str().ok())
+        .and_then(|cookies| {
+            cookies.split(';').find_map(|part| {
+                part.trim().strip_prefix("session=").map(str::to_string)
+            })
+        })
+}
+
+#[derive(Deserialize)]
+pub struct LoginRequest {
+    pub username: String,
+    pub password: String,
+}
+
+async fn login(
+    State(state): State<AppState>,
+    Json(input): Json<LoginRequest>,
+) -> Result<Response, ApiError> {
+    let key = input.username.trim().to_lowercase();
+    {
+        let mut attempts = state.login_attempts.lock().unwrap();
+        let entry = attempts.entry(key.clone()).or_insert((0, std::time::Instant::now()));
+        if entry.1.elapsed() > std::time::Duration::from_secs(300) {
+            *entry = (0, std::time::Instant::now());
+        }
+        if entry.0 >= 10 {
+            return Err(ApiError(anyhow!(CoreError::TooManyRequests(
+                "too many failed attempts, try again later".into()
+            ))));
+        }
+    }
+    let services = state.services.clone();
+    let username = input.username.clone();
+    let password = input.password.clone();
+    let auth_result = tokio::task::spawn_blocking(move || services.authenticate(&username, &password)).await;
+    let user = match auth_result {
+        Ok(Ok(user)) => user,
+        Ok(Err(e)) => {
+            {
+                let mut attempts = state.login_attempts.lock().unwrap();
+                attempts.entry(key).or_insert((0, std::time::Instant::now())).0 += 1;
+            }
+            audit(&state, None, "login.failed", "user", "", &input.username).await;
+            return Err(ApiError(anyhow!(e)));
+        }
+        Err(e) => return Err(ApiError(anyhow!(e))),
+    };
+    if let Ok(mut attempts) = state.login_attempts.lock() {
+        attempts.remove(&user.username);
+    }
+    let services = state.services.clone();
+    let user_id = user.id.clone();
+    let token = tokio::task::spawn_blocking(move || services.create_session(&user_id))
+        .await
+        .map_err(|e| ApiError(anyhow!(e)))?
+        .map_err(ApiError::from)?;
+    let session = SessionUser::from(&user);
+    audit(&state, Some(&session), "login.success", "user", &user.id, "").await;
+    Ok(login_response(&user, token))
+}
+
+async fn logout(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+) -> impl IntoResponse {
+    if let Some(token) = cookie_token(&headers) {
+        let services = state.services.clone();
+        let _ = tokio::task::spawn_blocking(move || services.delete_session(&token)).await;
+    }
+    (
+        StatusCode::OK,
+        [(axum::http::header::SET_COOKIE, session_cookie_header("", 0))],
+        Json(serde_json::json!({ "status": "logged out" })),
+    )
+}
+
+async fn me(Extension(session): Extension<SessionUser>) -> impl IntoResponse {
+    Json(session)
+}
+
+async fn setup_status(State(state): State<AppState>) -> Result<impl IntoResponse, ApiError> {
+    let services = state.services.clone();
+    let count = tokio::task::spawn_blocking(move || services.count_users())
+        .await
+        .map_err(|e| ApiError(anyhow!(e)))??;
+    Ok(Json(serde_json::json!({ "needsSetup": count == 0 })))
+}
+
+async fn setup(
+    State(state): State<AppState>,
+    ConnectInfo(peer): ConnectInfo<std::net::SocketAddr>,
+    Json(mut input): Json<NewUser>,
+) -> Result<Response, ApiError> {
+    if !peer.ip().is_loopback() {
+        return Err(ApiError(anyhow!(CoreError::Forbidden(
+            "initial setup is only allowed from this machine".into()
+        ))));
+    }
+    let services = state.services.clone();
+    let admin_role_id = tokio::task::spawn_blocking({
+        let services = services.clone();
+        move || {
+            if services.count_users()? > 0 {
+                return Err(CoreError::Forbidden("setup already complete".into()));
+            }
+            let roles = services.list_roles()?;
+            roles
+                .iter()
+                .find(|r| r.name == "admin")
+                .map(|r| r.id.clone())
+                .ok_or_else(|| CoreError::Database("admin role missing".into()))
+        }
+    })
+    .await
+    .map_err(|e| ApiError(anyhow!(e)))??;
+    input.role_id = admin_role_id;
+    let user = tokio::task::spawn_blocking(move || services.create_user(input))
+        .await
+        .map_err(|e| ApiError(anyhow!(e)))?
+        .map_err(ApiError::from)?;
+    let services = state.services.clone();
+    let user_id = user.id.clone();
+    let token = tokio::task::spawn_blocking(move || services.create_session(&user_id))
+        .await
+        .map_err(|e| ApiError(anyhow!(e)))?
+        .map_err(ApiError::from)?;
+    let session = SessionUser::from(&user);
+    audit(&state, Some(&session), "setup.admin_created", "user", &user.id, "").await;
+    Ok(login_response(&user, token))
+}
+
+async fn list_users(
+    State(state): State<AppState>,
+    Extension(session): Extension<SessionUser>,
+) -> Result<impl IntoResponse, ApiError> {
+    require_permission(&session, "users.manage")?;
+    let services = state.services.clone();
+    let users = tokio::task::spawn_blocking(move || services.list_users())
+        .await
+        .map_err(|e| ApiError(anyhow!(e)))??;
+    Ok(Json(users))
+}
+
+async fn create_user(
+    State(state): State<AppState>,
+    Extension(session): Extension<SessionUser>,
+    Json(input): Json<NewUser>,
+) -> Result<impl IntoResponse, ApiError> {
+    require_permission(&session, "users.manage")?;
+    let services = state.services.clone();
+    let user = tokio::task::spawn_blocking(move || services.create_user(input))
+        .await
+        .map_err(|e| ApiError(anyhow!(e)))?
+        .map_err(ApiError::from)?;
+    audit(&state, Some(&session), "user.create", "user", &user.id, &user.username).await;
+    Ok((StatusCode::CREATED, Json(user)))
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct UpdateUserRequest {
+    pub active: Option<bool>,
+    pub role_id: Option<String>,
+    pub password: Option<String>,
+}
+
+async fn update_user(
+    State(state): State<AppState>,
+    Extension(session): Extension<SessionUser>,
+    Path(id): Path<String>,
+    Json(input): Json<UpdateUserRequest>,
+) -> Result<impl IntoResponse, ApiError> {
+    require_permission(&session, "users.manage")?;
+    let services = state.services.clone();
+    let target = id.clone();
+    let updated = tokio::task::spawn_blocking(move || -> Result<UserPublic, CoreError> {
+        let mut user = services
+            .list_users()?
+            .into_iter()
+            .find(|u| u.id == target)
+            .ok_or_else(|| CoreError::NotFound("user".into()))?;
+        if let Some(role_id) = &input.role_id {
+            user = services.set_user_role(&target, role_id)?;
+        }
+        if let Some(password) = &input.password {
+            services.reset_password(&target, password)?;
+        }
+        if let Some(active) = input.active {
+            user = services.set_user_active(&target, active)?;
+        }
+        Ok(user)
+    })
+    .await
+    .map_err(|e| ApiError(anyhow!(e)))?
+    .map_err(ApiError::from)?;
+    audit(&state, Some(&session), "user.update", "user", &id, "").await;
+    Ok(Json(updated))
+}
+
+async fn list_roles(
+    State(state): State<AppState>,
+    Extension(session): Extension<SessionUser>,
+) -> Result<impl IntoResponse, ApiError> {
+    if !session.permissions.iter().any(|p| p == "users.manage" || p == "roles.manage") {
+        return Err(ApiError(anyhow!(CoreError::Forbidden(
+            "missing permission: roles.manage".into()
+        ))));
+    }
+    let services = state.services.clone();
+    let roles = tokio::task::spawn_blocking(move || services.list_roles())
+        .await
+        .map_err(|e| ApiError(anyhow!(e)))??;
+    Ok(Json(serde_json::json!({
+        "catalog": app_core::services::PERMISSION_CATALOG,
+        "roles": roles,
+    })))
+}
+
+#[derive(Deserialize)]
+pub struct CreateRoleRequest {
+    pub name: String,
+}
+
+async fn create_role(
+    State(state): State<AppState>,
+    Extension(session): Extension<SessionUser>,
+    Json(input): Json<CreateRoleRequest>,
+) -> Result<impl IntoResponse, ApiError> {
+    require_permission(&session, "roles.manage")?;
+    let services = state.services.clone();
+    let role = tokio::task::spawn_blocking(move || services.create_role(&input.name))
+        .await
+        .map_err(|e| ApiError(anyhow!(e)))?
+        .map_err(ApiError::from)?;
+    audit(&state, Some(&session), "role.create", "role", &role.id, &role.name).await;
+    Ok((StatusCode::CREATED, Json(role)))
+}
+
+#[derive(Deserialize)]
+pub struct SetPermissionsRequest {
+    pub permissions: Vec<String>,
+}
+
+async fn set_role_permissions(
+    State(state): State<AppState>,
+    Extension(session): Extension<SessionUser>,
+    Path(id): Path<String>,
+    Json(input): Json<SetPermissionsRequest>,
+) -> Result<impl IntoResponse, ApiError> {
+    require_permission(&session, "roles.manage")?;
+    let services = state.services.clone();
+    let role = tokio::task::spawn_blocking(move || services.set_role_permissions(&id, input.permissions))
+        .await
+        .map_err(|e| ApiError(anyhow!(e)))?
+        .map_err(ApiError::from)?;
+    audit(&state, Some(&session), "role.permissions", "role", &role.id, &role.name).await;
+    Ok(Json(role))
 }
 
 async fn health(State(state): State<AppState>) -> impl IntoResponse {
@@ -193,8 +586,10 @@ pub struct SearchQuery {
 
 async fn list_notes(
     State(state): State<AppState>,
+    Extension(session): Extension<SessionUser>,
     Query(query): Query<SearchQuery>,
 ) -> Result<impl IntoResponse, ApiError> {
+    require_permission(&session, "notes.read")?;
     let search = query.search;
     let notes = tokio::task::spawn_blocking(move || state.services.list_notes(search))
         .await
@@ -204,20 +599,25 @@ async fn list_notes(
 
 async fn create_note(
     State(state): State<AppState>,
+    Extension(session): Extension<SessionUser>,
     Json(input): Json<NewNote>,
 ) -> Result<impl IntoResponse, ApiError> {
+    require_permission(&session, "notes.create")?;
     let services = state.services.clone();
     let created = tokio::task::spawn_blocking(move || services.create_note(input))
         .await
         .map_err(|e| ApiError(anyhow!(e)))??;
     publish(&state, "note", &created.id, "created", None);
+    audit(&state, Some(&session), "note.create", "note", &created.id, &created.title).await;
     Ok((StatusCode::CREATED, Json(created)))
 }
 
 async fn get_note(
     State(state): State<AppState>,
+    Extension(session): Extension<SessionUser>,
     Path(id): Path<String>,
 ) -> Result<impl IntoResponse, ApiError> {
+    require_permission(&session, "notes.read")?;
     let note = tokio::task::spawn_blocking(move || state.services.get_note(id))
         .await
         .map_err(|e| ApiError(anyhow!(e)))??;
@@ -226,27 +626,33 @@ async fn get_note(
 
 async fn update_note(
     State(state): State<AppState>,
+    Extension(session): Extension<SessionUser>,
     Path(id): Path<String>,
     Json(input): Json<UpdateNote>,
 ) -> Result<impl IntoResponse, ApiError> {
+    require_permission(&session, "notes.edit")?;
     let services = state.services.clone();
     let updated = tokio::task::spawn_blocking(move || services.update_note(id, input))
         .await
         .map_err(|e| ApiError(anyhow!(e)))??;
     publish(&state, "note", &updated.id, "updated", None);
+    audit(&state, Some(&session), "note.update", "note", &updated.id, &updated.title).await;
     Ok(Json(updated))
 }
 
 async fn delete_note(
     State(state): State<AppState>,
+    Extension(session): Extension<SessionUser>,
     Path(id): Path<String>,
 ) -> Result<impl IntoResponse, ApiError> {
+    require_permission(&session, "notes.delete")?;
     let event_id = id.clone();
     let services = state.services.clone();
     tokio::task::spawn_blocking(move || services.delete_note(id))
         .await
         .map_err(|e| ApiError(anyhow!(e)))??;
     publish(&state, "note", &event_id, "deleted", None);
+    audit(&state, Some(&session), "note.delete", "note", &event_id, "").await;
     Ok(StatusCode::NO_CONTENT)
 }
 
@@ -283,7 +689,9 @@ async fn events(
 
 async fn diagnostics(
     State(state): State<AppState>,
+    Extension(session): Extension<SessionUser>,
 ) -> Result<impl IntoResponse, ApiError> {
+    require_permission(&session, "diagnostics.view")?;
     let services = state.services.clone();
     let (note_count, integrity) = tokio::task::spawn_blocking(move || {
         Ok::<_, CoreError>((services.note_count()?, services.integrity_check()?))
@@ -314,8 +722,10 @@ pub struct LogsQuery {
 
 async fn log_tail(
     State(state): State<AppState>,
+    Extension(session): Extension<SessionUser>,
     Query(query): Query<LogsQuery>,
-) -> impl IntoResponse {
+) -> Result<impl IntoResponse, ApiError> {
+    require_permission(&session, "diagnostics.view")?;
     let n = query.n.unwrap_or(200).clamp(1, 1000);
     let path = state.paths.log_dir().join("app.log");
     let text = tokio::task::spawn_blocking(move || {
@@ -326,14 +736,18 @@ async fn log_tail(
     })
     .await
     .unwrap_or_default();
-    (
+    Ok((
         StatusCode::OK,
         [(axum::http::header::CONTENT_TYPE, "text/plain; charset=utf-8")],
         text,
-    )
+    ))
 }
 
-async fn backup(State(state): State<AppState>) -> Result<Response, ApiError> {
+async fn backup(
+    State(state): State<AppState>,
+    Extension(session): Extension<SessionUser>,
+) -> Result<Response, ApiError> {
+    require_permission(&session, "backup.create")?;
     let dest = state
         .paths
         .data_dir
@@ -366,7 +780,9 @@ async fn backup(State(state): State<AppState>) -> Result<Response, ApiError> {
 
 async fn export_notes(
     State(state): State<AppState>,
+    Extension(session): Extension<SessionUser>,
 ) -> Result<impl IntoResponse, ApiError> {
+    require_permission(&session, "backup.create")?;
     let services = state.services.clone();
     let notes = tokio::task::spawn_blocking(move || services.list_notes(None))
         .await
@@ -399,8 +815,10 @@ async fn export_notes(
 
 async fn import_preview(
     State(state): State<AppState>,
+    Extension(session): Extension<SessionUser>,
     Json(payload): Json<ImportPayload>,
 ) -> Result<impl IntoResponse, ApiError> {
+    require_permission(&session, "import.apply")?;
     let services = state.services.clone();
     let preview = tokio::task::spawn_blocking(move || services.preview_import(payload))
         .await
@@ -411,8 +829,10 @@ async fn import_preview(
 /// Apply a previously previewed import. Backs up first, always.
 async fn import_apply(
     State(state): State<AppState>,
+    Extension(session): Extension<SessionUser>,
     Json(payload): Json<ImportPayload>,
 ) -> Result<impl IntoResponse, ApiError> {
+    require_permission(&session, "import.apply")?;
     let backup_dest = state
         .paths
         .data_dir
@@ -428,6 +848,7 @@ async fn import_apply(
         .await
         .map_err(|e| ApiError(anyhow!(e)))??;
     publish(&state, "*", "", "resync", None);
+    audit(&state, Some(&session), "import.apply", "import", "", &format!("created={} updated={} deleted={} skipped={}", report.creates, report.updates, report.deletes, report.skips)).await;
     Ok(Json(report))
 }
 
@@ -436,8 +857,10 @@ async fn import_apply(
 /// new process opens it, after the current file is backed up).
 async fn restore(
     State(state): State<AppState>,
+    Extension(session): Extension<SessionUser>,
     body: axum::body::Bytes,
 ) -> Result<impl IntoResponse, ApiError> {
+    require_permission(&session, "backup.restore")?;
     const SQLITE_HEADER: &[u8] = b"SQLite format 3\0";
     if !body.starts_with(SQLITE_HEADER) {
         return Err(ApiError(anyhow!(CoreError::InvalidInput(
@@ -474,6 +897,7 @@ async fn restore(
     }
     let dest = state.paths.data_dir.join("restore-pending.db");
     std::fs::rename(&check_path, &dest).map_err(|e| ApiError(anyhow!(e)))?;
+    audit(&state, Some(&session), "backup.restore", "database", "", "staged").await;
     state.shutdown.notify_one();
     Ok(Json(serde_json::json!({
         "status": "staged",
@@ -481,9 +905,24 @@ async fn restore(
     })))
 }
 
-async fn quit(State(state): State<AppState>) -> impl IntoResponse {
+async fn quit(
+    State(state): State<AppState>,
+    Extension(session): Extension<SessionUser>,
+    headers: HeaderMap,
+) -> Result<impl IntoResponse, ApiError> {
+    require_permission(&session, "diagnostics.view")?;
+    let host = headers
+        .get(axum::http::header::HOST)
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or("");
+    if !is_loopback_host(host_without_port(host)) {
+        return Err(ApiError(anyhow!(CoreError::Forbidden(
+            "shutdown is only allowed from this machine".into()
+        ))));
+    }
+    audit(&state, Some(&session), "system.quit", "system", "", "").await;
     state.shutdown.notify_one();
-    Json(serde_json::json!({ "status": "shutting down" }))
+    Ok(Json(serde_json::json!({ "status": "shutting down" })))
 }
 
 struct ApiError(anyhow::Error);
@@ -501,6 +940,9 @@ impl IntoResponse for ApiError {
             let (status, message) = match core {
                 CoreError::NotFound(_) => (StatusCode::NOT_FOUND, "not found"),
                 CoreError::Conflict(m) => (StatusCode::CONFLICT, m.as_str()),
+                CoreError::Unauthorized(m) => (StatusCode::UNAUTHORIZED, m.as_str()),
+                CoreError::Forbidden(m) => (StatusCode::FORBIDDEN, m.as_str()),
+                CoreError::TooManyRequests(m) => (StatusCode::TOO_MANY_REQUESTS, m.as_str()),
                 CoreError::InvalidInput(m) => (StatusCode::BAD_REQUEST, m.as_str()),
                 _ => (StatusCode::INTERNAL_SERVER_ERROR, "internal error"),
             };

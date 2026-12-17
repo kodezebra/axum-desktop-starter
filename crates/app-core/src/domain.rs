@@ -20,6 +20,35 @@ pub struct NewNote {
     pub body: String,
 }
 
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct UserPublic {
+    pub id: String,
+    pub username: String,
+    pub display_name: String,
+    pub role_id: String,
+    pub role_name: String,
+    pub active: bool,
+    pub created_at: i64,
+    #[serde(default)]
+    pub permissions: Vec<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Role {
+    pub id: String,
+    pub name: String,
+    pub builtin: bool,
+    pub permissions: Vec<String>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct NewUser {
+    pub username: String,
+    pub display_name: String,
+    pub password: String,
+    pub role_id: String,
+}
+
 /// Records a deletion so it can propagate during reviewed import.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Tombstone {

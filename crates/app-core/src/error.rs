@@ -6,6 +6,12 @@ pub enum CoreError {
     InvalidInput(String),
     #[error("conflict: {0}")]
     Conflict(String),
+    #[error("unauthorized: {0}")]
+    Unauthorized(String),
+    #[error("forbidden: {0}")]
+    Forbidden(String),
+    #[error("too many requests: {0}")]
+    TooManyRequests(String),
     #[error("database error: {0}")]
     Database(String),
     #[error("io error: {0}")]

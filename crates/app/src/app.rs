@@ -151,6 +151,7 @@ pub async fn run() -> anyhow::Result<()> {
         port,
         started: std::time::Instant::now(),
         local_mode: args.local_mode,
+        login_attempts: Arc::new(std::sync::Mutex::new(std::collections::HashMap::new())),
     };
     let app = axum::Router::new()
         .merge(api::router(state))
@@ -164,7 +165,7 @@ pub async fn run() -> anyhow::Result<()> {
         info!("open this URL in your browser: {url}");
     }
 
-    let result = axum::serve(listener, app)
+    let result = axum::serve(listener, app.into_make_service_with_connect_info::<SocketAddr>())
         .with_graceful_shutdown(async move {
             tokio::select! {
                 _ = tokio::signal::ctrl_c() => {}

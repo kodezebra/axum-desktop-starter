@@ -4,17 +4,31 @@
   import {
     applyImport,
     createNote,
+    createRole,
+    createUser,
     deleteNote,
     getDiagnostics,
     getHealth,
     getLogs,
+    getMe,
     listNotes,
+    listRoles,
+    listUsers,
+    login,
+    logout,
     previewImport,
     restoreDatabase,
+    setupAdmin,
+    setupStatus,
+    setRolePermissions,
     updateNote,
+    updateUser,
+    type AppUser,
     type Diagnostics,
     type ImportPreview,
     type Note,
+    type Role,
+    type SessionUser,
   } from './lib/api';
   import { onChange } from './lib/realtime';
 
@@ -56,6 +70,21 @@
   let diagStatus = $state('');
   let importPayload = $state<unknown>(null);
   let importPreview = $state<ImportPreview | null>(null);
+
+  // Auth
+  let me = $state<SessionUser | null>(null);
+  let authReady = $state(false);
+  let needsSetup = $state(false);
+  let loginUsername = $state('');
+  let loginPassword = $state('');
+  let setupDisplay = $state('');
+  let stopSession: (() => void) | null = null;
+  let usersList = $state<AppUser[]>([]);
+  let rolesList = $state<Role[]>([]);
+  let catalog = $state<string[]>([]);
+  let roleDrafts = $state<Record<string, string[]>>({});
+  let newUser = $state({ username: '', display_name: '', password: '', role_id: '' });
+  let newRoleName = $state('');
   let remoteNotice = $state(false);
   const dirty = $derived(
     selectedId !== null && (draftTitle !== savedTitle || draftBody !== savedBody),
@@ -202,8 +231,80 @@
     try {
       diag = await getDiagnostics();
       logs = await getLogs();
+      if (me?.permissions.includes('users.manage') || me?.permissions.includes('roles.manage')) {
+        const data = await listRoles();
+        catalog = data.catalog;
+        rolesList = data.roles;
+        roleDrafts = Object.fromEntries(data.roles.map((r) => [r.id, [...r.permissions]]));
+        if (me.permissions.includes('users.manage')) {
+          usersList = await listUsers();
+          if (!newUser.role_id && rolesList.length > 0) newUser.role_id = rolesList[0].id;
+        }
+      }
     } catch (e) {
       diagStatus = e instanceof Error ? e.message : 'Could not load diagnostics';
+    }
+  }
+
+  async function submitCreateUser(event: SubmitEvent) {
+    event.preventDefault();
+    try {
+      await createUser({ ...newUser });
+      newUser = { username: '', display_name: '', password: '', role_id: newUser.role_id };
+      await loadDiag();
+    } catch (e) {
+      diagStatus = e instanceof Error ? e.message : 'Could not create user';
+    }
+  }
+
+  async function changeUserRole(user: AppUser, event: Event) {
+    const roleId = (event.currentTarget as HTMLSelectElement).value;
+    try {
+      await updateUser(user.id, { roleId });
+      await loadDiag();
+    } catch (e) {
+      diagStatus = e instanceof Error ? e.message : 'Could not update user';
+    }
+  }
+
+  async function toggleUserActive(user: AppUser) {
+    try {
+      await updateUser(user.id, { active: !user.active });
+      await loadDiag();
+    } catch (e) {
+      diagStatus = e instanceof Error ? e.message : 'Could not update user';
+    }
+  }
+
+  async function resetUserPassword(user: AppUser) {
+    const password = prompt(`New password for ${user.username} (min 8 characters):`);
+    if (!password) return;
+    try {
+      await updateUser(user.id, { password });
+      diagStatus = `Password reset for ${user.username}.`;
+    } catch (e) {
+      diagStatus = e instanceof Error ? e.message : 'Could not reset password';
+    }
+  }
+
+  async function submitCreateRole(event: SubmitEvent) {
+    event.preventDefault();
+    try {
+      await createRole(newRoleName.trim());
+      newRoleName = '';
+      await loadDiag();
+    } catch (e) {
+      diagStatus = e instanceof Error ? e.message : 'Could not create role';
+    }
+  }
+
+  async function saveRolePermissions(role: Role) {
+    try {
+      await setRolePermissions(role.id, roleDrafts[role.id] ?? []);
+      diagStatus = `Permissions saved for role "${role.name}".`;
+      await loadDiag();
+    } catch (e) {
+      diagStatus = e instanceof Error ? e.message : 'Could not save role permissions';
     }
   }
 
@@ -334,7 +435,7 @@
     searchTimer = setTimeout(load, 200);
   }
 
-  onMount(() => {
+  function startSession() {
     void (async () => {
       try {
         const info = await getHealth();
@@ -363,17 +464,72 @@
       },
     );
     window.addEventListener('focus', refreshAll);
-    return () => {
+    stopSession = () => {
       unsubscribe();
       window.removeEventListener('focus', refreshAll);
+    };
+  }
+
+  async function submitLogin(event: SubmitEvent) {
+    event.preventDefault();
+    error = '';
+    try {
+      me = needsSetup
+        ? await setupAdmin(loginUsername, setupDisplay.trim() || loginUsername, loginPassword)
+        : await login(loginUsername, loginPassword);
+      needsSetup = false;
+      loginPassword = '';
+      startSession();
+    } catch (e) {
+      error = e instanceof Error ? e.message : 'Login failed';
+    }
+  }
+
+  async function doLogout() {
+    await logout();
+    stopSession?.();
+    stopSession = null;
+    me = null;
+  }
+
+  onMount(() => {
+    const onExpired = () => {
+      stopSession?.();
+      stopSession = null;
+      me = null;
+    };
+    window.addEventListener('auth-expired', onExpired);
+    void (async () => {
+      try {
+        needsSetup = (await setupStatus()).needsSetup;
+      } catch {}
+      try {
+        me = await getMe();
+      } catch {
+        me = null;
+      }
+      authReady = true;
+      if (me) startSession();
+    })();
+    return () => {
+      window.removeEventListener('auth-expired', onExpired);
+      stopSession?.();
     };
   });
 </script>
 
+{#if me}
 <div class="flex h-full flex-col bg-stone-100 text-stone-900">
   <header class="flex items-center justify-between border-b border-stone-200 bg-white px-4 py-3">
     <h1 class="text-lg font-semibold">{appName}</h1>
     <div class="flex items-center gap-2">
+      <span class="text-sm text-stone-600">{me.displayName} ({me.roleName})</span>
+      <button
+        class="rounded-md border border-stone-300 px-3 py-1.5 text-sm hover:bg-stone-100"
+        onclick={doLogout}
+      >
+        Logout
+      </button>
       <button
         class="inline-flex items-center gap-1.5 rounded-md border border-stone-300 px-3 py-1.5 text-sm hover:bg-stone-100"
         onclick={() => {
@@ -483,6 +639,73 @@
             </p>
           {/if}
         </section>
+        {#if me.permissions.includes('users.manage')}
+          <section class="rounded-md bg-white p-4">
+            <h3 class="text-sm font-semibold">Users</h3>
+            <ul class="mt-2 divide-y divide-stone-100">
+              {#each usersList as user (user.id)}
+                <li class="flex flex-wrap items-center gap-2 py-2 text-sm">
+                  <span class="font-medium">{user.display_name}</span>
+                  <span class="text-stone-500">@{user.username}</span>
+                  <select
+                    class="rounded-md border border-stone-300 px-2 py-1 text-xs"
+                    value={user.role_id}
+                    onchange={(e) => changeUserRole(user, e)}
+                  >
+                    {#each rolesList as role (role.id)}
+                      <option value={role.id}>{role.name}</option>
+                    {/each}
+                  </select>
+                  <span class="text-xs {user.active ? 'text-teal-700' : 'text-red-600'}">{user.active ? 'active' : 'disabled'}</span>
+                  <button class="text-xs text-teal-700 hover:underline" onclick={() => toggleUserActive(user)}>
+                    {user.active ? 'Disable' : 'Enable'}
+                  </button>
+                  <button class="text-xs text-teal-700 hover:underline" onclick={() => resetUserPassword(user)}>
+                    Reset password
+                  </button>
+                </li>
+              {/each}
+            </ul>
+            <form class="mt-3 flex flex-wrap gap-2" onsubmit={submitCreateUser}>
+              <input required placeholder="username" bind:value={newUser.username} class="rounded-md border border-stone-300 px-2 py-1.5 text-sm" />
+              <input required placeholder="Display name" bind:value={newUser.display_name} class="rounded-md border border-stone-300 px-2 py-1.5 text-sm" />
+              <input required type="password" placeholder="Password (min 8)" bind:value={newUser.password} class="rounded-md border border-stone-300 px-2 py-1.5 text-sm" />
+              <select bind:value={newUser.role_id} class="rounded-md border border-stone-300 px-2 py-1.5 text-sm">
+                {#each rolesList as role (role.id)}
+                  <option value={role.id}>{role.name}</option>
+                {/each}
+              </select>
+              <button type="submit" class="rounded-md bg-teal-700 px-3 py-1.5 text-sm font-medium text-white hover:bg-teal-800">Create user</button>
+            </form>
+          </section>
+        {/if}
+
+        {#if me.permissions.includes('roles.manage')}
+          <section class="rounded-md bg-white p-4">
+            <h3 class="text-sm font-semibold">Roles &amp; permissions</h3>
+            <form class="mt-2 flex gap-2" onsubmit={submitCreateRole}>
+              <input required placeholder="New role name (e.g. billing)" bind:value={newRoleName} class="rounded-md border border-stone-300 px-2 py-1.5 text-sm" />
+              <button type="submit" class="rounded-md border border-stone-300 px-3 py-1.5 text-sm hover:bg-stone-100">Create role</button>
+            </form>
+            {#each rolesList as role (role.id)}
+              <div class="mt-3 border-t border-stone-100 pt-3">
+                <p class="text-sm font-medium">{role.name} {#if role.builtin}<span class="text-xs font-normal text-stone-400">(built-in)</span>{/if}</p>
+                <div class="mt-1 flex flex-wrap gap-x-3 gap-y-1">
+                  {#each catalog as perm (perm)}
+                    <label class="flex items-center gap-1 text-xs">
+                      <input type="checkbox" value={perm} bind:group={roleDrafts[role.id]} />
+                      {perm}
+                    </label>
+                  {/each}
+                </div>
+                <button class="mt-2 rounded-md border border-stone-300 px-3 py-1 text-xs hover:bg-stone-100" onclick={() => saveRolePermissions(role)}>
+                  Save permissions
+                </button>
+              </div>
+            {/each}
+          </section>
+        {/if}
+
         <section>
           <h3 class="mb-2 text-sm font-semibold">Recent log</h3>
           <pre class="max-h-64 overflow-auto rounded-md bg-stone-900 p-3 text-xs leading-relaxed text-stone-100">{logs || 'No log lines yet.'}</pre>
@@ -557,3 +780,36 @@
   </div>
   {/if}
 </div>
+
+{:else if !authReady}
+  <p class="p-8 text-sm text-stone-500">Loading…</p>
+{:else}
+  <main class="flex h-full items-center justify-center bg-stone-100 p-4">
+    <form class="w-full max-w-sm rounded-lg bg-white p-6 shadow" onsubmit={submitLogin}>
+      <h1 class="text-lg font-semibold">{needsSetup ? 'Create the first admin account' : 'Log in'}</h1>
+      {#if needsSetup}
+        <p class="mt-1 text-sm text-stone-500">No users exist yet. This first account becomes the administrator. Only do this on the host machine itself.</p>
+      {/if}
+      {#if error}
+        <p class="mt-3 rounded-md bg-red-50 px-3 py-2 text-sm text-red-700" role="alert">{error}</p>
+      {/if}
+      {#if needsSetup}
+        <label class="mt-4 block text-sm">
+          Display name
+          <input type="text" bind:value={setupDisplay} class="mt-1 block w-full rounded-md border border-stone-300 px-3 py-2 text-sm outline-none focus:border-teal-600" />
+        </label>
+      {/if}
+      <label class="mt-3 block text-sm">
+        Username
+        <input type="text" required autocomplete="username" bind:value={loginUsername} class="mt-1 block w-full rounded-md border border-stone-300 px-3 py-2 text-sm outline-none focus:border-teal-600" />
+      </label>
+      <label class="mt-3 block text-sm">
+        Password
+        <input type="password" required autocomplete="current-password" bind:value={loginPassword} class="mt-1 block w-full rounded-md border border-stone-300 px-3 py-2 text-sm outline-none focus:border-teal-600" />
+      </label>
+      <button type="submit" class="mt-4 w-full rounded-md bg-teal-700 px-4 py-2 text-sm font-medium text-white hover:bg-teal-800">
+        {needsSetup ? 'Create admin and log in' : 'Log in'}
+      </button>
+    </form>
+  </main>
+{/if}
