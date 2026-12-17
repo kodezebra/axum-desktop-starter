@@ -11,6 +11,11 @@
     type Invoice,
   } from '../lib/api';
   import { showToast, store } from '../lib/store.svelte';
+  import Button from '../lib/components/ui/Button.svelte';
+  import Field from '../lib/components/ui/Field.svelte';
+  import { Wallet } from 'lucide-svelte';
+  import Badge, { badgeVariant } from '../lib/components/ui/Badge.svelte';
+  import Select from '../lib/components/ui/Select.svelte';
 
   let accounts = $state<AccountSummary[]>([]);
   let selected = $state<AccountSummary | null>(null);
@@ -91,26 +96,26 @@
             <td><span class="font-semibold">{a.account.account_number}</span><br />{a.account.name}</td>
             <td>{ugx(a.total_billed)}</td><td>{ugx(a.total_paid)}</td>
             <td>{ugx(a.balance_owed)}</td>
-            <td>{#if a.overdue_count}<span class="badge badge-bad">{a.overdue_count}</span>{:else}0{/if}</td>
+            <td>{#if a.overdue_count}<Badge variant="bad">{a.overdue_count}</Badge>{:else}0{/if}</td>
           </tr>
         {/each}
         {#if !accounts.length}<tr><td colspan="5" class="muted">No accounts yet.</td></tr>{/if}
       </tbody>
     </table>
 
-    <form class="mt-4 border-t pt-3" style="border-color:var(--border)" onsubmit={submit}>
+    <form class="mt-4 border-t pt-3 border-border" onsubmit={submit}>
       <p class="label">New account</p>
       <div class="grid grid-cols-2 gap-2">
-        <label class="field col-span-2"><span class="label">Name *</span><input class="input" required bind:value={form.name} /></label>
-        <label class="field"><span class="label">Type</span>
-          <select class="input" bind:value={form.account_type}><option>COMPANY</option><option>INSURANCE</option><option>NGO</option><option>GOVERNMENT</option></select>
-        </label>
-        <label class="field"><span class="label">Terms days</span><input class="input" type="number" min="0" bind:value={form.terms_days} /></label>
-        <label class="field"><span class="label">Contact person</span><input class="input" bind:value={form.contact_person} /></label>
-        <label class="field"><span class="label">Phone</span><input class="input" bind:value={form.phone} /></label>
-        <label class="field col-span-2"><span class="label">Notes</span><input class="input" bind:value={form.notes} /></label>
+        <Field label="Name" forId="ac-name" required class="col-span-2"><input id="ac-name" class="input" required bind:value={form.name} /></Field>
+        <Field label="Type">
+          <Select ariaLabel="Type" bind:value={form.account_type} options={['COMPANY', 'INSURANCE', 'NGO', 'GOVERNMENT'].map((v) => ({ value: v, label: v }))} />
+        </Field>
+        <Field label="Terms days" forId="ac-terms-days"><input id="ac-terms-days" class="input" type="number" min="0" bind:value={form.terms_days} /></Field>
+        <Field label="Contact person" forId="ac-contact-person"><input id="ac-contact-person" class="input" bind:value={form.contact_person} /></Field>
+        <Field label="Phone" forId="ac-phone"><input id="ac-phone" class="input" bind:value={form.phone} /></Field>
+        <Field label="Notes" forId="ac-notes" class="col-span-2"><input id="ac-notes" class="input" bind:value={form.notes} /></Field>
       </div>
-      <button class="btn btn-primary mt-2" type="submit">Create account</button>
+      <Button variant="primary" type="submit" class="mt-2">Create account</Button>
     </form>
   </section>
 
@@ -127,18 +132,18 @@
           <thead><tr><th>Invoice</th><th>Status</th><th>Total</th><th>Due</th></tr></thead>
           <tbody>
             {#each invoices as inv (inv.id)}
-              <tr><td>{inv.invoice_number}</td><td><span class="badge">{inv.status}</span></td><td>{ugx(inv.total)}</td><td>{inv.due_date ?? '—'}</td></tr>
+              <tr><td>{inv.invoice_number}</td><td><Badge variant={badgeVariant(inv.status)}>{inv.status}</Badge></td><td>{ugx(inv.total)}</td><td>{inv.due_date ?? '—'}</td></tr>
             {/each}
           </tbody>
         </table>
       {/if}
       <form class="mt-4 grid grid-cols-3 gap-2" onsubmit={submitPayment}>
-        <label class="field"><span class="label">Amount UGX</span><input class="input" type="number" min="1" required bind:value={payment.amount} /></label>
-        <label class="field"><span class="label">Method</span>
-          <select class="input" bind:value={payment.payment_method}><option>BANK</option><option>CASH</option><option>MTN_MOMO</option><option>AIRTEL_MONEY</option><option>CHEQUE</option></select>
-        </label>
-        <label class="field"><span class="label">Reference</span><input class="input" bind:value={payment.reference_number} /></label>
-        <div class="col-span-3"><button class="btn btn-primary" type="submit">Record account payment</button></div>
+        <Field label="Amount UGX" forId="ac-amount-ugx" required><input id="ac-amount-ugx" class="input" type="number" min="1" required bind:value={payment.amount} /></Field>
+        <Field label="Method">
+          <Select ariaLabel="Method" bind:value={payment.payment_method} options={['BANK', 'CASH', 'MTN_MOMO', 'AIRTEL_MONEY', 'CHEQUE'].map((v) => ({ value: v, label: v }))} />
+        </Field>
+        <Field label="Reference" forId="ac-reference"><input id="ac-reference" class="input" bind:value={payment.reference_number} /></Field>
+        <div class="col-span-3"><Button variant="primary" type="submit"><Wallet size={14} aria-hidden="true" /> Record account payment</Button></div>
       </form>
     {:else}
       <p class="muted">Select an account to see its statement.</p>

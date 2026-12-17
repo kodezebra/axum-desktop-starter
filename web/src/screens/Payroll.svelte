@@ -11,6 +11,9 @@
     type PayrollRunDetail,
   } from '../lib/api';
   import { showToast, store } from '../lib/store.svelte';
+  import Button from '../lib/components/ui/Button.svelte';
+  import Field from '../lib/components/ui/Field.svelte';
+  import AlertDialog from '../lib/components/ui/AlertDialog.svelte';
 
   let period = $state(new Date().toISOString().slice(0, 7));
   let preview = $state<PayrollPreview | null>(null);
@@ -37,8 +40,9 @@
     }
   }
 
+  let finalizeOpen = $state(false);
+
   async function doFinalize() {
-    if (!confirm(`Finalize payroll for ${period}? This cannot be undone.`)) return;
     try {
       detail = await finalizePayroll(period, uuid());
       showToast(`Payroll ${period} finalized`);
@@ -61,9 +65,9 @@
   <section class="card h-fit">
     <h3 class="mb-3 font-semibold">Preview & finalize</h3>
     <div class="flex items-end gap-2">
-      <label class="field"><span class="label">Period (YYYY-MM)</span><input class="input" bind:value={period} placeholder="2026-12" /></label>
-      <button class="btn" onclick={doPreview}>Preview</button>
-      <button class="btn btn-primary" onclick={doFinalize}>Finalize</button>
+      <Field label="Period (YYYY-MM)" forId="pa-period-yyyy-mm"><input id="pa-period-yyyy-mm" class="input" bind:value={period} placeholder="2026-12" /></Field>
+      <Button onclick={doPreview}>Preview</Button>
+      <Button variant="primary" onclick={() => (finalizeOpen = true)}>Finalize</Button>
     </div>
 
     {#if preview}
@@ -98,7 +102,7 @@
       <tbody>
         {#each runs as r (r.id)}
           <tr><td class="font-semibold">{r.period}</td><td>{ugx(r.total_gross_ugx)}</td><td>{ugx(r.total_net_ugx)}</td>
-          <td><button class="btn" onclick={() => openRun(r.id)}>View</button></td></tr>
+          <td><Button onclick={() => openRun(r.id)}>View</Button></td></tr>
         {/each}
         {#if !runs.length}<tr><td colspan="4" class="muted">No runs yet.</td></tr>{/if}
       </tbody>
@@ -116,4 +120,6 @@
       </table>
     {/if}
   </section>
+
+  <AlertDialog bind:open={finalizeOpen} title="Finalize payroll?" description={`Finalize payroll for ${period}? This cannot be undone.`} confirmLabel="Finalize payroll" danger onConfirm={doFinalize} />
 </div>

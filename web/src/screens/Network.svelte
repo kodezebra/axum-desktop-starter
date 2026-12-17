@@ -1,6 +1,9 @@
 <script lang="ts">
   import { getDiagnostics, getHealth, quitServer, restartServer, type Diagnostics } from '../lib/api';
+  import Button from '../lib/components/ui/Button.svelte';
   import { showToast, store } from '../lib/store.svelte';
+  import { Power, RotateCcw } from 'lucide-svelte';
+  import AlertDialog from '../lib/components/ui/AlertDialog.svelte';
 
   let diag = $state<Diagnostics | null>(null);
   let health = $state<{ appName: string; version: string; mode?: string } | null>(null);
@@ -25,23 +28,22 @@
     void load();
   });
 
-  async function restart() {
-    if (!confirm('Restart the server? Clients will reconnect in a few seconds.')) return;
+  let pending = $state<'restart' | 'quit' | null>(null);
+  let confirmOpen = $state(false);
+
+  async function confirmPending() {
     try {
-      await restartServer();
-      showToast('Server restarting…');
+      if (pending === 'restart') {
+        await restartServer();
+        showToast('Server restarting…');
+      } else if (pending === 'quit') {
+        await quitServer();
+        showToast('Server shutting down');
+      }
     } catch (e) {
-      showToast(e instanceof Error ? e.message : 'Restart failed', 'err');
+      showToast(e instanceof Error ? e.message : pending === 'restart' ? 'Restart failed' : 'Shutdown failed', 'err');
     }
-  }
-  async function quit() {
-    if (!confirm('Shut down the server process? Reopen the app to start it again.')) return;
-    try {
-      await quitServer();
-      showToast('Server shutting down');
-    } catch (e) {
-      showToast(e instanceof Error ? e.message : 'Shutdown failed', 'err');
-    }
+    pending = null;
   }
 </script>
 
@@ -56,7 +58,7 @@
         <li>LAN sharing: <strong>{diag ? (diag.lan ? `on (${diag.lanHostname}:${diag.port})` : 'off — loopback only') : 'unknown'}</strong></li>
       </ul>
     {:else}
-      <p style="color:var(--danger)">Server not reachable.</p>
+      <p class="text-danger">Server not reachable.</p>
     {/if}
     <p class="muted mt-3 text-sm">
       Other computers on the same private network open this address in the app
@@ -65,8 +67,8 @@
       server enforces each role's workspaces.
     </p>
     <div class="mt-3 flex gap-2">
-      <button class="btn" onclick={restart}>Restart server</button>
-      <button class="btn btn-danger" onclick={quit}>Shut down server</button>
+      <Button onclick={() => { pending = 'restart'; confirmOpen = true; }}><RotateCcw size={14} aria-hidden="true" /> Restart server</Button>
+      <Button variant="danger" onclick={() => { pending = 'quit'; confirmOpen = true; }}><Power size={14} aria-hidden="true" /> Shut down server</Button>
     </div>
     <p class="muted mt-1 text-xs">Restart/shutdown only work from this computer (loopback) as an administrator.</p>
   </section>
@@ -85,4 +87,13 @@
       <p class="muted text-sm">{error || 'Diagnostics need an administrator sign-in.'}</p>
     {/if}
   </section>
+
+  <AlertDialog
+    bind:open={confirmOpen}
+    title={pending === 'quit' ? 'Shut down the server?' : 'Restart the server?'}
+    description={pending === 'quit' ? 'The server process will stop. Reopen the app to start it again.' : 'Clients will reconnect in a few seconds.'}
+    confirmLabel={pending === 'quit' ? 'Shut down' : 'Restart'}
+    danger={pending === 'quit'}
+    onConfirm={confirmPending}
+  />
 </div>

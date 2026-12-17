@@ -7,10 +7,17 @@
     type StaffMember,
   } from '../lib/api';
   import { showToast, store } from '../lib/store.svelte';
+  import { Plus, Settings as SettingsIcon } from 'lucide-svelte';
+  import DatePicker from '../lib/components/ui/DatePicker.svelte';
+  import Select from '../lib/components/ui/Select.svelte';
+  import Button from '../lib/components/ui/Button.svelte';
+  import Field from '../lib/components/ui/Field.svelte';
+  import Badge, { badgeVariant } from '../lib/components/ui/Badge.svelte';
 
   let staff = $state<StaffMember[]>([]);
   let query = $state('');
   let editing = $state<StaffMember | null>(null);
+  let saving = $state(false);
   let form = $state({ full_name: '', phone: '', job_title: '', status: 'ACTIVE', start_date: '', monthly_gross_ugx: '0' });
 
   async function load() {
@@ -51,6 +58,7 @@
       start_date: form.start_date || null,
       monthly_gross_ugx: Number(form.monthly_gross_ugx),
     };
+    saving = true;
     try {
       if (editing) {
         await updateStaff(editing.id, input);
@@ -64,6 +72,8 @@
       await load();
     } catch (e) {
       showToast(e instanceof Error ? e.message : 'Save failed', 'err');
+    } finally {
+      saving = false;
     }
   }
 </script>
@@ -72,7 +82,7 @@
   <section class="card">
     <div class="mb-3 flex gap-2">
       <input class="input" placeholder="Search staff…" bind:value={query} oninput={load} />
-      <button class="btn" onclick={startNew}>New</button>
+      <Button onclick={startNew}><Plus size={14} aria-hidden="true" /> New</Button>
     </div>
     <table class="tbl">
       <thead><tr><th>Name</th><th>Job title</th><th>Status</th><th>Monthly gross</th><th></th></tr></thead>
@@ -81,9 +91,9 @@
           <tr>
             <td>{s.full_name}{#if s.phone}<br /><span class="muted">{s.phone}</span>{/if}</td>
             <td>{s.job_title}</td>
-            <td><span class="badge" class:badge-ok={s.status === 'ACTIVE'}>{s.status}</span></td>
+            <td><Badge variant={badgeVariant(s.status)}>{s.status}</Badge></td>
             <td>{ugx(s.monthly_gross_ugx)}</td>
-            <td><button class="btn" onclick={() => startEdit(s)}>Edit</button></td>
+            <td><Button size="sm" onclick={() => startEdit(s)}><SettingsIcon size={13} aria-hidden="true" /> Edit</Button></td>
           </tr>
         {/each}
         {#if !staff.length}<tr><td colspan="5" class="muted">No staff found.</td></tr>{/if}
@@ -94,17 +104,15 @@
   <form class="card h-fit" onsubmit={submit}>
     <h3 class="mb-3 font-semibold">{editing ? 'Edit staff member' : 'Add staff member'}</h3>
     <div class="space-y-2">
-      <label class="field"><span class="label">Full name *</span><input class="input" required bind:value={form.full_name} /></label>
-      <label class="field"><span class="label">Job title *</span><input class="input" required bind:value={form.job_title} placeholder="Nurse, Cook, Driver…" /></label>
-      <label class="field"><span class="label">Phone</span><input class="input" bind:value={form.phone} /></label>
+      <Field label="Full name" forId="sf-full-name" required><input id="sf-full-name" class="input" required bind:value={form.full_name} /></Field>
+      <Field label="Job title" forId="sf-job-title" required><input id="sf-job-title" class="input" required bind:value={form.job_title} placeholder="Nurse, Cook, Driver…" /></Field>
+      <Field label="Phone" forId="sf-phone"><input id="sf-phone" class="input" bind:value={form.phone} /></Field>
       <div class="grid grid-cols-2 gap-2">
-        <label class="field"><span class="label">Status</span>
-          <select class="input" bind:value={form.status}><option>ACTIVE</option><option>ON_LEAVE</option><option>INACTIVE</option></select>
-        </label>
-        <label class="field"><span class="label">Start date</span><input class="input" type="date" bind:value={form.start_date} /></label>
+        <Field label="Status"><Select ariaLabel="Status" bind:value={form.status} options={['ACTIVE', 'ON_LEAVE', 'INACTIVE'].map((v) => ({ value: v, label: v }))} /></Field>
+        <Field label="Start date"><DatePicker bind:value={form.start_date} label="Start date" /></Field>
       </div>
-      <label class="field"><span class="label">Monthly gross UGX</span><input class="input" type="number" min="0" bind:value={form.monthly_gross_ugx} /></label>
+      <Field label="Monthly gross UGX" forId="sf-monthly-gross"><input id="sf-monthly-gross" class="input" type="number" min="0" bind:value={form.monthly_gross_ugx} /></Field>
     </div>
-    <button class="btn btn-primary mt-3" type="submit">{editing ? 'Save changes' : 'Add staff'}</button>
+    <Button type="submit" variant="primary" class="mt-3" loading={saving}>{saving ? 'Saving…' : editing ? 'Save changes' : 'Add staff'}</Button>
   </form>
 </div>

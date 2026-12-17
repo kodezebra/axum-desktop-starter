@@ -9,6 +9,7 @@
     "check": "svelte-check --tsconfig ./tsconfig.json"
   },
   "dependencies": {
+    "@internationalized/date": "3.12.4",
     "bits-ui": "^2.24.1",
     "lucide-svelte": "^1.0.1",
     "svelte": "^5.61.1"

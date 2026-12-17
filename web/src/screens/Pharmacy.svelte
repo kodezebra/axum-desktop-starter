@@ -12,6 +12,12 @@
     type PrescriptionView,
   } from '../lib/api';
   import { showToast, store } from '../lib/store.svelte';
+  import Button from '../lib/components/ui/Button.svelte';
+  import Field from '../lib/components/ui/Field.svelte';
+  import { Plus } from 'lucide-svelte';
+  import DatePicker from '../lib/components/ui/DatePicker.svelte';
+  import Select from '../lib/components/ui/Select.svelte';
+  import Badge, { badgeVariant } from '../lib/components/ui/Badge.svelte';
 
   let medicines = $state<MedicineStock[]>([]);
   let pending = $state<PrescriptionView[]>([]);
@@ -98,7 +104,7 @@
           {#each medicines as m (m.id)}
             <tr>
               <td>{m.code}</td><td>{m.name}</td>
-              <td><span class="badge" class:badge-bad={m.quantity_remaining <= 10}>{m.quantity_remaining}</span></td>
+              <td><Badge variant={m.quantity_remaining <= 10 ? 'bad' : 'neutral'}>{m.quantity_remaining}</Badge></td>
               <td>{m.nearest_expiry ?? '—'}</td>
             </tr>
           {/each}
@@ -110,31 +116,28 @@
     <section class="card">
       <h4 class="mb-2 font-semibold">Add medicine</h4>
       <form class="grid grid-cols-2 gap-2" onsubmit={submitMedicine}>
-        <label class="field"><span class="label">Code *</span><input class="input" required bind:value={med.code} /></label>
-        <label class="field"><span class="label">Name *</span><input class="input" required bind:value={med.name} /></label>
-        <label class="field"><span class="label">Generic</span><input class="input" bind:value={med.generic_name} /></label>
-        <label class="field"><span class="label">Strength</span><input class="input" bind:value={med.strength} /></label>
-        <label class="field"><span class="label">Dosage form</span><input class="input" bind:value={med.dosage_form} /></label>
-        <label class="field"><span class="label">Unit</span><input class="input" bind:value={med.unit} placeholder="tablet" /></label>
-        <div><button class="btn btn-primary" type="submit">Add medicine</button></div>
+        <Field label="Code" forId="ph-code" required><input id="ph-code" class="input" required bind:value={med.code} /></Field>
+        <Field label="Name" forId="ph-name" required><input id="ph-name" class="input" required bind:value={med.name} /></Field>
+        <Field label="Generic" forId="ph-generic"><input id="ph-generic" class="input" bind:value={med.generic_name} /></Field>
+        <Field label="Strength" forId="ph-strength"><input id="ph-strength" class="input" bind:value={med.strength} /></Field>
+        <Field label="Dosage form" forId="ph-dosage-form"><input id="ph-dosage-form" class="input" bind:value={med.dosage_form} /></Field>
+        <Field label="Unit" forId="ph-unit"><input id="ph-unit" class="input" bind:value={med.unit} placeholder="tablet" /></Field>
+        <div><Button variant="primary" type="submit"><Plus size={14} aria-hidden="true" /> Add medicine</Button></div>
       </form>
     </section>
 
     <section class="card">
       <h4 class="mb-2 font-semibold">Receive stock</h4>
       <form class="grid grid-cols-2 gap-2" onsubmit={submitStock}>
-        <label class="field"><span class="label">Medicine</span>
-          <select class="input" required bind:value={stock.medicine_id}>
-            <option value="">— select —</option>
-            {#each medicines as m (m.id)}<option value={m.id}>{m.name}</option>{/each}
-          </select>
-        </label>
-        <label class="field"><span class="label">Batch *</span><input class="input" required bind:value={stock.batch_number} /></label>
-        <label class="field"><span class="label">Expiry *</span><input class="input" type="date" required bind:value={stock.expiry_date} /></label>
-        <label class="field"><span class="label">Quantity *</span><input class="input" type="number" min="1" required bind:value={stock.quantity} /></label>
-        <label class="field"><span class="label">Purchase UGX</span><input class="input" type="number" min="0" bind:value={stock.purchase_price} /></label>
-        <label class="field"><span class="label">Selling UGX</span><input class="input" type="number" min="0" bind:value={stock.selling_price} /></label>
-        <div><button class="btn" type="submit">Receive</button></div>
+        <Field label="Medicine" required>
+          <Select ariaLabel="Medicine" required allowEmpty bind:value={stock.medicine_id} options={[{ value: '', label: '— select —' }, ...medicines.map((m) => ({ value: m.id, label: m.name }))]} />
+        </Field>
+        <Field label="Batch" forId="ph-batch" required><input id="ph-batch" class="input" required bind:value={stock.batch_number} /></Field>
+        <Field label="Expiry" required><DatePicker bind:value={stock.expiry_date} label="Expiry date" /></Field>
+        <Field label="Quantity" forId="ph-quantity" required><input id="ph-quantity" class="input" type="number" min="1" required bind:value={stock.quantity} /></Field>
+        <Field label="Purchase UGX" forId="ph-purchase-ugx"><input id="ph-purchase-ugx" class="input" type="number" min="0" bind:value={stock.purchase_price} /></Field>
+        <Field label="Selling UGX" forId="ph-selling-ugx"><input id="ph-selling-ugx" class="input" type="number" min="0" bind:value={stock.selling_price} /></Field>
+        <div><Button type="submit">Receive</Button></div>
       </form>
     </section>
   </div>
@@ -142,16 +145,16 @@
   <section class="card h-fit">
     <h3 class="mb-3 font-semibold">Pending prescriptions</h3>
     {#each pending as v (v.prescription.id)}
-      <button class="mb-2 block w-full rounded-lg border px-3 py-2 text-left" style="border-color:var(--border)" onclick={() => openRx(v.prescription.id)}>
+      <button class="mb-2 block w-full rounded-lg border px-3 py-2 text-left border-border" onclick={() => openRx(v.prescription.id)}>
         <span class="font-semibold">{v.prescription.prescription_number}</span>
         <span class="muted">· {v.patient_number} {v.patient_name} · {v.encounter_number}</span>
-        <span class="badge">{v.prescription.status}</span>
+        <Badge variant={badgeVariant(v.prescription.status)}>{v.prescription.status}</Badge>
       </button>
     {/each}
     {#if !pending.length}<p class="muted">Nothing pending.</p>{/if}
 
     {#if selected}
-      <div class="mt-3 border-t pt-3" style="border-color:var(--border)">
+      <div class="mt-3 border-t pt-3 border-border">
         <p class="font-semibold">{selected.prescription.prescription_number} — {selected.patient_name}</p>
         <table class="tbl mt-2">
           <thead><tr><th>Medicine</th><th>Dose</th><th>Qty</th><th>Dispensed</th></tr></thead>
@@ -165,9 +168,9 @@
             {/each}
           </tbody>
         </table>
-        <button class="btn btn-primary mt-3" onclick={() => dispense(selected!.prescription.id)}>
+        <Button variant="primary" onclick={() => dispense(selected!.prescription.id)} class="mt-3">
           Dispense remaining (FEFO)
-        </button>
+        </Button>
         <p class="muted mt-1 text-xs">Selling prices are snapshotted onto the invoice at dispense time.</p>
       </div>
     {/if}

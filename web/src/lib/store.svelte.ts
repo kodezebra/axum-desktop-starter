@@ -51,6 +51,12 @@ export function roleLabel(role: string): string {
   return labels[role] ?? role;
 }
 
+/** Accent palette families; ember is the default (:root/dark tokens). */
+export type Palette = 'ember' | 'forest' | 'plum' | 'rose';
+
+/** Table row density; comfortable is the base .tbl spacing. */
+export type Density = 'compact' | 'comfortable' | 'large';
+
 export const store = $state({
   user: null as CurrentUser | null,
   screen: 'dashboard' as Screen,
@@ -58,20 +64,33 @@ export const store = $state({
   encounterId: '',
   billingInvoiceId: '',
   online: true,
-  toast: '',
-  toastKind: 'ok' as 'ok' | 'err',
+  toasts: [] as ToastMsg[],
   /** Bumped on every SSE resync so screens refetch. */
   refreshTick: 0,
   theme: (localStorage.getItem('droryx-theme') as 'light' | 'dark' | 'contrast') || 'light',
+  palette: (['ember', 'forest', 'plum', 'rose'] as const).find((p) => p === localStorage.getItem('droryx-palette')) ?? 'ember',
+  density: (['compact', 'comfortable', 'large'] as const).find((d) => d === localStorage.getItem('droryx-density')) ?? 'comfortable',
   zoom: Number(localStorage.getItem('droryx-zoom') || '100'),
 });
 
-export function showToast(message: string, kind: 'ok' | 'err' = 'ok') {
-  store.toast = message;
-  store.toastKind = kind;
-  window.setTimeout(() => {
-    if (store.toast === message) store.toast = '';
-  }, 4500);
+export interface ToastMsg {
+  id: number;
+  kind: 'ok' | 'err';
+  message: string;
+  undo?: () => void;
+}
+
+let toastSeq = 0;
+
+/** Stacked toasts: ok auto-dismiss 4s, err 8s, undoable 6s. */
+export function showToast(message: string, kind: 'ok' | 'err' = 'ok', undo?: () => void) {
+  const id = ++toastSeq;
+  store.toasts = [...store.toasts.slice(-2), { id, kind, message, undo }];
+  window.setTimeout(() => dismissToast(id), undo ? 6000 : kind === 'ok' ? 4000 : 8000);
+}
+
+export function dismissToast(id: number) {
+  store.toasts = store.toasts.filter((t) => t.id !== id);
 }
 
 export function go(screen: Screen) {
@@ -85,7 +104,11 @@ export function selectPatient(patient: Patient | null) {
 
 export function applyTheme() {
   document.documentElement.dataset.theme = store.theme;
+  document.documentElement.dataset.palette = store.palette;
+  document.documentElement.dataset.density = store.density;
   document.documentElement.style.fontSize = `${store.zoom}%`;
   localStorage.setItem('droryx-theme', store.theme);
+  localStorage.setItem('droryx-palette', store.palette);
+  localStorage.setItem('droryx-density', store.density);
   localStorage.setItem('droryx-zoom', String(store.zoom));
 }

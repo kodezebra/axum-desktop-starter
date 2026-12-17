@@ -1,6 +1,8 @@
 <script lang="ts">
   import { patientEncounters, type Encounter } from '../api';
+  import Field from './ui/Field.svelte';
   import { store } from '../store.svelte';
+  import Select from './ui/Select.svelte';
 
   let { onchange }: { onchange?: (id: string) => void } = $props();
   let encounters = $state<Encounter[]>([]);
@@ -23,19 +25,15 @@
   });
 </script>
 
-<div class="field">
-  <span class="label">Encounter</span>
-  <select
-    class="input"
+<Field label="Encounter">
+  <Select ariaLabel="Encounter"
+    allowEmpty
+    placeholder="— select encounter —"
     value={store.encounterId}
-    onchange={(e) => {
-      store.encounterId = (e.target as HTMLSelectElement).value;
-      onchange?.(store.encounterId);
+    options={[{ value: '', label: '— select encounter —' }, ...encounters.map((enc) => ({ value: enc.id, label: `${enc.encounter_number} · ${enc.status} · ${enc.encounter_type}` }))]}
+    onchange={(v) => {
+      store.encounterId = v;
+      onchange?.(v);
     }}
-  >
-    <option value="">— select encounter —</option>
-    {#each encounters as enc (enc.id)}
-      <option value={enc.id}>{enc.encounter_number} · {enc.status} · {enc.encounter_type}</option>
-    {/each}
-  </select>
-</div>
+  />
+</Field>

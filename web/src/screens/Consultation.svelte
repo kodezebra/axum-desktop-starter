@@ -17,9 +17,13 @@
     type MedicineStock,
   } from '../lib/api';
   import PatientPicker from '../lib/components/PatientPicker.svelte';
+  import Button from '../lib/components/ui/Button.svelte';
+  import Field from '../lib/components/ui/Field.svelte';
   import EncounterPicker from '../lib/components/EncounterPicker.svelte';
   import Select from '../lib/components/ui/Select.svelte';
   import { go, selectPatient, showToast, store } from '../lib/store.svelte';
+  import { Activity, Pill, Plus, Settings as SettingsIcon } from 'lucide-svelte';
+  import Badge, { badgeVariant } from '../lib/components/ui/Badge.svelte';
 
   let detail = $state<EncounterDetail | null>(null);
   let medicines = $state<MedicineStock[]>([]);
@@ -218,7 +222,7 @@
       </p>
       <p class="muted text-sm">
         {store.patient.sex} · {store.patient.date_of_birth ?? 'DOB —'} · {store.patient.blood_group ?? 'Blood group —'}
-        {#if store.patient.allergies}<span style="color:var(--danger)"> · Allergy: {store.patient.allergies}</span>{/if}
+        {#if store.patient.allergies}<span class="text-danger"> · Allergy: {store.patient.allergies}</span>{/if}
         {#if store.patient.chronic_conditions} · {store.patient.chronic_conditions}{/if}
       </p>
     </div>
@@ -229,14 +233,14 @@
       <EncounterPicker />
     </div>
     {#if detail?.encounter.status === 'IN_PROGRESS'}
-      <button class="btn" onclick={invoice}>Generate invoice</button>
-      <button class="btn btn-danger" onclick={close}>Close encounter</button>
+      <Button onclick={invoice}>Generate invoice</Button>
+      <Button variant="danger" onclick={close}>Close encounter</Button>
     {/if}
   </div>
 {/if}
 
 {#if error}
-  <div class="card" style="color:var(--danger)">{error}</div>
+  <div class="card text-danger">{error}</div>
 {:else if detail}
   <div class="grid gap-4 xl:grid-cols-2">
     <div class="space-y-4">
@@ -257,17 +261,17 @@
           </table>
         {/if}
         <form class="grid grid-cols-3 gap-2" onsubmit={submitVitals}>
-          <label class="field"><span class="label">Temp °C</span><input class="input" type="number" step="0.1" bind:value={vitals.temperature} /></label>
-          <label class="field"><span class="label">Systolic</span><input class="input" type="number" bind:value={vitals.blood_pressure_systolic} /></label>
-          <label class="field"><span class="label">Diastolic</span><input class="input" type="number" bind:value={vitals.blood_pressure_diastolic} /></label>
-          <label class="field"><span class="label">Pulse</span><input class="input" type="number" bind:value={vitals.pulse} /></label>
-          <label class="field"><span class="label">Resp rate</span><input class="input" type="number" bind:value={vitals.respiratory_rate} /></label>
-          <label class="field"><span class="label">SpO₂ %</span><input class="input" type="number" bind:value={vitals.spo2} /></label>
-          <label class="field"><span class="label">Weight kg</span><input class="input" type="number" step="0.1" bind:value={vitals.weight} /></label>
-          <label class="field"><span class="label">Height cm</span><input class="input" type="number" step="0.1" bind:value={vitals.height} /></label>
-          <label class="field"><span class="label">Glucose</span><input class="input" type="number" step="0.1" bind:value={vitals.blood_glucose} /></label>
-          <label class="field"><span class="label">Pain 0–10</span><input class="input" type="number" bind:value={vitals.pain_score} /></label>
-          <div class="flex items-end"><button class="btn btn-primary" type="submit">Record vitals</button></div>
+          <Field label="Temp °C" forId="co-temp-c"><input id="co-temp-c" class="input" type="number" step="0.1" bind:value={vitals.temperature} /></Field>
+          <Field label="Systolic" forId="co-systolic"><input id="co-systolic" class="input" type="number" bind:value={vitals.blood_pressure_systolic} /></Field>
+          <Field label="Diastolic" forId="co-diastolic"><input id="co-diastolic" class="input" type="number" bind:value={vitals.blood_pressure_diastolic} /></Field>
+          <Field label="Pulse" forId="co-pulse"><input id="co-pulse" class="input" type="number" bind:value={vitals.pulse} /></Field>
+          <Field label="Resp rate" forId="co-resp-rate"><input id="co-resp-rate" class="input" type="number" bind:value={vitals.respiratory_rate} /></Field>
+          <Field label="SpO₂ %" forId="co-spo"><input id="co-spo" class="input" type="number" bind:value={vitals.spo2} /></Field>
+          <Field label="Weight kg" forId="co-weight-kg"><input id="co-weight-kg" class="input" type="number" step="0.1" bind:value={vitals.weight} /></Field>
+          <Field label="Height cm" forId="co-height-cm"><input id="co-height-cm" class="input" type="number" step="0.1" bind:value={vitals.height} /></Field>
+          <Field label="Glucose" forId="co-glucose"><input id="co-glucose" class="input" type="number" step="0.1" bind:value={vitals.blood_glucose} /></Field>
+          <Field label="Pain 0–10" forId="co-pain-0-10"><input id="co-pain-0-10" class="input" type="number" bind:value={vitals.pain_score} /></Field>
+          <div class="flex items-end"><Button variant="primary" type="submit"><Activity size={14} aria-hidden="true" /> Record vitals</Button></div>
         </form>
       </section>
 
@@ -276,30 +280,30 @@
         {#if detail.diagnoses.length}
           <ul class="mb-3 space-y-1 text-sm">
             {#each detail.diagnoses as d (d.id)}
-              <li><span class="badge">{d.icd10_code ?? 'uncoded'}</span> {d.description} <span class="muted">({d.diagnosis_type})</span></li>
+              <li><Badge>{d.icd10_code ?? 'uncoded'}</Badge> {d.description} <span class="muted">({d.diagnosis_type})</span></li>
             {/each}
           </ul>
         {/if}
         <form onsubmit={submitDiagnosis} class="space-y-2">
-          <label class="field"><span class="label">Description *</span>
-            <input class="input" required bind:value={diagnosis.description} placeholder="Search or type e.g. malaria…" oninput={() => searchCatalogue(diagnosis.description)} />
-          </label>
+          <Field label="Description" forId="co-description" required>
+            <input id="co-description" class="input" required bind:value={diagnosis.description} placeholder="Search or type e.g. malaria…" oninput={() => searchCatalogue(diagnosis.description)} />
+          </Field>
           {#if catalogueHits.length}
-            <div class="max-h-40 overflow-auto rounded-lg border" style="border-color:var(--border)">
+            <div class="max-h-40 overflow-auto rounded-lg border border-border">
               {#each catalogueHits.slice(0, 8) as h (h.id)}
                 <button type="button" class="block w-full px-3 py-1.5 text-left hover:opacity-80" onclick={() => { diagnosis.description = h.description; diagnosis.icd10_code = h.icd10_code ?? ''; diagnosis.catalogue_id = h.id; catalogueHits = []; }}>
-                  <span class="badge">{h.icd10_code ?? '—'}</span> {h.description} <span class="muted">{h.category}</span>
+                  <Badge>{h.icd10_code ?? '—'}</Badge> {h.description} <span class="muted">{h.category}</span>
                 </button>
               {/each}
             </div>
           {/if}
           <div class="grid grid-cols-2 gap-2">
-            <label class="field"><span class="label">ICD-10 code</span><input class="input" bind:value={diagnosis.icd10_code} /></label>
-            <label class="field"><span class="label">Type</span>
-              <select class="input" bind:value={diagnosis.diagnosis_type}><option>PROVISIONAL</option><option>CONFIRMED</option><option>DIFFERENTIAL</option></select>
-            </label>
+            <Field label="ICD-10 code" forId="co-icd-10-code"><input id="co-icd-10-code" class="input" bind:value={diagnosis.icd10_code} /></Field>
+            <Field label="Type">
+              <Select ariaLabel="Type" bind:value={diagnosis.diagnosis_type} options={['PROVISIONAL', 'CONFIRMED', 'DIFFERENTIAL'].map((v) => ({ value: v, label: v }))} />
+            </Field>
           </div>
-          <button class="btn" type="submit">Add diagnosis</button>
+          <Button type="submit"><Plus size={14} aria-hidden="true" /> Add diagnosis</Button>
         </form>
       </section>
     </div>
@@ -308,17 +312,17 @@
       <section class="card">
         <h4 class="mb-2 font-semibold">SOAP note {editingNoteId ? '(editing)' : ''}</h4>
         <form class="space-y-2" onsubmit={submitNote}>
-          <label class="field"><span class="label">Subjective</span><textarea class="input" rows="2" bind:value={note.subjective}></textarea></label>
-          <label class="field"><span class="label">Objective</span><textarea class="input" rows="2" bind:value={note.objective}></textarea></label>
-          <label class="field"><span class="label">Assessment</span><textarea class="input" rows="2" bind:value={note.assessment}></textarea></label>
-          <label class="field"><span class="label">Plan</span><textarea class="input" rows="2" bind:value={note.plan}></textarea></label>
-          <button class="btn btn-primary" type="submit">{editingNoteId ? 'Save note' : 'Add note'}</button>
-          {#if editingNoteId}<button class="btn" type="button" onclick={() => { editingNoteId = ''; note = { subjective: '', objective: '', assessment: '', plan: '' }; }}>Cancel edit</button>{/if}
+          <Field label="Subjective" forId="co-subjective"><textarea id="co-subjective" class="input" rows="2" bind:value={note.subjective}></textarea></Field>
+          <Field label="Objective" forId="co-objective"><textarea id="co-objective" class="input" rows="2" bind:value={note.objective}></textarea></Field>
+          <Field label="Assessment" forId="co-assessment"><textarea id="co-assessment" class="input" rows="2" bind:value={note.assessment}></textarea></Field>
+          <Field label="Plan" forId="co-plan"><textarea id="co-plan" class="input" rows="2" bind:value={note.plan}></textarea></Field>
+          <Button variant="primary" type="submit">{editingNoteId ? 'Save note' : 'Add note'}</Button>
+          {#if editingNoteId}<Button type="button" onclick={() => { editingNoteId = ''; note = { subjective: '', objective: '', assessment: '', plan: '' }; }}>Cancel edit</Button>{/if}
         </form>
         {#each detail.notes as n (n.id)}
-          <div class="mt-3 border-t pt-2" style="border-color:var(--border)">
+          <div class="mt-3 border-t pt-2 border-border">
             <p class="text-sm">
-              <span class="badge" class:badge-ok={n.status === 'SIGNED'}>{n.status}</span>
+              <Badge variant={badgeVariant(n.status)}>{n.status}</Badge>
               <span class="muted">{fmtDate(n.created_at)}</span>
             </p>
             {#if n.subjective}<p class="text-sm"><strong>S:</strong> {n.subjective}</p>{/if}
@@ -327,8 +331,8 @@
             {#if n.plan}<p class="text-sm"><strong>P:</strong> {n.plan}</p>{/if}
             {#if n.status !== 'SIGNED'}
               <div class="mt-1 flex gap-2">
-                <button class="btn" onclick={() => { editingNoteId = n.id; note = { subjective: n.subjective, objective: n.objective, assessment: n.assessment, plan: n.plan }; }}>Edit</button>
-                <button class="btn btn-primary" onclick={async () => { try { await signClinicalNote(n.id); showToast('Note signed'); await loadDetail(store.encounterId); } catch (e) { showToast(e instanceof Error ? e.message : 'Sign failed', 'err'); } }}>Sign</button>
+                <Button onclick={() => { editingNoteId = n.id; note = { subjective: n.subjective, objective: n.objective, assessment: n.assessment, plan: n.plan }; }}><SettingsIcon size={13} aria-hidden="true" /> Edit</Button>
+                <Button variant="primary" onclick={async () => { try { await signClinicalNote(n.id); showToast('Note signed'); await loadDetail(store.encounterId); } catch (e) { showToast(e instanceof Error ? e.message : 'Sign failed', 'err'); } }}>Sign</Button>
               </div>
             {/if}
           </div>
@@ -340,27 +344,27 @@
         {#if detail.prescriptions.length}
           <ul class="mb-3 space-y-1 text-sm">
             {#each detail.prescriptions as p (p.id)}
-              <li>{p.prescription_number} — <span class="badge">{p.status}</span></li>
+              <li>{p.prescription_number} — <Badge variant={badgeVariant(p.status)}>{p.status}</Badge></li>
             {/each}
           </ul>
         {/if}
         <form class="space-y-2" onsubmit={submitPrescription}>
-          <div class="field"><span class="label">Medicine</span>
-            <Select
+          <Field label="Medicine">
+            <Select ariaLabel="Medicine"
               options={medicines.map((m) => ({ value: m.id, label: `${m.name} (stock ${m.quantity_remaining})` }))}
               bind:value={rx.medicine_id}
               placeholder="— select medicine —"
             />
-          </div>
+          </Field>
           <div class="grid grid-cols-3 gap-2">
-            <label class="field"><span class="label">Dose</span><input class="input" required bind:value={rx.dose} placeholder="500mg" /></label>
-            <label class="field"><span class="label">Frequency</span><input class="input" required bind:value={rx.frequency} placeholder="BD" /></label>
-            <label class="field"><span class="label">Duration</span><input class="input" required bind:value={rx.duration} placeholder="3 days" /></label>
-            <label class="field"><span class="label">Quantity</span><input class="input" type="number" min="1" required bind:value={rx.quantity} /></label>
-            <label class="field"><span class="label">Route</span><input class="input" bind:value={rx.route} /></label>
-            <label class="field"><span class="label">Instructions</span><input class="input" bind:value={rx.instructions} /></label>
+            <Field label="Dose" forId="co-dose" required><input id="co-dose" class="input" required bind:value={rx.dose} placeholder="500mg" /></Field>
+            <Field label="Frequency" forId="co-frequency" required><input id="co-frequency" class="input" required bind:value={rx.frequency} placeholder="BD" /></Field>
+            <Field label="Duration" forId="co-duration" required><input id="co-duration" class="input" required bind:value={rx.duration} placeholder="3 days" /></Field>
+            <Field label="Quantity" forId="co-quantity" required><input id="co-quantity" class="input" type="number" min="1" required bind:value={rx.quantity} /></Field>
+            <Field label="Route" forId="co-route"><input id="co-route" class="input" bind:value={rx.route} /></Field>
+            <Field label="Instructions" forId="co-instructions"><input id="co-instructions" class="input" bind:value={rx.instructions} /></Field>
           </div>
-          <button class="btn" type="submit">Add prescription</button>
+          <Button type="submit"><Pill size={14} aria-hidden="true" /> Add prescription</Button>
         </form>
         {#if detail.lab_orders.length}
           <p class="label mt-4">Lab orders on this encounter</p>
