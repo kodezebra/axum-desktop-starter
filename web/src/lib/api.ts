@@ -4,6 +4,8 @@ export interface Note {
   body: string;
   created_at: number;
   updated_at: number;
+  /** Client-only: created offline, waiting to sync. */
+  pending?: boolean;
 }
 
 export interface AppInfo {
@@ -41,10 +43,10 @@ export function listNotes(search = ''): Promise<Note[]> {
   return request<Note[]>(`/api/notes${q}`);
 }
 
-export function createNote(title: string, body: string): Promise<Note> {
+export function createNote(title: string, body: string, id?: string): Promise<Note> {
   return request<Note>('/api/notes', {
     method: 'POST',
-    body: JSON.stringify({ title, body }),
+    body: JSON.stringify({ id, title, body }),
   });
 }
 

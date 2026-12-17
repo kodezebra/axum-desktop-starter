@@ -41,19 +41,31 @@ impl Services {
 
     pub fn create_note(&self, input: NewNote) -> Result<Note> {
         let title = validate_title(&input.title)?;
+        let id = match &input.id {
+            Some(id) if !id.trim().is_empty() => uuid::Uuid::parse_str(id.trim())
+                .map(|u| u.to_string())
+                .map_err(|_| CoreError::InvalidInput("id must be a UUID".into()))?,
+            _ => uuid::Uuid::new_v4().to_string(),
+        };
         let now = now_ms();
         let note = Note {
-            id: uuid::Uuid::new_v4().to_string(),
+            id,
             title,
             body: input.body,
             created_at: now,
             updated_at: now,
         };
-        let stored = note.clone();
         self.db.run(move |conn| {
+            // OR IGNORE makes offline-outbox retries idempotent: a replayed
+            // create returns the already-stored row instead of duplicating.
             conn.execute(
-                "INSERT INTO notes (id, title, body, created_at, updated_at) VALUES (?1, ?2, ?3, ?4, ?5)",
-                params![stored.id, stored.title, stored.body, stored.created_at, stored.updated_at],
+                "INSERT OR IGNORE INTO notes (id, title, body, created_at, updated_at) VALUES (?1, ?2, ?3, ?4, ?5)",
+                params![note.id, note.title, note.body, note.created_at, note.updated_at],
+            )?;
+            let stored = conn.query_row(
+                "SELECT id, title, body, created_at, updated_at FROM notes WHERE id = ?1",
+                params![note.id],
+                row_to_note,
             )?;
             Ok(stored)
         })
@@ -178,6 +190,7 @@ mod tests {
         let (svc, paths) = test_services();
         let note = svc
             .create_note(NewNote {
+                id: None,
                 title: " Shopping ".into(),
                 body: "milk".into(),
             })
@@ -224,9 +237,33 @@ mod tests {
     }
 
     #[test]
+    fn create_with_client_id_is_idempotent() {
+        let (svc, paths) = test_services();
+        let id = uuid::Uuid::new_v4().to_string();
+        let first = svc
+            .create_note(NewNote {
+                id: Some(id.clone()),
+                title: "Once".into(),
+                body: "a".into(),
+            })
+            .unwrap();
+        let second = svc
+            .create_note(NewNote {
+                id: Some(id),
+                title: "Twice".into(),
+                body: "b".into(),
+            })
+            .unwrap();
+        assert_eq!(first.id, second.id);
+        assert_eq!(svc.list_notes(None).unwrap().len(), 1);
+        let _ = std::fs::remove_dir_all(&paths.data_dir);
+    }
+
+    #[test]
     fn empty_title_rejected() {
         let (svc, paths) = test_services();
         let err = svc.create_note(NewNote {
+            id: None,
             title: "  ".into(),
             body: String::new(),
         });

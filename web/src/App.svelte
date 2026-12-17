@@ -27,6 +27,25 @@
   let savedTitle = $state('');
   let savedBody = $state('');
   let savedUpdatedAt = $state(0);
+  let online = $state(true);
+  let draftReady = false;
+
+  interface OutboxItem {
+    id: string;
+    title: string;
+    body: string;
+    queuedAt: number;
+  }
+  let outbox = $state<OutboxItem[]>(loadOutbox());
+
+  function loadOutbox(): OutboxItem[] {
+    try {
+      const parsed = JSON.parse(localStorage.getItem('outbox') ?? '[]');
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  }
   let showDiag = $state(false);
   let diag = $state<Diagnostics | null>(null);
   let logs = $state('');
@@ -38,22 +57,123 @@
 
   let searchTimer: ReturnType<typeof setTimeout> | undefined;
 
+  function isOfflineError(e: unknown): boolean {
+    return e instanceof TypeError;
+  }
+
+  function persistOutbox() {
+    try {
+      localStorage.setItem('outbox', JSON.stringify(outbox));
+    } catch {}
+  }
+
+  function pendingNotes(): Note[] {
+    return outbox.map((item) => ({
+      id: item.id,
+      title: item.title,
+      body: item.body,
+      created_at: item.queuedAt,
+      updated_at: item.queuedAt,
+      pending: true,
+    }));
+  }
+
+  function mergePending(serverNotes: Note[]): Note[] {
+    const ids = new Set(outbox.map((o) => o.id));
+    return [...pendingNotes(), ...serverNotes.filter((n) => !ids.has(n.id))];
+  }
+
+  function saveCache(serverNotes: Note[]) {
+    try {
+      localStorage.setItem('notesCache', JSON.stringify(serverNotes));
+    } catch {}
+  }
+
+  function loadCache(): Note[] {
+    try {
+      const parsed = JSON.parse(localStorage.getItem('notesCache') ?? '[]');
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  }
+
+  function uuidV4(): string {
+    const bytes = new Uint8Array(16);
+    crypto.getRandomValues(bytes);
+    bytes[6] = (bytes[6] & 0x0f) | 0x40;
+    bytes[8] = (bytes[8] & 0x3f) | 0x80;
+    const hex = [...bytes].map((b) => b.toString(16).padStart(2, '0')).join('');
+    return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+  }
+
+  function readDraft(key: string): { title: string; body: string } | null {
+    try {
+      const parsed = JSON.parse(localStorage.getItem(`draft:${key}`) ?? 'null');
+      return parsed && typeof parsed.title === 'string' ? parsed : null;
+    } catch {
+      return null;
+    }
+  }
+
+  function clearDraft(key: string) {
+    try {
+      localStorage.removeItem(`draft:${key}`);
+    } catch {}
+  }
+
+  // Draft autosave (after initial load, so stored drafts are restored first).
+  $effect(() => {
+    if (!draftReady) return;
+    const key = selectedId ?? 'new';
+    try {
+      if (draftTitle || draftBody) {
+        localStorage.setItem(`draft:${key}`, JSON.stringify({ title: draftTitle, body: draftBody }));
+      } else {
+        localStorage.removeItem(`draft:${key}`);
+      }
+    } catch {}
+  });
+
+  async function flushOutbox() {
+    if (outbox.length === 0) return;
+    for (const item of [...outbox]) {
+      try {
+        await createNote(item.title, item.body, item.id);
+      } catch {
+        return; // still offline; retry on next reconnect/focus
+      }
+      outbox = outbox.filter((o) => o.id !== item.id);
+      persistOutbox();
+    }
+    await load();
+  }
+
   async function load() {
     loading = true;
     error = '';
     try {
-      notes = await listNotes(search);
+      const serverNotes = await listNotes(search);
+      online = true;
+      if (!search.trim()) saveCache(serverNotes);
+      notes = mergePending(serverNotes);
     } catch (e) {
-      error = e instanceof Error ? e.message : 'Could not load notes';
+      if (isOfflineError(e)) {
+        online = false;
+        notes = mergePending(loadCache());
+      } else {
+        error = e instanceof Error ? e.message : 'Could not load notes';
+      }
     } finally {
       loading = false;
     }
   }
 
   function select(note: Note) {
+    const draft = note.pending ? null : readDraft(note.id);
     selectedId = note.id;
-    draftTitle = note.title;
-    draftBody = note.body;
+    draftTitle = draft?.title ?? note.title;
+    draftBody = draft?.body ?? note.body;
     savedTitle = note.title;
     savedBody = note.body;
     savedUpdatedAt = note.updated_at;
@@ -61,9 +181,10 @@
   }
 
   function newNote() {
+    const draft = readDraft('new');
     selectedId = null;
-    draftTitle = '';
-    draftBody = '';
+    draftTitle = draft?.title ?? '';
+    draftBody = draft?.body ?? '';
     savedTitle = '';
     savedBody = '';
     savedUpdatedAt = 0;
@@ -98,6 +219,7 @@
   }
 
   function refreshAll() {
+    void flushOutbox();
     void load();
   }
 
@@ -116,9 +238,42 @@
       savedBody = saved.body;
       savedUpdatedAt = saved.updated_at;
       remoteNotice = false;
+      clearDraft('new');
+      clearDraft(saved.id);
       await load();
     } catch (e) {
-      error = e instanceof Error ? e.message : 'Could not save note';
+      if (isOfflineError(e)) {
+        online = false;
+        if (!selectedId) {
+          // Offline create: queue locally with a client-generated id.
+          const item: OutboxItem = {
+            id: uuidV4(),
+            title: draftTitle.trim(),
+            body: draftBody,
+            queuedAt: Date.now(),
+          };
+          outbox = [...outbox, item];
+          persistOutbox();
+          clearDraft('new');
+          notes = [
+            {
+              id: item.id,
+              title: item.title,
+              body: item.body,
+              created_at: item.queuedAt,
+              updated_at: item.queuedAt,
+              pending: true,
+            },
+            ...notes,
+          ];
+          newNote();
+          error = '';
+        } else {
+          error = 'You are offline. Your draft is saved on this device.';
+        }
+      } else {
+        error = e instanceof Error ? e.message : 'Could not save note';
+      }
     } finally {
       saving = false;
     }
@@ -129,6 +284,7 @@
     error = '';
     try {
       await deleteNote(selectedId);
+      clearDraft(selectedId);
       newNote();
       await load();
     } catch (e) {
@@ -151,16 +307,23 @@
         // keep generic title
       }
       await load();
+      draftReady = true;
     })();
 
-    const unsubscribe = onChange((event) => {
-      if (event.entity === 'note' || event.action === 'resync') {
-        if (event.entity === 'note' && event.id === selectedId && dirty && event.action !== 'created') {
-          remoteNotice = true;
+    const unsubscribe = onChange(
+      (event) => {
+        if (event.entity === 'note' || event.action === 'resync') {
+          if (event.entity === 'note' && event.id === selectedId && dirty && event.action !== 'created') {
+            remoteNotice = true;
+          }
+          void load();
         }
-        void load();
-      }
-    });
+      },
+      (connected) => {
+        online = connected;
+        if (connected) void flushOutbox();
+      },
+    );
     window.addEventListener('focus', refreshAll);
     return () => {
       unsubscribe();
@@ -193,6 +356,19 @@
 
   {#if error}
     <p class="mx-4 mt-3 rounded-md bg-red-50 px-3 py-2 text-sm text-red-700" role="alert">{error}</p>
+  {/if}
+
+  {#if !online || outbox.length > 0}
+    <p class="mx-4 mt-3 rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-800" role="status">
+      {#if !online}
+        Connection to the server lost — showing last known data.
+      {:else}
+        Back online.
+      {/if}
+      {#if outbox.length > 0}
+        {outbox.length} note{outbox.length === 1 ? '' : 's'} waiting to sync.
+      {/if}
+    </p>
   {/if}
 
   {#if remoteNotice}
@@ -262,6 +438,9 @@
             >
               <span class="block truncate text-sm font-medium">{note.title}</span>
               <span class="block truncate text-xs text-stone-500">{note.body}</span>
+              {#if note.pending}
+                <span class="block text-xs font-medium text-amber-700">Pending sync</span>
+              {/if}
             </button>
           {/each}
         {/if}

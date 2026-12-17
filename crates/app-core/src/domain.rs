@@ -11,6 +11,10 @@ pub struct Note {
 
 #[derive(Debug, Clone, Deserialize)]
 pub struct NewNote {
+    /// Optional client-generated id (offline outbox replay). Honored
+    /// idempotently: creating twice with the same id returns the same note.
+    #[serde(default)]
+    pub id: Option<String>,
     pub title: String,
     #[serde(default)]
     pub body: String,
