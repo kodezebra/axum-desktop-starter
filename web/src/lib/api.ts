@@ -202,10 +202,6 @@ export function setRolePermissions(id: string, permissions: string[]): Promise<R
   });
 }
 
-export function shutdownServer(): Promise<unknown> {
-  return request('/api/system/quit', { method: 'POST' });
-}
-
 export function restartServer(): Promise<unknown> {
   return request('/api/system/restart', { method: 'POST' });
 }
