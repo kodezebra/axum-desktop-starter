@@ -1,0 +1,113 @@
+name: Release
+
+# Push a tag like v0.0.0 (must match the workspace version in Cargo.toml)
+# and this builds everything on a Windows runner and opens a DRAFT release
+# with the installers attached. Review the draft, then publish it manually.
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check tag matches workspace version
+        shell: bash
+        run: |
+          TAG="${GITHUB_REF_NAME#v}"
+          ROOT_VERSION=$(grep -m1 '^version = ' Cargo.toml | sed 's/version = "\(.*\)"/\1/')
+          echo "tag=$TAG cargo=$ROOT_VERSION"
+          if [ "$TAG" != "$ROOT_VERSION" ]; then
+            echo "::error::tag v$TAG does not match Cargo workspace version $ROOT_VERSION"
+            exit 1
+          fi
+
+      - uses: oven-sh/setup-bun@v2
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          target: x86_64-pc-windows-msvc
+
+      - name: Build frontend (embedded into the server)
+        working-directory: web
+        shell: pwsh
+        run: |
+          bun install --frozen-lockfile
+          bun run build
+
+      - name: Build server (release)
+        shell: pwsh
+        run: cargo build --release -p app
+
+      - name: Smoke test server
+        shell: pwsh
+        run: |
+          $dataDir = Join-Path $env:RUNNER_TEMP "smoke-data"
+          $proc = Start-Process -FilePath "target\release\app-server.exe" `
+            -ArgumentList "--no-browser", "--data-dir", $dataDir -PassThru
+          try {
+            $ok = $false
+            for ($i = 0; $i -lt 20; $i++) {
+              Start-Sleep -Seconds 1
+              try {
+                $health = Invoke-RestMethod "http://127.0.0.1:8899/api/health"
+                if ($health.status -eq "ok") { $ok = $true; break }
+              } catch {}
+            }
+            if (-not $ok) { throw "server did not become healthy" }
+            Write-Host "smoke test ok"
+          } finally {
+            Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue
+          }
+
+      - name: Build desktop shell (no bundle; Inno packages it)
+        shell: pwsh
+        run: |
+          bun install --frozen-lockfile
+          bunx tauri build --no-bundle
+
+      - name: Stage package contents
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force release-assets\staging, release-assets\staging-desktop | Out-Null
+          Copy-Item target\release\app-server.exe release-assets\staging\
+          Copy-Item target\release\app-ui.exe release-assets\staging-desktop\
+          Copy-Item target\release\app-server.exe release-assets\staging-desktop\
+          Compress-Archive -Path release-assets\staging\app-server.exe -DestinationPath release-assets\Notes-Portable.zip
+
+      - name: Install Inno Setup
+        shell: pwsh
+        run: |
+          choco install innosetup -y --no-progress
+          echo "C:\Program Files (x86)\Inno Setup 6" >> $env:GITHUB_PATH
+
+      - name: Compile installers
+        shell: pwsh
+        run: |
+          $version = "${{ github.ref_name }}".TrimStart('v')
+          ISCC.exe "/DAppVersion=$version" installer\windows-server.iss
+          ISCC.exe "/DAppVersion=$version" installer\windows-desktop.iss
+
+      - name: Checksums
+        shell: pwsh
+        run: |
+          Get-ChildItem release-assets\*.exe, release-assets\*.zip |
+            ForEach-Object { "$((Get-FileHash $_.FullName -Algorithm SHA256).Hash)  $($_.Name)" } |
+            Set-Content release-assets\SHA256SUMS.txt
+
+      - name: Create draft release
+        uses: softprops/action-gh-release@v2
+        with:
+          name: ${{ github.ref_name }}
+          draft: true
+          generate_release_notes: true
+          files: |
+            release-assets/Notes-Setup.exe
+            release-assets/NotesDesktop-Setup.exe
+            release-assets/Notes-Portable.zip
+            release-assets/SHA256SUMS.txt
