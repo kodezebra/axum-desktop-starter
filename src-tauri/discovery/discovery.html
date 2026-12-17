@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Connect</title>
+    <style>
+      body { font-family: sans-serif; margin: 0; color: #1c1917; background: #fafaf9; }
+      main { max-width: 28rem; margin: 3rem auto; padding: 0 1rem; }
+      h1 { font-size: 1.25rem; margin: 0 0 0.25rem; }
+      #status { color: #78716c; font-size: 0.875rem; margin: 0; }
+      form { margin-top: 1.5rem; }
+      label { font-size: 0.875rem; color: #57534e; }
+      input {
+        display: block; width: 100%; box-sizing: border-box; margin: 0.25rem 0 0.75rem;
+        padding: 0.5rem 0.75rem; border: 1px solid #d6d3d1; border-radius: 0.375rem; font-size: 0.875rem;
+      }
+      button[type="submit"] {
+        padding: 0.5rem 1rem; border: 0; border-radius: 0.375rem;
+        background: #0f766e; color: #fff; font-size: 0.875rem; font-weight: 600; cursor: pointer;
+      }
+      button[type="submit"]:hover { background: #115e59; }
+      .hint { margin-top: 1rem; font-size: 0.8125rem; color: #a8a29e; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Connect to your host</h1>
+      <p id="status">Enter the host address once — it will be remembered.</p>
+      <form id="connect">
+        <label>
+          Host address (IP or name, and port)
+          <input id="addr" type="text" placeholder="192.168.1.20:8899" />
+        </label>
+        <button type="submit">Connect</button>
+      </form>
+      <p class="hint">The host is a machine running the server app with LAN mode on. To use a different host later, just enter its address here.</p>
+    </main>
+    <script>
+      const DEFAULT_PORT = 8899;
+      const statusEl = document.getElementById('status');
+      const input = document.getElementById('addr');
+      const invoke = window.__TAURI_INTERNALS__?.invoke;
+      const connectFailed = new URLSearchParams(location.search).get('error') === 'connect';
+
+      function normalize(value) {
+        let v = value.trim().replace(/^https?:\/\//, '').replace(/\/+$/, '');
+        if (!v) return null;
+        const hostPart = v.split('/')[0];
+        if (!hostPart.includes(':')) {
+          v = hostPart + ':' + DEFAULT_PORT + v.slice(hostPart.length);
+        }
+        return 'http://' + v;
+      }
+
+      async function init() {
+        if (!invoke) {
+          statusEl.textContent = 'Enter a host address to connect.';
+          return;
+        }
+        let saved = null;
+        try { saved = await invoke('get_saved_url'); } catch {}
+        if (saved) {
+          input.value = saved.replace(/^https?:\/\//, '');
+          if (connectFailed) {
+            statusEl.textContent = 'Could not connect to the saved host. Check the address — it may have changed.';
+            return;
+          }
+          statusEl.textContent = 'Connecting to saved host…';
+          let reachable = false;
+          try { reachable = await invoke('check_url', { url: saved }); } catch {}
+          if (reachable) {
+            location.href = saved;
+          } else {
+            statusEl.textContent = 'Saved host is unreachable. Check the address — it may have changed.';
+          }
+        }
+      }
+
+      document.getElementById('connect').addEventListener('submit', async (event) => {
+        event.preventDefault();
+        const url = normalize(input.value);
+        if (!url) return;
+        try { await invoke?.('set_saved_url', { url }); } catch {}
+        location.href = url;
+      });
+
+      if (connectFailed && statusEl) {
+        statusEl.textContent = 'Could not connect to that host. It may be offline — check the address.';
+      }
+      void init();
+    </script>
+  </body>
+</html>

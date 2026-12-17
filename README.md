@@ -2,10 +2,10 @@
 
 Local-first template app: one Rust executable (Axum + SQLite) serving a
 Svelte 5 SPA, with a sync `app-core` crate for domain/DB logic. Works fully
-offline on loopback. Add `--lan` to also bind all interfaces and announce
-the host via mDNS (discovery only — pairing/auth is a later phase). The
-Tauri desktop shell (`src-tauri/`) is a separate, discovery-only client app:
-it finds LAN hosts via mDNS and loads the host's UI in its webview.
+offline on loopback. Add `--lan` to also bind all interfaces for trusted-LAN
+access (pairing/auth is a later phase). The Tauri desktop shell
+(`src-tauri/`) is a separate client app: on first run it asks for the host's
+address, remembers it, and loads the host's UI in its webview.
 
 ## Run (development)
 
@@ -19,9 +19,10 @@ For frontend hot-reload instead: `cd web && bun run dev` (Vite proxies
 
 Useful flags: `--no-browser`, `--port N`, `--data-dir PATH`, `--lan`.
 
-Desktop shell (development): `./web/node_modules/.bin/tauri dev` from the
-repo root (Tauri runs `beforeDevCommand` for the discovery page). Run a host
-with `--lan` on the LAN for it to appear in the shell's discovery list.
+Desktop shell (development): `bun install` at the repo root (installs the
+Tauri CLI), then `bun run desktop`. Run a host with `--lan` and enter its
+address on the shell's first-run page — `127.0.0.1` when the shell runs on
+the same machine as the server, the server's LAN IP from other machines.
 
 ## Verify
 

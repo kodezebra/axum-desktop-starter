@@ -12,10 +12,12 @@
 - `crates/app-core` holds domain, services, config, and DB. It is synchronous
   and must not depend on Axum or Tokio. `crates/app` is the server binary
   (HTTP, static assets, process lifecycle). The `src-tauri` desktop shell is
-  discovery-only: it browses mDNS, exposes one `list_hosts` command to its
-  bundled discovery page, then navigates the webview to the host's Axum UI.
-  Remote (LAN host) content gets no Tauri permissions. The shell must not
-  depend on app-core or call business logic.
+  a stored-URL client: its bundled connect page (plain static HTML in
+  `src-tauri/discovery/`, no web build) asks for the host address once, saves
+  it via `get_saved_url`/`set_saved_url` commands, auto-connects when the
+  saved host is reachable (`check_url`), and navigates the webview to the
+  host's Axum UI. Remote (LAN host) content gets no Tauri permissions. The
+  shell must not depend on app-core, the web build, or call business logic.
 - Database: a single worker thread in app-core owns the one
   `rusqlite::Connection`; callers send closures over a channel. Never hold the
   connection across an `.await`. Migrations are embedded SQL files applied in
@@ -34,8 +36,8 @@
 
 - Internal names stay generic (`app-core`, `app`, `app-ui`) in every clone.
 - Product identity lives in `crates/app-core/src/identity.rs` constants
-  (name, slug, service type, default port) plus the 2-line mirror in
-  `src-tauri/src/identity.rs`. Renaming a clone = edit those constants.
+  (name, slug, default port). Renaming a clone = edit those constants (and
+  the `DEFAULT_PORT` in `src-tauri/discovery/discovery.html`).
 - The notes feature is a replaceable demo slice: `crates/app-core/src/domain.rs`
   and `services.rs` (notes types/methods), the notes routes in
   `crates/app/src/api.rs`, `web/src/App.svelte`, `web/src/lib/api.ts`,

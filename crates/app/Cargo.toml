@@ -20,4 +20,3 @@ tracing = "0.1"
 tracing-appender = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 webbrowser = "0.8"
-mdns-sd = "0.21"

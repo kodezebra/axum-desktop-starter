@@ -1,178 +1,104 @@
-pub mod identity;
-
-use std::collections::HashMap;
-use std::net::{IpAddr, TcpStream, ToSocketAddrs};
+use std::net::TcpStream;
+use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use mdns_sd::{ServiceDaemon, ServiceEvent};
-use serde::Serialize;
-use tauri::{webview::PageLoadEvent, State};
+use tauri::{webview::PageLoadEvent, Manager, State};
 
-#[derive(Debug, Clone, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct DiscoveredHost {
-    pub host_id: String,
-    pub name: String,
-    pub address: String,
-    pub hostname: String,
-    pub port: u16,
-    pub api_version: String,
-    #[serde(skip)]
-    pub fullname: String,
+struct SavedHost {
+    path: PathBuf,
 }
 
-#[derive(Clone)]
-pub struct DiscoveryState {
-    hosts: Arc<Mutex<HashMap<String, DiscoveredHost>>>,
+fn saved_path(app: &tauri::AppHandle) -> Option<PathBuf> {
+    app.path().app_config_dir().ok().map(|d| d.join("host-url.txt"))
 }
 
-/// The only command the shell exposes. The bundled discovery page polls this;
-/// remote (LAN host) content receives no Tauri permissions (see
-/// capabilities/default.json), so it can never call it.
 #[tauri::command]
-fn list_hosts(state: State<'_, DiscoveryState>) -> Vec<DiscoveredHost> {
-    let mut hosts: Vec<DiscoveredHost> = state
-        .hosts
-        .lock()
-        .map(|m| m.values().cloned().collect())
-        .unwrap_or_default();
-    hosts.sort_by(|a, b| a.name.cmp(&b.name));
-    hosts
+fn get_saved_url(state: State<'_, SavedHost>) -> Option<String> {
+    std::fs::read_to_string(&state.path)
+        .ok()
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty())
 }
 
-fn browse_task(hosts: Arc<Mutex<HashMap<String, DiscoveredHost>>>) {
-    let daemon = match ServiceDaemon::new() {
-        Ok(d) => d,
-        Err(e) => {
-            eprintln!("mDNS daemon failed to start: {e}");
-            return;
-        }
+#[tauri::command]
+fn set_saved_url(state: State<'_, SavedHost>, url: String) -> Result<(), String> {
+    if let Some(parent) = state.path.parent() {
+        std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+    }
+    std::fs::write(&state.path, url.trim()).map_err(|e| e.to_string())
+}
+
+/// Best-effort reachability check used before auto-connecting to the saved
+/// host, so a dead saved address lands back on the prompt page (where the
+/// user can fix it) instead of trapping the webview on an error page.
+#[tauri::command]
+fn check_url(url: String) -> bool {
+    reachable(&url)
+}
+
+fn reachable(url: &str) -> bool {
+    let Some(rest) = url.split("://").nth(1) else {
+        return false;
     };
-    let receiver = match daemon.browse(identity::SERVICE_TYPE) {
-        Ok(r) => r,
-        Err(e) => {
-            eprintln!("mDNS browse failed: {e}");
-            return;
-        }
+    let authority = rest.split('/').next().unwrap_or("");
+    let Some((host, port)) = authority.rsplit_once(':') else {
+        return false;
     };
-    // The daemon lives here for the life of this thread.
-    for event in receiver.iter() {
-        match event {
-            ServiceEvent::ServiceResolved(info) => {
-                if !info.is_valid() {
-                    continue;
-                }
-                let mut addrs: Vec<IpAddr> = info
-                    .get_addresses_v4()
-                    .into_iter()
-                    .map(IpAddr::V4)
-                    .filter(|ip| !ip.is_loopback())
-                    .collect();
-                addrs.sort();
-                let Some(address) = addrs.first().map(|a| a.to_string()) else {
-                    continue;
-                };
-                let host_id = info
-                    .get_property_val_str("host_id")
-                    .unwrap_or(&info.fullname)
-                    .to_string();
-                let host = DiscoveredHost {
-                    name: info
-                        .get_property_val_str("name")
-                        .unwrap_or("App host")
-                        .to_string(),
-                    host_id,
-                    address,
-                    hostname: info.get_hostname().to_string(),
-                    port: info.get_port(),
-                    api_version: info
-                        .get_property_val_str("api_version")
-                        .unwrap_or("1")
-                        .to_string(),
-                    fullname: info.fullname.clone(),
-                };
-                if let Ok(mut map) = hosts.lock() {
-                    if !map.contains_key(&host.fullname) {
-                        eprintln!(
-                            "mDNS host discovered: {} @ {}:{}",
-                            host.name, host.address, host.port
-                        );
-                    }
-                    map.insert(host.fullname.clone(), host);
-                }
-            }
-            ServiceEvent::ServiceRemoved(_, fullname) => {
-                if let Ok(mut map) = hosts.lock() {
-                    map.remove(&fullname);
-                }
-            }
-            _ => {}
-        }
+    let Ok(port) = port.parse::<u16>() else {
+        return false;
+    };
+    use std::net::ToSocketAddrs;
+    let Ok(mut addrs) = (host, port).to_socket_addrs() else {
+        return false;
+    };
+    match addrs.next() {
+        Some(addr) => TcpStream::connect_timeout(&addr, Duration::from_millis(700)).is_ok(),
+        None => false,
     }
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    let hosts = Arc::new(Mutex::new(HashMap::new()));
-    let browse_hosts = hosts.clone();
-    std::thread::Builder::new()
-        .name("mdns-browse".into())
-        .spawn(move || browse_task(browse_hosts))
-        .ok();
-
-    // Recovery from a dead host: if a remote page finishes loading but
-    // nothing answers on its host:port (WebKit shows a bare error page with
-    // no way back), navigate back to discovery.
-    let discovery_url: Arc<Mutex<Option<tauri::Url>>> = Arc::new(Mutex::new(None));
+    // Recovery from a dead host reached by manual entry: if a remote page
+    // finishes loading but nothing answers on its host:port (WebKit shows a
+    // bare error page with no way back), navigate back to the connect page.
+    let connect_url: Arc<Mutex<Option<tauri::Url>>> = Arc::new(Mutex::new(None));
 
     tauri::Builder::default()
-        .on_page_load(move |webview, payload| {
-                let url = payload.url().clone();
-                match payload.event() {
-                    PageLoadEvent::Finished => {
-                        if url.path().ends_with("discovery.html") {
-                            if let Ok(mut g) = discovery_url.lock() {
-                                *g = Some(url.clone());
-                            }
-                        } else if url.scheme() == "http" || url.scheme() == "https" {
-                            let discovery = discovery_url
-                                .lock()
-                                .ok()
-                                .and_then(|g| g.clone());
-                            let target = (
-                                url.host_str().unwrap_or("").to_string(),
-                                url.port_or_known_default().unwrap_or(80),
-                            );
-                            let webview = webview.clone();
-                            std::thread::spawn(move || {
-                                let reachable = target
-                                    .to_socket_addrs()
-                                    .ok()
-                                    .and_then(|mut it| it.next())
-                                    .map(|addr| {
-                                        TcpStream::connect_timeout(
-                                            &addr,
-                                            Duration::from_millis(700),
-                                        )
-                                        .is_ok()
-                                    })
-                                    .unwrap_or(false);
-                                if !reachable {
-                                    eprintln!("host {target:?} unreachable, returning to discovery");
-                                    if let Some(mut d) = discovery {
-                                        d.set_query(Some("error=connect"));
-                                        let _ = webview.navigate(d);
-                                    }
-                                }
-                            });
-                        }
-                    }
-                    PageLoadEvent::Started => {}
-                }
+        .setup(|app| {
+            if let Some(path) = saved_path(app.handle()) {
+                app.manage(SavedHost { path });
+            }
+            Ok(())
         })
-        .manage(DiscoveryState { hosts })
-        .invoke_handler(tauri::generate_handler![list_hosts])
+        .on_page_load(move |webview, payload| {
+            let url = payload.url().clone();
+            match payload.event() {
+                PageLoadEvent::Finished => {
+                    if url.path().ends_with("discovery.html") {
+                        if let Ok(mut g) = connect_url.lock() {
+                            *g = Some(url.clone());
+                        }
+                    } else if url.scheme() == "http" || url.scheme() == "https" {
+                        let connect_page = connect_url.lock().ok().and_then(|g| g.clone());
+                        let target_url = url.to_string();
+                        let webview = webview.clone();
+                        std::thread::spawn(move || {
+                            if !reachable(&target_url) {
+                                eprintln!("host {target_url} unreachable, returning to connect page");
+                                if let Some(mut d) = connect_page {
+                                    d.set_query(Some("error=connect"));
+                                    let _ = webview.navigate(d);
+                                }
+                            }
+                        });
+                    }
+                }
+                PageLoadEvent::Started => {}
+            }
+        })
+        .invoke_handler(tauri::generate_handler![get_saved_url, set_saved_url, check_url])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
 }

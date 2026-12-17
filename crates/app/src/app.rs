@@ -69,7 +69,8 @@ pub async fn run() -> anyhow::Result<()> {
 
     let services = Arc::new(Services::new(&paths).context("open database")?);
     let host_id = paths.host_id().context("read host id")?;
-    let lan_hostname = crate::network::mdns::lan_hostname(&host_id);
+    let short: String = host_id.chars().take(6).collect();
+    let lan_hostname = format!("{}-{short}.local.", identity::APP_SLUG);
     let bind_ip: &str = if args.lan { "0.0.0.0" } else { "127.0.0.1" };
     let preferred = args.port.unwrap_or(identity::DEFAULT_PORT);
 
@@ -93,21 +94,12 @@ pub async fn run() -> anyhow::Result<()> {
 
     platform::write_runtime(&paths, port)?;
 
-    // LAN is opt-in. Discovery only announces the host; it grants no access.
-    let _mdns_daemon = if args.lan {
-        match crate::network::mdns::advertise(&host_id, &lan_hostname, port) {
-            Ok(daemon) => {
-                info!("advertising on LAN as {lan_hostname}:{port} (discovery only, no auth granted)");
-                Some(daemon)
-            }
-            Err(e) => {
-                tracing::warn!("mDNS advertise failed, LAN clients must use the IP manually: {e:#}");
-                None
-            }
-        }
-    } else {
-        None
-    };
+    // LAN is opt-in (trusted networks only; pairing/auth is a later phase).
+    // Clients connect by entering this host's address once in the desktop
+    // shell or browser; the shell remembers it.
+    if args.lan {
+        info!("LAN mode on: http://{lan_hostname}:{port} (also reachable on this machine's LAN IP)");
+    }
 
     let shutdown = Arc::new(Notify::new());
     let state = api::AppState {

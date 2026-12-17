@@ -4,10 +4,7 @@
   "version": "0.1.0",
   "identifier": "com.example.notes",
   "build": {
-    "frontendDist": "../web/dist-tauri",
-    "devUrl": "http://127.0.0.1:5173/discovery.html",
-    "beforeDevCommand": "cd ../web && bun run dev:tauri",
-    "beforeBuildCommand": "cd ../web && bun run build:tauri"
+    "frontendDist": "discovery"
   },
   "app": {
     "withGlobalTauri": false,
