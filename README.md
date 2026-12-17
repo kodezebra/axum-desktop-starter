@@ -17,6 +17,12 @@ cd .. && cargo run --bin app-server        # opens http://127.0.0.1:8899
 For frontend hot-reload instead: `cd web && bun run dev` (Vite proxies
 `/api` to the server on port 8899).
 
+Realtime: `GET /api/events` is a Server-Sent Events stream of change
+events (`{seq, entity, id, action}`). Clients refetch state on events
+(never treat an event as the state itself) and also refetch on window
+focus. The demo includes a simple chat (`/api/messages`, one general room)
+built on the same mechanism. See `AGENTS.md` for the pattern.
+
 Useful flags: `--no-browser`, `--port N`, `--data-dir PATH`, `--lan`.
 
 Desktop shell (development): `bun install` at the repo root (installs the

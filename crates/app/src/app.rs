@@ -102,11 +102,14 @@ pub async fn run() -> anyhow::Result<()> {
     }
 
     let shutdown = Arc::new(Notify::new());
+    let (events, _events_rx) = tokio::sync::broadcast::channel(256);
     let state = api::AppState {
         services,
         shutdown: shutdown.clone(),
         lan: args.lan,
         lan_hostname: lan_hostname.clone(),
+        events,
+        seq: Arc::new(std::sync::atomic::AtomicU64::new(0)),
     };
     let app = axum::Router::new()
         .merge(api::router(state))

@@ -6,8 +6,11 @@ use rusqlite::Connection;
 
 use crate::error::{CoreError, Result};
 
-const MIGRATIONS: &[(i64, &str)] = &[(1, include_str!("migrations/0001_notes.sql"))];
-const CURRENT_VERSION: i64 = 1;
+const MIGRATIONS: &[(i64, &str)] = &[
+    (1, include_str!("migrations/0001_notes.sql")),
+    (2, include_str!("migrations/0002_messages.sql")),
+];
+const CURRENT_VERSION: i64 = 2;
 
 pub fn now_ms() -> i64 {
     SystemTime::now()
@@ -67,9 +70,6 @@ impl DbHandle {
     }
 }
 
-// Only one migration exists today, so the pre-migration backup branch cannot
-// fire yet; it becomes live when migration 2 lands.
-#[allow(clippy::impossible_comparisons)]
 fn migrate(conn: &mut Connection, path: &Path) -> Result<()> {
     let version: i64 = conn.query_row("PRAGMA user_version", [], |r| r.get(0))?;
     if version > CURRENT_VERSION {
@@ -77,7 +77,7 @@ fn migrate(conn: &mut Connection, path: &Path) -> Result<()> {
             "database version {version} is newer than this app supports ({CURRENT_VERSION})"
         )));
     }
-    if version >= 1 && version < CURRENT_VERSION {
+    if (1..CURRENT_VERSION).contains(&version) {
         backup(conn, path, version)?;
     }
     for (v, sql) in MIGRATIONS {

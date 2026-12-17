@@ -1,19 +1,37 @@
 use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
 
 use anyhow::anyhow;
-use app_core::domain::{NewNote, UpdateNote};
+use app_core::domain::{NewMessage, NewNote, UpdateNote};
 use app_core::{CoreError, Services};
 use axum::{
     extract::{Path, Query, State},
     http::{HeaderMap, StatusCode},
     middleware::{self, Next},
+    response::sse::{Event, KeepAlive, Sse},
     response::{IntoResponse, Response},
     routing::{get, post},
     Json, Router,
 };
-use serde::Deserialize;
-use tokio::sync::Notify;
+use serde::{Deserialize, Serialize};
+use tokio::sync::{broadcast, Notify};
+use tokio_stream::wrappers::ReceiverStream;
 use tracing::warn;
+
+/// One realtime change notification. Clients treat events as hints and
+/// refetch state; `seq` lets them detect gaps after a dropped connection.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ChangeEvent {
+    pub seq: u64,
+    pub entity: String,
+    pub id: String,
+    pub action: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub room_id: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub assignee: Option<String>,
+}
 
 #[derive(Clone)]
 pub struct AppState {
@@ -21,6 +39,20 @@ pub struct AppState {
     pub shutdown: Arc<Notify>,
     pub lan: bool,
     pub lan_hostname: String,
+    pub events: broadcast::Sender<ChangeEvent>,
+    pub seq: Arc<AtomicU64>,
+}
+
+fn publish(state: &AppState, entity: &str, id: &str, action: &str, room_id: Option<String>) {
+    let seq = state.seq.fetch_add(1, Ordering::SeqCst) + 1;
+    let _ = state.events.send(ChangeEvent {
+        seq,
+        entity: entity.to_string(),
+        id: id.to_string(),
+        action: action.to_string(),
+        room_id,
+        assignee: None,
+    });
 }
 
 pub fn router(state: AppState) -> Router {
@@ -29,6 +61,8 @@ pub fn router(state: AppState) -> Router {
         .route("/api/health", get(health))
         .route("/api/notes", get(list_notes).post(create_note))
         .route("/api/notes/{id}", get(get_note).put(update_note).delete(delete_note))
+        .route("/api/messages", get(list_messages).post(create_message))
+        .route("/api/events", get(events))
         .route("/api/system/quit", post(quit))
         .layer(middleware::from_fn_with_state(middleware_state, check_host))
         .with_state(state)
@@ -137,9 +171,11 @@ async fn create_note(
     State(state): State<AppState>,
     Json(input): Json<NewNote>,
 ) -> Result<impl IntoResponse, ApiError> {
-    let created = tokio::task::spawn_blocking(move || state.services.create_note(input))
+    let services = state.services.clone();
+    let created = tokio::task::spawn_blocking(move || services.create_note(input))
         .await
         .map_err(|e| ApiError(anyhow!(e)))??;
+    publish(&state, "note", &created.id, "created", None);
     Ok((StatusCode::CREATED, Json(created)))
 }
 
@@ -158,9 +194,11 @@ async fn update_note(
     Path(id): Path<String>,
     Json(input): Json<UpdateNote>,
 ) -> Result<impl IntoResponse, ApiError> {
-    let updated = tokio::task::spawn_blocking(move || state.services.update_note(id, input))
+    let services = state.services.clone();
+    let updated = tokio::task::spawn_blocking(move || services.update_note(id, input))
         .await
         .map_err(|e| ApiError(anyhow!(e)))??;
+    publish(&state, "note", &updated.id, "updated", None);
     Ok(Json(updated))
 }
 
@@ -168,10 +206,85 @@ async fn delete_note(
     State(state): State<AppState>,
     Path(id): Path<String>,
 ) -> Result<impl IntoResponse, ApiError> {
-    tokio::task::spawn_blocking(move || state.services.delete_note(id))
+    let event_id = id.clone();
+    let services = state.services.clone();
+    tokio::task::spawn_blocking(move || services.delete_note(id))
         .await
         .map_err(|e| ApiError(anyhow!(e)))??;
+    publish(&state, "note", &event_id, "deleted", None);
     Ok(StatusCode::NO_CONTENT)
+}
+
+#[derive(Deserialize)]
+pub struct MessagesQuery {
+    #[serde(default = "default_room")]
+    pub room_id: String,
+    pub limit: Option<usize>,
+}
+
+fn default_room() -> String {
+    "general".to_string()
+}
+
+async fn list_messages(
+    State(state): State<AppState>,
+    Query(query): Query<MessagesQuery>,
+) -> Result<impl IntoResponse, ApiError> {
+    let limit = query.limit.unwrap_or(50);
+    let room_id = query.room_id;
+    let messages = tokio::task::spawn_blocking(move || state.services.list_messages(room_id, limit))
+        .await
+        .map_err(|e| ApiError(anyhow!(e)))??;
+    Ok(Json(messages))
+}
+
+async fn create_message(
+    State(state): State<AppState>,
+    Json(input): Json<NewMessage>,
+) -> Result<impl IntoResponse, ApiError> {
+    let services = state.services.clone();
+    let created = tokio::task::spawn_blocking(move || services.create_message(input))
+        .await
+        .map_err(|e| ApiError(anyhow!(e)))??;
+    publish(
+        &state,
+        "message",
+        &created.id,
+        "created",
+        Some(created.room_id.clone()),
+    );
+    Ok((StatusCode::CREATED, Json(created)))
+}
+
+/// Server-Sent Events stream of change notifications. Clients reconnect
+/// automatically (EventSource) and refetch state on `resync` or any doubt.
+async fn events(
+    State(state): State<AppState>,
+) -> Sse<impl tokio_stream::Stream<Item = Result<Event, std::convert::Infallible>>> {
+    let mut rx = state.events.subscribe();
+    let (tx, rx_stream) = tokio::sync::mpsc::channel(64);
+    tokio::spawn(async move {
+        loop {
+            match rx.recv().await {
+                Ok(event) => {
+                    let data = serde_json::to_string(&event).unwrap_or_default();
+                    if tx.send(Ok(Event::default().data(data))).await.is_err() {
+                        break;
+                    }
+                }
+                Err(broadcast::error::RecvError::Lagged(_)) => {
+                    let resync =
+                        r#"{"seq":0,"entity":"*","id":"","action":"resync"}"#.to_string();
+                    if tx.send(Ok(Event::default().data(resync))).await.is_err() {
+                        break;
+                    }
+                }
+                Err(broadcast::error::RecvError::Closed) => break,
+            }
+        }
+    });
+    Sse::new(ReceiverStream::new(rx_stream))
+        .keep_alive(KeepAlive::new().interval(std::time::Duration::from_secs(20)).text("ping"))
 }
 
 async fn quit(State(state): State<AppState>) -> impl IntoResponse {
