@@ -20,6 +20,32 @@ pub struct NewNote {
     pub body: String,
 }
 
+/// Records a deletion so it can propagate during reviewed import.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Tombstone {
+    pub id: String,
+    pub deleted_at: i64,
+}
+
+/// Export/import payload between a local offline node and the host.
+/// Import is always previewed and confirmed by a human before applying.
+#[derive(Debug, Clone, Deserialize)]
+pub struct ImportPayload {
+    #[serde(default)]
+    pub notes: Vec<Note>,
+    #[serde(default)]
+    pub deleted: Vec<Tombstone>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct ImportPreview {
+    pub creates: usize,
+    pub updates: usize,
+    pub deletes: usize,
+    pub skips: usize,
+    pub conflicts: Vec<String>,
+}
+
 #[derive(Debug, Clone, Deserialize)]
 pub struct UpdateNote {
     pub title: String,

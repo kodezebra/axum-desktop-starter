@@ -2,7 +2,7 @@ use rusqlite::{params, OptionalExtension};
 
 use crate::config::AppPaths;
 use crate::db::{now_ms, DbHandle};
-use crate::domain::{NewNote, Note, UpdateNote};
+use crate::domain::{ImportPayload, ImportPreview, NewNote, Note, Tombstone, UpdateNote};
 use crate::error::{CoreError, Result};
 
 pub struct Services {
@@ -165,13 +165,114 @@ impl Services {
 
     pub fn delete_note(&self, id: String) -> Result<()> {
         self.db.run(move |conn| {
-            let changed = conn.execute("DELETE FROM notes WHERE id = ?1", params![id])?;
+            let tx = conn.transaction()?;
+            let changed = tx.execute("DELETE FROM notes WHERE id = ?1", params![id])?;
             if changed == 0 {
                 return Err(CoreError::NotFound("note".into()));
             }
+            tx.execute(
+                "INSERT OR IGNORE INTO tombstones (id, deleted_at) VALUES (?1, ?2)",
+                params![id, now_ms()],
+            )?;
+            tx.commit()?;
             Ok(())
         })
     }
+
+    pub fn list_tombstones(&self) -> Result<Vec<Tombstone>> {
+        self.db.run(|conn| {
+            let mut stmt = conn.prepare("SELECT id, deleted_at FROM tombstones ORDER BY deleted_at")?;
+            let rows = stmt.query_map([], |r| {
+                Ok(Tombstone {
+                    id: r.get(0)?,
+                    deleted_at: r.get(1)?,
+                })
+            })?;
+            Ok(rows.collect::<std::result::Result<Vec<_>, _>>()?)
+        })
+    }
+
+    /// Classify an import payload against current state without applying.
+    pub fn preview_import(&self, payload: ImportPayload) -> Result<ImportPreview> {
+        self.db.run(move |conn| classify_import(conn, &payload))
+    }
+
+    /// Apply a previously previewed import. Incoming notes win only when
+    /// strictly newer; tombstones delete only when not older than the host
+    /// copy. Everything else is reported as a skipped conflict — nothing is
+    /// silently overwritten. Caller backs up before calling this.
+    pub fn apply_import(&self, payload: ImportPayload) -> Result<ImportPreview> {
+        for note in &payload.notes {
+            validate_title(&note.title)?;
+        }
+        self.db.run(move |conn| {
+            let preview = classify_import(conn, &payload)?;
+            let tx = conn.transaction()?;
+            for note in &payload.notes {
+                tx.execute(
+                    "INSERT INTO notes (id, title, body, created_at, updated_at) VALUES (?1, ?2, ?3, ?4, ?5) \
+                     ON CONFLICT(id) DO UPDATE SET title = excluded.title, body = excluded.body, \
+                     created_at = excluded.created_at, updated_at = excluded.updated_at \
+                     WHERE excluded.updated_at > notes.updated_at",
+                    params![note.id, note.title, note.body, note.created_at, note.updated_at],
+                )?;
+            }
+            for tomb in &payload.deleted {
+                tx.execute(
+                    "DELETE FROM notes WHERE id = ?1 AND updated_at <= ?2",
+                    params![tomb.id, tomb.deleted_at],
+                )?;
+                tx.execute(
+                    "INSERT OR IGNORE INTO tombstones (id, deleted_at) VALUES (?1, ?2)",
+                    params![tomb.id, tomb.deleted_at],
+                )?;
+            }
+            tx.commit()?;
+            Ok(preview)
+        })
+    }
+}
+
+fn classify_import(conn: &rusqlite::Connection, payload: &ImportPayload) -> Result<ImportPreview> {
+    let mut preview = ImportPreview::default();
+    for note in &payload.notes {
+        let existing: Option<(String, String, i64)> = conn
+            .query_row(
+                "SELECT title, body, updated_at FROM notes WHERE id = ?1",
+                params![note.id],
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+            )
+            .optional()?;
+        match existing {
+            None => preview.creates += 1,
+            Some((title, body, updated_at)) => {
+                if note.updated_at > updated_at {
+                    preview.updates += 1;
+                } else if note.title == title && note.body == body {
+                    preview.skips += 1;
+                } else {
+                    preview.skips += 1;
+                    preview.conflicts.push(note.id.clone());
+                }
+            }
+        }
+    }
+    for tomb in &payload.deleted {
+        let existing: Option<i64> = conn
+            .query_row("SELECT updated_at FROM notes WHERE id = ?1", params![tomb.id], |r| {
+                r.get(0)
+            })
+            .optional()?;
+        match existing {
+            None => preview.skips += 1,
+            Some(updated_at) if tomb.deleted_at >= updated_at => preview.deletes += 1,
+            Some(_) => {
+                preview.skips += 1;
+                preview.conflicts.push(tomb.id.clone());
+            }
+        }
+    }
+    Ok(preview)
 }
 
 fn integrity_of_conn(conn: &rusqlite::Connection) -> Result<String> {
@@ -257,9 +358,10 @@ mod tests {
 
         svc.delete_note(note.id.clone()).unwrap();
         assert!(matches!(
-            svc.get_note(note.id),
+            svc.get_note(note.id.clone()),
             Err(CoreError::NotFound(_))
         ));
+        assert!(svc.list_tombstones().unwrap().iter().any(|t| t.id == note.id));
         let _ = std::fs::remove_dir_all(&paths.data_dir);
     }
 
@@ -299,6 +401,69 @@ mod tests {
         let dest = paths.data_dir.join("backups/test.db");
         svc.backup_to(dest.clone()).unwrap();
         assert_eq!(Services::verify_db_file(&dest).unwrap(), "ok");
+        let _ = std::fs::remove_dir_all(&paths.data_dir);
+    }
+
+    #[test]
+    fn reviewed_import_preview_and_apply() {
+        use crate::domain::{ImportPayload, Tombstone};
+        let (svc, paths) = test_services();
+        let base = svc
+            .create_note(NewNote {
+                id: None,
+                title: "Host".into(),
+                body: "v1".into(),
+            })
+            .unwrap();
+
+        // Newer incoming version wins; stale incoming version conflicts.
+        let newer = Note {
+            title: "Local newer".into(),
+            updated_at: base.updated_at + 1000,
+            ..base.clone()
+        };
+        let preview = svc
+            .preview_import(ImportPayload {
+                notes: vec![newer.clone()],
+                deleted: vec![],
+            })
+            .unwrap();
+        assert_eq!(preview.updates, 1);
+        let applied = svc
+            .apply_import(ImportPayload {
+                notes: vec![newer],
+                deleted: vec![],
+            })
+            .unwrap();
+        assert_eq!(applied.updates, 1);
+        assert_eq!(svc.get_note(base.id.clone()).unwrap().title, "Local newer");
+
+        let stale = Note {
+            title: "Stale".into(),
+            updated_at: base.updated_at,
+            ..base.clone()
+        };
+        let preview = svc
+            .preview_import(ImportPayload {
+                notes: vec![stale],
+                deleted: vec![],
+            })
+            .unwrap();
+        assert_eq!(preview.conflicts, vec![base.id.clone()]);
+
+        // Tombstone deletes only when not older than the host copy.
+        let now = svc.get_note(base.id.clone()).unwrap().updated_at;
+        let report = svc
+            .apply_import(ImportPayload {
+                notes: vec![],
+                deleted: vec![Tombstone {
+                    id: base.id.clone(),
+                    deleted_at: now + 1000,
+                }],
+            })
+            .unwrap();
+        assert_eq!(report.deletes, 1);
+        assert!(svc.get_note(base.id).is_err());
         let _ = std::fs::remove_dir_all(&paths.data_dir);
     }
 

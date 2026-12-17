@@ -21,7 +21,9 @@
   Desktop fallback: when the saved host is unreachable the connect page can
   start the bundled `app-server` sidecar (`--offline-local`, separate local
   data dir, loopback only). That local DB is staging, never a second master:
-  changes rejoin the host only via reviewed import (later phase). The
+  changes rejoin the host only via reviewed import (`/api/import/preview` →
+  confirm → `/api/import/apply`, backup first, tombstones carry deletes,
+  newer host copies win and are reported as conflicts). The
   platform seam is `src-tauri/src/local_server.rs` (mobile stub for now).
 - Database: a single worker thread in app-core owns the one
   `rusqlite::Connection`; callers send closures over a channel. Never hold the

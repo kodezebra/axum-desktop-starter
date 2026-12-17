@@ -2,7 +2,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use anyhow::anyhow;
-use app_core::domain::{NewNote, UpdateNote};
+use app_core::domain::{ImportPayload, NewNote, UpdateNote};
 use app_core::{CoreError, Services};
 use axum::{
     extract::{Path, Query, State},
@@ -70,6 +70,14 @@ pub fn router(state: AppState) -> Router {
         .route("/api/diagnostics/logs", get(log_tail))
         .route("/api/backup", get(backup))
         .route("/api/export", get(export_notes))
+        .route(
+            "/api/import/preview",
+            post(import_preview).layer(axum::extract::DefaultBodyLimit::max(16 * 1024 * 1024)),
+        )
+        .route(
+            "/api/import/apply",
+            post(import_apply).layer(axum::extract::DefaultBodyLimit::max(16 * 1024 * 1024)),
+        )
         .route(
             "/api/restore",
             post(restore).layer(axum::extract::DefaultBodyLimit::max(64 * 1024 * 1024)),
@@ -363,11 +371,50 @@ async fn export_notes(
     let notes = tokio::task::spawn_blocking(move || services.list_notes(None))
         .await
         .map_err(|e| ApiError(anyhow!(e)))??;
+    let services = state.services.clone();
+    let deleted = tokio::task::spawn_blocking(move || services.list_tombstones())
+        .await
+        .map_err(|e| ApiError(anyhow!(e)))??;
     Ok(Json(serde_json::json!({
         "exportedAt": app_core::db::now_ms(),
         "app": app_core::identity::APP_NAME,
         "notes": notes,
+        "deleted": deleted,
     })))
+}
+
+async fn import_preview(
+    State(state): State<AppState>,
+    Json(payload): Json<ImportPayload>,
+) -> Result<impl IntoResponse, ApiError> {
+    let services = state.services.clone();
+    let preview = tokio::task::spawn_blocking(move || services.preview_import(payload))
+        .await
+        .map_err(|e| ApiError(anyhow!(e)))??;
+    Ok(Json(preview))
+}
+
+/// Apply a previously previewed import. Backs up first, always.
+async fn import_apply(
+    State(state): State<AppState>,
+    Json(payload): Json<ImportPayload>,
+) -> Result<impl IntoResponse, ApiError> {
+    let backup_dest = state
+        .paths
+        .data_dir
+        .join("backups")
+        .join(format!("pre-import-{}.db", app_core::db::now_ms()));
+    let services = state.services.clone();
+    tokio::task::spawn_blocking(move || services.backup_to(backup_dest))
+        .await
+        .map_err(|e| ApiError(anyhow!(e)))??;
+
+    let services = state.services.clone();
+    let report = tokio::task::spawn_blocking(move || services.apply_import(payload))
+        .await
+        .map_err(|e| ApiError(anyhow!(e)))??;
+    publish(&state, "*", "", "resync", None);
+    Ok(Json(report))
 }
 
 /// Stage an uploaded database file. It takes effect on the next start
