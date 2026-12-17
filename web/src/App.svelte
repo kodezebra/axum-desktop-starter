@@ -395,6 +395,7 @@
             <dt class="text-stone-500">Data directory</dt><dd class="break-all">{diag.dataDir}</dd>
             <dt class="text-stone-500">Database</dt><dd class="break-all">{diag.dbPath} ({Math.max(1, Math.round(diag.dbSizeBytes / 1024))} KB)</dd>
             <dt class="text-stone-500">Notes</dt><dd>{diag.noteCount}</dd>
+            <dt class="text-stone-500">Integrity</dt><dd>{diag.integrity}</dd>
             <dt class="text-stone-500">Uptime</dt><dd>{diag.uptimeSecs}s</dd>
           </dl>
         {/if}

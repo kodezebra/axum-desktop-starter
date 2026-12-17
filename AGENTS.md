@@ -30,6 +30,10 @@
   successful mutations. Clients refetch state on events and on window focus,
   never treat an event payload as state, and never overwrite a dirty draft
   when the open item changes elsewhere (show a notice instead).
+- Integrity outranks convenience: the host DB is the only source of truth.
+  Verify with `PRAGMA integrity_check` (diagnostics, backup-out, restore-in),
+  back up before every destructive/schema operation, keep auto-backups
+  (startup + daily, newest 7). No new crates for any of this.
 - Offline (within an open session): clients show last-known cached data with
   a stale banner, autosave drafts to localStorage, and queue only *creates*
   in an outbox (client-generated UUIDs; server create is idempotent on id).
