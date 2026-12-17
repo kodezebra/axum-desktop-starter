@@ -5,7 +5,7 @@ use std::sync::Arc;
 use anyhow::{anyhow, Context};
 use app_core::{identity, AppPaths, Services};
 use tokio::net::TcpListener;
-use tokio::sync::Notify;
+use tokio::sync::watch;
 use tracing::info;
 
 use crate::{api, logging, platform, web};
@@ -156,7 +156,7 @@ pub async fn run() -> anyhow::Result<()> {
 
     tokio::spawn(auto_backup_loop(services.clone(), paths.data_dir.clone()));
 
-    let shutdown = Arc::new(Notify::new());
+    let (shutdown, _shutdown_rx) = watch::channel(false);
     let (events, _events_rx) = tokio::sync::broadcast::channel(256);
     let state = api::AppState {
         clinic: services.clinic.clone(),
@@ -189,26 +189,65 @@ pub async fn run() -> anyhow::Result<()> {
         info!("open this URL in your browser: {url}");
     }
 
-    let result = axum::serve(
-        listener,
-        app.into_make_service_with_connect_info::<SocketAddr>(),
-    )
-    .with_graceful_shutdown(async move {
-        tokio::select! {
-            _ = tokio::signal::ctrl_c() => {}
-            _ = shutdown.notified() => {}
-        }
-    })
-    .await;
+    let mut shutdown_rx = shutdown.subscribe();
+    let mut outer_shutdown_rx = shutdown.subscribe();
+    let mut server = tokio::spawn(async move {
+        axum::serve(
+            listener,
+            app.into_make_service_with_connect_info::<SocketAddr>(),
+        )
+        .with_graceful_shutdown(async move {
+            tokio::select! {
+                _ = tokio::signal::ctrl_c() => {}
+                _ = shutdown_rx.changed() => {}
+            }
+        })
+        .await
+    });
 
-    platform::remove_runtime(&paths);
-    result.map_err(anyhow::Error::from)
+    // Wait for the server to finish on its own, or for a shutdown signal.
+    tokio::select! {
+        _ = tokio::signal::ctrl_c() => {}
+        _ = outer_shutdown_rx.changed() => {}
+        r = &mut server => {
+            platform::remove_runtime(&paths);
+            return match r {
+                Ok(result) => result.map_err(anyhow::Error::from),
+                Err(e) => Err(e.into()),
+            };
+        }
+    }
+
+    // Shutdown was requested (Ctrl+C or the quit/restart endpoints). Give
+    // in-flight requests a bounded grace period; a second Ctrl+C or the
+    // timeout forces exit instead of hanging on a stuck connection.
+    tokio::select! {
+        _ = tokio::signal::ctrl_c() => {
+            platform::remove_runtime(&paths);
+            std::process::exit(130);
+        }
+        outcome = tokio::time::timeout(std::time::Duration::from_secs(10), &mut server) => {
+            platform::remove_runtime(&paths);
+            match outcome {
+                Ok(Ok(result)) => result.map_err(anyhow::Error::from),
+                Ok(Err(e)) => Err(e.into()),
+                Err(_) => {
+                    info!("graceful shutdown timed out; exiting anyway");
+                    std::process::exit(0);
+                }
+            }
+        }
+    }
 }
 
 /// Daily verified backup (and one at startup when the newest is over a day
 /// old), keeping the newest 7 backup files. Integrity of the host database
 /// outranks convenience: no other scheduled work exists.
 async fn auto_backup_loop(services: Arc<Services>, data_dir: PathBuf) {
+    // Grace period after startup: the daily VACUUM INTO holds the DB lock,
+    // and running it in the first seconds makes the server look hung while
+    // the first pages load.
+    tokio::time::sleep(std::time::Duration::from_secs(30)).await;
     loop {
         let services = services.clone();
         let dir = data_dir.clone();

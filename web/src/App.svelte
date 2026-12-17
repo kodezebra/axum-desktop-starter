@@ -142,15 +142,24 @@
 
   $effect(() => {
     if (!store.user) return;
+    // Coalesce bursts of change events into one refetch round instead of
+    // queueing a reload per event behind the single DB lock.
+    let timer: number | undefined;
     const stop = onChange(
       () => {
-        store.refreshTick += 1;
+        window.clearTimeout(timer);
+        timer = window.setTimeout(() => {
+          store.refreshTick += 1;
+        }, 250);
       },
       (online) => {
         store.online = online;
       },
     );
-    return stop;
+    return () => {
+      window.clearTimeout(timer);
+      stop();
+    };
   });
 
   async function submitLogin(ev: SubmitEvent) {

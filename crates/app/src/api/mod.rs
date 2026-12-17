@@ -33,7 +33,7 @@ use axum::{
     Json, Router,
 };
 use serde::Serialize;
-use tokio::sync::{broadcast, Notify};
+use tokio::sync::{broadcast, watch};
 use tokio_stream::wrappers::ReceiverStream;
 use tracing::warn;
 
@@ -54,7 +54,9 @@ pub struct ChangeEvent {
 pub struct AppState {
     pub services: Arc<Services>,
     pub clinic: ClinicServices,
-    pub shutdown: Arc<Notify>,
+    /// Set to `true` to begin shutdown. A `watch` (not `Notify`) so every
+    /// waiter — graceful shutdown and each SSE stream task — observes it.
+    pub shutdown: watch::Sender<bool>,
     pub lan: bool,
     pub lan_hostname: String,
     pub events: broadcast::Sender<ChangeEvent>,
@@ -117,6 +119,23 @@ impl IntoResponse for ApiError {
 
 fn join_err(e: tokio::task::JoinError) -> ApiError {
     ApiError(AppError::Io(std::io::Error::other(format!("{e}"))))
+}
+
+/// Run synchronous clinic service work on a blocking thread. Handlers are
+/// `async`; calling services inline pins Tokio workers on the DB mutex
+/// whenever the database is busy (backup, integrity check, slow query),
+/// starving timers, shutdown and new connections. Queueing on the blocking
+/// pool keeps the runtime responsive while requests wait for the lock.
+pub async fn blocking<T>(
+    clinic: ClinicServices,
+    f: impl FnOnce(ClinicServices) -> Result<T, AppError> + Send + 'static,
+) -> ApiResult<T>
+where
+    T: Send + 'static,
+{
+    Ok(tokio::task::spawn_blocking(move || f(clinic))
+        .await
+        .map_err(join_err)??)
 }
 
 pub(crate) fn idempotency_key(headers: &HeaderMap) -> Option<String> {
@@ -418,22 +437,29 @@ async fn events(
 ) -> Sse<impl tokio_stream::Stream<Item = Result<Event, std::convert::Infallible>>> {
     let mut rx = state.events.subscribe();
     let (tx, rx_stream) = tokio::sync::mpsc::channel(64);
+    let mut shutdown_rx = state.shutdown.subscribe();
     tokio::spawn(async move {
         loop {
-            match rx.recv().await {
-                Ok(event) => {
-                    let data = serde_json::to_string(&event).unwrap_or_default();
-                    if tx.send(Ok(Event::default().data(data))).await.is_err() {
-                        break;
+            // Break out on shutdown so the stream (and therefore axum's
+            // graceful drain) can finish; otherwise this task waits on a
+            // broadcast sender that only drops after drain completes.
+            tokio::select! {
+                _ = shutdown_rx.changed() => break,
+                received = rx.recv() => match received {
+                    Ok(event) => {
+                        let data = serde_json::to_string(&event).unwrap_or_default();
+                        if tx.send(Ok(Event::default().data(data))).await.is_err() {
+                            break;
+                        }
                     }
-                }
-                Err(broadcast::error::RecvError::Lagged(_)) => {
-                    let resync = r#"{"seq":0,"entity":"*","id":"","action":"resync"}"#.to_string();
-                    if tx.send(Ok(Event::default().data(resync))).await.is_err() {
-                        break;
+                    Err(broadcast::error::RecvError::Lagged(_)) => {
+                        let resync = r#"{"seq":0,"entity":"*","id":"","action":"resync"}"#.to_string();
+                        if tx.send(Ok(Event::default().data(resync))).await.is_err() {
+                            break;
+                        }
                     }
+                    Err(broadcast::error::RecvError::Closed) => break,
                 }
-                Err(broadcast::error::RecvError::Closed) => break,
             }
         }
     });
@@ -581,7 +607,7 @@ async fn restore(
     }
     let dest = state.paths.data_dir.join("restore-pending.db");
     std::fs::rename(&check_path, &dest).map_err(ApiError::from)?;
-    state.shutdown.notify_one();
+    let _ = state.shutdown.send(true);
     Ok(Json(serde_json::json!({
         "status": "staged",
         "message": "Restore staged. The server is restarting; reopen it in a few seconds."
@@ -608,7 +634,7 @@ async fn quit(
     headers: HeaderMap,
 ) -> ApiResult<impl IntoResponse> {
     require_local_admin(&user, &headers)?;
-    state.shutdown.notify_one();
+    let _ = state.shutdown.send(true);
     Ok(Json(serde_json::json!({ "status": "shutting down" })))
 }
 
@@ -627,6 +653,6 @@ async fn restart(
     cmd.args(&state.restart_args).arg("--restart-child");
     cmd.spawn()
         .map_err(|e| ApiError(AppError::conflict(format!("spawn replacement: {e}"))))?;
-    state.shutdown.notify_one();
+    let _ = state.shutdown.send(true);
     Ok(Json(serde_json::json!({ "status": "restarting" })))
 }

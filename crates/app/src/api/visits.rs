@@ -165,7 +165,7 @@ async fn list_queue(
     Extension(_user): Extension<CurrentUser>,
     Query(q): Query<QueueQuery>,
 ) -> ApiResult<Json<Vec<QueueEntryView>>> {
-    Ok(Json(state.clinic.visits.list_queue(q.date.as_deref())?))
+    Ok(Json(crate::api::blocking(state.clinic.clone(), move |c| c.visits.list_queue(q.date.as_deref())).await?))
 }
 
 async fn call_queue(
@@ -202,11 +202,11 @@ async fn cancel_queue(
     Extension(user): Extension<CurrentUser>,
     Path(id): Path<Uuid>,
 ) -> ApiResult<Json<QueueEntry>> {
-    Ok(Json(state.clinic.visits.end_queue(
+    Ok(Json(crate::api::blocking(state.clinic.clone(), move |c| c.visits.end_queue(
         id,
         QUEUE_CANCELLED,
         &user.user_id.to_string(),
-    )?))
+    )).await?))
 }
 
 async fn no_show_queue(
@@ -214,11 +214,11 @@ async fn no_show_queue(
     Extension(user): Extension<CurrentUser>,
     Path(id): Path<Uuid>,
 ) -> ApiResult<Json<QueueEntry>> {
-    Ok(Json(state.clinic.visits.end_queue(
+    Ok(Json(crate::api::blocking(state.clinic.clone(), move |c| c.visits.end_queue(
         id,
         QUEUE_NO_SHOW,
         &user.user_id.to_string(),
-    )?))
+    )).await?))
 }
 
 async fn list_patient_encounters(
@@ -226,7 +226,7 @@ async fn list_patient_encounters(
     Extension(_user): Extension<CurrentUser>,
     Path(id): Path<Uuid>,
 ) -> ApiResult<Json<Vec<Encounter>>> {
-    Ok(Json(state.clinic.clinical.list_encounters(id)?))
+    Ok(Json(crate::api::blocking(state.clinic.clone(), move |c| c.clinical.list_encounters(id)).await?))
 }
 
 async fn get_encounter(
@@ -234,7 +234,7 @@ async fn get_encounter(
     Extension(_user): Extension<CurrentUser>,
     Path(id): Path<Uuid>,
 ) -> ApiResult<Json<Encounter>> {
-    Ok(Json(state.clinic.clinical.get_encounter(id)?))
+    Ok(Json(crate::api::blocking(state.clinic.clone(), move |c| c.clinical.get_encounter(id)).await?))
 }
 
 async fn get_detail(
@@ -242,7 +242,7 @@ async fn get_detail(
     Extension(_user): Extension<CurrentUser>,
     Path(id): Path<Uuid>,
 ) -> ApiResult<Json<EncounterDetail>> {
-    Ok(Json(state.clinic.clinical.detail(id)?))
+    Ok(Json(crate::api::blocking(state.clinic.clone(), move |c| c.clinical.detail(id)).await?))
 }
 
 async fn add_vitals(
@@ -285,11 +285,11 @@ async fn update_note(
     Path(id): Path<Uuid>,
     Json(input): Json<ClinicalNoteInput>,
 ) -> ApiResult<Json<ClinicalNote>> {
-    Ok(Json(state.clinic.clinical.update_note(
+    Ok(Json(crate::api::blocking(state.clinic.clone(), move |c| c.clinical.update_note(
         id,
         input,
         &user.user_id.to_string(),
-    )?))
+    )).await?))
 }
 
 async fn sign_note(
@@ -339,11 +339,11 @@ async fn list_diagnosis_catalogue(
     Extension(_user): Extension<CurrentUser>,
     Query(q): Query<DiagnosisCatalogueQuery>,
 ) -> ApiResult<Json<Vec<DiagnosisCatalogueEntry>>> {
-    Ok(Json(state.clinic.clinical.search_diagnosis_catalogue(
+    Ok(Json(crate::api::blocking(state.clinic.clone(), move |c| c.clinical.search_diagnosis_catalogue(
         q.q.as_deref().unwrap_or(""),
         q.category.as_deref(),
         q.limit.unwrap_or(2000),
-    )?))
+    )).await?))
 }
 
 async fn create_diagnosis_catalogue(
@@ -384,5 +384,5 @@ async fn dashboard(
     State(state): State<AppState>,
     Extension(_user): Extension<CurrentUser>,
 ) -> ApiResult<Json<DashboardSummary>> {
-    Ok(Json(state.clinic.clinical.dashboard()?))
+    Ok(Json(crate::api::blocking(state.clinic.clone(), move |c| c.clinical.dashboard()).await?))
 }

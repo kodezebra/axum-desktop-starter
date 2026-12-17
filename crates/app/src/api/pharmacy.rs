@@ -56,7 +56,7 @@ async fn list_medicines(
     Query(q): Query<MedicinesQuery>,
 ) -> ApiResult<Json<Vec<MedicineStock>>> {
     let active_only = q.active.as_deref() != Some("false");
-    Ok(Json(state.clinic.pharmacy.list_medicines(active_only)?))
+    Ok(Json(crate::api::blocking(state.clinic.clone(), move |c| c.pharmacy.list_medicines(active_only)).await?))
 }
 
 async fn receive_stock(
@@ -96,7 +96,7 @@ async fn list_pending(
     State(state): State<AppState>,
     Extension(_user): Extension<CurrentUser>,
 ) -> ApiResult<Json<Vec<PrescriptionView>>> {
-    Ok(Json(state.clinic.pharmacy.list_pending()?))
+    Ok(Json(crate::api::blocking(state.clinic.clone(), move |c| c.pharmacy.list_pending()).await?))
 }
 
 async fn get_prescription(
@@ -104,7 +104,7 @@ async fn get_prescription(
     Extension(_user): Extension<CurrentUser>,
     Path(id): Path<Uuid>,
 ) -> ApiResult<Json<PrescriptionView>> {
-    Ok(Json(state.clinic.pharmacy.get_view(id)?))
+    Ok(Json(crate::api::blocking(state.clinic.clone(), move |c| c.pharmacy.get_view(id)).await?))
 }
 
 async fn dispense(
@@ -120,10 +120,10 @@ async fn dispense(
     } else {
         Some(input)
     };
-    Ok(Json(state.clinic.pharmacy.dispense(
+    Ok(Json(crate::api::blocking(state.clinic.clone(), move |c| c.pharmacy.dispense(
         id,
         input,
         &user.user_id.to_string(),
         key.as_deref(),
-    )?))
+    )).await?))
 }

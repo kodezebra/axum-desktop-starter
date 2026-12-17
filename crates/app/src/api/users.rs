@@ -54,12 +54,12 @@ pub fn routes() -> Router<AppState> {
 
 async fn status(State(state): State<AppState>) -> ApiResult<Json<AuthStatus>> {
     Ok(Json(AuthStatus {
-        needs_setup: state.clinic.users.needs_setup()?,
+        needs_setup: crate::api::blocking(state.clinic.clone(), move |c| c.users.needs_setup()).await?,
     }))
 }
 
 async fn public_users(State(state): State<AppState>) -> ApiResult<Json<Vec<PublicUser>>> {
-    Ok(Json(state.clinic.users.list_public_users()?))
+    Ok(Json(crate::api::blocking(state.clinic.clone(), move |c| c.users.list_public_users()).await?))
 }
 
 async fn login(
@@ -93,7 +93,7 @@ async fn bootstrap_admin(
     if input.role.trim().is_empty() {
         input.role = ROLE_ADMIN.to_string();
     }
-    let user = state.clinic.users.bootstrap_admin(input)?;
+    let user = crate::api::blocking(state.clinic.clone(), move |c| c.users.bootstrap_admin(input)).await?;
     Ok((StatusCode::CREATED, Json(user)))
 }
 
@@ -105,7 +105,8 @@ async fn logout(
     State(state): State<AppState>,
     headers: HeaderMap,
 ) -> ApiResult<(HeaderMap, Json<serde_json::Value>)> {
-    state.clinic.users.logout(&session_token(&headers)?)?;
+    let token = session_token(&headers)?;
+    crate::api::blocking(state.clinic.clone(), move |c| c.users.logout(&token)).await?;
     let mut out = HeaderMap::new();
     out.insert(axum::http::header::SET_COOKIE, session_cookie_header("", 0));
     Ok((out, Json(serde_json::json!({}))))
@@ -117,16 +118,17 @@ async fn change_credential(
     Extension(_user): Extension<CurrentUser>,
     Json(input): Json<ChangeCredentialInput>,
 ) -> ApiResult<Json<CurrentUser>> {
-    let updated = state.clinic.users.change_own_credential(
-        &session_token(&headers)?,
+    let token = session_token(&headers)?;
+    let updated = crate::api::blocking(state.clinic.clone(), move |c| c.users.change_own_credential(
+        &token,
         &input.current,
         &input.new_credential,
-    )?;
+    )).await?;
     Ok(Json(updated))
 }
 
 async fn list_users(State(state): State<AppState>) -> ApiResult<Json<Vec<AppUser>>> {
-    Ok(Json(state.clinic.users.list_users()?))
+    Ok(Json(crate::api::blocking(state.clinic.clone(), move |c| c.users.list_users()).await?))
 }
 
 async fn create_user(
@@ -147,11 +149,11 @@ async fn reset_credential(
     Path(id): Path<Uuid>,
     Json(input): Json<ResetCredentialInput>,
 ) -> ApiResult<Json<AppUser>> {
-    let updated = state.clinic.users.reset_credential(
+    let updated = crate::api::blocking(state.clinic.clone(), move |c| c.users.reset_credential(
         &user.user_id.to_string().to_string(),
         id,
         &input.credential,
-    )?;
+    )).await?;
     Ok(Json(updated))
 }
 

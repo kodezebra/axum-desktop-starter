@@ -36,7 +36,7 @@ async fn list_accounts(
     State(state): State<AppState>,
     Extension(_user): Extension<CurrentUser>,
 ) -> ApiResult<Json<Vec<AccountSummary>>> {
-    Ok(Json(state.clinic.accounts.list_accounts()?))
+    Ok(Json(crate::api::blocking(state.clinic.clone(), move |c| c.accounts.list_accounts()).await?))
 }
 
 async fn create_account(
@@ -48,11 +48,11 @@ async fn create_account(
     let key = idempotency_key(&headers);
     Ok((
         StatusCode::CREATED,
-        Json(state.clinic.accounts.create_account(
+        Json(crate::api::blocking(state.clinic.clone(), move |c| c.accounts.create_account(
             input,
             &user.user_id.to_string(),
             key.as_deref(),
-        )?),
+        )).await?),
     ))
 }
 
@@ -61,7 +61,7 @@ async fn get_account(
     Extension(_user): Extension<CurrentUser>,
     Path(id): Path<Uuid>,
 ) -> ApiResult<Json<BillingAccount>> {
-    Ok(Json(state.clinic.accounts.get_account(id)?))
+    Ok(Json(crate::api::blocking(state.clinic.clone(), move |c| c.accounts.get_account(id)).await?))
 }
 
 async fn update_account(
@@ -70,11 +70,11 @@ async fn update_account(
     Path(id): Path<Uuid>,
     Json(input): Json<BillingAccountInput>,
 ) -> ApiResult<Json<BillingAccount>> {
-    Ok(Json(state.clinic.accounts.update_account(
+    Ok(Json(crate::api::blocking(state.clinic.clone(), move |c| c.accounts.update_account(
         id,
         input,
         &user.user_id.to_string(),
-    )?))
+    )).await?))
 }
 
 async fn get_summary(
@@ -82,7 +82,7 @@ async fn get_summary(
     Extension(_user): Extension<CurrentUser>,
     Path(id): Path<Uuid>,
 ) -> ApiResult<Json<AccountSummary>> {
-    Ok(Json(state.clinic.accounts.get_summary(id)?))
+    Ok(Json(crate::api::blocking(state.clinic.clone(), move |c| c.accounts.get_summary(id)).await?))
 }
 
 async fn list_invoices(
@@ -91,11 +91,11 @@ async fn list_invoices(
     Path(id): Path<Uuid>,
     Query(q): Query<StatementQuery>,
 ) -> ApiResult<Json<Vec<InvoiceDetail>>> {
-    Ok(Json(state.clinic.accounts.list_account_invoices(
+    Ok(Json(crate::api::blocking(state.clinic.clone(), move |c| c.accounts.list_account_invoices(
         id,
         q.from.as_deref(),
         q.to.as_deref(),
-    )?))
+    )).await?))
 }
 
 async fn record_payment(
@@ -108,11 +108,11 @@ async fn record_payment(
     let key = idempotency_key(&headers);
     Ok((
         StatusCode::CREATED,
-        Json(state.clinic.accounts.record_account_payment(
+        Json(crate::api::blocking(state.clinic.clone(), move |c| c.accounts.record_account_payment(
             id,
             input,
             &user.user_id.to_string(),
             key.as_deref(),
-        )?),
+        )).await?),
     ))
 }

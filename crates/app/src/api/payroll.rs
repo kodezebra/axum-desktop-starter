@@ -32,7 +32,7 @@ async fn preview(
     Extension(_user): Extension<CurrentUser>,
     Query(query): Query<PreviewQuery>,
 ) -> ApiResult<Json<PayrollPreview>> {
-    Ok(Json(state.clinic.payroll.preview(&query.period)?))
+    Ok(Json(crate::api::blocking(state.clinic.clone(), move |c| c.payroll.preview(&query.period)).await?))
 }
 
 async fn finalize(
@@ -51,7 +51,7 @@ async fn list_runs(
     State(state): State<AppState>,
     Extension(_user): Extension<CurrentUser>,
 ) -> ApiResult<Json<Vec<PayrollRun>>> {
-    Ok(Json(state.clinic.payroll.list_runs()?))
+    Ok(Json(crate::api::blocking(state.clinic.clone(), move |c| c.payroll.list_runs()).await?))
 }
 
 async fn get_run(
@@ -59,5 +59,5 @@ async fn get_run(
     Extension(_user): Extension<CurrentUser>,
     Path(id): Path<Uuid>,
 ) -> ApiResult<Json<PayrollRunDetail>> {
-    Ok(Json(state.clinic.payroll.get_run(id)?))
+    Ok(Json(crate::api::blocking(state.clinic.clone(), move |c| c.payroll.get_run(id)).await?))
 }
