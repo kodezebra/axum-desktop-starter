@@ -1,0 +1,33 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Notes",
+  "version": "0.1.0",
+  "identifier": "com.example.notes",
+  "build": {
+    "frontendDist": "../web/dist-tauri",
+    "devUrl": "http://127.0.0.1:5173/discovery.html",
+    "beforeDevCommand": "bun --cwd web run dev:tauri",
+    "beforeBuildCommand": "bun --cwd web run build:tauri"
+  },
+  "app": {
+    "withGlobalTauri": false,
+    "windows": [
+      {
+        "label": "main",
+        "title": "Notes",
+        "url": "discovery.html",
+        "width": 560,
+        "height": 520,
+        "resizable": true
+      }
+    ],
+    "security": {
+      "csp": null
+    }
+  },
+  "bundle": {
+    "active": false,
+    "targets": [],
+    "icon": ["icons/icon.png", "icons/icon.ico"]
+  }
+}

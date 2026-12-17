@@ -11,8 +11,11 @@
   Do not use npm/yarn/pnpm; do not commit their lockfiles.
 - `crates/app-core` holds domain, services, config, and DB. It is synchronous
   and must not depend on Axum or Tokio. `crates/app` is the server binary
-  (HTTP, static assets, process lifecycle). A future `src-tauri` desktop shell
-  depends on neither for business logic unless it becomes a native client.
+  (HTTP, static assets, process lifecycle). The `src-tauri` desktop shell is
+  discovery-only: it browses mDNS, exposes one `list_hosts` command to its
+  bundled discovery page, then navigates the webview to the host's Axum UI.
+  Remote (LAN host) content gets no Tauri permissions. The shell must not
+  depend on app-core or call business logic.
 - Database: a single worker thread in app-core owns the one
   `rusqlite::Connection`; callers send closures over a channel. Never hold the
   connection across an `.await`. Migrations are embedded SQL files applied in

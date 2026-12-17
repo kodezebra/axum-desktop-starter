@@ -19,40 +19,92 @@ use tracing::warn;
 pub struct AppState {
     pub services: Arc<Services>,
     pub shutdown: Arc<Notify>,
+    pub lan: bool,
+    pub lan_hostname: String,
 }
 
 pub fn router(state: AppState) -> Router {
+    let middleware_state = state.clone();
     Router::new()
         .route("/api/health", get(health))
         .route("/api/notes", get(list_notes).post(create_note))
         .route("/api/notes/{id}", get(get_note).put(update_note).delete(delete_note))
         .route("/api/system/quit", post(quit))
-        .layer(middleware::from_fn(check_host))
+        .layer(middleware::from_fn_with_state(middleware_state, check_host))
         .with_state(state)
 }
 
-async fn check_host(headers: HeaderMap, request: axum::extract::Request, next: Next) -> Response {
+fn host_without_port(host: &str) -> &str {
+    if let Some(rest) = host.strip_prefix('[') {
+        // IPv6 literal: [::1]:8899
+        match rest.find(']') {
+            Some(end) => &rest[..end],
+            None => host,
+        }
+    } else {
+        host.split(':').next().unwrap_or(host)
+    }
+}
+
+fn is_loopback_host(host: &str) -> bool {
+    matches!(host, "localhost" | "127.0.0.1" | "::1")
+}
+
+fn is_private_ip_literal(host: &str) -> bool {
+    host.parse::<std::net::Ipv4Addr>()
+        .map(|ip| ip.is_private())
+        .unwrap_or(false)
+}
+
+async fn check_host(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    request: axum::extract::Request,
+    next: Next,
+) -> Response {
     // Loopback bind alone does not stop DNS-rebinding from a malicious site:
-    // only accept our own loopback host names.
-    let ok = headers
+    // only accept our own loopback names, plus (in opt-in LAN mode) our
+    // advertised .local name and private-IP literals. Mutations additionally
+    // require any Origin header to match the Host.
+    let host_header = headers
         .get(axum::http::header::HOST)
         .and_then(|v| v.to_str().ok())
-        .map(|host| {
-            host == "localhost"
-                || host.starts_with("localhost:")
-                || host == "127.0.0.1"
-                || host.starts_with("127.0.0.1:")
-                || host == "[::1]"
-                || host.starts_with("[::1]:")
-        })
-        .unwrap_or(false);
+        .unwrap_or("");
+    let host = host_without_port(host_header);
+    let advertised = state.lan_hostname.trim_end_matches('.');
+    let ok = is_loopback_host(host)
+        || (state.lan && (host == advertised || is_private_ip_literal(host)));
     if !ok {
-        warn!("rejected request with unexpected Host header");
+        warn!("rejected request with unexpected Host header: {host_header}");
         return (
             StatusCode::BAD_REQUEST,
             Json(serde_json::json!({ "error": "unexpected host" })),
         )
             .into_response();
+    }
+
+    let method = request.method();
+    if !matches!(method, &axum::http::Method::GET | &axum::http::Method::HEAD | &axum::http::Method::OPTIONS) {
+        if let Some(origin) = headers
+            .get(axum::http::header::ORIGIN)
+            .and_then(|v| v.to_str().ok())
+        {
+            let origin_host = origin
+                .split("://")
+                .nth(1)
+                .unwrap_or(origin)
+                .split('/')
+                .next()
+                .unwrap_or("");
+            if origin_host != host_header {
+                warn!("rejected cross-origin mutation: origin {origin} host {host_header}");
+                return (
+                    StatusCode::BAD_REQUEST,
+                    Json(serde_json::json!({ "error": "unexpected origin" })),
+                )
+                    .into_response();
+            }
+        }
     }
     next.run(request).await
 }

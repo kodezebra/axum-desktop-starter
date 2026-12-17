@@ -14,6 +14,7 @@ struct Args {
     data_dir: Option<PathBuf>,
     port: Option<u16>,
     no_browser: bool,
+    lan: bool,
 }
 
 fn parse_args() -> anyhow::Result<Args> {
@@ -21,11 +22,13 @@ fn parse_args() -> anyhow::Result<Args> {
         data_dir: None,
         port: None,
         no_browser: false,
+        lan: false,
     };
     let mut it = std::env::args().skip(1);
     while let Some(arg) = it.next() {
         match arg.as_str() {
             "--no-browser" => args.no_browser = true,
+            "--lan" => args.lan = true,
             "--data-dir" => {
                 args.data_dir = Some(PathBuf::from(it.next().context("--data-dir needs a value")?))
             }
@@ -34,7 +37,7 @@ fn parse_args() -> anyhow::Result<Args> {
                 args.port = Some(value.parse().context("--port must be a number")?);
             }
             "--help" | "-h" => {
-                println!("Usage: app-server [--port N] [--data-dir PATH] [--no-browser]");
+                println!("Usage: app-server [--port N] [--data-dir PATH] [--no-browser] [--lan]");
                 std::process::exit(0);
             }
             other => return Err(anyhow!("unknown argument: {other}")),
@@ -65,13 +68,16 @@ pub async fn run() -> anyhow::Result<()> {
     };
 
     let services = Arc::new(Services::new(&paths).context("open database")?);
+    let host_id = paths.host_id().context("read host id")?;
+    let lan_hostname = crate::network::mdns::lan_hostname(&host_id);
+    let bind_ip: &str = if args.lan { "0.0.0.0" } else { "127.0.0.1" };
     let preferred = args.port.unwrap_or(identity::DEFAULT_PORT);
 
     let mut last_err = None;
     let mut listener = None;
     let mut port = preferred;
     for candidate in preferred..preferred.saturating_add(20) {
-        match TcpListener::bind(("127.0.0.1", candidate)).await {
+        match TcpListener::bind((bind_ip, candidate)).await {
             Ok(l) => {
                 listener = Some(l);
                 port = candidate;
@@ -87,17 +93,35 @@ pub async fn run() -> anyhow::Result<()> {
 
     platform::write_runtime(&paths, port)?;
 
+    // LAN is opt-in. Discovery only announces the host; it grants no access.
+    let _mdns_daemon = if args.lan {
+        match crate::network::mdns::advertise(&host_id, &lan_hostname, port) {
+            Ok(daemon) => {
+                info!("advertising on LAN as {lan_hostname}:{port} (discovery only, no auth granted)");
+                Some(daemon)
+            }
+            Err(e) => {
+                tracing::warn!("mDNS advertise failed, LAN clients must use the IP manually: {e:#}");
+                None
+            }
+        }
+    } else {
+        None
+    };
+
     let shutdown = Arc::new(Notify::new());
     let state = api::AppState {
         services,
         shutdown: shutdown.clone(),
+        lan: args.lan,
+        lan_hostname: lan_hostname.clone(),
     };
     let app = axum::Router::new()
         .merge(api::router(state))
         .fallback(web::serve);
 
-    let local: SocketAddr = listener.local_addr()?;
-    let url = format!("http://{local}");
+    let _local: SocketAddr = listener.local_addr()?;
+    let url = format!("http://127.0.0.1:{port}");
     info!("{APP_NAME} listening on {url}", APP_NAME = identity::APP_NAME);
 
     if !args.no_browser && webbrowser::open(&url).is_err() {
