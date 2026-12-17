@@ -8,7 +8,9 @@ export default defineConfig({
     host: '127.0.0.1',
     port: 5173,
     proxy: {
-      '/api': 'http://127.0.0.1:8899',
+      // Preserve the dev-server Host (5173) so it matches the browser
+      // Origin; the backend's Host/Origin guard rejects mismatches.
+      '/api': { target: 'http://127.0.0.1:8899', changeOrigin: false },
     },
   },
 });
