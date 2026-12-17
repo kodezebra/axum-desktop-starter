@@ -17,6 +17,7 @@ struct Args {
     lan: bool,
     no_lan: bool,
     local_mode: bool,
+    restart_child: bool,
 }
 
 fn parse_args() -> anyhow::Result<Args> {
@@ -27,6 +28,7 @@ fn parse_args() -> anyhow::Result<Args> {
         lan: false,
         no_lan: false,
         local_mode: false,
+        restart_child: false,
     };
     let mut it = std::env::args().skip(1);
     while let Some(arg) = it.next() {
@@ -35,6 +37,7 @@ fn parse_args() -> anyhow::Result<Args> {
             "--lan" => args.lan = true,
             "--no-lan" => args.no_lan = true,
             "--offline-local" => args.local_mode = true,
+            "--restart-child" => args.restart_child = true,
             "--data-dir" => {
                 args.data_dir = Some(PathBuf::from(it.next().context("--data-dir needs a value")?))
             }
@@ -62,7 +65,18 @@ pub async fn run() -> anyhow::Result<()> {
     let file_config = paths.load_file_config().context("load config.json")?;
     let _log_guard = logging::init(&paths.log_dir(), &file_config.log_level)?;
 
-    let _lock = match platform::try_lock(&paths)? {
+    // A restart replacement waits for the old process to release the lock.
+    let mut lock_opt = platform::try_lock(&paths)?;
+    if lock_opt.is_none() && args.restart_child {
+        for _ in 0..50 {
+            tokio::time::sleep(std::time::Duration::from_millis(200)).await;
+            lock_opt = platform::try_lock(&paths)?;
+            if lock_opt.is_some() {
+                break;
+            }
+        }
+    }
+    let _lock = match lock_opt {
         Some(guard) => guard,
         None => {
             if platform::reopen_existing(&paths) {
@@ -152,6 +166,8 @@ pub async fn run() -> anyhow::Result<()> {
         started: std::time::Instant::now(),
         local_mode: args.local_mode,
         login_attempts: Arc::new(std::sync::Mutex::new(std::collections::HashMap::new())),
+        restart_exe: std::env::current_exe().ok(),
+        restart_args: std::env::args().skip(1).collect(),
     };
     let app = axum::Router::new()
         .merge(api::router(state))
