@@ -121,7 +121,10 @@
     <form id="staff-form" onsubmit={submit}>
       <div class="space-y-2">
         <Field label="Full name" forId="sf-full-name" required><input id="sf-full-name" class="input" required bind:value={form.full_name} /></Field>
-        <Field label="Job title" forId="sf-job-title" required><input id="sf-job-title" class="input" required bind:value={form.job_title} placeholder="Nurse, Cook, Driver…" /></Field>
+        <Field label="Job title" forId="sf-job-title" required><input id="sf-job-title" class="input" list="sf-job-title-list" required bind:value={form.job_title} placeholder="Nurse, Cook, Driver…" /></Field>
+        <datalist id="sf-job-title-list">
+          {#each ['Doctor', 'Clinical Officer', 'Nurse', 'Midwife', 'Pharmacist', 'Lab Technologist', 'Receptionist', 'Accounts', 'Cleaner', 'Cook', 'Driver'] as t (t)}<option value={t}></option>{/each}
+        </datalist>
         <Field label="Phone" forId="sf-phone"><input id="sf-phone" class="input" bind:value={form.phone} /></Field>
         <div class="grid grid-cols-2 gap-2">
           <Field label="Status"><Select ariaLabel="Status" bind:value={form.status} options={['ACTIVE', 'ON_LEAVE', 'INACTIVE'].map((v) => ({ value: v, label: v }))} /></Field>

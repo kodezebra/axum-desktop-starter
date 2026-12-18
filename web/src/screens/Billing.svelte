@@ -48,6 +48,15 @@
   let dueDate = $state('');
   let assignAccountId = $state('');
 
+  // Live cashier maths: tendered vs balance. Excess cash is change to
+  // hand back (the server records only the balance as paid); excess
+  // on electronic methods is blocked before submit.
+  const tendered = $derived(Number(payment.amount) || 0);
+  const balanceDue = $derived(detail?.balance ?? 0);
+  const changeDue = $derived(Math.max(0, tendered - balanceDue));
+  const balanceAfter = $derived(Math.max(0, balanceDue - tendered));
+  const overpaidElectronic = $derived(changeDue > 0 && payment.payment_method !== 'CASH');
+
   async function load() {
     try {
       [invoices, accounts] = await Promise.all([listInvoices(statusFilter), listAccounts()]);
@@ -104,6 +113,13 @@
   async function submitPayment(ev: SubmitEvent) {
     ev.preventDefault();
     if (!detail || savingPayment) return;
+    if (overpaidElectronic) {
+      return showToast(
+        `${payment.payment_method} amount exceeds the balance of ${ugx(balanceDue)} — use CASH if change is needed`,
+        'err',
+      );
+    }
+    const change = changeDue;
     savingPayment = true;
     const invoiceId = detail.invoice.id;
     try {
@@ -112,7 +128,7 @@
         payment_method: payment.payment_method,
         reference_number: payment.reference_number || null,
       }, paymentKey);
-      showToast('Payment recorded');
+      showToast(change > 0 ? `Payment recorded — give change ${ugx(change)}` : 'Payment recorded');
       await openInvoice(invoiceId);
       await load();
     } catch (e) {
@@ -234,7 +250,21 @@
               { value: 'CARD', label: 'Card' },
             ]} />
           </div>
-          <div class="col-span-3"><Button variant="primary" type="submit" loading={savingPayment}><Wallet size={14} aria-hidden="true" /> {savingPayment ? 'Recording…' : 'Record payment'}</Button></div>
+          {#if tendered > 0}
+            <p class="col-span-3 text-sm" aria-live="polite">
+              {#if changeDue > 0 && payment.payment_method === 'CASH'}
+                Covers the balance in full — change to return: <strong>{ugx(changeDue)}</strong>
+              {:else if overpaidElectronic}
+                <span class="text-danger font-semibold">Amount is above the balance of {ugx(balanceDue)}.</span>
+                <span class="muted">{payment.payment_method} must match the balance exactly — use Cash if change is needed.</span>
+              {:else if balanceAfter > 0}
+                <span class="muted">Balance after payment: {ugx(balanceAfter)}</span>
+              {:else}
+                <span class="muted">Covers the balance in full</span>
+              {/if}
+            </p>
+          {/if}
+          <div class="col-span-3"><Button variant="primary" type="submit" loading={savingPayment} disabled={overpaidElectronic}><Wallet size={14} aria-hidden="true" /> {savingPayment ? 'Recording…' : 'Record payment'}</Button></div>
         </form>
 
         <div class="mt-3 flex gap-2">

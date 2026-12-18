@@ -339,6 +339,26 @@
   });
   const selectedMed = $derived(medicines.find((m) => m.id === rx.medicine_id));
 
+  // Friendly single-select chips over the free-text Rx fields: clicking
+  // a chip fills the input, but the input (and datalists) stay editable
+  // for anything the chips don't cover ("BD after food", "every 4h").
+  const FREQ_CHIPS = ['OD', 'BD', 'TDS', 'QDS', 'Nocte', 'STAT', 'PRN'];
+  const ROUTE_CHIPS = [
+    { value: 'oral', label: 'Oral' },
+    { value: 'IV', label: 'IV' },
+    { value: 'IM', label: 'IM' },
+    { value: 'SC', label: 'SC' },
+    { value: 'topical', label: 'Topical' },
+  ];
+  const DURATION_CHIPS = ['3 days', '5 days', '7 days', '2 weeks', '1 month'];
+  const INSTRUCTION_CHIPS = ['After food', 'Before food', 'At night', 'When in pain'];
+
+  function appendInstruction(text: string) {
+    const cur = rx.instructions.trim();
+    const sep = !cur ? '' : /[.,;]\s*$/.test(cur) ? ' ' : ', ';
+    rx = { ...rx, instructions: cur + sep + text };
+  }
+
   function chooseMed(m: MedicineStock) {
     rx = { ...rx, medicine_id: m.id };
     medQuery = '';
@@ -649,18 +669,53 @@
             {/if}
           </Field>
           <div class="grid grid-cols-3 gap-2">
-            <Field label="Dose" forId="co-dose" required><input id="co-dose" class="input" required bind:value={rx.dose} placeholder="500mg" /></Field>
-            <Field label="Frequency" forId="co-frequency" required><input id="co-frequency" class="input" list="rx-freq-list" required bind:value={rx.frequency} placeholder="BD" /></Field>
+            <Field label="Dose" forId="co-dose" required>
+              <input id="co-dose" class="input" required bind:value={rx.dose} placeholder="500mg" />
+              {#if selectedMed?.strength}
+                <div class="mt-1 flex flex-wrap gap-1">
+                  <button type="button" title="Use the medicine strength as the dose" class="rounded-full border border-border px-2 py-0.5 text-xs hover:bg-surface2 {rx.dose === selectedMed.strength ? 'bg-accent-soft font-semibold' : ''}" onclick={() => (rx.dose = selectedMed.strength ?? '')}>{selectedMed.strength}</button>
+                </div>
+              {/if}
+            </Field>
+            <Field label="Frequency" forId="co-frequency" required>
+              <input id="co-frequency" class="input" list="rx-freq-list" required bind:value={rx.frequency} placeholder="BD" />
+              <div class="mt-1 flex flex-wrap gap-1">
+                {#each FREQ_CHIPS as f (f)}
+                  <button type="button" class="rounded-full border border-border px-2 py-0.5 text-xs hover:bg-surface2 {rx.frequency === f ? 'bg-accent-soft font-semibold' : ''}" onclick={() => (rx.frequency = f)}>{f}</button>
+                {/each}
+              </div>
+            </Field>
             <datalist id="rx-freq-list">
-              {#each ['OD', 'BD', 'TDS', 'QDS', 'Nocte'] as f (f)}<option value={f}></option>{/each}
+              {#each FREQ_CHIPS as f (f)}<option value={f}></option>{/each}
             </datalist>
-            <Field label="Duration" forId="co-duration" required><input id="co-duration" class="input" required bind:value={rx.duration} placeholder="3 days" /></Field>
+            <Field label="Duration" forId="co-duration" required>
+              <input id="co-duration" class="input" required bind:value={rx.duration} placeholder="3 days" />
+              <div class="mt-1 flex flex-wrap gap-1">
+                {#each DURATION_CHIPS as d (d)}
+                  <button type="button" class="rounded-full border border-border px-2 py-0.5 text-xs hover:bg-surface2 {rx.duration === d ? 'bg-accent-soft font-semibold' : ''}" onclick={() => (rx.duration = d)}>{d}</button>
+                {/each}
+              </div>
+            </Field>
             <Field label="Quantity" forId="co-quantity" required><input id="co-quantity" class="input" type="number" min="1" required bind:value={rx.quantity} /></Field>
-            <Field label="Route" forId="co-route"><input id="co-route" class="input" list="rx-route-list" bind:value={rx.route} /></Field>
+            <Field label="Route" forId="co-route">
+              <input id="co-route" class="input" list="rx-route-list" bind:value={rx.route} />
+              <div class="mt-1 flex flex-wrap gap-1">
+                {#each ROUTE_CHIPS as r (r.value)}
+                  <button type="button" class="rounded-full border border-border px-2 py-0.5 text-xs hover:bg-surface2 {rx.route === r.value ? 'bg-accent-soft font-semibold' : ''}" onclick={() => (rx.route = r.value)}>{r.label}</button>
+                {/each}
+              </div>
+            </Field>
             <datalist id="rx-route-list">
-              {#each ['oral', 'IV', 'IM', 'topical'] as r (r)}<option value={r}></option>{/each}
+              {#each ROUTE_CHIPS as r (r.value)}<option value={r.value}></option>{/each}
             </datalist>
-            <Field label="Instructions" forId="co-instructions"><input id="co-instructions" class="input" bind:value={rx.instructions} /></Field>
+            <Field label="Instructions" forId="co-instructions">
+              <input id="co-instructions" class="input" bind:value={rx.instructions} />
+              <div class="mt-1 flex flex-wrap gap-1">
+                {#each INSTRUCTION_CHIPS as chip (chip)}
+                  <button type="button" class="rounded-full border border-border px-2 py-0.5 text-xs hover:bg-surface2" onclick={() => appendInstruction(chip)}>{chip}</button>
+                {/each}
+              </div>
+            </Field>
           </div>
           <Button type="submit" loading={savingRx}><Pill size={14} aria-hidden="true" /> {savingRx ? 'Adding…' : 'Add prescription'}</Button>
         </form>

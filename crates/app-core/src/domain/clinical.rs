@@ -292,7 +292,15 @@ pub struct DiagnosisInput {
     pub subcategory: Option<String>,
 }
 
-pub const DIAGNOSIS_TYPES: [&str; 2] = ["PRIMARY", "SECONDARY"];
+/// Certainty/status types offered in the consultation form, plus the
+/// legacy PRIMARY/SECONDARY values already stored in older databases.
+pub const DIAGNOSIS_TYPES: [&str; 5] = [
+    "PROVISIONAL",
+    "CONFIRMED",
+    "DIFFERENTIAL",
+    "PRIMARY",
+    "SECONDARY",
+];
 
 /// Everything the consultation workspace shows for one encounter.
 #[derive(Clone, Debug, Serialize, Deserialize)]
