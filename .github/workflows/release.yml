@@ -92,7 +92,12 @@ jobs:
         run: |
           $version = "${{ github.ref_name }}".TrimStart('v')
           ISCC.exe "/DAppVersion=$version" installer\windows-server.iss
+          if ($LASTEXITCODE -ne 0) { throw "windows-server.iss compile failed" }
           ISCC.exe "/DAppVersion=$version" installer\windows-desktop.iss
+          if ($LASTEXITCODE -ne 0) { throw "windows-desktop.iss compile failed" }
+          foreach ($f in @("DrOryx-Setup-v$version.exe", "DrOryxDesktop-Setup-v$version.exe")) {
+            if (-not (Test-Path "release-assets\$f")) { throw "missing installer asset: $f" }
+          }
 
       - name: Checksums
         shell: pwsh
