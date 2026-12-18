@@ -38,7 +38,9 @@ the same machine as the server, the server's LAN IP from other machines.
 
 Run `DrOryx-Setup-*.exe` on the host PC and accept the defaults: it installs
 the server machine-wide, allows it through the firewall on private networks,
-enables LAN mode, and starts it at sign-in. The app opens in the host's
+enables LAN mode (the first `--lan` launch saves it into the server's
+config; `--no-lan` overrides for a single run), and starts it at sign-in.
+The app opens in the host's
 browser. On any other PC on the same private network, just open a browser,
 type the address shown on the host's Network screen (e.g.
 `http://192.168.1.20:8899`), and sign in — nothing needs installing there.

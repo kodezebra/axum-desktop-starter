@@ -19,7 +19,9 @@ impl Default for FileConfig {
     fn default() -> Self {
         Self {
             port: identity::DEFAULT_PORT,
-            lan: false,
+            // app-server is a LAN product: bind all interfaces by default.
+            // `--no-lan` (or "lan": false in config.json) opts back to loopback.
+            lan: true,
             log_level: "info".to_string(),
         }
     }
@@ -100,11 +102,17 @@ impl AppPaths {
             });
         }
         let config = FileConfig::default();
-        std::fs::write(
-            &path,
-            serde_json::to_string_pretty(&config).unwrap_or_default(),
-        )?;
+        self.save_file_config(&config)?;
         Ok(config)
+    }
+
+    /// Persist settings (used to remember `--lan` so later plain launches
+    /// stay in LAN mode). Writes via a temp file in the same directory.
+    pub fn save_file_config(&self, config: &FileConfig) -> Result<()> {
+        let tmp = self.data_dir.join("config.json.tmp");
+        std::fs::write(&tmp, serde_json::to_string_pretty(config).unwrap_or_default())?;
+        std::fs::rename(&tmp, self.config_path())?;
+        Ok(())
     }
 
     pub fn host_id(&self) -> Result<String> {
@@ -118,5 +126,27 @@ impl AppPaths {
         let id = uuid::Uuid::new_v4().to_string();
         std::fs::write(&path, &id)?;
         Ok(id)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{AppPaths, FileConfig};
+
+    #[test]
+    fn save_and_load_file_config_roundtrip() {
+        let dir = std::env::temp_dir().join(format!("droryx-config-test-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let paths = AppPaths::with_data_dir(dir.clone()).expect("paths");
+        let cfg = FileConfig {
+            port: 8899,
+            lan: true,
+            log_level: "info".to_string(),
+        };
+        paths.save_file_config(&cfg).expect("save");
+        let loaded = paths.load_file_config().expect("load");
+        assert!(loaded.lan);
+        assert_eq!(loaded.port, 8899);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }
