@@ -14,8 +14,18 @@
   import Button from '../lib/components/ui/Button.svelte';
   import Field from '../lib/components/ui/Field.svelte';
   import AlertDialog from '../lib/components/ui/AlertDialog.svelte';
+  import NativeSelect from '../lib/components/ui/NativeSelect.svelte';
 
-  let period = $state(new Date().toISOString().slice(0, 7));
+  const MONTH_OPTS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'].map(
+    (label, i) => ({ value: String(i + 1).padStart(2, '0'), label }),
+  );
+  const YEAR_OPTS = Array.from({ length: 7 }, (_, i) => {
+    const y = String(new Date().getFullYear() - 3 + i);
+    return { value: y, label: y };
+  });
+  let periodMonth = $state(String(new Date().getMonth() + 1).padStart(2, '0'));
+  let periodYear = $state(String(new Date().getFullYear()));
+  const period = $derived(`${periodYear}-${periodMonth}`);
   let preview = $state<PayrollPreview | null>(null);
   let runs = $state<PayrollRun[]>([]);
   let detail = $state<PayrollRunDetail | null>(null);
@@ -71,7 +81,8 @@
   <section class="card h-fit">
     <h3 class="mb-3 font-semibold">Preview & finalize</h3>
     <div class="flex items-end gap-2">
-      <Field label="Period" forId="pa-period-yyyy-mm"><input id="pa-period-yyyy-mm" class="input" type="month" bind:value={period} /></Field>
+      <Field label="Month"><NativeSelect ariaLabel="Payroll month" options={MONTH_OPTS} value={periodMonth} onchange={(v) => (periodMonth = v)} /></Field>
+      <Field label="Year"><NativeSelect ariaLabel="Payroll year" options={YEAR_OPTS} value={periodYear} onchange={(v) => (periodYear = v)} /></Field>
       <Button onclick={doPreview}>Preview</Button>
       <Button variant="primary" disabled={!preview || previewPeriod !== period} title={!preview || previewPeriod !== period ? `Preview ${period} first` : ''} onclick={() => (finalizeOpen = true)}>Finalize</Button>
     </div>

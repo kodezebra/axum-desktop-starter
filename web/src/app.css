@@ -211,7 +211,6 @@ body {
 .input,
 select.input,
 textarea.input {
-  width: 100%;
   background: var(--surface);
   color: var(--ink);
   border: 1px solid var(--border);
@@ -222,6 +221,24 @@ textarea.input {
 .input:focus {
   outline: 2px solid var(--accent);
   outline-offset: 0;
+}
+/* Width lives in the components layer so width utilities (w-44, w-full, …)
+   win over it; plain .input elements still stretch to their field. */
+@layer components {
+  .input {
+    width: 100%;
+  }
+}
+/* Number fields are keyboard-entry in this app; native spinners waste width
+   and invite mis-taps on dense vitals/payment grids. */
+input[type='number']::-webkit-outer-spin-button,
+input[type='number']::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+input[type='number'] {
+  -moz-appearance: textfield;
+  appearance: textfield;
 }
 .label {
   display: block;
@@ -432,29 +449,43 @@ table.tbl tbody tr[data-selected='true'] {
   color: var(--ink);
   font-size: 13px;
 }
-.bits-calendar button {
-  padding: 6px 0;
-  width: 100%;
+.bits-calendar table {
+  border-collapse: collapse;
+}
+.bits-calendar td,
+.bits-calendar th {
+  padding: 0;
+  text-align: center;
+}
+/* bits-ui v2 renders days as divs tagged data-bits-day, not <button>s. */
+.bits-calendar [data-bits-day] {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 2.25rem;
+  width: 2.25rem;
+  margin: 0 auto;
   border-radius: 6px;
   font-size: 13px;
   cursor: pointer;
+  color: var(--ink);
 }
-.bits-calendar button:hover:not(:disabled) {
+.bits-calendar [data-bits-day]:hover:not([data-disabled]) {
   background: var(--surface2);
 }
-.bits-calendar button[data-selected] {
+.bits-calendar [data-bits-day][data-selected] {
   background: var(--accent);
   color: var(--accent-ink);
   font-weight: 600;
 }
-.bits-calendar button[data-today]:not([data-selected]) {
+.bits-calendar [data-bits-day][data-today]:not([data-selected]) {
   outline: 1px solid var(--border-strong);
 }
-.bits-calendar button[data-outside-month] {
+.bits-calendar [data-bits-day][data-outside-month] {
   color: var(--muted);
   opacity: 0.5;
 }
-.bits-calendar button:disabled {
+.bits-calendar [data-bits-day][data-disabled] {
   opacity: 0.35;
   cursor: default;
 }
