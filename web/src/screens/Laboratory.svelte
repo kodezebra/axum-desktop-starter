@@ -5,6 +5,7 @@
     createLabTest,
     enterLabResult,
     getLabOrder,
+    getPatient,
     listLabOrders,
     listLabTests,
     patientLabResults,
@@ -26,7 +27,8 @@
   import Field from '../lib/components/ui/Field.svelte';
   import EncounterPicker from '../lib/components/EncounterPicker.svelte';
   import { selectPatient, showToast, store } from '../lib/store.svelte';
-  import { ArrowLeft, Check, FlaskConical, Plus, TestTubeDiagonal, X } from 'lucide-svelte';
+  import { ArrowLeft, Check, FlaskConical, Plus, Printer, TestTubeDiagonal, X } from 'lucide-svelte';
+  import { escapeHtml, letterhead, metaStrip, openPrintWindow } from '../lib/printReport';
   import Badge, { badgeVariant } from '../lib/components/ui/Badge.svelte';
   import SegmentedControl from '../lib/components/ui/SegmentedControl.svelte';
   import Select from '../lib/components/ui/Select.svelte';
@@ -401,6 +403,57 @@
       showToast(e instanceof Error ? e.message : 'Load failed', 'err');
     }
   }
+
+  /** Printable A4 result report for the selected order. */
+  async function printLabResult() {
+    if (!view) return;
+    const v = view;
+    const patient = await getPatient(v.order.patient_id).catch(() => null);
+    const preliminary =
+      v.order.status !== 'COMPLETED' || v.results.some((r) => r.status !== 'VERIFIED');
+    const rows = v.tests
+      .map((t) => {
+        const entered = v.results.find((r) => r.component_test_id === t.id);
+        const value = entered
+          ? `${entered.value_numeric ?? entered.value_text ?? entered.value_code ?? '—'}${entered.unit_snapshot ? ` ${entered.unit_snapshot}` : ''}`
+          : 'Not entered';
+        const refLow = entered?.ref_low_snapshot ?? t.ref_low;
+        const refHigh = entered?.ref_high_snapshot ?? t.ref_high;
+        const ref = refLow != null || refHigh != null ? `${refLow ?? '—'}–${refHigh ?? '—'}` : (entered?.ref_text_snapshot ?? t.ref_text ?? '—');
+        const flag = entered
+          ? `<span class="${entered.flag === 'HH' || entered.flag === 'LL' ? 'flag-critical' : ['H', 'L', 'A'].includes(entered.flag) ? 'flag-abnormal' : ''}">${escapeHtml(entered.flag_label)}</span>`
+          : '<span class="muted">—</span>';
+        return `<tr><td><strong>${escapeHtml(t.display_name)}</strong></td><td>${escapeHtml(value)}</td><td>${escapeHtml(ref)}</td><td>${flag}</td></tr>`;
+      })
+      .join('');
+    const samples = v.samples.length
+      ? v.samples.map((s) => `${escapeHtml(s.accession_number)} · ${escapeHtml(s.specimen_type)}${s.tube_type ? ` · ${escapeHtml(s.tube_type)}` : ''} · ${escapeHtml(s.status)}`).join('<br>')
+      : '—';
+    const verifiedLine = v.order.verified_at
+      ? `Verified ${fmtDate(v.order.verified_at)}${v.order.critical_notified_to ? ` · Critical notified to ${escapeHtml(v.order.critical_notified_to)}` : ''}`
+      : 'Not yet verified';
+    const body =
+      letterhead(`Order ${v.order.order_number}`) +
+      `<div class="doc-title">Laboratory &amp; Imaging Result</div>` +
+      `<p class="doc-sub">${preliminary ? 'Preliminary — not yet verified' : 'Final verified result'}</p>` +
+      metaStrip([
+        ['Patient', `${v.patient_number} — ${v.patient_name}`],
+        ['Sex / DOB', patient ? `${patient.sex} · ${patient.date_of_birth ?? '—'}` : ''],
+        ['Blood group', patient?.blood_group ?? ''],
+        ['Order', v.order.order_number],
+        ['Ordered', fmtDate(v.order.created_at)],
+        ['Priority', v.order.priority],
+        ['Reason', v.order.reason ?? ''],
+      ]) +
+      `<h3 class="section">Results</h3>
+       <table class="report"><thead><tr><th>Test</th><th>Result</th><th>Reference</th><th>Flag</th></tr></thead><tbody>${rows}</tbody></table>
+       <h3 class="section">${isImaging ? 'Study' : 'Samples'}</h3>
+       <p style="margin:0;">${samples}</p>
+       <div class="footer"><span>${escapeHtml(verifiedLine)}</span><span>Printed ${escapeHtml(new Date().toLocaleString())} · ${escapeHtml(v.order.order_number)}</span></div>`;
+    if (!openPrintWindow(`Lab result ${v.order.order_number}`, body, preliminary ? 'PRELIMINARY' : undefined)) {
+      showToast('Popup blocked — allow popups for this site to print', 'err');
+    }
+  }
 </script>
 
 <div class="mb-4 flex flex-wrap items-center gap-3">
@@ -544,6 +597,7 @@
           <Button size="sm" class="lg:hidden" onclick={backToOrders}><ArrowLeft size={13} aria-hidden="true" /> Orders</Button>
           <h3 class="font-semibold">{view.order.order_number} — {view.patient_name} ({view.patient_number})</h3>
           <span class="ml-auto flex items-center gap-2">
+            <Button size="sm" onclick={() => void printLabResult()}><Printer size={13} aria-hidden="true" /> Print</Button>
             <Badge variant={badgeVariant(view.order.status)}>{view.order.status}</Badge>
             <span class="muted text-sm">Priority {view.order.priority}</span>
           </span>
