@@ -225,6 +225,28 @@
     name.split(/[\s_.-]+/).filter(Boolean).slice(0, 2).map((p) => p[0]?.toUpperCase()).join('') || '?';
 </script>
 
+<style>
+  .login-card {
+    padding: 28px;
+  }
+  /* Short viewports (small laptop windows, landscape phones, the
+     in-app zoom): compact the card so sign-in fits without scrolling
+     wherever possible; the scroll-safe centering above covers the rest. */
+  @media (max-height: 640px) {
+    .login-card {
+      padding: 18px 20px;
+    }
+    .login-users button {
+      padding-top: 3px;
+      padding-bottom: 3px;
+    }
+    .login-users button > span:first-child {
+      height: 28px;
+      width: 28px;
+    }
+  }
+</style>
+
 {#if !booted}
   <div class="flex h-full flex-col items-center justify-center gap-4">
     <Logo size={56} animated />
@@ -245,12 +267,12 @@
         </div>
       </div>
       <div class="relative z-10 max-w-md">
-        <h2 class="text-4xl/tight font-bold">Care, in one place.</h2>
+        <h2 class="text-3xl/tight font-bold xl:text-4xl/tight">Care, in one place.</h2>
         <p class="mt-3 text-white/70">
           Patients, triage, consultation, pharmacy, lab and billing — in one local-first app
           that keeps working on your network, even when the internet doesn’t.
         </p>
-        <div class="mt-6 flex flex-wrap gap-2">
+        <div class="mt-6 hidden flex-wrap gap-2 xl:flex">
           {#each ['Local-first', 'Works offline on LAN', 'Role-based access'] as pill (pill)}
             <span class="rounded-full border border-white/20 bg-white/10 px-3 py-1 text-xs font-semibold text-white/85">{pill}</span>
           {/each}
@@ -262,9 +284,10 @@
       </div>
     </div>
 
-    <!-- Sign-in form -->
-    <div class="flex items-center justify-center overflow-y-auto p-4 sm:p-8">
-      <div class="w-full max-w-md">
+    <!-- Sign-in form. Margin-auto centering (not items-center) so a
+         too-tall card top-aligns and scrolls instead of clipping its top. -->
+    <div class="flex overflow-y-auto p-4 sm:p-8">
+      <div class="m-auto w-full max-w-md">
         <div class="mb-5 flex items-center gap-3 lg:hidden">
           <Logo size={46} animated />
           <div>
@@ -272,7 +295,7 @@
             <p class="muted text-xs">Clinic</p>
           </div>
         </div>
-        <div class="card shadow-xl" style="padding: 28px;">
+        <div class="card login-card shadow-xl">
           <h1 class="mb-1 text-2xl font-bold">{needsSetup ? 'Create the administrator' : 'Welcome back'}</h1>
           {#if needsSetup}
             <p class="muted mb-5 text-sm">First run on this computer: create the administrator account (on this machine only).</p>
@@ -285,7 +308,7 @@
           {:else}
             <p class="muted mb-4 text-sm">Who is signing in? Pick your name, then enter your credential.</p>
             {#if picker.length}
-              <div class="mb-4 space-y-1.5">
+              <div class="login-users mb-4 space-y-1.5">
                 {#each picker as u (u.username)}
                   <button
                     class="btn w-full justify-start gap-3 px-3 py-2"
@@ -323,8 +346,8 @@
     </div>
   </div>
 {:else if store.user.must_change}
-  <div class="flex h-full items-center justify-center p-4">
-    <div class="card w-full max-w-md">
+  <div class="flex h-full overflow-y-auto p-4">
+    <div class="card m-auto w-full max-w-md">
       <div class="mb-3 flex items-center gap-3">
         <Logo size={40} />
         <h1 class="text-xl font-bold">Set a new credential</h1>
