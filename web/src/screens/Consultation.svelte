@@ -20,9 +20,10 @@
   import Button from '../lib/components/ui/Button.svelte';
   import Field from '../lib/components/ui/Field.svelte';
   import EncounterPicker from '../lib/components/EncounterPicker.svelte';
+  import VitalsForm from '../lib/components/VitalsForm.svelte';
   import Select from '../lib/components/ui/Select.svelte';
   import { go, selectPatient, showToast, store } from '../lib/store.svelte';
-  import { Activity, Pill, Plus, Settings as SettingsIcon, TriangleAlert, X } from 'lucide-svelte';
+  import { Pill, Plus, Settings as SettingsIcon, X } from 'lucide-svelte';
   import AlertDialog from '../lib/components/ui/AlertDialog.svelte';
   import Badge, { badgeVariant } from '../lib/components/ui/Badge.svelte';
 
@@ -31,20 +32,9 @@
   let catalogueHits = $state<DiagnosisCatalogueEntry[]>([]);
   let error = $state('');
 
-  const blankVitals = () => ({
-    temperature: '', blood_pressure_systolic: '', blood_pressure_diastolic: '',
-    pulse: '', respiratory_rate: '', spo2: '', weight: '', height: '', blood_glucose: '', pain_score: '',
-  });
   const blankNote = () => ({ subjective: '', objective: '', assessment: '', plan: '' });
   const blankRx = () => ({ medicine_id: '', dose: '', route: 'oral', frequency: '', duration: '', quantity: '1', instructions: '' });
-  let vitals = $state(blankVitals());
   let savingVitals = $state(false);
-  let vitalsSavedAt = $state('');
-  // Weight/height are copy-forward stable fields, so "dirty" means a fresh reading exists.
-  const vitalsCoreDirty = $derived(Boolean(
-    vitals.temperature || vitals.blood_pressure_systolic || vitals.blood_pressure_diastolic ||
-    vitals.pulse || vitals.respiratory_rate || vitals.spo2 || vitals.blood_glucose || vitals.pain_score,
-  ));
   let note = $state(blankNote());
   let editingNoteId = $state('');
   let noteBackup = $state<{ subjective: string; objective: string; assessment: string; plan: string } | null>(null);
@@ -85,15 +75,9 @@
   });
 
   $effect(() => {
-    // Autosave vitals / prescription drafts per encounter, like the SOAP draft.
+    // Autosave the prescription draft per encounter, like the SOAP draft.
+    // (Vitals drafts are owned by VitalsForm under the same key scheme.)
     if (store.encounterId && draftsLoadedFor === store.encounterId) {
-      if (vitalsCoreDirty) {
-        localStorage.setItem(`vitals-draft-${store.encounterId}`, JSON.stringify(vitals));
-        vitalsSavedAt = new Date().toLocaleTimeString();
-      } else {
-        localStorage.removeItem(`vitals-draft-${store.encounterId}`);
-        vitalsSavedAt = '';
-      }
       if (rxDirty) {
         localStorage.setItem(`rx-draft-${store.encounterId}`, JSON.stringify(rx));
         rxSavedAt = new Date().toLocaleTimeString();
@@ -109,12 +93,6 @@
       detail = await encounterDetail(id);
       error = '';
       if (!store.patient && detail) selectPatient(detail.patient);
-      // Copy forward stable measurements when the form is still blank.
-      const last = detail?.vitals[detail.vitals.length - 1];
-      if (last) {
-        if (vitals.weight === '' && last.weight != null) vitals.weight = String(last.weight);
-        if (vitals.height === '' && last.height != null) vitals.height = String(last.height);
-      }
     } catch (e) {
       error = e instanceof Error ? e.message : 'Could not load encounter';
       detail = null;
@@ -138,12 +116,6 @@
       // ignore corrupt draft
     }
     try {
-      const raw = localStorage.getItem(`vitals-draft-${id}`);
-      if (raw) vitals = { ...blankVitals(), ...(JSON.parse(raw) as typeof vitals) };
-    } catch {
-      // ignore corrupt draft
-    }
-    try {
       const raw = localStorage.getItem(`rx-draft-${id}`);
       if (raw) rx = { ...blankRx(), ...(JSON.parse(raw) as typeof rx) };
     } catch {
@@ -151,59 +123,18 @@
     }
   }
 
-  // Number-input bindings store numbers at runtime despite the string types above.
-  const num = (v: unknown): number | null => {
-    if (v == null || v === '') return null;
-    const n = Number(v);
-    return Number.isNaN(n) ? null : n;
-  };
-
-  const vitalsWarnings = $derived.by(() => {
-    const w: string[] = [];
-    const temp = num(vitals.temperature);
-    if (temp != null && temp >= 38) w.push('Fever');
-    const spo2 = num(vitals.spo2);
-    if (spo2 != null && spo2 < 90) w.push('Low SpO₂');
-    const pulse = num(vitals.pulse);
-    if (pulse != null && (pulse > 120 || pulse < 50)) w.push('Pulse out of range');
-    const resp = num(vitals.respiratory_rate);
-    if (resp != null && resp > 24) w.push('High respiratory rate');
-    const sys = num(vitals.blood_pressure_systolic);
-    if (sys != null && sys >= 160) w.push('High systolic BP');
-    const pain = num(vitals.pain_score);
-    if (pain != null && pain >= 7) w.push('Severe pain');
-    return w;
-  });
-
-  async function submitVitals(ev: SubmitEvent) {
-    ev.preventDefault();
+  // VitalsForm hands over numeric values; on failure we toast and
+  // rethrow so the form keeps its entries for a retry.
+  async function saveVitals(values: Record<string, unknown>) {
     if (!store.encounterId || savingVitals) return;
-    if (!vitalsCoreDirty && !vitals.weight && !vitals.height) {
-      showToast('Enter at least one vital sign', 'err');
-      document.getElementById('co-temp-c')?.focus();
-      return;
-    }
     savingVitals = true;
     try {
-      await addVitals(store.encounterId, {
-        temperature: num(vitals.temperature),
-        blood_pressure_systolic: num(vitals.blood_pressure_systolic),
-        blood_pressure_diastolic: num(vitals.blood_pressure_diastolic),
-        pulse: num(vitals.pulse),
-        respiratory_rate: num(vitals.respiratory_rate),
-        spo2: num(vitals.spo2),
-        weight: num(vitals.weight),
-        height: num(vitals.height),
-        blood_glucose: num(vitals.blood_glucose),
-        pain_score: num(vitals.pain_score),
-      });
+      await addVitals(store.encounterId, values);
       showToast('Vitals recorded');
-      // Reset for the next reading cycle, keeping stable weight/height.
-      vitals = { ...blankVitals(), weight: vitals.weight, height: vitals.height };
       await loadDetail(store.encounterId);
-      document.getElementById('co-temp-c')?.focus();
     } catch (e) {
       showToast(e instanceof Error ? e.message : 'Vitals failed', 'err');
+      throw e;
     } finally {
       savingVitals = false;
     }
@@ -500,8 +431,11 @@
     <div class="space-y-4">
       <section class="card">
         <h4 class="mb-2 font-semibold">Vitals</h4>
-        {#if vitalsCoreDirty}
-          <p class="muted mb-2 text-xs">Draft saved locally{vitalsSavedAt ? ` · ${vitalsSavedAt}` : ''} — restored if you leave and return.</p>
+        {#if detail.triage_complaint}
+          <p class="mb-2 text-sm">Triage complaint: <span class="font-medium">“{detail.triage_complaint}”</span></p>
+        {/if}
+        {#if !detail.vitals.length}
+          <p class="muted mb-2 text-xs">No triage vitals yet — recording here is optional.</p>
         {/if}
         {#if detail.vitals.length}
           <table class="tbl mb-3">
@@ -517,22 +451,17 @@
             </tbody>
           </table>
         {/if}
-        <form class="grid grid-cols-3 gap-2" onsubmit={submitVitals}>
-          <Field label="Temp °C" forId="co-temp-c"><input id="co-temp-c" class="input" type="number" step="0.1" bind:value={vitals.temperature} /></Field>
-          <Field label="Systolic" forId="co-systolic"><input id="co-systolic" class="input" type="number" bind:value={vitals.blood_pressure_systolic} /></Field>
-          <Field label="Diastolic" forId="co-diastolic"><input id="co-diastolic" class="input" type="number" bind:value={vitals.blood_pressure_diastolic} /></Field>
-          <Field label="Pulse" forId="co-pulse"><input id="co-pulse" class="input" type="number" bind:value={vitals.pulse} /></Field>
-          <Field label="Resp rate" forId="co-resp-rate"><input id="co-resp-rate" class="input" type="number" bind:value={vitals.respiratory_rate} /></Field>
-          <Field label="SpO₂ %" forId="co-spo"><input id="co-spo" class="input" type="number" bind:value={vitals.spo2} /></Field>
-          <Field label="Weight kg" forId="co-weight-kg"><input id="co-weight-kg" class="input" type="number" step="0.1" bind:value={vitals.weight} /></Field>
-          <Field label="Height cm" forId="co-height-cm"><input id="co-height-cm" class="input" type="number" step="0.1" bind:value={vitals.height} /></Field>
-          <Field label="Glucose" forId="co-glucose"><input id="co-glucose" class="input" type="number" step="0.1" bind:value={vitals.blood_glucose} /></Field>
-          <Field label="Pain 0–10" forId="co-pain-0-10"><input id="co-pain-0-10" class="input" type="number" bind:value={vitals.pain_score} /></Field>
-          <div class="flex items-end"><Button variant="primary" type="submit" loading={savingVitals}><Activity size={14} aria-hidden="true" /> {savingVitals ? 'Recording…' : 'Record vitals'}</Button></div>
-        </form>
-        {#if vitalsWarnings.length}
-          <p class="mt-2 flex items-center gap-1 text-xs font-semibold text-danger"><TriangleAlert size={13} aria-hidden="true" /> Check: {vitalsWarnings.join(' · ')}</p>
-        {/if}
+        {#key store.encounterId}
+          <VitalsForm
+            draftKey={store.encounterId ? `vitals-draft-${store.encounterId}` : ''}
+            copyForward={{
+              weight: detail.vitals[detail.vitals.length - 1]?.weight ?? null,
+              height: detail.vitals[detail.vitals.length - 1]?.height ?? null,
+            }}
+            saving={savingVitals}
+            onsubmit={saveVitals}
+          />
+        {/key}
       </section>
 
       <section class="card">

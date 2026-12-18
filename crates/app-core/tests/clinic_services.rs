@@ -4,9 +4,10 @@
 
 use app_core::domain::billing::{InvoiceDetail, PaymentInput};
 use app_core::domain::clinical::{
-    ClinicalNoteInput, DiagnosisInput, Encounter, QueueInput, VitalsInput,
+    ClinicalNoteInput, DiagnosisInput, Encounter, QueueEntry, QueueInput, TriageVitalsInput,
+    VitalsInput, QUEUE_NO_SHOW,
 };
-use app_core::domain::patients::PatientInput;
+use app_core::domain::patients::{Patient, PatientInput};
 use app_core::domain::pharmacy::{
     CreatePrescriptionInput, MedicineInput, PrescriptionItemInput, ReceiveStockInput,
 };
@@ -389,6 +390,150 @@ fn cash_overpayment_records_balance_as_paid_with_change_due_to_patient() {
         .unwrap();
     assert_eq!(replay.id, payment.id);
     assert_eq!(c.billing.get_invoice(invoice_id).unwrap().paid_total, 1800);
+}
+
+/// Bootstrap admin -> patient -> waiting queue entry (no encounter).
+fn setup_queue() -> (Services, String, QueueEntry, Patient) {
+    let svc = Services::in_memory();
+    let (actor, queue, patient) = {
+        let c = &svc.clinic;
+        c.users
+            .bootstrap_admin(CreateUserInput {
+                staff_id: None,
+                username: "admin".into(),
+                credential: "adminpass1".into(),
+                role: "ADMIN".into(),
+            })
+            .unwrap();
+        let login = c.users.login("admin", "adminpass1").unwrap();
+        let actor = login.user.user_id.to_string();
+        let patient = c.patients.create(patient_input(), &actor, None).unwrap();
+        let queue = c
+            .visits
+            .create_queue_entry(
+                QueueInput {
+                    patient_id: patient.id,
+                    appointment_id: None,
+                    department: None,
+                    priority: None,
+                },
+                &actor,
+            )
+            .unwrap();
+        (actor, queue, patient)
+    };
+    (svc, actor, queue, patient)
+}
+
+#[test]
+fn triage_vitals_are_adopted_when_the_clinician_starts_the_encounter() {
+    let (svc, actor, queue, patient) = setup_queue();
+    let c = &svc.clinic;
+
+    // Reception/nurse station: vitals + complaint against the queue
+    // entry. No encounter exists yet.
+    let first = c
+        .visits
+        .record_triage_vitals(
+            queue.id,
+            TriageVitalsInput {
+                chief_complaint: Some(" fever two days ".into()),
+                vitals: VitalsInput {
+                    temperature: Some(38.5),
+                    pulse: Some(110),
+                    ..Default::default()
+                },
+            },
+            &actor,
+        )
+        .unwrap();
+    assert!(first.encounter_id.is_none());
+    assert!(c.clinical.list_encounters(patient.id).unwrap().is_empty());
+
+    let listed = c.visits.list_queue(None).unwrap();
+    let row = listed.iter().find(|q| q.entry.id == queue.id).unwrap();
+    assert_eq!(row.entry.status, "TRIAGED");
+    assert_eq!(row.chief_complaint.as_deref(), Some("fever two days"));
+    assert!(row.vitals_summary.as_deref().unwrap().contains("38.5"));
+
+    // Re-triage appends a reading; it does not replace the first.
+    c.visits
+        .record_triage_vitals(
+            queue.id,
+            TriageVitalsInput {
+                chief_complaint: None,
+                vitals: VitalsInput {
+                    temperature: Some(37.0),
+                    pulse: Some(80),
+                    ..Default::default()
+                },
+            },
+            &actor,
+        )
+        .unwrap();
+
+    // The clinician starts the visit: encounter born now, adopting
+    // both triage readings with their original times/recorder.
+    let encounter = c.visits.start_queue(queue.id, &actor).unwrap();
+    let detail = c.clinical.detail(encounter.id).unwrap();
+    assert_eq!(detail.vitals.len(), 2);
+    assert_eq!(detail.vitals[0].id, first.id);
+    assert_eq!(detail.vitals[0].temperature, Some(38.5));
+    assert_eq!(detail.vitals[0].recorded_by.as_deref(), Some(actor.as_str()));
+    assert_eq!(detail.triage_complaint.as_deref(), Some("fever two days"));
+
+    // Start is one-shot: a retry cannot duplicate the adopted rows,
+    // and triage is closed once the visit is with the clinician.
+    assert!(c.visits.start_queue(queue.id, &actor).is_err());
+    assert_eq!(c.clinical.detail(encounter.id).unwrap().vitals.len(), 2);
+    assert!(c
+        .visits
+        .record_triage_vitals(
+            queue.id,
+            TriageVitalsInput {
+                chief_complaint: None,
+                vitals: VitalsInput {
+                    temperature: Some(36.6),
+                    ..Default::default()
+                },
+            },
+            &actor,
+        )
+        .is_err());
+}
+
+#[test]
+fn triage_without_vitals_or_complaint_and_no_show_paths() {
+    let (svc, actor, queue, patient) = setup_queue();
+    let c = &svc.clinic;
+
+    // Empty triage is rejected; a complaint alone is enough.
+    assert!(c
+        .visits
+        .record_triage_vitals(
+            queue.id,
+            TriageVitalsInput {
+                chief_complaint: Some("  ".into()),
+                vitals: VitalsInput::default(),
+            },
+            &actor,
+        )
+        .is_err());
+    c.visits
+        .record_triage_vitals(
+            queue.id,
+            TriageVitalsInput {
+                chief_complaint: Some("headache".into()),
+                vitals: VitalsInput::default(),
+            },
+            &actor,
+        )
+        .unwrap();
+
+    // No-show after triage: visit ends, no encounter is ever created.
+    c.visits.end_queue(queue.id, QUEUE_NO_SHOW, &actor).unwrap();
+    assert!(c.clinical.list_encounters(patient.id).unwrap().is_empty());
+    assert!(c.visits.start_queue(queue.id, &actor).is_err());
 }
 
 #[test]

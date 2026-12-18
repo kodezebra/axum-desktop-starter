@@ -19,9 +19,9 @@
   const ROLES = ['ADMIN', 'RECEPTION', 'CLINICIAN', 'NURSE', 'PHARMACY', 'BILLING', 'LABORATORY', 'NONE'];
   const HINTS: Record<string, string> = {
     ADMIN: 'Full access. Password login.',
-    RECEPTION: 'Front desk: patients, queue, billing. PIN login.',
+    RECEPTION: 'Front desk: patients, queue incl. triage vitals, billing. PIN login.',
     CLINICIAN: 'Patients, consultation, laboratory. PIN login.',
-    NURSE: 'Queue and vitals. PIN login.',
+    NURSE: 'Queue incl. triage vitals, and consultation vitals. PIN login.',
     PHARMACY: 'Medicines, stock, dispensing. PIN login.',
     BILLING: 'Billing and company accounts. Password login.',
     LABORATORY: 'Laboratory orders and results. PIN login.',

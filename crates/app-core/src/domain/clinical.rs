@@ -10,13 +10,18 @@ use uuid::Uuid;
 
 // Queue / appointment / encounter / note statuses (validated on the host).
 pub const QUEUE_WAITING: &str = "WAITING";
+/// Vitals (+ optional chief complaint) recorded at the
+/// reception/nurse station; the encounter is still only created
+/// when the clinician starts the visit.
+pub const QUEUE_TRIAGED: &str = "TRIAGED";
 pub const QUEUE_CALLED: &str = "CALLED";
 pub const QUEUE_IN_PROGRESS: &str = "IN_PROGRESS";
 pub const QUEUE_COMPLETED: &str = "COMPLETED";
 pub const QUEUE_CANCELLED: &str = "CANCELLED";
 pub const QUEUE_NO_SHOW: &str = "NO_SHOW";
-pub const QUEUE_STATUSES: [&str; 6] = [
+pub const QUEUE_STATUSES: [&str; 7] = [
     QUEUE_WAITING,
+    QUEUE_TRIAGED,
     QUEUE_CALLED,
     QUEUE_IN_PROGRESS,
     QUEUE_COMPLETED,
@@ -87,6 +92,13 @@ pub struct QueueEntryView {
     pub entry: QueueEntry,
     pub patient_number: String,
     pub patient_name: String,
+    /// Latest triage reading for this visit, e.g. "36.8° · 120/80 · 72".
+    #[serde(default)]
+    pub vitals_summary: Option<String>,
+    #[serde(default)]
+    pub vitals_recorded_at: Option<DateTime<Utc>>,
+    #[serde(default)]
+    pub chief_complaint: Option<String>,
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
@@ -208,6 +220,39 @@ impl VitalsInput {
     }
 }
 
+/// Vitals taken at triage (reception/nurse station) against a queue
+/// entry, before any encounter exists. When the clinician starts
+/// the visit, these rows are copied into `vitals` under the new
+/// encounter (same id/timestamps) and `encounter_id` is stamped
+/// here as the transfer breadcrumb.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct TriageVitals {
+    pub id: Uuid,
+    pub queue_id: Uuid,
+    pub encounter_id: Option<Uuid>,
+    pub chief_complaint: Option<String>,
+    pub recorded_by: Option<String>,
+    pub temperature: Option<f64>,
+    pub blood_pressure_systolic: Option<i64>,
+    pub blood_pressure_diastolic: Option<i64>,
+    pub pulse: Option<i64>,
+    pub respiratory_rate: Option<i64>,
+    pub spo2: Option<i64>,
+    pub weight: Option<f64>,
+    pub height: Option<f64>,
+    pub blood_glucose: Option<f64>,
+    pub pain_score: Option<i64>,
+    pub recorded_at: DateTime<Utc>,
+}
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub struct TriageVitalsInput {
+    #[serde(default)]
+    pub chief_complaint: Option<String>,
+    #[serde(flatten)]
+    pub vitals: VitalsInput,
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct ClinicalNote {
     pub id: Uuid,
@@ -314,6 +359,9 @@ pub struct EncounterDetail {
     /// Laboratory orders placed on this encounter (may be empty).
     #[serde(default)]
     pub lab_orders: Vec<crate::domain::laboratory::LabOrder>,
+    /// Latest chief complaint captured at triage for this visit.
+    #[serde(default)]
+    pub triage_complaint: Option<String>,
 }
 
 /// Daily operational exceptions (no dashboard clutter).
