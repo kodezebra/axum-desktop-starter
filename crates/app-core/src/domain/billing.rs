@@ -65,6 +65,13 @@ pub struct Payment {
     pub account_payment_id: Option<Uuid>,
 }
 
+/// A single editable catalogue price (whole UGX), shared by the
+/// lab-test and medicine price endpoints.
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub struct PriceInput {
+    pub price_ugx: i64,
+}
+
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct PaymentInput {
     /// Whole UGX.

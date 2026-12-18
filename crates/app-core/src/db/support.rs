@@ -52,6 +52,16 @@ pub fn get_setting_i64(conn: &Connection, key: &str, default: i64) -> Result<i64
         .unwrap_or(default))
 }
 
+pub fn set_setting(conn: &Connection, key: &str, value: &str) -> Result<()> {
+    conn.execute(
+        "INSERT INTO app_settings (key, value, updated_at) VALUES (?1, ?2, ?3)
+         ON CONFLICT(key) DO UPDATE SET value = excluded.value,
+                                       updated_at = excluded.updated_at",
+        params![key, value, now_rfc()],
+    )?;
+    Ok(())
+}
+
 pub fn find_idempotency(conn: &Connection, key: &str) -> Result<Option<String>> {
     let entity = conn
         .query_row(

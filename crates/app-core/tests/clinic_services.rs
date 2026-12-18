@@ -7,6 +7,7 @@ use app_core::domain::clinical::{
     ClinicalNoteInput, DiagnosisInput, Encounter, QueueEntry, QueueInput, TriageVitalsInput,
     VitalsInput, QUEUE_NO_SHOW,
 };
+use app_core::domain::laboratory::CreateLabOrderInput;
 use app_core::domain::patients::{Patient, PatientInput};
 use app_core::domain::pharmacy::{
     CreatePrescriptionInput, MedicineInput, PrescriptionItemInput, ReceiveStockInput,
@@ -122,6 +123,7 @@ fn full_clinic_workflow_and_idempotency() {
                 strength: None,
                 dosage_form: None,
                 unit: None,
+                selling_price: 300,
             },
             &actor,
         )
@@ -254,6 +256,7 @@ fn setup_invoice() -> (Services, String, InvoiceDetail) {
                 strength: None,
                 dosage_form: None,
                 unit: None,
+                selling_price: 300,
             },
             &actor,
         )
@@ -534,6 +537,123 @@ fn triage_without_vitals_or_complaint_and_no_show_paths() {
     c.visits.end_queue(queue.id, QUEUE_NO_SHOW, &actor).unwrap();
     assert!(c.clinical.list_encounters(patient.id).unwrap().is_empty());
     assert!(c.visits.start_queue(queue.id, &actor).is_err());
+}
+
+#[test]
+fn consultation_fee_applies_to_new_invoices_only() {
+    let (svc, actor, encounter) = setup_encounter();
+    let c = &svc.clinic;
+    assert_eq!(c.billing.consultation_fee().unwrap(), 0);
+    c.billing.set_consultation_fee(5_000, &actor).unwrap();
+    let invoice = c.billing.ensure_invoice(encounter.id, &actor).unwrap();
+    assert_eq!(invoice.invoice.total, 5_000);
+    // Raising the fee afterwards never rewrites an existing invoice.
+    c.billing.set_consultation_fee(7_000, &actor).unwrap();
+    let again = c.billing.get_invoice(invoice.invoice.id).unwrap();
+    assert_eq!(again.invoice.total, 5_000);
+    assert!(c.billing.set_consultation_fee(-1, &actor).is_err());
+}
+
+#[test]
+fn lab_price_applies_to_future_orders_only_and_imaging_is_seeded() {
+    let (svc, actor, encounter) = setup_encounter();
+    let c = &svc.clinic;
+
+    // Imaging orderables are seeded (price set by the clinic later).
+    let imaging = c
+        .laboratory
+        .list_tests(true, Some("Imaging"), None)
+        .unwrap();
+    let codes: Vec<&str> = imaging.iter().map(|t| t.local_code.as_str()).collect();
+    for code in ["IMG-CXR", "IMG-ABD-US", "IMG-PELV-US", "IMG-OBS-US"] {
+        assert!(codes.contains(&code), "missing imaging seed {code}");
+    }
+    assert!(imaging.iter().all(|t| t.value_type == "TEXT"));
+
+    let hb = c
+        .laboratory
+        .list_tests(true, None, Some("Haemoglobin"))
+        .unwrap()
+        .into_iter()
+        .find(|t| t.local_code == "LAB-HB")
+        .unwrap();
+    let order = |c: &app_core::ClinicServices| {
+        c.laboratory
+            .create_order(
+                CreateLabOrderInput {
+                    patient_id: encounter.patient_id,
+                    encounter_id: Some(encounter.id),
+                    test_ids: vec![hb.id],
+                    priority: None,
+                    reason: None,
+                },
+                &actor,
+                None,
+            )
+            .unwrap()
+    };
+    let first = order(c);
+    let first_view = c.laboratory.get_view(first.id).unwrap();
+    assert_eq!(first_view.items[0].price_snapshot, 0);
+
+    c.laboratory.set_test_price(hb.id, 4_000, &actor).unwrap();
+    let second = order(c);
+    let second_view = c.laboratory.get_view(second.id).unwrap();
+    assert_eq!(second_view.items[0].price_snapshot, 4_000);
+    // The first order's snapshot is untouched.
+    assert_eq!(c.laboratory.get_view(first.id).unwrap().items[0].price_snapshot, 0);
+    assert!(c.laboratory.set_test_price(hb.id, -1, &actor).is_err());
+}
+
+#[test]
+fn medicine_master_price_defaults_and_updates() {
+    let (svc, actor, encounter) = setup_encounter();
+    let c = &svc.clinic;
+    let med = c
+        .pharmacy
+        .create_medicine(
+            MedicineInput {
+                code: "AMOX500".into(),
+                name: "Amoxicillin".into(),
+                generic_name: None,
+                strength: Some("500mg".into()),
+                dosage_form: None,
+                unit: None,
+                selling_price: 250,
+            },
+            &actor,
+        )
+        .unwrap();
+    assert_eq!(med.selling_price, 250);
+    let _ = encounter;
+    let updated = c.pharmacy.set_medicine_price(med.id, 300, &actor).unwrap();
+    assert_eq!(updated.selling_price, 300);
+    let listed = c.pharmacy.list_medicines(false).unwrap();
+    assert_eq!(
+        listed
+            .iter()
+            .find(|m| m.medicine.id == med.id)
+            .unwrap()
+            .medicine
+            .selling_price,
+        300
+    );
+    assert!(c.pharmacy.set_medicine_price(med.id, -5, &actor).is_err());
+    assert!(c
+        .pharmacy
+        .create_medicine(
+            MedicineInput {
+                code: "BAD1".into(),
+                name: "Bad".into(),
+                generic_name: None,
+                strength: None,
+                dosage_form: None,
+                unit: None,
+                selling_price: -1,
+            },
+            &actor,
+        )
+        .is_err());
 }
 
 #[test]

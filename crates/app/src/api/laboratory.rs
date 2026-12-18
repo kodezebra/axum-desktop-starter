@@ -1,5 +1,6 @@
 use crate::api::ApiResult;
 use crate::api::{idempotency_key, AppState};
+use app_core::domain::billing::PriceInput;
 use app_core::domain::laboratory::*;
 use app_core::domain::users::CurrentUser;
 use axum::extract::{Path, Query, State};
@@ -42,6 +43,10 @@ pub fn routes() -> Router<AppState> {
         .route(
             "/api/v1/lab-tests/{id}",
             get(get_lab_test).put(update_lab_test),
+        )
+        .route(
+            "/api/v1/lab-tests/{id}/price",
+            axum::routing::put(set_lab_test_price),
         )
         .route(
             "/api/v1/lab-orders",
@@ -114,6 +119,18 @@ async fn update_lab_test(
         input,
         &user.user_id.to_string(),
     )).await?))
+}
+
+async fn set_lab_test_price(
+    State(state): State<AppState>,
+    Extension(user): Extension<CurrentUser>,
+    Path(id): Path<Uuid>,
+    Json(input): Json<PriceInput>,
+) -> ApiResult<Json<LabTestDetail>> {
+    Ok(Json(crate::api::blocking(state.clinic.clone(), move |c| {
+        c.laboratory.set_test_price(id, input.price_ugx, &user.user_id.to_string())
+    })
+    .await?))
 }
 
 async fn get_lab_test(

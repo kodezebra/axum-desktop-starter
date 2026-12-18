@@ -162,6 +162,34 @@ impl BillingService {
         Self::detail_with(&db, invoice_id)
     }
 
+    /// Current consultation fee (UGX) charged on newly generated
+    /// invoices. Existing invoices keep their snapshot.
+    pub fn consultation_fee(&self) -> Result<i64> {
+        let db = self.db.lock().expect("db lock poisoned");
+        support::get_setting_i64(&db, "consultation_fee_ugx", 0)
+    }
+
+    pub fn set_consultation_fee(&self, fee: i64, actor: &str) -> Result<i64> {
+        if fee < 0 {
+            return Err(AppError::validation(
+                "consultation fee cannot be negative",
+            ));
+        }
+        let mut db = self.db.lock().expect("db lock poisoned");
+        let tx = db.transaction()?;
+        support::set_setting(&tx, "consultation_fee_ugx", &fee.to_string())?;
+        support::audit(
+            &tx,
+            actor,
+            "CONSULTATION_FEE_SET",
+            "app_settings",
+            "consultation_fee_ugx",
+            Some(fee.to_string()),
+        )?;
+        tx.commit()?;
+        Ok(fee)
+    }
+
     pub fn list_invoices(&self, status: Option<&str>) -> Result<Vec<Invoice>> {
         let db = self.db.lock().expect("db lock poisoned");
         billing_repo::list_invoices(&db, status)

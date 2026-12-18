@@ -130,6 +130,17 @@ pub fn update_test(conn: &Connection, test: &LabTest) -> Result<()> {
     Ok(())
 }
 
+/// Change only the catalogue price; existing order snapshots are
+/// untouched (new orders pick the new price up, panels priced 0
+/// keep summing their components at order time).
+pub fn set_test_price(conn: &Connection, id: Uuid, price_ugx: i64) -> Result<()> {
+    conn.execute(
+        "UPDATE lab_tests SET price_ugx = ?2 WHERE id = ?1",
+        params![id.to_string(), price_ugx],
+    )?;
+    Ok(())
+}
+
 pub fn delete_panel_items(conn: &Connection, panel_test_id: Uuid) -> Result<()> {
     conn.execute(
         "DELETE FROM lab_panel_items WHERE panel_test_id = ?1",

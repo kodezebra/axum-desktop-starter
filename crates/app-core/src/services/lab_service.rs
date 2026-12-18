@@ -225,6 +225,30 @@ impl LaboratoryService {
         Ok(detail)
     }
 
+    /// Change only a catalogue test's price. Future orders snapshot
+    /// the new price; existing orders/invoices are untouched.
+    pub fn set_test_price(&self, id: Uuid, price_ugx: i64, actor: &str) -> Result<LabTestDetail> {
+        if price_ugx < 0 {
+            return Err(AppError::validation("price cannot be negative"));
+        }
+        let mut db = self.db.lock().expect("db lock poisoned");
+        let tx = db.transaction()?;
+        let existing = lab_repo::require_test(&tx, id)?;
+        lab_repo::set_test_price(&tx, id, price_ugx)?;
+        support::audit(
+            &tx,
+            actor,
+            "LAB_TEST_PRICE_UPDATED",
+            "lab_test",
+            &id.to_string(),
+            Some(format!("{} {}", existing.local_code, price_ugx)),
+        )?;
+        let detail = lab_repo::get_test_detail(&tx, id)?
+            .ok_or_else(|| AppError::not_found("lab test not found"))?;
+        tx.commit()?;
+        Ok(detail)
+    }
+
     pub fn list_tests(
         &self,
         active_only: bool,

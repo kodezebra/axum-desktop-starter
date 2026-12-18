@@ -1,3 +1,4 @@
+use super::require_admin;
 use crate::api::ApiResult;
 use crate::api::{idempotency_key, AppState};
 use app_core::domain::billing::*;
@@ -39,6 +40,33 @@ pub fn routes() -> Router<AppState> {
             "/api/v1/invoices/{id}/due-date",
             axum::routing::post(set_due_date),
         )
+        .route(
+            "/api/v1/settings/consultation-fee",
+            get(get_consultation_fee).put(set_consultation_fee),
+        )
+}
+
+async fn get_consultation_fee(
+    State(state): State<AppState>,
+    Extension(user): Extension<CurrentUser>,
+) -> ApiResult<Json<serde_json::Value>> {
+    require_admin(&user)?;
+    let fee = crate::api::blocking(state.clinic.clone(), move |c| c.billing.consultation_fee()).await?;
+    Ok(Json(serde_json::json!({ "consultation_fee_ugx": fee })))
+}
+
+async fn set_consultation_fee(
+    State(state): State<AppState>,
+    Extension(user): Extension<CurrentUser>,
+    Json(input): Json<PriceInput>,
+) -> ApiResult<Json<serde_json::Value>> {
+    require_admin(&user)?;
+    let actor = user.user_id.to_string();
+    let fee = crate::api::blocking(state.clinic.clone(), move |c| {
+        c.billing.set_consultation_fee(input.price_ugx, &actor)
+    })
+    .await?;
+    Ok(Json(serde_json::json!({ "consultation_fee_ugx": fee })))
 }
 
 async fn ensure_invoice(
