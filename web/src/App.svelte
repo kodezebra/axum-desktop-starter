@@ -7,8 +7,6 @@
     login,
     logout as apiLogout,
     me,
-    publicUsers,
-    type PublicUser,
   } from './lib/api';
   import { DropdownMenu } from 'bits-ui';
   import Button from './lib/components/ui/Button.svelte';
@@ -40,12 +38,11 @@
 
   let booted = $state(false);
   let needsSetup = $state(false);
-  let picker = $state<PublicUser[]>([]);
-  let selectedUser = $state<PublicUser | null>(null);
+  let loginName = $state('');
   let credential = $state('');
   let loginError = $state('');
   let busy = $state(false);
-  let appName = $state('Droryx');
+  let appName = $state('Dr Oryx');
   let newCred = $state('');
   let curCred = $state('');
   let bootstrapName = $state('');
@@ -102,6 +99,7 @@
     try {
       const health = await getHealth();
       appName = health.appName;
+      document.title = appName;
     } catch {
       // health shape is best-effort branding
     }
@@ -116,14 +114,6 @@
       needsSetup = status.needs_setup;
     } catch {
       needsSetup = false;
-    }
-    if (!needsSetup && !store.user) {
-      try {
-        picker = await publicUsers();
-        selectedUser = picker[0] ?? null;
-      } catch {
-        picker = [];
-      }
     }
     booted = true;
   }
@@ -165,11 +155,11 @@
 
   async function submitLogin(ev: SubmitEvent) {
     ev.preventDefault();
-    if (!selectedUser) return;
+    if (!loginName.trim()) return;
     busy = true;
     loginError = '';
     try {
-      const result = await login(selectedUser.username, credential);
+      const result = await login(loginName.trim(), credential);
       store.user = result;
       credential = '';
     } catch (e) {
@@ -225,9 +215,23 @@
     name.split(/[\s_.-]+/).filter(Boolean).slice(0, 2).map((p) => p[0]?.toUpperCase()).join('') || '?';
 </script>
 
+{#snippet wordmark()}
+  {@const parts = appName.split(' ')}
+  {#if parts.length > 1}{parts.slice(0, -1).join(' ')} <span class="brand-accent">{parts.at(-1)}</span>{:else}{appName}{/if}
+{/snippet}
+
 <style>
   .login-card {
     padding: 28px;
+  }
+  /* Wordmark: "Dr" in the current text colour, "Oryx" in the accent.
+     On the dark login brand panel the bright brand orange is used
+     instead of the palette's text-accent (too dark on navy). */
+  .brand-accent {
+    color: var(--accent-ink-text);
+  }
+  .login-brand .brand-accent {
+    color: #ff8a3d;
   }
   /* Short viewports (small laptop windows, landscape phones, the
      in-app zoom): compact the card so sign-in fits without scrolling
@@ -236,33 +240,25 @@
     .login-card {
       padding: 18px 20px;
     }
-    .login-users button {
-      padding-top: 3px;
-      padding-bottom: 3px;
-    }
-    .login-users button > span:first-child {
-      height: 28px;
-      width: 28px;
-    }
   }
 </style>
 
 {#if !booted}
   <div class="flex h-full flex-col items-center justify-center gap-4">
     <Logo size={56} animated />
-    <p class="muted">Starting {appName}…</p>
+    <p class="muted">Starting {@render wordmark()}…</p>
   </div>
 {:else if !store.user}
   <div class="grid h-full lg:grid-cols-2">
     <!-- Brand panel (large screens) -->
     <div
-      class="relative hidden flex-col justify-between overflow-hidden p-10 text-white lg:flex"
+      class="login-brand relative hidden flex-col justify-between overflow-hidden p-10 text-white lg:flex"
       style="background: radial-gradient(620px 420px at 18% 12%, rgba(255,138,61,0.28), transparent 60%), radial-gradient(560px 560px at 92% 92%, rgba(56,89,199,0.35), transparent 62%), linear-gradient(160deg, #22304f, #0b1220 72%);"
     >
       <div class="relative z-10 flex items-center gap-3">
         <Logo size={52} animated />
         <div>
-          <p class="text-xl font-bold leading-tight">{appName}</p>
+          <p class="text-xl font-bold leading-tight">{@render wordmark()}</p>
           <p class="text-sm text-white/60">Clinic</p>
         </div>
       </div>
@@ -291,7 +287,7 @@
         <div class="mb-5 flex items-center gap-3 lg:hidden">
           <Logo size={46} animated />
           <div>
-            <p class="text-lg font-bold leading-tight">{appName}</p>
+            <p class="text-lg font-bold leading-tight">{@render wordmark()}</p>
             <p class="muted text-xs">Clinic</p>
           </div>
         </div>
@@ -306,42 +302,24 @@
               <Button variant="primary" disabled={busy} type="submit" class="w-full justify-center">Create administrator</Button>
             </form>
           {:else}
-            <p class="muted mb-4 text-sm">Who is signing in? Pick your name, then enter your credential.</p>
-            {#if picker.length}
-              <div class="login-users mb-4 space-y-1.5">
-                {#each picker as u (u.username)}
-                  <button
-                    class="btn w-full justify-start gap-3 px-3 py-2"
-                    class:btn-primary={selectedUser?.username === u.username}
-                    onclick={() => { selectedUser = u; credential = ''; }}
-                  >
-                    <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-xs font-bold {selectedUser?.username === u.username ? 'bg-white/25' : 'bg-accent-soft text-accent-ink-text'}" aria-hidden="true">{initials(u.display_name)}</span>
-                    <span class="min-w-0 text-left leading-tight">
-                      <span class="block truncate font-semibold">{u.display_name}</span>
-                      <span class="block text-xs opacity-75">{roleLabel(u.role)} · {u.credential_kind}</span>
-                    </span>
-                  </button>
-                {/each}
-              </div>
-              <form class="space-y-3" onsubmit={submitLogin}>
-                <Field label={selectedUser?.credential_kind === 'PIN' ? 'PIN' : 'Password'} forId="ap-field" required>
-                  <input id="ap-field"
-                    class="input" type="password" required bind:value={credential}
-                    autocomplete="current-password"
-                    inputmode={selectedUser?.credential_kind === 'PIN' ? 'numeric' : undefined}
-                    placeholder={selectedUser ? `Credential for ${selectedUser.username}` : ''}
-                  />
-                </Field>
-                {#if loginError}<p class="text-danger">{loginError}</p>{/if}
-                <Button variant="primary" disabled={busy || !selectedUser} type="submit" class="w-full justify-center"><LogIn size={15} aria-hidden="true" /> Sign in</Button>
-              </form>
-            {:else}
-              <p class="muted text-sm">No users yet, and setup is not available from here. Open the app on the host computer to create the first administrator (setup is loopback-only).</p>
+            <p class="muted mb-4 text-sm">Sign in with your username and password or PIN.</p>
+            <form class="space-y-3" onsubmit={submitLogin}>
+              <Field label="Username" forId="ap-username" required>
+                <input id="ap-username" class="input" type="text" required bind:value={loginName} autocomplete="username" placeholder="e.g. reception1" />
+              </Field>
+              <Field label="Password / PIN" forId="ap-field" required>
+                <input id="ap-field"
+                  class="input" type="password" required bind:value={credential}
+                  autocomplete="current-password"
+                  placeholder="Your password or PIN"
+                />
+              </Field>
               {#if loginError}<p class="text-danger">{loginError}</p>{/if}
-            {/if}
+              <Button variant="primary" disabled={busy || !loginName.trim()} type="submit" class="w-full justify-center"><LogIn size={15} aria-hidden="true" /> Sign in</Button>
+            </form>
           {/if}
         </div>
-        <p class="muted mt-4 text-center text-xs">{appName} Clinic · Local-first — your data stays on this network.</p>
+        <p class="muted mt-4 text-center text-xs">{@render wordmark()} Clinic · Local-first — your data stays on this network.</p>
       </div>
     </div>
   </div>
@@ -369,7 +347,7 @@
       <div class="flex items-center gap-2.5 px-3 pt-4 pb-3 lg:px-4">
         <Logo size={36} />
         <div class="hidden min-w-0 lg:block">
-          <p class="truncate font-semibold">{appName}</p>
+          <p class="truncate font-semibold">{@render wordmark()}</p>
           <p class="muted truncate text-xs">Signed in · {roleLabel(store.user.role)}</p>
         </div>
       </div>

@@ -1,6 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Droryx",
+  "productName": "Dr Oryx",
   "version": "0.0.0",
   "identifier": "com.example.droryx",
   "build": {
@@ -11,7 +11,7 @@
     "windows": [
       {
         "label": "main",
-        "title": "Droryx",
+        "title": "Dr Oryx",
         "url": "discovery.html",
         "width": 560,
         "height": 520,
