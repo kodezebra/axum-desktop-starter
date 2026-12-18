@@ -105,10 +105,44 @@
     pickedLabTests.reduce((s, id) => s + (labTests.find((t) => t.id === id)?.price_ugx ?? 0), 0),
   );
   let labForEncounter = '';
+
+  // Encounter workspace: one section at a time via the navigator.
+  // Landing section auto-advances to the first incomplete step until
+  // the clinician picks a tab manually (per encounter).
+  const SECTIONS = [
+    { id: 'vitals', label: 'Vitals' },
+    { id: 'note', label: 'Note' },
+    { id: 'diagnoses', label: 'Diagnoses' },
+    { id: 'orders', label: 'Orders' },
+    { id: 'review', label: 'Review' },
+  ] as const;
+  type SectionId = (typeof SECTIONS)[number]['id'];
+  let section = $state<SectionId>('vitals');
+  let sectionManual = $state(false);
+
+  function goSection(id: SectionId) {
+    section = id;
+    sectionManual = true;
+  }
+
+  $effect(() => {
+    if (!detail || sectionManual) return;
+    section = !detail.vitals.length
+      ? 'vitals'
+      : !detail.notes.some((n) => n.status === 'SIGNED')
+        ? 'note'
+        : !detail.diagnoses.length
+          ? 'diagnoses'
+          : detail.prescriptions.length + detail.lab_orders.length === 0
+            ? 'orders'
+            : 'review';
+  });
+
   $effect(() => {
     const id = store.encounterId;
     if (id && labForEncounter !== id) {
       labForEncounter = id;
+      sectionManual = false;
       pickedLabTests = [];
       labQuery = '';
       labSearchOpen = false;
@@ -355,6 +389,8 @@
     assessHits = [];
   }
 
+  const signedNote = $derived(detail?.notes.some((n) => n.status === 'SIGNED') ?? false);
+
   const latestVitalsText = $derived.by(() => {
     const v = detail?.vitals[detail.vitals.length - 1];
     if (!v) return '';
@@ -522,6 +558,12 @@
         {#if store.patient.allergies}<span class="text-danger"> · Allergy: {store.patient.allergies}</span>{/if}
         {#if store.patient.chronic_conditions} · {store.patient.chronic_conditions}{/if}
       </p>
+      {#if detail}
+        <p class="muted text-sm">
+          {detail.encounter.encounter_number} · {detail.encounter.status}
+          {#if detail.triage_complaint} · Triage: “{detail.triage_complaint}”{/if}
+        </p>
+      {/if}
     </div>
     <div class="min-w-64 flex-1">
       <PatientPicker label="Change patient" onselect={(p) => selectPatient(p)} onclear={() => selectPatient(null)} />
@@ -531,7 +573,7 @@
     </div>
     {#if detail?.encounter.status === 'IN_PROGRESS'}
       <Button onclick={invoice}>Generate invoice</Button>
-      <Button variant="danger" loading={closingEncounter} onclick={() => (closeConfirmOpen = true)}>Close encounter</Button>
+      <Button variant="danger" loading={closingEncounter} disabled={detail ? !signedNote : false} title={detail && !signedNote ? 'Sign a note before closing' : undefined} onclick={() => (closeConfirmOpen = true)}>Close encounter</Button>
     {/if}
   </div>
 {/if}
@@ -539,8 +581,41 @@
 {#if error}
   <div class="card text-danger">{error}</div>
 {:else if detail}
-  <div class="grid gap-4 xl:grid-cols-2">
-    <div class="space-y-4">
+  <div class="sticky top-0 z-20 mb-4 flex gap-1 overflow-x-auto rounded-lg border border-border bg-surface p-1" role="tablist" aria-label="Consultation sections">
+    {#each SECTIONS as s (s.id)}
+      {@const done =
+        s.id === 'vitals'
+          ? detail.vitals.length > 0
+          : s.id === 'note'
+            ? detail.notes.some((n) => n.status === 'SIGNED')
+            : s.id === 'diagnoses'
+              ? detail.diagnoses.length > 0
+              : s.id === 'orders'
+                ? detail.prescriptions.length + detail.lab_orders.length > 0
+                : false}
+      <button
+        type="button"
+        role="tab"
+        aria-selected={section === s.id}
+        class="btn shrink-0 {section === s.id ? 'btn-primary' : ''}"
+        onclick={() => { section = s.id; sectionManual = true; }}
+      >
+        {#if s.id !== 'review'}
+          <span class="h-2 w-2 shrink-0 rounded-full {done ? 'bg-success' : 'bg-warning'}" aria-hidden="true"></span>
+        {/if}
+        {s.label}
+        {#if s.id === 'diagnoses' && detail.diagnoses.length}
+          <span class="text-xs opacity-75">{detail.diagnoses.length}</span>
+        {/if}
+        {#if s.id === 'orders' && detail.prescriptions.length + detail.lab_orders.length > 0}
+          <span class="text-xs opacity-75">{detail.prescriptions.length + detail.lab_orders.length}</span>
+        {/if}
+      </button>
+    {/each}
+  </div>
+
+  <div>
+    <div class:hidden={section !== 'vitals'}>
       <section class="card">
         <h4 class="mb-2 font-semibold">Vitals</h4>
         {#if detail.triage_complaint}
@@ -575,7 +650,9 @@
           />
         {/key}
       </section>
+    </div>
 
+    <div class:hidden={section !== 'diagnoses'}>
       <section class="card">
         <h4 class="mb-2 font-semibold">Diagnoses</h4>
         {#if detail.diagnoses.length}
@@ -609,7 +686,7 @@
       </section>
     </div>
 
-    <div class="space-y-4">
+    <div class:hidden={section !== 'note'}>
       <section class="card">
         <h4 class="mb-2 font-semibold">SOAP note {editingNoteId ? '(editing)' : ''}</h4>
         {#if editingNoteId}
@@ -673,7 +750,10 @@
           </div>
         {/each}
       </section>
+    </div>
 
+    <div class:hidden={section !== 'orders'}>
+      <div class="space-y-4">
       <section class="card">
         <h4 class="mb-2 font-semibold">Prescriptions</h4>
         {#if rxDirty}
@@ -819,6 +899,69 @@
         {:else}
           <p class="muted text-sm">A clinician adds lab orders for this encounter.</p>
         {/if}
+      </section>
+      </div>
+    </div>
+
+    <div class:hidden={section !== 'review'}>
+      <section class="card">
+        <h4 class="mb-3 font-semibold">Review & close</h4>
+        <div class="space-y-2.5 text-sm">
+          <div class="flex flex-wrap items-center gap-2">
+            <strong class="w-28 shrink-0">Vitals</strong>
+            <span class="min-w-0 flex-1">{latestVitalsText || 'Not recorded'}</span>
+            <Button size="sm" variant="ghost" onclick={() => goSection('vitals')}>Open</Button>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <strong class="w-28 shrink-0">Note</strong>
+            <span class="min-w-0 flex-1">{signedNote ? 'Signed note on file' : detail.notes.length ? 'Draft note — not signed' : 'No note yet'}</span>
+            <Button size="sm" variant="ghost" onclick={() => goSection('note')}>Open</Button>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <strong class="w-28 shrink-0">Diagnoses</strong>
+            <span class="min-w-0 flex-1">
+              {#if detail.diagnoses.length}
+                {#each detail.diagnoses as d, i (d.id)}{#if i > 0}, {/if}{d.description} <span class="muted">({d.diagnosis_type})</span>{/each}
+              {:else}None recorded{/if}
+            </span>
+            <Button size="sm" variant="ghost" onclick={() => goSection('diagnoses')}>Open</Button>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <strong class="w-28 shrink-0">Prescriptions</strong>
+            <span class="min-w-0 flex-1">
+              {#if detail.prescriptions.length}
+                {#each detail.prescriptions as p, i (p.id)}{#if i > 0}, {/if}{p.prescription_number} <span class="muted">({p.status})</span>{/each}
+              {:else}None prescribed{/if}
+            </span>
+            <Button size="sm" variant="ghost" onclick={() => goSection('orders')}>Open</Button>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <strong class="w-28 shrink-0">Lab orders</strong>
+            <span class="min-w-0 flex-1">
+              {#if detail.lab_orders.length}
+                {#each detail.lab_orders as lo, i (lo.id)}{#if i > 0}, {/if}{lo.order_number} <span class="muted">({lo.status})</span>{/each}
+              {:else}None ordered{/if}
+            </span>
+            <Button size="sm" variant="ghost" onclick={() => goSection('orders')}>Open</Button>
+          </div>
+        </div>
+
+        <div class="mt-4 border-t pt-3 border-border">
+          <p class="font-semibold">Close readiness</p>
+          <ul class="mt-1 space-y-1 text-sm">
+            <li>{signedNote ? '✓ Signed note on file' : '✗ Sign a note before closing'}</li>
+            <li>{detail.encounter.status === 'IN_PROGRESS' ? `Encounter ${detail.encounter.encounter_number} is open` : `Encounter ${detail.encounter.encounter_number} is ${detail.encounter.status}`}</li>
+          </ul>
+          {#if detail.encounter.status === 'IN_PROGRESS'}
+            <div class="mt-3 flex flex-wrap gap-2">
+              <Button onclick={invoice}>Generate invoice</Button>
+              <Button variant="danger" disabled={!signedNote} onclick={() => (closeConfirmOpen = true)}>Close encounter</Button>
+            </div>
+            {#if !signedNote}
+              <p class="muted mt-1 text-xs">Closing is blocked until a note is signed — open the Note tab to sign.</p>
+            {/if}
+          {/if}
+        </div>
       </section>
     </div>
   </div>
