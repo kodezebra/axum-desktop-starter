@@ -657,6 +657,101 @@ fn medicine_master_price_defaults_and_updates() {
 }
 
 #[test]
+fn expired_batches_are_never_dispensed_and_zero_selling_price_is_rejected() {
+    let (svc, actor, encounter) = setup_encounter();
+    let c = &svc.clinic;
+    let med = c
+        .pharmacy
+        .create_medicine(
+            MedicineInput {
+                code: "PARA500".into(),
+                name: "Paracetamol 500mg".into(),
+                generic_name: None,
+                strength: None,
+                dosage_form: None,
+                unit: None,
+                selling_price: 300,
+            },
+            &actor,
+        )
+        .unwrap();
+    // Bought stock must carry a selling price (else dispensing
+    // would silently charge UGX 0).
+    assert!(c
+        .pharmacy
+        .receive_stock(
+            ReceiveStockInput {
+                medicine_id: med.id,
+                batch_number: "BAD".into(),
+                expiry_date: "2027-01-01".into(),
+                purchase_price: 100,
+                selling_price: 0,
+                quantity: 5,
+            },
+            &actor,
+        )
+        .is_err());
+    // An expired batch (earliest expiry, so FEFO would pick it
+    // first) and a fresh batch.
+    for (batch, expiry, selling) in [("EXP", "2020-01-01", 111), ("FRESH", "2027-12-31", 300)] {
+        c.pharmacy
+            .receive_stock(
+                ReceiveStockInput {
+                    medicine_id: med.id,
+                    batch_number: batch.into(),
+                    expiry_date: expiry.into(),
+                    purchase_price: 100,
+                    selling_price: selling,
+                    quantity: 10,
+                },
+                &actor,
+            )
+            .unwrap();
+    }
+    // Stock counts dispensable (unexpired) units only.
+    let listed = c.pharmacy.list_medicines(false).unwrap();
+    assert_eq!(
+        listed.iter().find(|m| m.medicine.id == med.id).unwrap().quantity_remaining,
+        10
+    );
+
+    let rx = c
+        .pharmacy
+        .create_prescription(
+            encounter.id,
+            CreatePrescriptionInput {
+                items: vec![PrescriptionItemInput {
+                    medicine_id: med.id,
+                    dose: "500mg".into(),
+                    route: "oral".into(),
+                    frequency: "BD".into(),
+                    duration: "3 days".into(),
+                    quantity: 6,
+                    instructions: None,
+                }],
+            },
+            &actor,
+        )
+        .unwrap();
+    c.pharmacy.dispense(rx.id, None, &actor, None).unwrap();
+
+    // Charged from the fresh batch (300), never the expired one (111).
+    let invoice = c.billing.ensure_invoice(encounter.id, &actor).unwrap();
+    let charges: Vec<i64> = invoice
+        .items
+        .iter()
+        .filter(|i| i.item_type == "MEDICINE")
+        .map(|i| i.unit_price)
+        .collect();
+    assert_eq!(charges, vec![300]);
+    let listed = c.pharmacy.list_medicines(false).unwrap();
+    assert_eq!(
+        listed.iter().find(|m| m.medicine.id == med.id).unwrap().quantity_remaining,
+        4
+    );
+}
+
+#[test]
 fn login_lockout_after_repeated_failures() {
     let svc = Services::in_memory();
     let c = &svc.clinic;
