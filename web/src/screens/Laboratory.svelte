@@ -19,12 +19,13 @@
     type LabTest,
   } from '../lib/api';
   import AlertDialog from '../lib/components/ui/AlertDialog.svelte';
+  import Dialog from '../lib/components/ui/Dialog.svelte';
   import PatientPicker from '../lib/components/PatientPicker.svelte';
   import Button from '../lib/components/ui/Button.svelte';
   import Field from '../lib/components/ui/Field.svelte';
   import EncounterPicker from '../lib/components/EncounterPicker.svelte';
   import { selectPatient, showToast, store } from '../lib/store.svelte';
-  import { Check, FlaskConical, Plus, TestTubeDiagonal, X } from 'lucide-svelte';
+  import { ArrowLeft, Check, FlaskConical, Plus, TestTubeDiagonal, X } from 'lucide-svelte';
   import Badge, { badgeVariant } from '../lib/components/ui/Badge.svelte';
   import Select from '../lib/components/ui/Select.svelte';
 
@@ -35,6 +36,10 @@
   let statusFilter = $state('');
   let pickedTests = $state<string[]>([]);
   let savingOrder = $state(false);
+  let newOrderOpen = $state(false);
+  let detailEl = $state<HTMLElement | null>(null);
+  let ordersEl = $state<HTMLElement | null>(null);
+  let flashDetail = $state(false);
   let showCustomTest = $state(false);
   let newTest = $state({ display_name: '', category: '', specimen_type: '', tube_type: '', unit: '', ref_low: '', ref_high: '', price_ugx: '0', value_type: 'NUMERIC' });
   let newTestOtherTube = $state('');
@@ -71,6 +76,15 @@
   }
 
   const orderTotal = $derived(view ? view.items.reduce((s, it) => s + it.price_snapshot, 0) : 0);
+  // Accessioning stepper: Ordered -> In progress (sample taken) -> Completed (verified).
+  const STAGES = ['Ordered', 'In progress', 'Completed'];
+  const stageIndex = $derived(
+    !view ? -1 : view.order.status === 'COMPLETED' ? 2 : view.order.status === 'IN_PROGRESS' ? 1 : 0,
+  );
+
+  function backToOrders() {
+    ordersEl?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
   const hasCritical = $derived(view?.results.some((r) => r.flag === 'HH' || r.flag === 'LL') ?? false);
   const resultDraftKey = (orderId: string) => `lab-results-draft-${orderId}`;
 
@@ -116,6 +130,16 @@
         // ignore corrupt draft
       }
       resultValues = restored;
+      // Stacked layout: bring the detail to the reader instead of
+      // leaving it far below the worklist. (Side-by-side panes on
+      // desktop already show it; no jump needed there.)
+      if (window.innerWidth < 1024) {
+        requestAnimationFrame(() => {
+          detailEl?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          flashDetail = true;
+          window.setTimeout(() => (flashDetail = false), 1500);
+        });
+      }
     } catch (e) {
       showToast(e instanceof Error ? e.message : 'Load failed', 'err');
     }
@@ -162,6 +186,7 @@
       }, uuid());
       showToast(`Order ${order.order_number} created`);
       pickedTests = [];
+      newOrderOpen = false;
       await load();
       await openOrder(order.id);
     } catch (e) {
@@ -303,37 +328,39 @@
   }
 </script>
 
-<div class="grid gap-4 xl:grid-cols-2">
-  <div class="space-y-4">
-    <section class="card">
-      <h3 class="mb-3 font-semibold">New lab order</h3>
-      <PatientPicker onselect={(p) => { selectPatient(p); void loadPatientResults(); }} onclear={() => selectPatient(null)} />
-      <div class="mt-2"><EncounterPicker /></div>
-      <p class="label mt-3">Tests (tick to order)</p>
-      <input class="input mb-2" placeholder="Search catalogue…" bind:value={testQuery} oninput={load} />
-      <div class="max-h-52 space-y-1 overflow-auto">
-        {#each tests as t (t.id)}
-          <label class="flex items-center gap-2 text-sm">
-            <input type="checkbox" bind:group={pickedTests} value={t.id} />
-            <span>{t.display_name} <span class="muted">· {t.local_code} · {t.specimen_type} · {ugx(t.price_ugx)}{t.is_panel ? ' · panel' : ''}</span></span>
-          </label>
-        {/each}
+<div class="mb-4 flex flex-wrap items-center gap-3">
+  <div>
+    <h3 class="font-semibold">Orders worklist</h3>
+    <p class="muted text-sm">Pick an order to record its sample, enter results and verify.</p>
+  </div>
+  <Button variant="primary" class="ml-auto" onclick={() => (newOrderOpen = true)}><Plus size={14} aria-hidden="true" /> New order</Button>
+</div>
+
+<div class="grid gap-4 lg:grid-cols-[380px_minmax(0,1fr)]">
+  <div class="space-y-4" bind:this={ordersEl}>
+    <section class="card lg:sticky lg:top-4 lg:z-10">
+      <div class="mb-2 flex items-center gap-2">
+        <h3 class="font-semibold">Orders</h3>
+        <Select class="ml-auto w-40" allowEmpty bind:value={statusFilter} placeholder="All statuses" onchange={load} options={[{ value: '', label: 'All statuses' }, ...['ORDERED', 'IN_PROGRESS', 'COMPLETED', 'CANCELLED'].map((v) => ({ value: v, label: v.replace('_', ' ') }))]} />
       </div>
-      {#if pickedTests.length}
-        <div class="mt-2 flex flex-wrap items-center gap-1">
-          <span class="muted text-xs">Ordered:</span>
-          {#each pickedTests as id (id)}
-            {@const t = tests.find((x) => x.id === id)}
-            {#if t}
-              <button type="button" class="flex items-center gap-1 rounded-full border border-border px-2 py-0.5 text-xs hover:bg-surface2" aria-label={`Remove ${t.display_name} from order`} onclick={() => (pickedTests = pickedTests.filter((x) => x !== id))}>
-                {t.display_name} <X size={11} aria-hidden="true" />
-              </button>
-            {/if}
-          {/each}
-          <span class="ml-auto text-sm font-semibold">{ugx(pickedTests.reduce((s, id) => s + (tests.find((t) => t.id === id)?.price_ugx ?? 0), 0))}</span>
-        </div>
-      {/if}
-      <Button variant="primary" onclick={submitOrder} loading={savingOrder} class="mt-3">{savingOrder ? 'Creating…' : 'Create order'}</Button>
+      <div class="space-y-1.5" aria-label="Lab orders">
+        {#each orders as o (o.order.id)}
+          {@const selected = view?.order.id === o.order.id}
+          <button
+            type="button"
+            aria-current={selected ? 'true' : undefined}
+            class="btn w-full justify-start gap-2 px-3 py-2 text-left {selected ? 'btn-primary' : ''}"
+            onclick={() => openOrder(o.order.id)}
+          >
+            <span class="min-w-0 flex-1 leading-tight">
+              <span class="block truncate font-semibold">{o.order.order_number}</span>
+              <span class="block truncate text-xs opacity-75">{o.patient_number} · {o.patient_name}</span>
+            </span>
+            <Badge variant={badgeVariant(o.order.status)}>{o.order.status}</Badge>
+          </button>
+        {/each}
+        {#if !orders.length}<p class="muted text-sm">No orders.</p>{/if}
+      </div>
     </section>
 
     <section class="card">
@@ -369,6 +396,7 @@
       {#if store.patient}
         <Button onclick={loadPatientResults} class="mb-2">Load results for {store.patient.patient_number}</Button>
         {#if patientResults.length}
+          <div class="overflow-x-auto">
           <table class="tbl">
             <thead><tr><th>Test</th><th>Value</th><th>Flag</th><th>Status</th><th>Date</th></tr></thead>
             <tbody>
@@ -379,6 +407,7 @@
               {/each}
             </tbody>
           </table>
+          </div>
         {/if}
         <div class="mt-3 flex items-end gap-2">
           <Field label="Trend by test" class="flex-1">
@@ -387,42 +416,40 @@
           <Button onclick={loadTrend}>Show trend</Button>
         </div>
         {#if trend.length}
-          <table class="tbl mt-2">
-            <thead><tr><th>Date</th><th>Value</th><th>Flag</th></tr></thead>
-            <tbody>{#each trend as r (r.id)}<tr><td>{fmtDate(r.created_at)}</td><td>{r.value_numeric ?? r.value_text ?? '—'}</td><td>{r.flag_label}</td></tr>{/each}</tbody>
-          </table>
+          <div class="mt-2 overflow-x-auto">
+            <table class="tbl">
+              <thead><tr><th>Date</th><th>Value</th><th>Flag</th></tr></thead>
+              <tbody>{#each trend as r (r.id)}<tr><td>{fmtDate(r.created_at)}</td><td>{r.value_numeric ?? r.value_text ?? '—'}</td><td>{r.flag_label}</td></tr>{/each}</tbody>
+            </table>
+          </div>
         {/if}
       {:else}
-        <p class="muted text-sm">Pick a patient above to see results.</p>
+        <p class="muted text-sm">Pick a patient (New order, or the Patients screen) to see results here.</p>
       {/if}
     </section>
   </div>
 
-  <div class="space-y-4">
-    <section class="card">
-      <div class="mb-2 flex items-center gap-2">
-        <h3 class="font-semibold">Orders</h3>
-        <Select class="ml-auto w-44" allowEmpty bind:value={statusFilter} placeholder="All statuses" onchange={load} options={[{ value: '', label: 'All statuses' }, ...['ORDERED', 'SAMPLE_COLLECTED', 'RESULTS_ENTERED', 'VERIFIED', 'CANCELLED'].map((v) => ({ value: v, label: v }))]} />
-      </div>
-      <table class="tbl">
-        <thead><tr><th>Order</th><th>Patient</th><th>Status</th></tr></thead>
-        <tbody>
-          {#each orders as o (o.order.id)}
-            <tr class="cursor-pointer" onclick={() => openOrder(o.order.id)}>
-              <td class="font-semibold">{o.order.order_number}</td>
-              <td>{o.patient_number}<br /><span class="muted">{o.patient_name}</span></td>
-              <td><Badge variant={badgeVariant(o.order.status)}>{o.order.status}</Badge></td>
-            </tr>
-          {/each}
-          {#if !orders.length}<tr><td colspan="3" class="muted">No orders.</td></tr>{/if}
-        </tbody>
-      </table>
-    </section>
-
+  <div class="min-w-0">
     {#if view}
-      <section class="card">
-        <h3 class="font-semibold">{view.order.order_number} — {view.patient_name} ({view.patient_number})</h3>
-        <p class="muted text-sm">Status: <Badge variant={badgeVariant(view.order.status)}>{view.order.status}</Badge> · Priority {view.order.priority}</p>
+      <section class="card scroll-mt-2 transition-shadow {flashDetail ? 'ring-2 ring-accent' : ''}" bind:this={detailEl}>
+        <div class="sticky top-0 z-10 -mx-4 -mt-4 mb-3 flex flex-wrap items-center gap-2 border-b border-border bg-surface px-4 pt-4 pb-3">
+          <Button size="sm" class="lg:hidden" onclick={backToOrders}><ArrowLeft size={13} aria-hidden="true" /> Orders</Button>
+          <h3 class="font-semibold">{view.order.order_number} — {view.patient_name} ({view.patient_number})</h3>
+          <span class="ml-auto flex items-center gap-2">
+            <Badge variant={badgeVariant(view.order.status)}>{view.order.status}</Badge>
+            <span class="muted text-sm">Priority {view.order.priority}</span>
+          </span>
+        </div>
+        {#if view.order.status === 'CANCELLED'}
+          <p class="mb-3 text-sm font-semibold text-danger">This order was cancelled.</p>
+        {:else}
+          <ol class="mb-3 flex flex-wrap items-center gap-1 text-xs" aria-label="Order progress">
+            {#each STAGES as stage, i (stage)}
+              {#if i > 0}<span class="muted" aria-hidden="true">›</span>{/if}
+              <li class="rounded-full border px-2 py-0.5 {i < stageIndex ? 'border-transparent bg-accent font-semibold text-accent-ink' : i === stageIndex ? 'border-border bg-accent-soft font-bold text-accent-ink-text' : 'border-border text-muted'}">{stage}</li>
+            {/each}
+          </ol>
+        {/if}
         <p class="label mt-3">Items</p>
         <ul class="text-sm">{#each view.items as it (it.id)}<li>{it.display_name_snapshot} — {ugx(it.price_snapshot)}</li>{/each}</ul>
 
@@ -516,9 +543,56 @@
           </form>
         {/if}
       </section>
+    {:else}
+      <section class="card flex flex-col items-center gap-3 py-10 text-center">
+        <FlaskConical size={32} class="muted" aria-hidden="true" />
+        <div>
+          <p class="font-semibold">No order selected</p>
+          <p class="muted mt-1 text-sm">Pick an order from the worklist to record its sample, enter results and verify — or start a new one.</p>
+        </div>
+        <Button variant="primary" onclick={() => (newOrderOpen = true)}><Plus size={14} aria-hidden="true" /> New order</Button>
+      </section>
     {/if}
   </div>
 </div>
+
+{#snippet orderFooter(requestClose: () => void)}
+  <div class="flex justify-end gap-2">
+    <Button type="button" onclick={requestClose}>Cancel</Button>
+    <Button variant="primary" type="submit" form="lab-order-form" loading={savingOrder}>{savingOrder ? 'Creating…' : 'Create order'}</Button>
+  </div>
+{/snippet}
+
+<Dialog bind:open={newOrderOpen} placement="right" dirty={pickedTests.length > 0} title="New lab order" footer={orderFooter}>
+  <form id="lab-order-form" onsubmit={(e) => { e.preventDefault(); void submitOrder(); }}>
+    <PatientPicker onselect={(p) => { selectPatient(p); void loadPatientResults(); }} onclear={() => selectPatient(null)} />
+    <div class="mt-2"><EncounterPicker /></div>
+    <p class="label mt-3">Tests (tick to order)</p>
+    <input class="input mb-2" placeholder="Search catalogue…" bind:value={testQuery} oninput={load} />
+    <div class="max-h-72 space-y-1 overflow-auto">
+      {#each tests as t (t.id)}
+        <label class="flex items-center gap-2 text-sm">
+          <input type="checkbox" bind:group={pickedTests} value={t.id} />
+          <span>{t.display_name} <span class="muted">· {t.local_code} · {t.specimen_type} · {ugx(t.price_ugx)}{t.is_panel ? ' · panel' : ''}</span></span>
+        </label>
+      {/each}
+    </div>
+    {#if pickedTests.length}
+      <div class="mt-2 flex flex-wrap items-center gap-1">
+        <span class="muted text-xs">Ordered:</span>
+        {#each pickedTests as id (id)}
+          {@const t = tests.find((x) => x.id === id)}
+          {#if t}
+            <button type="button" class="flex items-center gap-1 rounded-full border border-border px-2 py-0.5 text-xs hover:bg-surface2" aria-label={`Remove ${t.display_name} from order`} onclick={() => (pickedTests = pickedTests.filter((x) => x !== id))}>
+              {t.display_name} <X size={11} aria-hidden="true" />
+            </button>
+          {/if}
+        {/each}
+        <span class="ml-auto text-sm font-semibold">{ugx(pickedTests.reduce((s, id) => s + (tests.find((t) => t.id === id)?.price_ugx ?? 0), 0))}</span>
+      </div>
+    {/if}
+  </form>
+</Dialog>
 
 {#if view}
   <AlertDialog
