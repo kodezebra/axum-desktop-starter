@@ -1,5 +1,8 @@
 use axum::{
-    http::{header::CONTENT_TYPE, StatusCode, Uri},
+    http::{
+        header::{CACHE_CONTROL, CONTENT_TYPE},
+        HeaderValue, StatusCode, Uri,
+    },
     response::{IntoResponse, Response},
     Json,
 };
@@ -14,8 +17,22 @@ pub async fn serve(uri: Uri) -> Response {
     let path = if path.is_empty() { "index.html" } else { path };
 
     if let Some(asset) = Assets::get(path) {
-        let content_type = content_type(path);
-        return (StatusCode::OK, [(CONTENT_TYPE, content_type)], asset.data).into_response();
+        let mut response = asset.data.into_response();
+        response.headers_mut().insert(
+            CONTENT_TYPE,
+            HeaderValue::from_static(content_type(path)),
+        );
+        // The shell page and icons must revalidate: without this,
+        // browsers keep heuristically caching them and a rebuilt
+        // frontend (new logo/favicon, new asset hashes in the HTML)
+        // never reaches already-visited browsers/bookmarks.
+        if matches!(path, "index.html" | "favicon.svg" | "favicon.ico" | "apple-touch-icon.png" | "favicon-32.png") {
+            response.headers_mut().insert(
+                CACHE_CONTROL,
+                HeaderValue::from_static("no-cache"),
+            );
+        }
+        return response;
     }
 
     // Unknown API paths stay JSON; everything else is an SPA route.
@@ -30,7 +47,10 @@ pub async fn serve(uri: Uri) -> Response {
     match Assets::get("index.html") {
         Some(asset) => (
             StatusCode::OK,
-            [(CONTENT_TYPE, "text/html; charset=utf-8")],
+            [
+                (CONTENT_TYPE, "text/html; charset=utf-8"),
+                (CACHE_CONTROL, "no-cache"),
+            ],
             asset.data,
         )
             .into_response(),
