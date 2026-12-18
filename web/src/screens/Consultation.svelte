@@ -64,12 +64,43 @@
   let savingLabOrder = $state(false);
   let labOrderKey = $state(uuid());
   const canOrderLab = $derived(roleCan(store.user?.role, 'laboratory'));
-  const filteredLabTests = $derived.by(() => {
+  // Catalogue typeahead: picking a result turns it into a removable chip.
+  let labSearchOpen = $state(false);
+  let labHighlight = $state(0);
+  const labMatches = $derived.by(() => {
     const q = labQuery.trim().toLowerCase();
-    return q
-      ? labTests.filter((t) => t.display_name.toLowerCase().includes(q) || t.local_code.toLowerCase().includes(q))
-      : labTests;
+    const pool = labTests.filter((t) => !pickedLabTests.includes(t.id));
+    const hits = q
+      ? pool.filter((t) => [t.display_name, t.local_code, t.specimen_type, t.category, t.synonyms ?? ''].join(' ').toLowerCase().includes(q))
+      : pool;
+    return hits.slice(0, 8);
   });
+
+  function pickLabTest(t: LabTest) {
+    pickedLabTests = [...pickedLabTests, t.id];
+    labQuery = '';
+    labHighlight = 0;
+    labSearchOpen = false;
+    requestAnimationFrame(() => document.getElementById('co-lab-search')?.focus());
+  }
+
+  function onLabSearchKeydown(e: KeyboardEvent) {
+    if (e.key === 'ArrowDown' && labMatches.length) {
+      e.preventDefault();
+      labHighlight = Math.min(labHighlight + 1, labMatches.length - 1);
+    } else if (e.key === 'ArrowUp' && labMatches.length) {
+      e.preventDefault();
+      labHighlight = Math.max(labHighlight - 1, 0);
+    } else if (e.key === 'Enter') {
+      const pick = labMatches[labHighlight];
+      if (pick) {
+        e.preventDefault();
+        pickLabTest(pick);
+      }
+    } else if (e.key === 'Escape') {
+      labSearchOpen = false;
+    }
+  }
   const labOrderTotal = $derived(
     pickedLabTests.reduce((s, id) => s + (labTests.find((t) => t.id === id)?.price_ugx ?? 0), 0),
   );
@@ -79,6 +110,8 @@
     if (id && labForEncounter !== id) {
       labForEncounter = id;
       pickedLabTests = [];
+      labQuery = '';
+      labSearchOpen = false;
       labReason = '';
       labPriority = 'ROUTINE';
       labOrderKey = uuid();
@@ -158,7 +191,7 @@
   async function submitLabOrder(ev: SubmitEvent) {
     ev.preventDefault();
     if (!detail || savingLabOrder) return;
-    if (!pickedLabTests.length) return showToast('Tick at least one lab test', 'err');
+    if (!pickedLabTests.length) return showToast('Search and add at least one lab test', 'err');
     savingLabOrder = true;
     try {
       const order = await createLabOrder(
@@ -173,6 +206,8 @@
       );
       showToast(`Lab order ${order.order_number} created`);
       pickedLabTests = [];
+      labQuery = '';
+      labSearchOpen = false;
       labReason = '';
       labPriority = 'ROUTINE';
       labOrderKey = uuid();
@@ -738,19 +773,25 @@
         {/if}
         {#if canOrderLab && detail.encounter.status === 'IN_PROGRESS'}
           <form onsubmit={submitLabOrder} class="space-y-2">
-            <input id="co-lab-search" class="input" placeholder="Search lab tests…" aria-label="Search lab tests" bind:value={labQuery} />
-            <div class="max-h-52 space-y-1 overflow-auto">
-              {#each filteredLabTests as t (t.id)}
-                <label class="flex items-center gap-2 text-sm">
-                  <input type="checkbox" bind:group={pickedLabTests} value={t.id} />
-                  <span>{t.display_name} <span class="muted">· {t.local_code} · {t.specimen_type} · {ugx(t.price_ugx)}{t.is_panel ? ' · panel' : ''}</span></span>
-                </label>
-              {/each}
-              {#if !filteredLabTests.length}<p class="muted text-sm">No tests match.</p>{/if}
+            <div class="relative">
+              <input id="co-lab-search" class="input" type="text" placeholder="Search catalogue e.g. haemoglobin, malaria, FBC…" autocomplete="off" aria-label="Search lab tests" bind:value={labQuery}
+                oninput={() => { labSearchOpen = true; labHighlight = 0; }} onfocus={() => { labSearchOpen = true; labHighlight = 0; }} onkeydown={onLabSearchKeydown} />
+              {#if labSearchOpen && labMatches.length}
+                <div class="absolute top-full z-20 mt-1 max-h-56 w-full overflow-auto rounded-lg border border-border bg-surface shadow-lg" role="listbox" aria-label="Lab tests">
+                  {#each labMatches as t, i (t.id)}
+                    <button type="button" class="flex w-full items-center gap-2 px-3 py-1.5 text-left text-sm hover:opacity-90 {i === labHighlight ? 'bg-accent-soft' : ''}" onmouseenter={() => (labHighlight = i)} onclick={() => pickLabTest(t)}>
+                      <span class="min-w-0 truncate">{t.display_name} <span class="muted">· {t.local_code} · {t.specimen_type}{t.is_panel ? ' · panel' : ''}</span></span>
+                      <span class="muted ml-auto shrink-0 text-xs">{ugx(t.price_ugx)}</span>
+                    </button>
+                  {/each}
+                </div>
+              {:else if labSearchOpen && labQuery.trim()}
+                <p class="muted mt-1 text-sm">No tests match “{labQuery.trim()}”.</p>
+              {/if}
             </div>
             {#if pickedLabTests.length}
               <div class="flex flex-wrap items-center gap-1">
-                <span class="muted text-xs">Ordered:</span>
+                <span class="muted text-xs">Selected:</span>
                 {#each pickedLabTests as id (id)}
                   {@const t = labTests.find((x) => x.id === id)}
                   {#if t}
