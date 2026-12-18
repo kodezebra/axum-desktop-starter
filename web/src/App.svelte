@@ -16,6 +16,7 @@
   import { onChange } from './lib/realtime';
   import { applyTheme, dismissToast, go, roleCan, roleLabel, showToast, store, type Screen } from './lib/store.svelte';
   import Menu from './lib/components/ui/Menu.svelte';
+  import Logo from './lib/components/Logo.svelte';
   import Dashboard from './screens/Dashboard.svelte';
   import Patients from './screens/Patients.svelte';
   import Queue from './screens/Queue.svelte';
@@ -31,7 +32,7 @@
   import Settings from './screens/Settings.svelte';
   import {
     Activity, Bell, Building2, ChevronDown, CircleCheck, FlaskConical, IdCard, KeyRound,
-    LayoutGrid, ListOrdered, LogOut, Network as NetworkIcon, Pill, Plus, Receipt,
+    LayoutGrid, ListOrdered, LogIn, LogOut, Network as NetworkIcon, Pill, Plus, Receipt,
     RotateCcw, Settings as SettingsIcon, Stethoscope, TriangleAlert, Users as UsersIcon, Wallet,
     WifiOff, X,
   } from 'lucide-svelte';
@@ -225,57 +226,109 @@
 </script>
 
 {#if !booted}
-  <div class="flex h-full items-center justify-center"><p class="muted">Starting {appName}…</p></div>
+  <div class="flex h-full flex-col items-center justify-center gap-4">
+    <Logo size={56} animated />
+    <p class="muted">Starting {appName}…</p>
+  </div>
 {:else if !store.user}
-  <div class="flex h-full items-center justify-center p-4">
-    <div class="card w-full max-w-md">
-      <h1 class="mb-1 text-xl font-semibold">{appName} Clinic</h1>
-      {#if needsSetup}
-        <p class="muted mb-4 text-sm">First run on this computer: create the administrator account (on this machine only).</p>
-        <form class="space-y-3" onsubmit={submitBootstrap}>
-          <Field label="Administrator username" forId="ap-administrator-username" required><input id="ap-administrator-username" class="input" required bind:value={bootstrapName} autocomplete="username" /></Field>
-          <Field label="Password (8+ characters)" forId="ap-password-8-characters" required><input id="ap-password-8-characters" class="input" type="password" required minlength="8" bind:value={bootstrapCred} autocomplete="new-password" /></Field>
-          {#if loginError}<p class="text-danger">{loginError}</p>{/if}
-          <Button variant="primary" disabled={busy} type="submit" class="w-full justify-center">Create administrator</Button>
-        </form>
-      {:else}
-        <p class="muted mb-4 text-sm">Who is signing in?</p>
-        {#if picker.length}
-          <div class="mb-3 space-y-1">
-            {#each picker as u (u.username)}
-              <button
-                class="btn w-full justify-start"
-                class:btn-primary={selectedUser?.username === u.username}
-                onclick={() => { selectedUser = u; credential = ''; }}
-              >
-                <span class="font-semibold">{u.display_name}</span>
-                <span class="muted">{roleLabel(u.role)} · {u.credential_kind}</span>
-              </button>
-            {/each}
+  <div class="grid h-full lg:grid-cols-2">
+    <!-- Brand panel (large screens) -->
+    <div
+      class="relative hidden flex-col justify-between overflow-hidden p-10 text-white lg:flex"
+      style="background: radial-gradient(620px 420px at 18% 12%, rgba(255,138,61,0.28), transparent 60%), radial-gradient(560px 560px at 92% 92%, rgba(56,89,199,0.35), transparent 62%), linear-gradient(160deg, #22304f, #0b1220 72%);"
+    >
+      <div class="relative z-10 flex items-center gap-3">
+        <Logo size={52} animated />
+        <div>
+          <p class="text-xl font-bold leading-tight">{appName}</p>
+          <p class="text-sm text-white/60">Clinic</p>
+        </div>
+      </div>
+      <div class="relative z-10 max-w-md">
+        <h2 class="text-4xl/tight font-bold">Care, in one place.</h2>
+        <p class="mt-3 text-white/70">
+          Patients, triage, consultation, pharmacy, lab and billing — in one local-first app
+          that keeps working on your network, even when the internet doesn’t.
+        </p>
+        <div class="mt-6 flex flex-wrap gap-2">
+          {#each ['Local-first', 'Works offline on LAN', 'Role-based access'] as pill (pill)}
+            <span class="rounded-full border border-white/20 bg-white/10 px-3 py-1 text-xs font-semibold text-white/85">{pill}</span>
+          {/each}
+        </div>
+      </div>
+      <p class="relative z-10 text-xs text-white/45">Your data stays on this network — no cloud account, no internet required.</p>
+      <div class="pointer-events-none absolute -bottom-16 -right-16 rotate-6 opacity-[0.07]" aria-hidden="true">
+        <Logo size={280} />
+      </div>
+    </div>
+
+    <!-- Sign-in form -->
+    <div class="flex items-center justify-center overflow-y-auto p-4 sm:p-8">
+      <div class="w-full max-w-md">
+        <div class="mb-5 flex items-center gap-3 lg:hidden">
+          <Logo size={46} animated />
+          <div>
+            <p class="text-lg font-bold leading-tight">{appName}</p>
+            <p class="muted text-xs">Clinic</p>
           </div>
-          <form class="space-y-3" onsubmit={submitLogin}>
-            <Field label={selectedUser?.credential_kind === 'PIN' ? 'PIN' : 'Password'} forId="ap-field" required>
-              <input id="ap-field"
-                class="input" type="password" required bind:value={credential}
-                autocomplete="current-password"
-                inputmode={selectedUser?.credential_kind === 'PIN' ? 'numeric' : undefined}
-                placeholder={selectedUser ? `Credential for ${selectedUser.username}` : ''}
-              />
-            </Field>
-            {#if loginError}<p class="text-danger">{loginError}</p>{/if}
-            <Button variant="primary" disabled={busy || !selectedUser} type="submit" class="w-full justify-center">Sign in</Button>
-          </form>
-        {:else}
-          <p class="muted text-sm">No users yet, and setup is not available from here. Open the app on the host computer to create the first administrator (setup is loopback-only).</p>
-          {#if loginError}<p class="text-danger">{loginError}</p>{/if}
-        {/if}
-      {/if}
+        </div>
+        <div class="card shadow-xl" style="padding: 28px;">
+          <h1 class="mb-1 text-2xl font-bold">{needsSetup ? 'Create the administrator' : 'Welcome back'}</h1>
+          {#if needsSetup}
+            <p class="muted mb-5 text-sm">First run on this computer: create the administrator account (on this machine only).</p>
+            <form class="space-y-3" onsubmit={submitBootstrap}>
+              <Field label="Administrator username" forId="ap-administrator-username" required><input id="ap-administrator-username" class="input" required bind:value={bootstrapName} autocomplete="username" /></Field>
+              <Field label="Password (8+ characters)" forId="ap-password-8-characters" required><input id="ap-password-8-characters" class="input" type="password" required minlength="8" bind:value={bootstrapCred} autocomplete="new-password" /></Field>
+              {#if loginError}<p class="text-danger">{loginError}</p>{/if}
+              <Button variant="primary" disabled={busy} type="submit" class="w-full justify-center">Create administrator</Button>
+            </form>
+          {:else}
+            <p class="muted mb-4 text-sm">Who is signing in? Pick your name, then enter your credential.</p>
+            {#if picker.length}
+              <div class="mb-4 space-y-1.5">
+                {#each picker as u (u.username)}
+                  <button
+                    class="btn w-full justify-start gap-3 px-3 py-2"
+                    class:btn-primary={selectedUser?.username === u.username}
+                    onclick={() => { selectedUser = u; credential = ''; }}
+                  >
+                    <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-xs font-bold {selectedUser?.username === u.username ? 'bg-white/25' : 'bg-accent-soft text-accent-ink-text'}" aria-hidden="true">{initials(u.display_name)}</span>
+                    <span class="min-w-0 text-left leading-tight">
+                      <span class="block truncate font-semibold">{u.display_name}</span>
+                      <span class="block text-xs opacity-75">{roleLabel(u.role)} · {u.credential_kind}</span>
+                    </span>
+                  </button>
+                {/each}
+              </div>
+              <form class="space-y-3" onsubmit={submitLogin}>
+                <Field label={selectedUser?.credential_kind === 'PIN' ? 'PIN' : 'Password'} forId="ap-field" required>
+                  <input id="ap-field"
+                    class="input" type="password" required bind:value={credential}
+                    autocomplete="current-password"
+                    inputmode={selectedUser?.credential_kind === 'PIN' ? 'numeric' : undefined}
+                    placeholder={selectedUser ? `Credential for ${selectedUser.username}` : ''}
+                  />
+                </Field>
+                {#if loginError}<p class="text-danger">{loginError}</p>{/if}
+                <Button variant="primary" disabled={busy || !selectedUser} type="submit" class="w-full justify-center"><LogIn size={15} aria-hidden="true" /> Sign in</Button>
+              </form>
+            {:else}
+              <p class="muted text-sm">No users yet, and setup is not available from here. Open the app on the host computer to create the first administrator (setup is loopback-only).</p>
+              {#if loginError}<p class="text-danger">{loginError}</p>{/if}
+            {/if}
+          {/if}
+        </div>
+        <p class="muted mt-4 text-center text-xs">{appName} Clinic · Local-first — your data stays on this network.</p>
+      </div>
     </div>
   </div>
 {:else if store.user.must_change}
   <div class="flex h-full items-center justify-center p-4">
     <div class="card w-full max-w-md">
-      <h1 class="mb-1 text-xl font-semibold">Set a new credential</h1>
+      <div class="mb-3 flex items-center gap-3">
+        <Logo size={40} />
+        <h1 class="text-xl font-bold">Set a new credential</h1>
+      </div>
       <p class="muted mb-4 text-sm">Signed in as {store.user.username}. Please replace the temporary credential before continuing.</p>
       <form class="space-y-3" onsubmit={submitChange}>
         <Field label="Current credential" forId="ap-current-credential" required><input id="ap-current-credential" class="input" type="password" required bind:value={curCred} autocomplete="current-password" /></Field>
@@ -291,7 +344,7 @@
     <a href="#main-content" class="skip-link">Skip to main content</a>
     <aside class="flex w-[68px] shrink-0 flex-col border-r lg:w-60 bg-surface border-border" aria-label="Application sidebar">
       <div class="flex items-center gap-2.5 px-3 pt-4 pb-3 lg:px-4">
-        <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-sm font-bold bg-accent text-accent-ink" aria-hidden="true">{initials(appName)}</span>
+        <Logo size={36} />
         <div class="hidden min-w-0 lg:block">
           <p class="truncate font-semibold">{appName}</p>
           <p class="muted truncate text-xs">Signed in · {roleLabel(store.user.role)}</p>
