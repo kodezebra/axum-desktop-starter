@@ -34,8 +34,10 @@
   or synchronously without awaiting while locked. Migrations are idempotent
   embedded SQL files (`IF NOT EXISTS`) applied by `init_schema`, stamped in
   `PRAGMA user_version`, forward-only, with a backup before upgrading.
-- Defaults: loopback-only bind, LAN is opt-in (`--lan`), discovery is not
-  authentication. There is deliberately **no device-pairing layer**: app-user
+- Defaults: app-server is a LAN product and binds all interfaces by
+  default (`"lan": true` is the built-in default; `--no-lan` or
+  `"lan": false` in config.json opts back to loopback, `--lan` re-enables
+  and saves that choice). Discovery is not authentication. There is deliberately **no device-pairing layer**: app-user
   auth (fixed roles, PIN/password, DB lockout, loopback-only bootstrap) is
   the gate, trust boundary is the private LAN. Revisit only for untrusted
   LANs. Never disable the Windows firewall, app data lives in the OS

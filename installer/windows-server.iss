@@ -1,12 +1,13 @@
 ; Dr Oryx server installer (machine-wide host install, admin required so
-; Setup can add the firewall rule and write the per-user config). The server
-; is one exe with the UI embedded; all data lives in the OS app-data dir and
-; is kept on uninstall/upgrade. Accepting the default tasks makes the host
-; reachable from a browser on the private network with no manual steps:
-; a Private-profile firewall rule for this exe plus "lan": true in
-; config.json, and a Start-with-Windows shortcut. Clones: rename product,
-; regenerate AppId GUID, and update the [Code] constants below
-; (scripts/clone_app.py rewrites DataOrg/DataApp/DefaultPort).
+; Setup can add the firewall rule). The server is one exe with the UI
+; embedded; all data lives in the OS app-data dir and is kept on
+; uninstall/upgrade. Accepting the default tasks makes the host reachable
+; from a browser on the private network with no manual steps: a
+; Private-profile firewall rule for this exe, a Start-with-Windows
+; shortcut, and a postinstall --lan launch (the server saves LAN mode into
+; its own config.json, so later plain launches stay LAN-accessible).
+; Clones: rename product, regenerate AppId GUID, and update DefaultPort
+; below (scripts/clone_app.py rewrites it).
 
 #ifndef AppVersion
   #define AppVersion "0.0.0"
@@ -54,39 +55,7 @@ Filename: "{app}\{#MyAppExeName}"; Description: "Launch {#MyAppName}"; Flags: no
 [Code]
 const
   FirewallRuleName = 'Dr Oryx Host (LAN)';
-  DataOrg = 'example';
-  DataApp = 'droryx';
   DefaultPort = '8899';
-
-function LanConfigPath: String;
-begin
-  Result := ExpandConstant('{userappdata}\') + DataOrg + '\' + DataApp + '\config.json';
-end;
-
-procedure SeedLanConfig;
-var
-  FilePath, Content: String;
-  Raw: AnsiString;
-begin
-  FilePath := LanConfigPath;
-  ForceDirectories(ExtractFilePath(FilePath));
-  if FileExists(FilePath) then begin
-    if LoadStringFromFile(FilePath, Raw) then begin
-      Content := String(Raw);
-      if Pos('"lan": true', Content) = 0 then begin
-        if Pos('"lan": false', Content) > 0 then
-          StringChangeEx(Content, '"lan": false', '"lan": true', True)
-        else if Pos('"lan"', Content) = 0 then
-          StringChangeEx(Content, '{', '{' + #13#10 + '  "lan": true,', False);
-        SaveStringToFile(FilePath, AnsiString(Content), False);
-      end;
-    end;
-  end else begin
-    Content := '{' + #13#10 + '  "port": ' + DefaultPort + ',' + #13#10 +
-      '  "lan": true,' + #13#10 + '  "log_level": "info"' + #13#10 + '}' + #13#10;
-    SaveStringToFile(FilePath, AnsiString(Content), False);
-  end;
-end;
 
 procedure AddFirewallRule;
 var
@@ -115,10 +84,8 @@ end;
 
 procedure CurStepChanged(CurStep: TSetupStep);
 begin
-  if (CurStep = ssPostInstall) and WizardIsTaskSelected('lanaccess') then begin
-    SeedLanConfig;
+  if (CurStep = ssPostInstall) and WizardIsTaskSelected('lanaccess') then
     AddFirewallRule;
-  end;
 end;
 
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);

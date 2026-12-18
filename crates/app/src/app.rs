@@ -67,6 +67,17 @@ pub async fn run() -> anyhow::Result<()> {
     let file_config = paths.load_file_config().context("load config.json")?;
     let _log_guard = logging::init(&paths.log_dir(), &file_config.log_level)?;
 
+    // `--lan` is sticky: remember it in config.json so later plain launches
+    // (Start-menu shortcut, autostart) stay in LAN mode. `--no-lan` remains
+    // a per-run override and does not rewrite the saved setting.
+    if args.lan && !file_config.lan {
+        let mut enabled = file_config.clone();
+        enabled.lan = true;
+        if let Err(e) = paths.save_file_config(&enabled) {
+            tracing::warn!("could not save LAN mode to config.json: {e:#}");
+        }
+    }
+
     // A restart replacement waits for the old process to release the lock.
     let mut lock_opt = platform::try_lock(&paths)?;
     if lock_opt.is_none() && args.restart_child {
