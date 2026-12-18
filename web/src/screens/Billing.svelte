@@ -167,7 +167,7 @@
 </script>
 
 <div class="mb-4 flex flex-wrap items-end gap-3">
-  <PatientPicker label="Patient (for encounter invoices)" onselect={(p) => selectPatient(p)} />
+  <PatientPicker label="Patient (for encounter invoices)" onselect={(p) => selectPatient(p)} onclear={() => selectPatient(null)} />
   <EncounterPicker />
   <Button variant="primary" onclick={generate}>Generate invoice from encounter</Button>
   <Field label="Filter">

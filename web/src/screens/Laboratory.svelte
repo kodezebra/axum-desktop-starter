@@ -24,7 +24,7 @@
   import Field from '../lib/components/ui/Field.svelte';
   import EncounterPicker from '../lib/components/EncounterPicker.svelte';
   import { selectPatient, showToast, store } from '../lib/store.svelte';
-  import { Check, FlaskConical, Plus, TestTubeDiagonal } from 'lucide-svelte';
+  import { Check, FlaskConical, Plus, TestTubeDiagonal, X } from 'lucide-svelte';
   import Badge, { badgeVariant } from '../lib/components/ui/Badge.svelte';
   import Select from '../lib/components/ui/Select.svelte';
 
@@ -283,7 +283,7 @@
   <div class="space-y-4">
     <section class="card">
       <h3 class="mb-3 font-semibold">New lab order</h3>
-      <PatientPicker onselect={(p) => { selectPatient(p); void loadPatientResults(); }} />
+      <PatientPicker onselect={(p) => { selectPatient(p); void loadPatientResults(); }} onclear={() => selectPatient(null)} />
       <div class="mt-2"><EncounterPicker /></div>
       <p class="label mt-3">Tests (tick to order)</p>
       <input class="input mb-2" placeholder="Search catalogue…" bind:value={testQuery} oninput={load} />
@@ -295,6 +295,20 @@
           </label>
         {/each}
       </div>
+      {#if pickedTests.length}
+        <div class="mt-2 flex flex-wrap items-center gap-1">
+          <span class="muted text-xs">Ordered:</span>
+          {#each pickedTests as id (id)}
+            {@const t = tests.find((x) => x.id === id)}
+            {#if t}
+              <button type="button" class="flex items-center gap-1 rounded-full border border-border px-2 py-0.5 text-xs hover:bg-surface2" aria-label={`Remove ${t.display_name} from order`} onclick={() => (pickedTests = pickedTests.filter((x) => x !== id))}>
+                {t.display_name} <X size={11} aria-hidden="true" />
+              </button>
+            {/if}
+          {/each}
+          <span class="ml-auto text-sm font-semibold">{ugx(pickedTests.reduce((s, id) => s + (tests.find((t) => t.id === id)?.price_ugx ?? 0), 0))}</span>
+        </div>
+      {/if}
       <Button variant="primary" onclick={submitOrder} loading={savingOrder} class="mt-3">{savingOrder ? 'Creating…' : 'Create order'}</Button>
     </section>
 

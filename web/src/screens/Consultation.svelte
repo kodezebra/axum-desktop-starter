@@ -22,7 +22,7 @@
   import EncounterPicker from '../lib/components/EncounterPicker.svelte';
   import Select from '../lib/components/ui/Select.svelte';
   import { go, selectPatient, showToast, store } from '../lib/store.svelte';
-  import { Activity, Pill, Plus, Settings as SettingsIcon, TriangleAlert } from 'lucide-svelte';
+  import { Activity, Pill, Plus, Settings as SettingsIcon, TriangleAlert, X } from 'lucide-svelte';
   import AlertDialog from '../lib/components/ui/AlertDialog.svelte';
   import Badge, { badgeVariant } from '../lib/components/ui/Badge.svelte';
 
@@ -244,6 +244,8 @@
     }
   }
 
+  let diagHighlight = $state(0);
+
   async function searchCatalogue(q: string) {
     if (q.trim().length < 2) {
       catalogueHits = [];
@@ -251,8 +253,118 @@
     }
     try {
       catalogueHits = await listDiagnosisCatalogue(q);
+      diagHighlight = 0;
     } catch {
       catalogueHits = [];
+    }
+  }
+
+  function pickCatalogue(h: DiagnosisCatalogueEntry) {
+    diagnosis.description = h.description;
+    diagnosis.icd10_code = h.icd10_code ?? '';
+    diagnosis.catalogue_id = h.id;
+    catalogueHits = [];
+  }
+
+  function onDiagKeydown(e: KeyboardEvent) {
+    const hits = catalogueHits.slice(0, 8);
+    if (e.key === 'ArrowDown' && hits.length) {
+      e.preventDefault();
+      diagHighlight = Math.min(diagHighlight + 1, hits.length - 1);
+    } else if (e.key === 'ArrowUp' && hits.length) {
+      e.preventDefault();
+      diagHighlight = Math.max(diagHighlight - 1, 0);
+    } else if (e.key === 'Enter' && hits[diagHighlight]) {
+      e.preventDefault();
+      pickCatalogue(hits[diagHighlight]);
+    } else if (e.key === 'Escape') {
+      catalogueHits = [];
+    }
+  }
+
+  // --- SOAP insert helpers: chips + catalogue search-insert, insert-only ---
+  const SUBJECTIVE_CHIPS = ['Fever', 'Headache', 'Cough', 'Body weakness', 'Vomiting', 'Abdominal pain', 'No appetite'];
+  const PLAN_CHIPS = ['Continue current medication', 'Review in 3 days', 'Return if worsening', 'Rest and fluids'];
+  let assessQuery = $state('');
+  let assessHits = $state<DiagnosisCatalogueEntry[]>([]);
+
+  function appendNote(field: 'subjective' | 'objective' | 'assessment' | 'plan', text: string) {
+    const cur = note[field];
+    const sep = !cur ? '' : field === 'objective' || field === 'plan' ? '\n' : /[.,;]\s*$/.test(cur) ? ' ' : ', ';
+    note = { ...note, [field]: cur + sep + text };
+  }
+
+  async function searchAssess(q: string) {
+    if (q.trim().length < 2) {
+      assessHits = [];
+      return;
+    }
+    try {
+      assessHits = await listDiagnosisCatalogue(q);
+    } catch {
+      assessHits = [];
+    }
+  }
+
+  function insertAssessment(h: DiagnosisCatalogueEntry) {
+    appendNote('assessment', h.icd10_code ? `${h.description} (${h.icd10_code})` : h.description);
+    assessQuery = '';
+    assessHits = [];
+  }
+
+  const latestVitalsText = $derived.by(() => {
+    const v = detail?.vitals[detail.vitals.length - 1];
+    if (!v) return '';
+    const parts: string[] = [];
+    if (v.temperature != null) parts.push(`Temp ${v.temperature}°C`);
+    if (v.blood_pressure_systolic != null) parts.push(`BP ${v.blood_pressure_systolic}/${v.blood_pressure_diastolic ?? '—'}`);
+    if (v.pulse != null) parts.push(`Pulse ${v.pulse}`);
+    if (v.respiratory_rate != null) parts.push(`Resp ${v.respiratory_rate}`);
+    if (v.spo2 != null) parts.push(`SpO₂ ${v.spo2}%`);
+    if (v.weight != null) parts.push(`Wt ${v.weight} kg`);
+    if (v.height != null) parts.push(`Ht ${v.height} cm`);
+    if (v.blood_glucose != null) parts.push(`Glucose ${v.blood_glucose}`);
+    if (v.pain_score != null) parts.push(`Pain ${v.pain_score}/10`);
+    return parts.join(', ');
+  });
+
+  // --- Medicine typeahead (replaces the long dropdown) ---
+  let medQuery = $state('');
+  let medOpen = $state(false);
+  let medHighlight = $state(0);
+  const filteredMeds = $derived.by(() => {
+    const q = medQuery.trim().toLowerCase();
+    const pool = q ? medicines.filter((m) => m.name.toLowerCase().includes(q) || m.code.toLowerCase().includes(q)) : medicines;
+    return pool.slice(0, 8);
+  });
+  const selectedMed = $derived(medicines.find((m) => m.id === rx.medicine_id));
+
+  function chooseMed(m: MedicineStock) {
+    rx = { ...rx, medicine_id: m.id };
+    medQuery = '';
+    medOpen = false;
+  }
+
+  function clearMed() {
+    rx = { ...rx, medicine_id: '' };
+    requestAnimationFrame(() => document.getElementById('co-medicine')?.focus());
+  }
+
+  function onMedKeydown(e: KeyboardEvent) {
+    if (e.key === 'ArrowDown' && filteredMeds.length) {
+      e.preventDefault();
+      medHighlight = Math.min(medHighlight + 1, filteredMeds.length - 1);
+    } else if (e.key === 'ArrowUp' && filteredMeds.length) {
+      e.preventDefault();
+      medHighlight = Math.max(medHighlight - 1, 0);
+    } else if (e.key === 'Enter') {
+      const pick = filteredMeds[medHighlight];
+      if (pick) {
+        e.preventDefault();
+        chooseMed(pick);
+      }
+    } else if (e.key === 'Escape') {
+      medOpen = false;
     }
   }
 
@@ -334,7 +446,7 @@
   <div class="card max-w-xl">
     <h3 class="mb-3 font-semibold">Consultation</h3>
     <p class="muted mb-3">Pick a patient, then an encounter (start one from the Queue if needed).</p>
-    <PatientPicker onselect={(p) => selectPatient(p)} />
+    <PatientPicker onselect={(p) => selectPatient(p)} onclear={() => selectPatient(null)} />
   </div>
 {:else}
   <div class="card mb-4 flex flex-wrap items-end gap-3">
@@ -349,7 +461,7 @@
       </p>
     </div>
     <div class="min-w-64 flex-1">
-      <PatientPicker label="Change patient" onselect={(p) => selectPatient(p)} />
+      <PatientPicker label="Change patient" onselect={(p) => selectPatient(p)} onclear={() => selectPatient(null)} />
     </div>
     <div class="min-w-56">
       <EncounterPicker />
@@ -414,12 +526,12 @@
         {/if}
         <form onsubmit={submitDiagnosis} class="space-y-2">
           <Field label="Description" forId="co-description" required>
-            <input id="co-description" class="input" required bind:value={diagnosis.description} placeholder="Search or type e.g. malaria…" oninput={() => searchCatalogue(diagnosis.description)} />
+            <input id="co-description" class="input" required bind:value={diagnosis.description} placeholder="Search or type e.g. malaria…" oninput={() => searchCatalogue(diagnosis.description)} onkeydown={onDiagKeydown} />
           </Field>
           {#if catalogueHits.length}
-            <div class="max-h-40 overflow-auto rounded-lg border border-border">
-              {#each catalogueHits.slice(0, 8) as h (h.id)}
-                <button type="button" class="block w-full px-3 py-1.5 text-left hover:opacity-80" onclick={() => { diagnosis.description = h.description; diagnosis.icd10_code = h.icd10_code ?? ''; diagnosis.catalogue_id = h.id; catalogueHits = []; }}>
+            <div class="max-h-40 overflow-auto rounded-lg border border-border" role="listbox" aria-label="Diagnosis catalogue">
+              {#each catalogueHits.slice(0, 8) as h, i (h.id)}
+                <button type="button" class="block w-full px-3 py-1.5 text-left hover:opacity-80 {i === diagHighlight ? 'bg-accent-soft' : ''}" onmouseenter={() => (diagHighlight = i)} onclick={() => pickCatalogue(h)}>
                   <Badge>{h.icd10_code ?? '—'}</Badge> {h.description} <span class="muted">{h.category}</span>
                 </button>
               {/each}
@@ -445,10 +557,39 @@
           <p class="muted mb-2 text-xs">Draft saved locally{draftSavedAt ? ` · ${draftSavedAt}` : ''} — restored if you leave and return.</p>
         {/if}
         <form class="space-y-2" onsubmit={submitNote}>
-          <Field label="Subjective" forId="co-subjective"><textarea id="co-subjective" class="input" rows="2" bind:value={note.subjective}></textarea></Field>
-          <Field label="Objective" forId="co-objective"><textarea id="co-objective" class="input" rows="2" bind:value={note.objective}></textarea></Field>
-          <Field label="Assessment" forId="co-assessment"><textarea id="co-assessment" class="input" rows="2" bind:value={note.assessment}></textarea></Field>
-          <Field label="Plan" forId="co-plan"><textarea id="co-plan" class="input" rows="2" bind:value={note.plan}></textarea></Field>
+          <Field label="Subjective" forId="co-subjective">
+            <textarea id="co-subjective" class="input" rows="2" bind:value={note.subjective}></textarea>
+            <div class="mt-1 flex flex-wrap gap-1">
+              {#each SUBJECTIVE_CHIPS as chip (chip)}
+                <button type="button" class="rounded-full border border-border px-2 py-0.5 text-xs hover:bg-surface2" onclick={() => appendNote('subjective', chip)}>{chip}</button>
+              {/each}
+            </div>
+          </Field>
+          <Field label="Objective" forId="co-objective">
+            <textarea id="co-objective" class="input" rows="2" bind:value={note.objective}></textarea>
+            <div class="mt-1">
+              <button type="button" class="rounded-full border border-border px-2 py-0.5 text-xs hover:bg-surface2 disabled:opacity-50" disabled={!latestVitalsText} onclick={() => appendNote('objective', latestVitalsText)}>Insert latest vitals</button>
+            </div>
+          </Field>
+          <Field label="Assessment" forId="co-assessment">
+            <textarea id="co-assessment" class="input" rows="2" bind:value={note.assessment}></textarea>
+            <input class="input mt-1" placeholder="Search catalogue to insert…" aria-label="Search diagnosis catalogue to insert into assessment" bind:value={assessQuery} oninput={() => searchAssess(assessQuery)} />
+            {#if assessHits.length}
+              <div class="mt-1 flex flex-wrap gap-1">
+                {#each assessHits.slice(0, 6) as h (h.id)}
+                  <button type="button" class="rounded-full border border-border px-2 py-0.5 text-xs hover:bg-surface2" onclick={() => insertAssessment(h)}>{h.description}{h.icd10_code ? ` (${h.icd10_code})` : ''}</button>
+                {/each}
+              </div>
+            {/if}
+          </Field>
+          <Field label="Plan" forId="co-plan">
+            <textarea id="co-plan" class="input" rows="2" bind:value={note.plan}></textarea>
+            <div class="mt-1 flex flex-wrap gap-1">
+              {#each PLAN_CHIPS as chip (chip)}
+                <button type="button" class="rounded-full border border-border px-2 py-0.5 text-xs hover:bg-surface2" onclick={() => appendNote('plan', chip)}>{chip}</button>
+              {/each}
+            </div>
+          </Field>
           <Button variant="primary" type="submit">{editingNoteId ? 'Save note' : 'Add note'}</Button>
           {#if editingNoteId}<Button type="button" onclick={cancelEditNote}>Cancel edit</Button>{/if}
         </form>
@@ -485,12 +626,27 @@
           </ul>
         {/if}
         <form class="space-y-2" onsubmit={submitPrescription}>
-          <Field label="Medicine">
-            <Select ariaLabel="Medicine"
-              options={medicines.map((m) => ({ value: m.id, label: `${m.name} (stock ${m.quantity_remaining})` }))}
-              bind:value={rx.medicine_id}
-              placeholder="— select medicine —"
-            />
+          <Field label="Medicine" class="relative">
+            {#if rx.medicine_id}
+              <div class="input flex items-center gap-2">
+                <span class="min-w-0 truncate font-medium">{selectedMed?.name ?? 'Selected medicine'}</span>
+                {#if selectedMed}<span class="muted shrink-0 text-xs">stock {selectedMed.quantity_remaining}</span>{/if}
+                <button type="button" class="btn ml-auto shrink-0 px-1.5" aria-label="Clear medicine" onclick={clearMed}><X size={14} /></button>
+              </div>
+            {:else}
+              <input id="co-medicine" class="input" placeholder="Search medicine or code…" autocomplete="off" aria-label="Medicine" bind:value={medQuery}
+                oninput={() => { medOpen = true; medHighlight = 0; }} onfocus={() => (medOpen = true)} onkeydown={onMedKeydown} />
+              {#if medOpen && filteredMeds.length}
+                <div class="absolute top-full z-20 mt-1 max-h-56 w-full overflow-auto rounded-lg border border-border bg-surface shadow-lg" role="listbox" aria-label="Medicines">
+                  {#each filteredMeds as m, i (m.id)}
+                    <button type="button" class="flex w-full items-center gap-2 px-3 py-1.5 text-left text-sm hover:opacity-90 {i === medHighlight ? 'bg-accent-soft' : ''}" onmouseenter={() => (medHighlight = i)} onclick={() => chooseMed(m)}>
+                      <span class="min-w-0 truncate">{m.name} <span class="muted">· {m.code}{#if m.strength} · {m.strength}{/if}</span></span>
+                      <span class="muted ml-auto shrink-0 text-xs">stock {m.quantity_remaining}</span>
+                    </button>
+                  {/each}
+                </div>
+              {/if}
+            {/if}
           </Field>
           <div class="grid grid-cols-3 gap-2">
             <Field label="Dose" forId="co-dose" required><input id="co-dose" class="input" required bind:value={rx.dose} placeholder="500mg" /></Field>
