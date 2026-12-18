@@ -1,6 +1,6 @@
-# Droryx
+# Dr Oryx
 
-Droryx clinic app: one Rust executable (Axum + SQLite) serving a Svelte 5
+Dr Oryx clinic app: one Rust executable (Axum + SQLite) serving a Svelte 5
 SPA, with a sync `app-core` crate for clinic domain/DB/services (dropped in
 from the Desktop egui product; REST handlers in `crates/app`). Works fully
 offline on loopback. Add `--lan` to also bind all interfaces for trusted-LAN
