@@ -1,6 +1,7 @@
 <script lang="ts">
   import {
     createPatient,
+    fmtDate,
     listPatients,
     patientEncounters,
     updatePatient,
@@ -174,7 +175,7 @@
             {#each encounters as e (e.id)}
               <li>
                 <Button onclick={() => { store.encounterId = e.id; go('consultation'); }}>
-                  {e.encounter_number} · {e.status}
+                  {fmtDate(e.started_at)} · {e.status}
                 </Button>
               </li>
             {/each}
