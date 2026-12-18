@@ -134,15 +134,16 @@
     <div class="grid gap-4 xl:grid-cols-2">
       <section class="card">
         <h3 class="mb-3 font-semibold">Today's queue</h3>
+        <div class="overflow-x-auto">
         <table class="tbl">
-          <thead><tr><th>Patient</th><th>Dept</th><th>Priority</th><th>Triage vitals</th><th>Status</th><th></th></tr></thead>
+          <thead><tr><th>Patient</th><th class="hidden md:table-cell">Dept</th><th>Priority</th><th class="hidden sm:table-cell">Triage vitals</th><th>Status</th><th><span class="sr-only">Actions</span></th></tr></thead>
           <tbody>
             {#each queue as q (q.id)}
               <tr>
                 <td>{q.patient_number}<br /><span class="muted">{q.patient_name}</span>{#if q.chief_complaint}<br /><span class="muted">“{q.chief_complaint}”</span>{/if}</td>
-                <td>{q.department}</td>
+                <td class="hidden md:table-cell">{q.department}</td>
                 <td><Badge variant={badgeVariant(q.priority)}>{q.priority}</Badge></td>
-                <td>
+                <td class="hidden sm:table-cell">
                   {#if q.vitals_summary}
                     <span class="font-medium">{q.vitals_summary}</span>
                     {#if q.vitals_recorded_at}<br /><span class="muted text-xs">{fmtDate(q.vitals_recorded_at)}</span>{/if}
@@ -151,24 +152,27 @@
                   {/if}
                 </td>
                 <td><Badge variant={badgeVariant(q.status)}>{q.status}</Badge></td>
-                <td class="whitespace-nowrap">
-                  {#if q.status === 'WAITING'}
-                    <Button onclick={() => run(() => callQueue(q.id), 'Called')}>Call</Button>
-                  {/if}
-                  {#if q.status === 'WAITING' || q.status === 'TRIAGED'}
-                    <Button onclick={() => (triageFor = q)}>{q.status === 'TRIAGED' ? 'Re-triage' : 'Triage'}</Button>
-                  {/if}
-                  {#if q.status === 'CALLED' || q.status === 'WAITING' || q.status === 'TRIAGED'}
-                    <Button variant="primary" onclick={() => start(q)}>Start</Button>
-                    <Button onclick={() => run(() => noShowQueue(q.id), 'Marked no-show')}>No-show</Button>
-                    <Button variant="danger" onclick={() => run(() => cancelQueue(q.id), 'Cancelled')}>Cancel</Button>
-                  {/if}
+                <td>
+                  <div class="ml-auto flex max-w-[170px] flex-wrap justify-end gap-1">
+                    {#if q.status === 'WAITING'}
+                      <Button size="sm" onclick={() => run(() => callQueue(q.id), 'Called')}>Call</Button>
+                    {/if}
+                    {#if q.status === 'WAITING' || q.status === 'TRIAGED'}
+                      <Button size="sm" onclick={() => (triageFor = q)}>{q.status === 'TRIAGED' ? 'Re-triage' : 'Triage'}</Button>
+                    {/if}
+                    {#if q.status === 'CALLED' || q.status === 'WAITING' || q.status === 'TRIAGED'}
+                      <Button size="sm" variant="primary" onclick={() => start(q)}>Start</Button>
+                      <Button size="sm" onclick={() => run(() => noShowQueue(q.id), 'Marked no-show')}>No-show</Button>
+                      <Button size="sm" variant="danger" onclick={() => run(() => cancelQueue(q.id), 'Cancelled')}>Cancel</Button>
+                    {/if}
+                  </div>
                 </td>
               </tr>
             {/each}
             {#if !queue.length}<tr><td colspan="6" class="muted">Queue is empty.</td></tr>{/if}
           </tbody>
         </table>
+        </div>
       </section>
 
       <section class="card h-fit">
