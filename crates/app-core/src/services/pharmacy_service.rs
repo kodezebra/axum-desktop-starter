@@ -32,6 +32,7 @@ impl PharmacyService {
             strength: cleaned.strength,
             dosage_form: cleaned.dosage_form,
             unit: cleaned.unit.unwrap_or_else(|| "unit".to_string()),
+            selling_price: cleaned.selling_price,
             is_active: true,
             created_at: Utc::now(),
         };
@@ -45,6 +46,29 @@ impl PharmacyService {
             Some(medicine.code.clone()),
         )?;
         Ok(medicine)
+    }
+
+    /// Change a medicine's master selling price (the receive-stock
+    /// default). Batches already received keep their own price.
+    pub fn set_medicine_price(&self, id: Uuid, selling_price: i64, actor: &str) -> Result<Medicine> {
+        if selling_price < 0 {
+            return Err(AppError::validation("selling price cannot be negative"));
+        }
+        let mut db = self.db.lock().expect("db lock poisoned");
+        let tx = db.transaction()?;
+        let existing = pharmacy_repo::require_medicine(&tx, id)?;
+        pharmacy_repo::set_medicine_price(&tx, id, selling_price)?;
+        support::audit(
+            &tx,
+            actor,
+            "MEDICINE_PRICE_UPDATED",
+            "medicine",
+            &id.to_string(),
+            Some(format!("{} {}", existing.code, selling_price)),
+        )?;
+        let updated = pharmacy_repo::require_medicine(&tx, id)?;
+        tx.commit()?;
+        Ok(updated)
     }
 
     pub fn list_medicines(&self, active_only: bool) -> Result<Vec<MedicineStock>> {

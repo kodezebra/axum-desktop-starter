@@ -6,6 +6,7 @@
     listMedicines,
     listPendingPrescriptions,
     receiveStock,
+    setMedicinePrice,
     ugx,
     uuid,
     type MedicineStock,
@@ -23,7 +24,9 @@
   let medicines = $state<MedicineStock[]>([]);
   let pending = $state<PrescriptionView[]>([]);
   let selected = $state<PrescriptionView | null>(null);
-  let med = $state({ code: '', name: '', generic_name: '', strength: '', dosage_form: '', unit: '' });
+  let med = $state({ code: '', name: '', generic_name: '', strength: '', dosage_form: '', unit: '', selling_price: '0' });
+  let priceDrafts = $state<Record<string, string>>({});
+  let savingPriceId = $state<string | null>(null);
   let stock = $state({ medicine_id: '', batch_number: '', expiry_date: '', purchase_price: '0', selling_price: '0', quantity: '1' });
   let showAddMed = $state(false);
   let savingStock = $state(false);
@@ -53,12 +56,31 @@
         strength: med.strength || null,
         dosage_form: med.dosage_form || null,
         unit: med.unit || null,
+        selling_price: Number(med.selling_price),
       });
       showToast('Medicine added');
-      med = { code: '', name: '', generic_name: '', strength: '', dosage_form: '', unit: '' };
+      med = { code: '', name: '', generic_name: '', strength: '', dosage_form: '', unit: '', selling_price: '0' };
       await load();
     } catch (e) {
       showToast(e instanceof Error ? e.message : 'Save failed', 'err');
+    }
+  }
+
+  async function saveMedicinePrice(m: MedicineStock) {
+    const price = Number(priceDrafts[m.id] ?? m.selling_price);
+    if (!Number.isFinite(price) || price < 0) return showToast('Price must be 0 or more', 'err');
+    savingPriceId = m.id;
+    try {
+      await setMedicinePrice(m.id, price);
+      const next = { ...priceDrafts };
+      delete next[m.id];
+      priceDrafts = next;
+      showToast(`${m.name} price set to ${ugx(price)}`);
+      await load();
+    } catch (e) {
+      showToast(e instanceof Error ? e.message : 'Could not save price', 'err');
+    } finally {
+      savingPriceId = null;
     }
   }
 
@@ -118,16 +140,36 @@
     <section class="card">
       <h3 class="mb-3 font-semibold">Medicines & stock</h3>
       <table class="tbl">
-        <thead><tr><th>Code</th><th>Name</th><th>Stock</th><th>Nearest expiry</th></tr></thead>
+        <thead><tr><th>Code</th><th>Name</th><th>Price (UGX)</th><th>Stock</th><th>Nearest expiry</th></tr></thead>
         <tbody>
           {#each medicines as m (m.id)}
+            {@const draft = priceDrafts[m.id]}
             <tr>
               <td>{m.code}</td><td>{m.name}</td>
+              <td>
+                <div class="flex items-center gap-1.5">
+                  <input
+                    class="input w-24"
+                    type="number"
+                    min="0"
+                    step="1"
+                    aria-label={`Selling price for ${m.name}`}
+                    value={draft ?? String(m.selling_price)}
+                    oninput={(e) => (priceDrafts = { ...priceDrafts, [m.id]: (e.currentTarget as HTMLInputElement).value })}
+                  />
+                  <Button
+                    size="sm"
+                    loading={savingPriceId === m.id}
+                    disabled={draft === undefined || Number(draft) === m.selling_price}
+                    onclick={() => saveMedicinePrice(m)}
+                  >Save</Button>
+                </div>
+              </td>
               <td><Badge variant={m.quantity_remaining <= 10 ? 'bad' : 'neutral'}>{m.quantity_remaining}</Badge></td>
               <td>{m.nearest_expiry ?? '—'}</td>
             </tr>
           {/each}
-          {#if !medicines.length}<tr><td colspan="4" class="muted">No medicines yet.</td></tr>{/if}
+          {#if !medicines.length}<tr><td colspan="5" class="muted">No medicines yet.</td></tr>{/if}
         </tbody>
       </table>
     </section>
@@ -148,6 +190,7 @@
           {#each ['Tablet', 'Capsule', 'Syrup', 'Injection', 'Cream', 'Drops'] as f (f)}<option value={f}></option>{/each}
         </datalist>
         <Field label="Unit" forId="ph-unit"><input id="ph-unit" class="input" list="ph-unit-list" bind:value={med.unit} placeholder="tablet" /></Field>
+        <Field label="Selling price (UGX)" forId="ph-med-selling-price" hint="Default selling price — used to prefill Receive stock"><input id="ph-med-selling-price" class="input" type="number" min="0" step="1" bind:value={med.selling_price} /></Field>
         <datalist id="ph-unit-list">
           {#each ['tablet', 'capsule', 'bottle', 'vial', 'tube', 'sachet'] as u (u)}<option value={u}></option>{/each}
         </datalist>
@@ -160,13 +203,13 @@
       <h4 class="mb-2 font-semibold">Receive stock</h4>
       <form class="grid grid-cols-2 gap-2" onsubmit={submitStock}>
         <Field label="Medicine" required>
-          <Select ariaLabel="Medicine" required allowEmpty bind:value={stock.medicine_id} options={[{ value: '', label: '— select —' }, ...medicines.map((m) => ({ value: m.id, label: `${m.name} · ${m.code}` }))]} />
+          <Select ariaLabel="Medicine" required allowEmpty bind:value={stock.medicine_id} onchange={(v) => { const m = medicines.find((x) => x.id === v); if (m) stock = { ...stock, selling_price: String(m.selling_price) }; }} options={[{ value: '', label: '— select —' }, ...medicines.map((m) => ({ value: m.id, label: `${m.name} · ${m.code}` }))]} />
         </Field>
         <Field label="Batch" forId="ph-batch" required><input id="ph-batch" class="input" required bind:value={stock.batch_number} /></Field>
         <Field label="Expiry" required><DatePicker bind:value={stock.expiry_date} label="Expiry date" /></Field>
         <Field label="Quantity" forId="ph-quantity" required><input id="ph-quantity" class="input" type="number" min="1" required bind:value={stock.quantity} /></Field>
         <Field label="Purchase UGX" forId="ph-purchase-ugx"><input id="ph-purchase-ugx" class="input" type="number" min="0" bind:value={stock.purchase_price} /></Field>
-        <Field label="Selling UGX" forId="ph-selling-ugx"><input id="ph-selling-ugx" class="input" type="number" min="0" bind:value={stock.selling_price} /></Field>
+        <Field label="Selling UGX" forId="ph-selling-ugx" hint="Prefilled from the medicine price — this batch's price is what dispensing charges"><input id="ph-selling-ugx" class="input" type="number" min="0" bind:value={stock.selling_price} /></Field>
         <div><Button type="submit" loading={savingStock}>{savingStock ? 'Receiving…' : 'Receive'}</Button></div>
       </form>
     </section>

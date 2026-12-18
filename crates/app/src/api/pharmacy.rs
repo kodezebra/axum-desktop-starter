@@ -1,5 +1,6 @@
 use crate::api::ApiResult;
 use crate::api::{idempotency_key, AppState};
+use app_core::domain::billing::PriceInput;
 use app_core::domain::pharmacy::*;
 use app_core::domain::users::CurrentUser;
 use axum::extract::{Path, Query, State};
@@ -20,6 +21,10 @@ pub fn routes() -> Router<AppState> {
         .route(
             "/api/v1/medicines",
             get(list_medicines).post(create_medicine),
+        )
+        .route(
+            "/api/v1/medicines/{id}/price",
+            axum::routing::put(set_medicine_price),
         )
         .route("/api/v1/stock-batches", axum::routing::post(receive_stock))
         .route(
@@ -48,6 +53,18 @@ async fn create_medicine(
                 .create_medicine(input, &user.user_id.to_string())?,
         ),
     ))
+}
+
+async fn set_medicine_price(
+    State(state): State<AppState>,
+    Extension(user): Extension<CurrentUser>,
+    Path(id): Path<Uuid>,
+    Json(input): Json<PriceInput>,
+) -> ApiResult<Json<Medicine>> {
+    Ok(Json(crate::api::blocking(state.clinic.clone(), move |c| {
+        c.pharmacy.set_medicine_price(id, input.price_ugx, &user.user_id.to_string())
+    })
+    .await?))
 }
 
 async fn list_medicines(

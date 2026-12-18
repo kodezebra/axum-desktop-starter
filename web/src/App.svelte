@@ -54,7 +54,7 @@
     { screen: 'queue', label: 'Queue', icon: ListOrdered, area: 'queue', group: 'Front desk' },
     { screen: 'consultation', label: 'Consultation', icon: Stethoscope, area: 'consultation', group: 'Clinical' },
     { screen: 'pharmacy', label: 'Pharmacy', icon: Pill, area: 'pharmacy', group: 'Clinical' },
-    { screen: 'laboratory', label: 'Laboratory', icon: FlaskConical, area: 'laboratory', group: 'Clinical' },
+    { screen: 'laboratory', label: 'Laboratory & Imaging', icon: FlaskConical, area: 'laboratory', group: 'Clinical' },
     { screen: 'billing', label: 'Billing & Finance', icon: Receipt, area: 'billing', group: 'Finance' },
     { screen: 'accounts', label: 'Accounts', icon: Building2, area: 'accounts', group: 'Finance' },
     { screen: 'payroll', label: 'Payroll', icon: Wallet, area: 'payroll', group: 'Finance' },
@@ -66,7 +66,7 @@
   const NAV_GROUPS = ['Front desk', 'Clinical', 'Finance', 'Administration'];
   const TITLES: Record<Screen, string> = {
     dashboard: 'Overview', patients: 'Patients', queue: 'Appointments & Queue',
-    consultation: 'Consultation', pharmacy: 'Pharmacy', laboratory: 'Laboratory',
+    consultation: 'Consultation', pharmacy: 'Pharmacy', laboratory: 'Laboratory & Imaging',
     billing: 'Billing & Finance', accounts: 'Company Accounts', staff: 'Staff',
     payroll: 'Payroll', users: 'Users', network: 'Network', settings: 'Settings',
   };

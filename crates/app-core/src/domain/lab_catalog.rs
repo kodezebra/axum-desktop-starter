@@ -127,6 +127,36 @@ const fn text(
     }
 }
 
+/// Imaging study: ordered like a lab test, performed in the imaging
+/// room (no specimen/tube), reported as free TEXT. Category
+/// "Imaging" is what the UI keys the study-step labels off.
+const fn imaging(
+    code: &'static str,
+    name: &'static str,
+    synonyms: &'static str,
+    explanation: &'static str,
+) -> SeedTest {
+    SeedTest {
+        code,
+        name,
+        category: "Imaging",
+        specimen: "Imaging",
+        tube: None,
+        value_type: "TEXT",
+        unit: None,
+        ref_low: None,
+        ref_high: None,
+        ref_text: None,
+        critical_low: None,
+        critical_high: None,
+        loinc: None,
+        synonyms: Some(synonyms),
+        allowed: &[],
+        normal: &[],
+        explanation: Some(explanation),
+    }
+}
+
 const fn panel(
     code: &'static str,
     name: &'static str,
@@ -259,6 +289,11 @@ pub const SEED_TESTS: &[SeedTest] = &[
     text("LAB-HIST", "Histology (specify on request)", "Histology", "Other", "Other", "histology;biopsy", "examines a small tissue sample under the microscope",),
     // ---- Additional / write-in ----
     text("LAB-OTHER", "Other / Write-in Test", "Additional Tests", "Other", "Other", "write-in;other test;additional test", "",),
+    // ---- Imaging (orderable studies; report entered as TEXT) ----
+    imaging("IMG-CXR", "Chest X-ray (PA)", "cxr;xray chest;x-ray;chest film", "a picture of the chest taken with X-rays",),
+    imaging("IMG-ABD-US", "Abdominal Ultrasound", "abdomen scan;abdominal sonography;us abdomen", "a sound-wave picture of the abdomen",),
+    imaging("IMG-PELV-US", "Pelvic Ultrasound", "pelvic scan;us pelvis;sonography pelvis", "a sound-wave picture of the pelvis",),
+    imaging("IMG-OBS-US", "Obstetric Ultrasound", "pregnancy scan;antenatal scan;us pregnancy;obstetric sonography", "a sound-wave picture of the pregnancy",),
 ];
 
 /// Per-test quick-comment pills (Tier 1): inserted on click, never

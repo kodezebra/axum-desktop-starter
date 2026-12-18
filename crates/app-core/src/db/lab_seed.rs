@@ -6,13 +6,67 @@ use crate::db::lab_repo;
 use crate::domain::lab_catalog::{SEED_PANELS, SEED_QUICK_COMMENTS, SEED_TESTS};
 use crate::domain::laboratory::LabTest;
 use crate::error::Result;
-use chrono::Utc;
+use chrono::{DateTime, Utc};
 use rusqlite::Connection;
 use uuid::Uuid;
 
 fn seed_uuid(index: usize) -> Uuid {
     Uuid::parse_str(&format!("00000000-0000-4000-8000-{:012}", index + 1))
         .expect("seed uuid format")
+}
+
+fn seeded_test(seed: &crate::domain::lab_catalog::SeedTest, index: usize, now: DateTime<Utc>) -> LabTest {
+    LabTest {
+        id: seed_uuid(index),
+        local_code: seed.code.to_string(),
+        display_name: seed.name.to_string(),
+        synonyms: seed.synonyms.map(str::to_string),
+        category: seed.category.to_string(),
+        specimen_type: seed.specimen.to_string(),
+        tube_type: seed.tube.map(str::to_string),
+        loinc_code: seed.loinc.map(str::to_string),
+        value_type: seed.value_type.to_string(),
+        unit: seed.unit.map(str::to_string),
+        ref_low: seed.ref_low,
+        ref_high: seed.ref_high,
+        ref_text: seed.ref_text.map(str::to_string),
+        critical_low: seed.critical_low,
+        critical_high: seed.critical_high,
+        allowed_values: seed.allowed.iter().map(|s| s.to_string()).collect(),
+        normal_values: seed.normal.iter().map(|s| s.to_string()).collect(),
+        plain_explanation: seed
+            .explanation
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(str::to_string),
+        quick_comments: SEED_QUICK_COMMENTS
+            .iter()
+            .find(|(code, _)| *code == seed.code)
+            .map(|(_, phrases)| phrases.iter().map(|s| s.to_string()).collect())
+            .unwrap_or_default(),
+        price_ugx: 0,
+        is_panel: seed.value_type == "PANEL",
+        is_active: true,
+        is_seeded: true,
+        created_at: now,
+    }
+}
+
+/// Databases seeded before imaging orderables existed never re-run
+/// `seed_catalogue` (it no-ops once any seeded row exists), so add
+/// any missing Imaging entries here. Prices stay 0 until the clinic
+/// sets them in the price list; staff edits are never overwritten.
+pub fn backfill_imaging_catalogue(conn: &Connection) -> Result<()> {
+    let now = Utc::now();
+    for (i, seed) in SEED_TESTS.iter().enumerate() {
+        if seed.category != "Imaging" {
+            continue;
+        }
+        if lab_repo::get_test_by_code(conn, seed.code)?.is_none() {
+            lab_repo::insert_test(conn, &seeded_test(seed, i, now))?;
+        }
+    }
+    Ok(())
 }
 
 pub fn seed_catalogue(conn: &Connection) -> Result<()> {
@@ -26,41 +80,7 @@ pub fn seed_catalogue(conn: &Connection) -> Result<()> {
     }
     let now = Utc::now();
     for (i, seed) in SEED_TESTS.iter().enumerate() {
-        let test = LabTest {
-            id: seed_uuid(i),
-            local_code: seed.code.to_string(),
-            display_name: seed.name.to_string(),
-            synonyms: seed.synonyms.map(str::to_string),
-            category: seed.category.to_string(),
-            specimen_type: seed.specimen.to_string(),
-            tube_type: seed.tube.map(str::to_string),
-            loinc_code: seed.loinc.map(str::to_string),
-            value_type: seed.value_type.to_string(),
-            unit: seed.unit.map(str::to_string),
-            ref_low: seed.ref_low,
-            ref_high: seed.ref_high,
-            ref_text: seed.ref_text.map(str::to_string),
-            critical_low: seed.critical_low,
-            critical_high: seed.critical_high,
-            allowed_values: seed.allowed.iter().map(|s| s.to_string()).collect(),
-            normal_values: seed.normal.iter().map(|s| s.to_string()).collect(),
-            plain_explanation: seed
-                .explanation
-                .map(str::trim)
-                .filter(|s| !s.is_empty())
-                .map(str::to_string),
-            quick_comments: SEED_QUICK_COMMENTS
-                .iter()
-                .find(|(code, _)| *code == seed.code)
-                .map(|(_, phrases)| phrases.iter().map(|s| s.to_string()).collect())
-                .unwrap_or_default(),
-            price_ugx: 0,
-            is_panel: seed.value_type == "PANEL",
-            is_active: true,
-            is_seeded: true,
-            created_at: now,
-        };
-        lab_repo::insert_test(conn, &test)?;
+        lab_repo::insert_test(conn, &seeded_test(seed, i, now))?;
     }
     for (panel_code, component_codes) in SEED_PANELS {
         let Some(panel) = lab_repo::get_test_by_code(conn, panel_code)? else {

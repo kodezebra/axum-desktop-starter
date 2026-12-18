@@ -187,6 +187,7 @@ export interface Medicine {
   strength: string | null;
   dosage_form: string | null;
   unit: string;
+  selling_price: number;
   is_active: boolean;
   created_at: string;
 }
@@ -726,6 +727,11 @@ export const createMedicine = (input: Record<string, unknown>) =>
     method: 'POST',
     body: JSON.stringify(input),
   });
+export const setMedicinePrice = (id: string, priceUgx: number) =>
+  request<Medicine>(`${V1}/medicines/${enc(id)}/price`, {
+    method: 'PUT',
+    body: JSON.stringify({ price_ugx: priceUgx }),
+  });
 export const receiveStock = (input: Record<string, unknown>) =>
   request<StockBatch>(`${V1}/stock-batches`, {
     method: 'POST',
@@ -755,6 +761,13 @@ export const dispensePrescription = (
   );
 
 // ---- billing & accounts ----
+export const getConsultationFee = () =>
+  request<{ consultation_fee_ugx: number }>(`${V1}/settings/consultation-fee`);
+export const setConsultationFee = (feeUgx: number) =>
+  request<{ consultation_fee_ugx: number }>(`${V1}/settings/consultation-fee`, {
+    method: 'PUT',
+    body: JSON.stringify({ price_ugx: feeUgx }),
+  });
 export const ensureInvoice = (encounterId: string, idempotencyKey?: string) =>
   request<InvoiceDetail>(`${V1}/encounters/${enc(encounterId)}/invoice`, {
     method: 'POST',
@@ -829,6 +842,11 @@ export const createLabTest = (input: Record<string, unknown>) =>
   request<LabTestDetail>(`${V1}/lab-tests`, {
     method: 'POST',
     body: JSON.stringify(input),
+  });
+export const setLabTestPrice = (id: string, priceUgx: number) =>
+  request<LabTestDetail>(`${V1}/lab-tests/${enc(id)}/price`, {
+    method: 'PUT',
+    body: JSON.stringify({ price_ugx: priceUgx }),
   });
 export const updateLabTest = (id: string, input: Record<string, unknown>) =>
   request<LabTestDetail>(`${V1}/lab-tests/${enc(id)}`, {

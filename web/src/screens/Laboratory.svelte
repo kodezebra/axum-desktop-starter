@@ -10,6 +10,7 @@
     patientLabResults,
     patientLabTrend,
     recordLabSample,
+    setLabTestPrice,
     ugx,
     uuid,
     verifyLabOrder,
@@ -119,6 +120,37 @@
   const stageIndex = $derived(
     !view ? -1 : view.order.status === 'COMPLETED' ? 2 : view.order.status === 'IN_PROGRESS' ? 1 : 0,
   );
+  const isImaging = $derived(view?.items.some((i) => i.category_snapshot === 'Imaging') ?? false);
+
+  // Editable catalogue prices (rail card): drafts keyed by test id,
+  // falling back to the catalogue price until edited.
+  let priceQuery = $state('');
+  let priceDrafts = $state<Record<string, string>>({});
+  let savingPriceId = $state<string | null>(null);
+  const priceMatches = $derived.by(() => {
+    const q = priceQuery.trim().toLowerCase();
+    return q
+      ? tests.filter((t) => [t.display_name, t.local_code, t.category].join(' ').toLowerCase().includes(q))
+      : tests;
+  });
+
+  async function saveTestPrice(t: LabTest) {
+    const price = Number(priceDrafts[t.id] ?? t.price_ugx);
+    if (!Number.isFinite(price) || price < 0) return showToast('Price must be 0 or more', 'err');
+    savingPriceId = t.id;
+    try {
+      await setLabTestPrice(t.id, price);
+      const next = { ...priceDrafts };
+      delete next[t.id];
+      priceDrafts = next;
+      showToast(`${t.display_name} price set to ${ugx(price)}`);
+      await load();
+    } catch (e) {
+      showToast(e instanceof Error ? e.message : 'Could not save price', 'err');
+    } finally {
+      savingPriceId = null;
+    }
+  }
 
   function backToOrders() {
     ordersEl?.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -402,6 +434,39 @@
     </section>
 
     <section class="card">
+      <h4 class="mb-1 font-semibold">Lab & imaging prices</h4>
+      <p class="muted mb-2 text-xs">Changes apply to future orders. Panels priced UGX 0 charge the sum of their components.</p>
+      <input class="input mb-2" type="text" placeholder="Search tests…" aria-label="Search tests to price" bind:value={priceQuery} />
+      <div class="max-h-80 space-y-1 overflow-auto pr-1">
+        {#each priceMatches as t (t.id)}
+          {@const draft = priceDrafts[t.id]}
+          <div class="flex items-center gap-2">
+            <div class="min-w-0 flex-1 leading-tight">
+              <p class="truncate text-sm font-medium">{t.display_name}</p>
+              <p class="muted truncate text-xs">{t.local_code} · {t.category}{t.is_panel ? ' · panel' : ''}</p>
+            </div>
+            <input
+              class="input w-24 shrink-0"
+              type="number"
+              min="0"
+              step="1"
+              aria-label={`Price for ${t.display_name}`}
+              value={draft ?? String(t.price_ugx)}
+              oninput={(e) => (priceDrafts = { ...priceDrafts, [t.id]: (e.currentTarget as HTMLInputElement).value })}
+            />
+            <Button
+              size="sm"
+              loading={savingPriceId === t.id}
+              disabled={draft === undefined || Number(draft) === t.price_ugx}
+              onclick={() => saveTestPrice(t)}
+            >Save</Button>
+          </div>
+        {/each}
+        {#if !priceMatches.length}<p class="muted text-sm">No tests match.</p>{/if}
+      </div>
+    </section>
+
+    <section class="card">
       <div class="flex items-center gap-2">
         <h4 class="font-semibold">Custom test</h4>
         <Button variant="ghost" size="sm" class="ml-auto" onclick={() => (showCustomTest = !showCustomTest)}>{showCustomTest ? 'Hide' : 'Show form'}</Button>
@@ -491,23 +556,25 @@
         <p class="label mt-3">Items</p>
         <ul class="text-sm">{#each view.items as it (it.id)}<li>{it.display_name_snapshot} — {ugx(it.price_snapshot)}</li>{/each}</ul>
 
-        <p class="label mt-3">Samples</p>
+        <p class="label mt-3">{isImaging ? 'Study' : 'Samples'}</p>
         {#if view.samples.length}
           <ul class="text-sm">{#each view.samples as s (s.id)}<li>{s.accession_number} · {s.specimen_type}{#if s.tube_type} · {s.tube_type}{/if} · {s.status}</li>{/each}</ul>
         {/if}
         <form class="mt-2 grid grid-cols-3 gap-2" onsubmit={submitSample}>
-          <Field label="Specimen" forId="la-specimen-2"><input id="la-specimen-2" class="input" list="la-specimen-list" bind:value={sample.specimen_type} /></Field>
+          <Field label={isImaging ? 'Modality' : 'Specimen'} forId="la-specimen-2"><input id="la-specimen-2" class="input" list="la-specimen-list" bind:value={sample.specimen_type} /></Field>
           <datalist id="la-specimen-list">{#each specimenOptions as s (s)}<option value={s}></option>{/each}</datalist>
-          <Field label="Tube">
-            <Select ariaLabel="Tube type" allowEmpty bind:value={sample.tube_type} placeholder="— select —" options={[{ value: '', label: '— select —' }, ...TUBE_TYPES.map((v) => ({ value: v, label: v }))]} />
-            {#if sample.tube_type === 'Other'}
-              <input class="input mt-1" aria-label="Other tube type" bind:value={sampleOtherTube} placeholder="e.g. Heparin - Green Top" />
-            {/if}
-          </Field>
+          {#if !isImaging}
+            <Field label="Tube">
+              <Select ariaLabel="Tube type" allowEmpty bind:value={sample.tube_type} placeholder="— select —" options={[{ value: '', label: '— select —' }, ...TUBE_TYPES.map((v) => ({ value: v, label: v }))]} />
+              {#if sample.tube_type === 'Other'}
+                <input class="input mt-1" aria-label="Other tube type" bind:value={sampleOtherTube} placeholder="e.g. Heparin - Green Top" />
+              {/if}
+            </Field>
+          {/if}
           <Field label="Condition">
             <Select ariaLabel="Condition" bind:value={sample.condition} options={['ACCEPTABLE', 'REJECTED'].map((v) => ({ value: v, label: v }))} />
           </Field>
-          <div><Button type="submit" loading={savingSample}><TestTubeDiagonal size={14} aria-hidden="true" /> {savingSample ? 'Recording…' : 'Record sample'}</Button></div>
+          <div><Button type="submit" loading={savingSample}><TestTubeDiagonal size={14} aria-hidden="true" /> {savingSample ? 'Recording…' : isImaging ? 'Mark study performed' : 'Record sample'}</Button></div>
         </form>
 
         <p class="label mt-4">Results</p>
@@ -527,6 +594,7 @@
         {#if view.tests.length}
         <form class="mt-3" onsubmit={submitResults}>
           <p class="label">Enter results — one row per component; blank rows are skipped</p>
+          {#if isImaging}<p class="muted mb-2 text-xs">Write the imaging report below (findings + conclusion).</p>{/if}
           <div class="space-y-2">
             {#each view.tests as t (t.id)}
               {@const entered = view.results.find((r) => r.component_test_id === t.id)}
@@ -601,7 +669,7 @@
   </div>
 {/snippet}
 
-<Dialog bind:open={newOrderOpen} placement="right" dirty={pickedTests.length > 0} title="New lab order" footer={orderFooter}>
+<Dialog bind:open={newOrderOpen} placement="right" dirty={pickedTests.length > 0} title="New lab / imaging order" footer={orderFooter}>
   <form id="lab-order-form" onsubmit={(e) => { e.preventDefault(); void submitOrder(); }}>
     <PatientPicker onselect={(p) => { selectPatient(p); void loadPatientResults(); }} onclear={() => selectPatient(null)} />
     <div class="mt-2"><EncounterPicker /></div>

@@ -2,14 +2,18 @@
   import {
     createPatient,
     downloadBackup,
+    getConsultationFee,
     getDiagnostics,
     getLogs,
     listPatients,
     restoreDatabase,
+    setConsultationFee,
+    ugx,
     type Diagnostics,
   } from '../lib/api';
   import { applyTheme, showToast, store, type Palette } from '../lib/store.svelte';
   import Button from '../lib/components/ui/Button.svelte';
+  import Field from '../lib/components/ui/Field.svelte';
   import { Contrast, Download, Moon, Sun } from 'lucide-svelte';
   import SegmentedControl from '../lib/components/ui/SegmentedControl.svelte';
   import AlertDialog from '../lib/components/ui/AlertDialog.svelte';
@@ -21,6 +25,33 @@
   let restoreOpen = $state(false);
   let importRows = $state<Record<string, unknown>[] | null>(null);
   let importOpen = $state(false);
+  let feeInput = $state('');
+  let savingFee = $state(false);
+  let feeLoaded = false;
+
+  $effect(() => {
+    if (store.user?.role === 'ADMIN' && !feeLoaded) {
+      feeLoaded = true;
+      void getConsultationFee()
+        .then((r) => (feeInput = String(r.consultation_fee_ugx)))
+        .catch(() => (feeInput = ''));
+    }
+  });
+
+  async function submitFee(ev: SubmitEvent) {
+    ev.preventDefault();
+    if (savingFee) return;
+    savingFee = true;
+    try {
+      const r = await setConsultationFee(Number(feeInput));
+      feeInput = String(r.consultation_fee_ugx);
+      showToast(`Consultation fee set to ${ugx(r.consultation_fee_ugx)} — applies to invoices generated from now on`);
+    } catch (e) {
+      showToast(e instanceof Error ? e.message : 'Could not save fee', 'err');
+    } finally {
+      savingFee = false;
+    }
+  }
 
   async function loadDiag() {
     try {
@@ -221,6 +252,22 @@
         <Button onclick={() => { store.zoom = 100; applyTheme(); }}>Reset</Button>
       </div>
     </section>
+
+    {#if store.user?.role === 'ADMIN'}
+      <section class="card">
+        <h3 class="mb-2 font-semibold">Pricing</h3>
+        <p class="muted mb-3 text-sm">
+          Consultation fee charged on invoices generated from now on. Existing invoices keep
+          their amounts. Lab and medicine prices are edited in the Laboratory and Pharmacy screens.
+        </p>
+        <form class="flex items-end gap-2" onsubmit={submitFee}>
+          <Field label="Consultation fee (UGX)" forId="se-consultation-fee" class="flex-1">
+            <input id="se-consultation-fee" class="input" type="number" min="0" step="1" required bind:value={feeInput} placeholder="0" />
+          </Field>
+          <Button variant="primary" type="submit" loading={savingFee}>Save fee</Button>
+        </form>
+      </section>
+    {/if}
 
     <section class="card">
       <h3 class="mb-2 font-semibold">Your data</h3>

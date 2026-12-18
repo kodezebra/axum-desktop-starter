@@ -27,6 +27,11 @@ pub struct Medicine {
     pub strength: Option<String>,
     pub dosage_form: Option<String>,
     pub unit: String,
+    /// Master selling price (UGX): the default prefilled when
+    /// receiving stock. The batch price captured at receive time
+    /// is still what dispensing charges (snapshot semantics).
+    #[serde(default)]
+    pub selling_price: i64,
     pub is_active: bool,
     pub created_at: DateTime<Utc>,
 }
@@ -43,6 +48,8 @@ pub struct MedicineInput {
     pub dosage_form: Option<String>,
     #[serde(default)]
     pub unit: Option<String>,
+    #[serde(default)]
+    pub selling_price: i64,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -177,6 +184,9 @@ pub struct DispenseResult {
 }
 
 pub fn validate_medicine(input: &MedicineInput) -> Result<MedicineInput> {
+    if input.selling_price < 0 {
+        return Err(AppError::validation("selling price cannot be negative"));
+    }
     let clean = |value: &str, field: &str, max: usize| -> Result<String> {
         let trimmed = value.trim().to_string();
         if trimmed.is_empty() {
@@ -206,6 +216,7 @@ pub fn validate_medicine(input: &MedicineInput) -> Result<MedicineInput> {
             "unit",
             30,
         )?),
+        selling_price: input.selling_price,
     })
 }
 

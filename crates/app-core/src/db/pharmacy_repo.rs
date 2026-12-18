@@ -5,7 +5,7 @@ use rusqlite::{params, Connection, OptionalExtension};
 use uuid::Uuid;
 
 const MEDICINE_COLUMNS: &str =
-    "id, code, name, generic_name, strength, dosage_form, unit, is_active, created_at";
+    "id, code, name, generic_name, strength, dosage_form, unit, is_active, created_at, selling_price";
 const BATCH_COLUMNS: &str = "id, medicine_id, batch_number, expiry_date, purchase_price, \
     selling_price, quantity_received, quantity_remaining, created_at";
 
@@ -24,6 +24,7 @@ fn row_to_medicine(row: &rusqlite::Row<'_>) -> rusqlite::Result<Medicine> {
         unit: row.get(6)?,
         is_active: row.get::<_, i64>(7)? != 0,
         created_at: parse_time(row.get(8)?),
+        selling_price: row.get(9).unwrap_or(0),
     })
 }
 
@@ -43,7 +44,7 @@ fn row_to_batch(row: &rusqlite::Row<'_>) -> rusqlite::Result<StockBatch> {
 
 pub fn insert_medicine(conn: &Connection, medicine: &Medicine) -> Result<()> {
     match conn.execute(
-        &format!("INSERT INTO medicines ({MEDICINE_COLUMNS}) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)"),
+        &format!("INSERT INTO medicines ({MEDICINE_COLUMNS}) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)"),
         params![
             medicine.id.to_string(),
             medicine.code,
@@ -53,7 +54,8 @@ pub fn insert_medicine(conn: &Connection, medicine: &Medicine) -> Result<()> {
             medicine.dosage_form,
             medicine.unit,
             if medicine.is_active { 1 } else { 0 },
-            medicine.created_at.to_rfc3339()
+            medicine.created_at.to_rfc3339(),
+            medicine.selling_price
         ],
     ) {
         Ok(_) => Ok(()),
@@ -94,8 +96,8 @@ pub fn list_medicines(conn: &Connection, active_only: bool) -> Result<Vec<Medici
     let rows = stmt.query_map(params![if active_only { 1 } else { 0 }], |row| {
         Ok(MedicineStock {
             medicine: row_to_medicine(row)?,
-            quantity_remaining: row.get(9)?,
-            nearest_expiry: row.get(10)?,
+            quantity_remaining: row.get(10)?,
+            nearest_expiry: row.get(11)?,
         })
     })?;
     let mut out = Vec::new();
@@ -103,6 +105,16 @@ pub fn list_medicines(conn: &Connection, active_only: bool) -> Result<Vec<Medici
         out.push(row?);
     }
     Ok(out)
+}
+
+/// Change only the master selling price (the receive-stock default);
+/// batches already received keep the price they were received at.
+pub fn set_medicine_price(conn: &Connection, id: Uuid, selling_price: i64) -> Result<()> {
+    conn.execute(
+        "UPDATE medicines SET selling_price = ?2 WHERE id = ?1",
+        params![id.to_string(), selling_price],
+    )?;
+    Ok(())
 }
 
 pub fn insert_batch(conn: &Connection, batch: &StockBatch) -> Result<()> {

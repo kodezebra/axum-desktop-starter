@@ -20,7 +20,7 @@ pub fn open(path: &Path) -> Result<Connection> {
 /// Highest clinic schema this build knows. `PRAGMA user_version` is
 /// stamped after `init_schema` so the backup in `open_ready` runs only
 /// once per upgrade, not on every startup.
-pub const SCHEMA_VERSION: i64 = 14;
+pub const SCHEMA_VERSION: i64 = 15;
 
 pub fn now_ms() -> i64 {
     std::time::SystemTime::now()
@@ -109,11 +109,13 @@ pub fn init_schema(conn: &Connection) -> Result<()> {
     rename_column_if_present(conn, "payroll_items", "department", "job_title")?;
     add_column_if_missing(conn, "lab_tests", "quick_comments")?;
     crate::db::lab_seed::seed_catalogue(conn)?;
+    crate::db::lab_seed::backfill_imaging_catalogue(conn)?;
     crate::db::diagnosis_seed::seed_catalogue(conn)?;
     crate::db::lab_seed::backfill_quick_comments(conn)?;
     // Columns on pre-existing tables (0008): ALTER is not idempotent,
     // so add each only when PRAGMA shows it missing. Table/column
     // names here are compile-time constants, never user input.
+    add_int_column_if_missing(conn, "medicines", "selling_price")?;
     add_column_if_missing(conn, "patients", "billing_account_id")?;
     add_column_if_missing(conn, "invoices", "discount_reason")?;
     add_column_if_missing(conn, "invoices", "billing_account_id")?;
