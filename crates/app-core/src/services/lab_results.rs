@@ -105,6 +105,11 @@ impl super::lab_service::LaboratoryService {
                 if sample.order_id != order_id {
                     return Err(AppError::validation("sample does not belong to this order"));
                 }
+                if sample.condition == "REJECTED" || sample.status == "REJECTED" {
+                    return Err(AppError::validation(
+                        "sample was rejected — collect a new sample before entering results",
+                    ));
+                }
                 Ok(Some(id))
             }
         }
@@ -297,6 +302,19 @@ impl super::lab_service::LaboratoryService {
             .as_ref()
             .map(|s| s.trim().to_string())
             .filter(|s| !s.is_empty());
+        // A PAID encounter invoice cannot take the lab charge. Still
+        // verify (results must reach the clinician), but do not stamp
+        // charged_at — the UI surfaces "not charged" from that, and
+        // the charge stays visibly outstanding instead of vanishing.
+        let charge_blocked_by_paid_invoice = complete
+            && order.charged_at.is_none()
+            && match order.encounter_id {
+                Some(encounter_id) => matches!(
+                    billing_repo::get_by_encounter(&tx, encounter_id)?,
+                    Some(invoice) if invoice.status == INV_PAID
+                ),
+                None => false,
+            };
         lab_repo::set_order_verified(
             &tx,
             order_id,
@@ -310,7 +328,7 @@ impl super::lab_service::LaboratoryService {
             &comment,
             &notified_to,
             &notified_to.as_ref().map(|_| now_rfc.clone()),
-            &if complete && order.charged_at.is_none() {
+            &if complete && order.charged_at.is_none() && !charge_blocked_by_paid_invoice {
                 Some(now_rfc.clone())
             } else {
                 None
@@ -367,7 +385,7 @@ impl super::lab_service::LaboratoryService {
             "lab_order",
             &order_id.to_string(),
             Some(format!(
-                "{} ({} verified, complete={complete})",
+                "{} ({} verified, complete={complete}, charge_blocked={charge_blocked_by_paid_invoice})",
                 order.order_number,
                 preliminary.len()
             )),
