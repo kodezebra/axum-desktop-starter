@@ -4,16 +4,21 @@
     addVitals,
     closeEncounter,
     createClinicalNote,
+    createLabOrder,
     createPrescription,
     encounterDetail,
     ensureInvoice,
     listDiagnosisCatalogue,
+    listLabTests,
     listMedicines,
     signClinicalNote,
     updateClinicalNote,
     fmtDate,
+    ugx,
+    uuid,
     type DiagnosisCatalogueEntry,
     type EncounterDetail,
+    type LabTest,
     type MedicineStock,
   } from '../lib/api';
   import PatientPicker from '../lib/components/PatientPicker.svelte';
@@ -22,8 +27,9 @@
   import EncounterPicker from '../lib/components/EncounterPicker.svelte';
   import VitalsForm from '../lib/components/VitalsForm.svelte';
   import Select from '../lib/components/ui/Select.svelte';
-  import { go, selectPatient, showToast, store } from '../lib/store.svelte';
-  import { Pill, Plus, Settings as SettingsIcon, X } from 'lucide-svelte';
+  import SegmentedControl from '../lib/components/ui/SegmentedControl.svelte';
+  import { go, roleCan, selectPatient, showToast, store } from '../lib/store.svelte';
+  import { FlaskConical, Pill, Plus, Settings as SettingsIcon, X } from 'lucide-svelte';
   import AlertDialog from '../lib/components/ui/AlertDialog.svelte';
   import Badge, { badgeVariant } from '../lib/components/ui/Badge.svelte';
 
@@ -45,6 +51,39 @@
   let savingRx = $state(false);
   let rxSavedAt = $state('');
   const rxDirty = $derived(Boolean(rx.medicine_id || rx.dose || rx.frequency || rx.duration || rx.instructions));
+
+  // Lab ordering from the consultation (clinician workspace).
+  // Ordering itself is gated server-side by the laboratory area,
+  // which CLINICIAN/ADMIN hold; other consultation roles (NURSE)
+  // see the orders already placed but no form.
+  let labTests = $state<LabTest[]>([]);
+  let labQuery = $state('');
+  let pickedLabTests = $state<string[]>([]);
+  let labPriority = $state('ROUTINE');
+  let labReason = $state('');
+  let savingLabOrder = $state(false);
+  let labOrderKey = $state(uuid());
+  const canOrderLab = $derived(roleCan(store.user?.role, 'laboratory'));
+  const filteredLabTests = $derived.by(() => {
+    const q = labQuery.trim().toLowerCase();
+    return q
+      ? labTests.filter((t) => t.display_name.toLowerCase().includes(q) || t.local_code.toLowerCase().includes(q))
+      : labTests;
+  });
+  const labOrderTotal = $derived(
+    pickedLabTests.reduce((s, id) => s + (labTests.find((t) => t.id === id)?.price_ugx ?? 0), 0),
+  );
+  let labForEncounter = '';
+  $effect(() => {
+    const id = store.encounterId;
+    if (id && labForEncounter !== id) {
+      labForEncounter = id;
+      pickedLabTests = [];
+      labReason = '';
+      labPriority = 'ROUTINE';
+      labOrderKey = uuid();
+    }
+  });
   let closeConfirmOpen = $state(false);
   let closingEncounter = $state(false);
   // Autosave effects must not clear drafts for an encounter loadDraft hasn't run for yet.
@@ -106,6 +145,44 @@
     }
   }
   void loadMedicines();
+
+  async function loadLabTests() {
+    try {
+      labTests = await listLabTests('');
+    } catch {
+      labTests = [];
+    }
+  }
+  void loadLabTests();
+
+  async function submitLabOrder(ev: SubmitEvent) {
+    ev.preventDefault();
+    if (!detail || savingLabOrder) return;
+    if (!pickedLabTests.length) return showToast('Tick at least one lab test', 'err');
+    savingLabOrder = true;
+    try {
+      const order = await createLabOrder(
+        {
+          patient_id: detail.patient.id,
+          encounter_id: detail.encounter.id,
+          test_ids: pickedLabTests,
+          priority: labPriority,
+          reason: labReason.trim() || null,
+        },
+        labOrderKey,
+      );
+      showToast(`Lab order ${order.order_number} created`);
+      pickedLabTests = [];
+      labReason = '';
+      labPriority = 'ROUTINE';
+      labOrderKey = uuid();
+      await loadDetail(detail.encounter.id);
+    } catch (e) {
+      showToast(e instanceof Error ? e.message : 'Lab order failed', 'err');
+    } finally {
+      savingLabOrder = false;
+    }
+  }
 
   function loadDraft(id: string) {
     draftsLoadedFor = id;
@@ -648,9 +725,58 @@
           </div>
           <Button type="submit" loading={savingRx}><Pill size={14} aria-hidden="true" /> {savingRx ? 'Adding…' : 'Add prescription'}</Button>
         </form>
+      </section>
+
+      <section class="card">
+        <h4 class="mb-2 font-semibold">Lab orders</h4>
         {#if detail.lab_orders.length}
-          <p class="label mt-4">Lab orders on this encounter</p>
-          <ul class="text-sm">{#each detail.lab_orders as lo (lo.id)}<li>{lo.order_number} · {lo.status}</li>{/each}</ul>
+          <ul class="mb-3 space-y-1 text-sm">
+            {#each detail.lab_orders as lo (lo.id)}
+              <li>{lo.order_number} — <Badge variant={badgeVariant(lo.status)}>{lo.status}</Badge> <span class="muted">· {lo.priority}{#if lo.reason} · {lo.reason}{/if}</span></li>
+            {/each}
+          </ul>
+        {/if}
+        {#if canOrderLab && detail.encounter.status === 'IN_PROGRESS'}
+          <form onsubmit={submitLabOrder} class="space-y-2">
+            <input id="co-lab-search" class="input" placeholder="Search lab tests…" aria-label="Search lab tests" bind:value={labQuery} />
+            <div class="max-h-52 space-y-1 overflow-auto">
+              {#each filteredLabTests as t (t.id)}
+                <label class="flex items-center gap-2 text-sm">
+                  <input type="checkbox" bind:group={pickedLabTests} value={t.id} />
+                  <span>{t.display_name} <span class="muted">· {t.local_code} · {t.specimen_type} · {ugx(t.price_ugx)}{t.is_panel ? ' · panel' : ''}</span></span>
+                </label>
+              {/each}
+              {#if !filteredLabTests.length}<p class="muted text-sm">No tests match.</p>{/if}
+            </div>
+            {#if pickedLabTests.length}
+              <div class="flex flex-wrap items-center gap-1">
+                <span class="muted text-xs">Ordered:</span>
+                {#each pickedLabTests as id (id)}
+                  {@const t = labTests.find((x) => x.id === id)}
+                  {#if t}
+                    <button type="button" class="flex items-center gap-1 rounded-full border border-border px-2 py-0.5 text-xs hover:bg-surface2" aria-label={`Remove ${t.display_name} from lab order`} onclick={() => (pickedLabTests = pickedLabTests.filter((x) => x !== id))}>
+                      {t.display_name} <X size={11} aria-hidden="true" />
+                    </button>
+                  {/if}
+                {/each}
+                <span class="ml-auto text-sm font-semibold">{ugx(labOrderTotal)}</span>
+              </div>
+            {/if}
+            <div>
+              <span class="label">Priority</span>
+              <SegmentedControl ariaLabel="Lab priority" size="sm" bind:value={labPriority} options={[
+                { value: 'ROUTINE', label: 'Routine' },
+                { value: 'STAT', label: 'Stat' },
+                { value: 'URGENT', label: 'Urgent' },
+              ]} />
+            </div>
+            <Field label="Reason (optional)" forId="co-lab-reason"><input id="co-lab-reason" class="input" bind:value={labReason} placeholder="e.g. fever workup" /></Field>
+            <Button variant="primary" type="submit" loading={savingLabOrder}><FlaskConical size={14} aria-hidden="true" /> {savingLabOrder ? 'Ordering…' : 'Order lab tests'}</Button>
+          </form>
+        {:else if detail.encounter.status !== 'IN_PROGRESS'}
+          <p class="muted text-sm">Encounter closed — lab orders can only be added while it is open.</p>
+        {:else}
+          <p class="muted text-sm">A clinician adds lab orders for this encounter.</p>
         {/if}
       </section>
     </div>
