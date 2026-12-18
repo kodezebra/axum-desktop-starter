@@ -3,7 +3,9 @@
     applyInvoiceDiscount,
     assignInvoiceAccount,
     ensureInvoice,
+    fmtDate,
     getInvoice,
+    getPatient,
     listAccounts,
     listInvoices,
     recordInvoicePayment,
@@ -19,7 +21,8 @@
   import Field from '../lib/components/ui/Field.svelte';
   import EncounterPicker from '../lib/components/EncounterPicker.svelte';
   import { selectPatient, showToast, store } from '../lib/store.svelte';
-  import { Wallet } from 'lucide-svelte';
+  import { Printer, Wallet } from 'lucide-svelte';
+  import { escapeHtml, letterhead, metaStrip, openPrintWindow } from '../lib/printReport';
   import DatePicker from '../lib/components/ui/DatePicker.svelte';
   import Badge, { badgeVariant } from '../lib/components/ui/Badge.svelte';
   import Select from '../lib/components/ui/Select.svelte';
@@ -138,6 +141,60 @@
     }
   }
 
+  /** Printable A4 invoice for the open detail. */
+  async function printInvoice() {
+    if (!detail) return;
+    const inv = detail.invoice;
+    const patient = await getPatient(inv.patient_id).catch(() => null);
+    const account = accounts.find((a) => a.account.id === inv.billing_account_id)?.account.name ?? '';
+    const itemRows = detail.items
+      .map(
+        (it) =>
+          `<tr><td><strong>${escapeHtml(it.description)}</strong> <span class="muted">· ${escapeHtml(it.item_type)}</span></td><td class="num">${it.quantity}</td><td class="num">${escapeHtml(ugx(it.unit_price))}</td><td class="num">${escapeHtml(ugx(it.total))}</td></tr>`,
+      )
+      .join('');
+    const paymentRows = detail.payments
+      .map(
+        (p) =>
+          `<tr><td>${escapeHtml(p.receipt_number)}</td><td>${escapeHtml(fmtDate(p.created_at))}</td><td>${escapeHtml(p.payment_method)}${p.reference_number ? ` · ${escapeHtml(p.reference_number)}` : ''}</td><td class="num">${escapeHtml(ugx(p.amount))}</td></tr>`,
+      )
+      .join('');
+    const stamp =
+      inv.status === 'PAID' ? `<span class="stamp">PAID</span>` : '';
+    const body =
+      letterhead(`Invoice ${inv.invoice_number}`) +
+      `<div style="display:flex;align-items:center;gap:16px;"><div class="doc-title" style="margin-bottom:2px;">Invoice</div><span style="margin-left:auto;">${stamp}</span></div>` +
+      `<p class="doc-sub">${escapeHtml(inv.invoice_number)} · ${escapeHtml(inv.status.replace('_', ' '))}</p>` +
+      metaStrip([
+        ['Patient', patient ? `${patient.patient_number} — ${patient.first_name} ${patient.last_name}` : ''],
+        ['Sex / DOB', patient ? `${patient.sex} · ${patient.date_of_birth ?? '—'}` : ''],
+        ['Blood group', patient?.blood_group ?? ''],
+        ['Issued', fmtDate(inv.created_at)],
+        ['Due date', inv.due_date ?? ''],
+        ['Billed to', account],
+      ]) +
+      `<h3 class="section">Charges</h3>
+       <table class="report"><thead><tr><th>Item</th><th class="num">Qty</th><th class="num">Unit</th><th class="num">Total</th></tr></thead><tbody>${itemRows}</tbody></table>
+       <div class="totals">
+         <div class="row"><span>Subtotal</span><span>${escapeHtml(ugx(inv.subtotal))}</span></div>` +
+      (inv.discount
+        ? `<div class="row"><span>Discount${inv.discount_reason ? ` <span class="muted">(${escapeHtml(inv.discount_reason)})</span>` : ''}</span><span>−${escapeHtml(ugx(inv.discount))}</span></div>`
+        : '') +
+      `<div class="row grand"><span>Total</span><span>${escapeHtml(ugx(inv.total))}</span></div>
+         <div class="row"><span>Paid</span><span>${escapeHtml(ugx(detail.paid_total))}</span></div>
+         <div class="row" style="font-weight:800;"><span>Balance due</span><span>${escapeHtml(ugx(detail.balance))}</span></div>
+       </div>` +
+      (detail.payments.length
+        ? `<h3 class="section">Payments</h3>
+       <table class="report"><thead><tr><th>Receipt</th><th>Date</th><th>Method</th><th class="num">Amount</th></tr></thead><tbody>${paymentRows}</tbody></table>`
+        : '') +
+      `<div class="footer"><span>Thank you.</span><span>Printed ${escapeHtml(new Date().toLocaleString())} · ${escapeHtml(inv.invoice_number)}</span></div>`;
+    const watermark = inv.status === 'PAID' ? undefined : inv.status.replace('_', ' ');
+    if (!openPrintWindow(`Invoice ${inv.invoice_number}`, body, watermark)) {
+      showToast('Popup blocked — allow popups for this site to print', 'err');
+    }
+  }
+
   async function submitDiscount() {
     if (!detail || savingDiscount) return;
     savingDiscount = true;
@@ -212,11 +269,16 @@
 
   <section class="card h-fit">
     {#if detail}
-      <h3 class="font-semibold">{detail.invoice.invoice_number}</h3>
-      <p class="muted text-sm">
-        {detail.invoice.status} · Total {ugx(detail.invoice.total)} · Paid {ugx(detail.paid_total)} ·
-        <strong>Balance {ugx(detail.balance)}</strong>
-      </p>
+      <div class="flex flex-wrap items-start gap-2">
+        <div class="min-w-0 flex-1">
+          <h3 class="font-semibold">{detail.invoice.invoice_number}</h3>
+          <p class="muted text-sm">
+            {detail.invoice.status} · Total {ugx(detail.invoice.total)} · Paid {ugx(detail.paid_total)} ·
+            <strong>Balance {ugx(detail.balance)}</strong>
+          </p>
+        </div>
+        <Button size="sm" onclick={() => void printInvoice()}><Printer size={13} aria-hidden="true" /> Print</Button>
+      </div>
 
       <table class="tbl mt-3">
         <thead><tr><th>Item</th><th>Qty</th><th>Unit</th><th>Total</th></tr></thead>
