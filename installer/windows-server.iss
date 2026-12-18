@@ -65,24 +65,26 @@ end;
 
 procedure SeedLanConfig;
 var
-  Path, Content: String;
+  FilePath, Content: String;
+  Raw: AnsiString;
 begin
-  Path := LanConfigPath;
-  ForceDirectories(ExtractFilePath(Path));
-  if FileExists(Path) then begin
-    if LoadStringFromFile(Path, Content) then begin
+  FilePath := LanConfigPath;
+  ForceDirectories(ExtractFilePath(FilePath));
+  if FileExists(FilePath) then begin
+    if LoadStringFromFile(FilePath, Raw) then begin
+      Content := String(Raw);
       if Pos('"lan": true', Content) = 0 then begin
         if Pos('"lan": false', Content) > 0 then
-          Content := StringChangeEx(Content, '"lan": false', '"lan": true', True)
+          StringChangeEx(Content, '"lan": false', '"lan": true', True)
         else if Pos('"lan"', Content) = 0 then
-          Content := StringChangeEx(Content, '{', '{' + #13#10 + '  "lan": true,', False);
-        SaveStringToFile(Path, Content, False);
+          StringChangeEx(Content, '{', '{' + #13#10 + '  "lan": true,', False);
+        SaveStringToFile(FilePath, AnsiString(Content), False);
       end;
     end;
   end else begin
     Content := '{' + #13#10 + '  "port": ' + DefaultPort + ',' + #13#10 +
       '  "lan": true,' + #13#10 + '  "log_level": "info"' + #13#10 + '}' + #13#10;
-    SaveStringToFile(Path, Content, False);
+    SaveStringToFile(FilePath, AnsiString(Content), False);
   end;
 end;
 
