@@ -32,9 +32,12 @@
     void loadRuns();
   });
 
+  let previewPeriod = $state('');
+
   async function doPreview() {
     try {
       preview = await payrollPreview(period);
+      previewPeriod = period;
     } catch (e) {
       showToast(e instanceof Error ? e.message : 'Preview failed', 'err');
     }
@@ -43,6 +46,9 @@
   let finalizeOpen = $state(false);
 
   async function doFinalize() {
+    if (!preview || previewPeriod !== period) {
+      return showToast(`Preview ${period} before finalizing`, 'err');
+    }
     try {
       detail = await finalizePayroll(period, uuid());
       showToast(`Payroll ${period} finalized`);
@@ -65,9 +71,9 @@
   <section class="card h-fit">
     <h3 class="mb-3 font-semibold">Preview & finalize</h3>
     <div class="flex items-end gap-2">
-      <Field label="Period (YYYY-MM)" forId="pa-period-yyyy-mm"><input id="pa-period-yyyy-mm" class="input" bind:value={period} placeholder="2026-12" /></Field>
+      <Field label="Period" forId="pa-period-yyyy-mm"><input id="pa-period-yyyy-mm" class="input" type="month" bind:value={period} /></Field>
       <Button onclick={doPreview}>Preview</Button>
-      <Button variant="primary" onclick={() => (finalizeOpen = true)}>Finalize</Button>
+      <Button variant="primary" disabled={!preview || previewPeriod !== period} title={!preview || previewPeriod !== period ? `Preview ${period} first` : ''} onclick={() => (finalizeOpen = true)}>Finalize</Button>
     </div>
 
     {#if preview}

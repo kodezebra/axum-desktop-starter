@@ -4,6 +4,7 @@
   import { showToast, store } from '../lib/store.svelte';
   import { Power, RotateCcw } from 'lucide-svelte';
   import AlertDialog from '../lib/components/ui/AlertDialog.svelte';
+  import { onMount } from 'svelte';
 
   let diag = $state<Diagnostics | null>(null);
   let health = $state<{ appName: string; version: string; mode?: string } | null>(null);
@@ -23,9 +24,16 @@
       error = e instanceof Error ? e.message : 'Diagnostics unavailable';
     }
   }
+  // Diagnostics (integrity_check) hold the DB lock — like Settings, load them
+  // on open / manual Refresh only, never on every realtime tick. Health is cheap.
+  onMount(() => {
+    void load();
+  });
   $effect(() => {
     void store.refreshTick;
-    void load();
+    getHealth()
+      .then((h) => (health = h))
+      .catch(() => (health = null));
   });
 
   let pending = $state<'restart' | 'quit' | null>(null);
@@ -74,7 +82,10 @@
   </section>
 
   <section class="card">
-    <h3 class="mb-2 font-semibold">Diagnostics</h3>
+    <div class="mb-2 flex items-center gap-2">
+      <h3 class="font-semibold">Diagnostics</h3>
+      <Button onclick={load} class="ml-auto">Refresh</Button>
+    </div>
     {#if diag}
       <dl class="grid grid-cols-[130px_1fr] gap-y-1 text-sm">
         <dt class="muted">Data folder</dt><dd class="break-all">{diag.dataDir}</dd>

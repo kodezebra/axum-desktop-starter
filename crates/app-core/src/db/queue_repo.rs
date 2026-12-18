@@ -1,5 +1,5 @@
 use crate::db::support::parse_time;
-use crate::domain::clinical::{Appointment, QueueEntry, QueueEntryView};
+use crate::domain::clinical::{Appointment, AppointmentView, QueueEntry, QueueEntryView};
 use crate::error::{AppError, Result};
 use rusqlite::{params, Connection, OptionalExtension};
 use uuid::Uuid;
@@ -80,18 +80,23 @@ pub fn list_appointments(
     conn: &Connection,
     date: Option<&str>,
     patient_id: Option<Uuid>,
-) -> Result<Vec<Appointment>> {
-    let mut sql = format!("SELECT {APPT_COLUMNS} FROM appointments WHERE 1 = 1");
+) -> Result<Vec<AppointmentView>> {
+    let mut sql = String::from(
+        "SELECT a.id, a.patient_id, a.appointment_date, a.appointment_time, a.reason, \
+         a.status, a.created_by, a.created_at, p.patient_number, \
+         (p.first_name || ' ' || coalesce(p.middle_name || ' ', '') || p.last_name) \
+         FROM appointments a JOIN patients p ON p.id = a.patient_id WHERE 1 = 1",
+    );
     let mut clauses: Vec<String> = Vec::new();
     if date.is_some() {
-        sql.push_str(" AND appointment_date = ?");
+        sql.push_str(" AND a.appointment_date = ?");
         clauses.push("date".into());
     }
     if patient_id.is_some() {
-        sql.push_str(" AND patient_id = ?");
+        sql.push_str(" AND a.patient_id = ?");
         clauses.push("patient".into());
     }
-    sql.push_str(" ORDER BY appointment_date, appointment_time, created_at");
+    sql.push_str(" ORDER BY a.appointment_date, a.appointment_time, a.created_at");
     let mut stmt = conn.prepare(&sql)?;
     let mut params_vec: Vec<rusqlite::types::Value> = Vec::new();
     for clause in &clauses {
@@ -101,7 +106,13 @@ pub fn list_appointments(
             params_vec.push(patient_id.unwrap_or_default().to_string().into());
         }
     }
-    let rows = stmt.query_map(rusqlite::params_from_iter(params_vec), row_to_appointment)?;
+    let rows = stmt.query_map(rusqlite::params_from_iter(params_vec), |row| {
+        Ok(AppointmentView {
+            appointment: row_to_appointment(row)?,
+            patient_number: row.get(8)?,
+            patient_name: row.get(9)?,
+        })
+    })?;
     let mut out = Vec::new();
     for row in rows {
         out.push(row?);

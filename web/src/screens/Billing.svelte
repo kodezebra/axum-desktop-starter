@@ -23,13 +23,28 @@
   import DatePicker from '../lib/components/ui/DatePicker.svelte';
   import Badge, { badgeVariant } from '../lib/components/ui/Badge.svelte';
   import Select from '../lib/components/ui/Select.svelte';
+  import AlertDialog from '../lib/components/ui/AlertDialog.svelte';
+  import SegmentedControl from '../lib/components/ui/SegmentedControl.svelte';
 
   let invoices = $state<Invoice[]>([]);
   let detail = $state<InvoiceDetail | null>(null);
   let accounts = $state<AccountSummary[]>([]);
   let statusFilter = $state('');
   let payment = $state({ amount: '', payment_method: 'CASH', reference_number: '' });
+  let savingPayment = $state(false);
+  let paymentKey = $state(uuid());
   let discount = $state({ amount: '', reason: '' });
+  let savingDiscount = $state(false);
+  let discountConfirmOpen = $state(false);
+  let showDiscount = $state(false);
+  let showInvSettings = $state(false);
+
+  const REF_HINTS: Record<string, string> = {
+    MTN_MOMO: 'MoMo transaction reference',
+    AIRTEL_MONEY: 'Airtel Money transaction reference',
+    BANK: 'Bank reference',
+    CARD: 'Card transaction reference',
+  };
   let dueDate = $state('');
   let assignAccountId = $state('');
 
@@ -57,6 +72,18 @@
   async function openInvoice(id: string) {
     try {
       detail = await getInvoice(id);
+      // Prefill the full balance (the common cashier case) and mint a fresh
+      // idempotency key for this payment intent.
+      payment = {
+        amount: detail.balance > 0 ? String(detail.balance) : '',
+        payment_method: 'CASH',
+        reference_number: '',
+      };
+      paymentKey = uuid();
+      dueDate = detail.invoice.due_date ?? '';
+      assignAccountId = detail.invoice.billing_account_id ?? '';
+      showDiscount = false;
+      showInvSettings = false;
     } catch (e) {
       showToast(e instanceof Error ? e.message : 'Load failed', 'err');
     }
@@ -76,34 +103,43 @@
 
   async function submitPayment(ev: SubmitEvent) {
     ev.preventDefault();
-    if (!detail) return;
+    if (!detail || savingPayment) return;
+    savingPayment = true;
+    const invoiceId = detail.invoice.id;
     try {
-      await recordInvoicePayment(detail.invoice.id, {
+      await recordInvoicePayment(invoiceId, {
         amount: Number(payment.amount),
         payment_method: payment.payment_method,
         reference_number: payment.reference_number || null,
-      }, uuid());
+      }, paymentKey);
       showToast('Payment recorded');
-      payment = { amount: '', payment_method: 'CASH', reference_number: '' };
-      detail = await getInvoice(detail.invoice.id);
+      await openInvoice(invoiceId);
       await load();
     } catch (e) {
       showToast(e instanceof Error ? e.message : 'Payment failed', 'err');
+    } finally {
+      savingPayment = false;
     }
   }
 
-  async function submitDiscount(ev: SubmitEvent) {
-    ev.preventDefault();
-    if (!detail) return;
+  async function submitDiscount() {
+    if (!detail || savingDiscount) return;
+    savingDiscount = true;
     try {
-      detail = await applyInvoiceDiscount(detail.invoice.id, {
+      const updated = await applyInvoiceDiscount(detail.invoice.id, {
         amount: Number(discount.amount),
-        reason: discount.reason || null,
+        reason: discount.reason,
       });
+      detail = updated;
       showToast('Discount applied');
+      discount = { amount: '', reason: '' };
+      showDiscount = false;
+      await openInvoice(updated.invoice.id);
       await load();
     } catch (e) {
       showToast(e instanceof Error ? e.message : 'Discount failed', 'err');
+    } finally {
+      savingDiscount = false;
     }
   }
 
@@ -187,30 +223,56 @@
       {#if detail.invoice.status !== 'PAID'}
         <form class="mt-4 grid grid-cols-3 gap-2" onsubmit={submitPayment}>
           <Field label="Amount UGX" forId="bi-amount-ugx" required><input id="bi-amount-ugx" class="input" type="number" min="1" required bind:value={payment.amount} /></Field>
-          <Field label="Method">
-            <Select ariaLabel="Method" bind:value={payment.payment_method} options={['CASH', 'MTN_MOMO', 'AIRTEL_MONEY', 'BANK', 'CARD'].map((v) => ({ value: v, label: v }))} />
-          </Field>
-          <Field label="Reference" forId="bi-reference"><input id="bi-reference" class="input" bind:value={payment.reference_number} /></Field>
-          <div class="col-span-3"><Button variant="primary" type="submit"><Wallet size={14} aria-hidden="true" /> Record payment</Button></div>
+          <Field label="Reference" forId="bi-reference" hint={REF_HINTS[payment.payment_method]}><input id="bi-reference" class="input" bind:value={payment.reference_number} /></Field>
+          <div class="col-span-3">
+            <span class="label">Method</span>
+            <SegmentedControl ariaLabel="Method" size="sm" bind:value={payment.payment_method} options={[
+              { value: 'CASH', label: 'Cash' },
+              { value: 'MTN_MOMO', label: 'MTN MoMo' },
+              { value: 'AIRTEL_MONEY', label: 'Airtel Money' },
+              { value: 'BANK', label: 'Bank' },
+              { value: 'CARD', label: 'Card' },
+            ]} />
+          </div>
+          <div class="col-span-3"><Button variant="primary" type="submit" loading={savingPayment}><Wallet size={14} aria-hidden="true" /> {savingPayment ? 'Recording…' : 'Record payment'}</Button></div>
         </form>
 
-        <form class="mt-3 grid grid-cols-2 gap-2" onsubmit={submitDiscount}>
+        <div class="mt-3 flex gap-2">
+          <Button variant="ghost" size="sm" onclick={() => (showDiscount = !showDiscount)}>{showDiscount ? 'Hide discount' : 'Apply discount'}</Button>
+          <Button variant="ghost" size="sm" onclick={() => (showInvSettings = !showInvSettings)}>{showInvSettings ? 'Hide invoice settings' : 'Invoice settings'}</Button>
+        </div>
+
+        {#if showDiscount}
+        <form class="mt-3 grid grid-cols-2 gap-2" onsubmit={(e) => { e.preventDefault(); discountConfirmOpen = true; }}>
           <Field label="Discount UGX" forId="bi-discount-ugx" required><input id="bi-discount-ugx" class="input" type="number" min="1" required bind:value={discount.amount} /></Field>
-          <Field label="Reason" forId="bi-reason"><input id="bi-reason" class="input" bind:value={discount.reason} /></Field>
+          <Field label="Reason" forId="bi-reason" required hint="Required for audit — e.g. staff waiver, billing correction"><input id="bi-reason" class="input" required bind:value={discount.reason} /></Field>
           <div><Button type="submit">Apply discount</Button></div>
         </form>
+        {/if}
 
+        {#if showInvSettings}
         <div class="mt-3 grid grid-cols-2 gap-2">
-          <Field label="Assign to account">
-            <Select ariaLabel="Assign to account" allowEmpty bind:value={assignAccountId} options={[{ value: '', label: '— patient pays —' }, ...accounts.map((a) => ({ value: a.account.id, label: a.account.name }))]} />
+          <Field label="Assign to account" hint="Applies immediately">
+            <Select ariaLabel="Assign to account" allowEmpty bind:value={assignAccountId} onchange={() => void applyAssign()} options={[{ value: '', label: '— patient pays —' }, ...accounts.map((a) => ({ value: a.account.id, label: a.account.name }))]} />
           </Field>
-          <div class="flex items-end"><Button onclick={applyAssign}>Assign</Button></div>
+          <div class="flex items-end"><span class="muted text-xs">Applies on change</span></div>
           <Field label="Due date"><DatePicker bind:value={dueDate} label="Due date" /></Field>
           <div class="flex items-end"><Button onclick={applyDueDate}>Set due date</Button></div>
         </div>
+        {/if}
       {/if}
     {:else}
       <p class="muted">Select an invoice, or generate one from an encounter above.</p>
     {/if}
   </section>
 </div>
+
+{#if detail}
+  <AlertDialog
+    bind:open={discountConfirmOpen}
+    title="Apply discount?"
+    description={`Apply ${ugx(Number(discount.amount) || 0)} discount to ${detail.invoice.invoice_number}? Balance becomes ${ugx(Math.max(0, detail.balance - (Number(discount.amount) || 0)))}. Reason: ${discount.reason}`}
+    confirmLabel="Apply discount"
+    onConfirm={() => void submitDiscount()}
+  />
+{/if}

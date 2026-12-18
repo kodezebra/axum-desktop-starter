@@ -115,7 +115,8 @@
         editing = null;
       } else {
         const created = await createPatient(input, uuid());
-        showToast(`Registered ${created.patient_number}`);
+        selectPatient(created);
+        showToast(`Registered ${created.patient_number} — patient selected`);
       }
       dialogOpen = false;
       await load();

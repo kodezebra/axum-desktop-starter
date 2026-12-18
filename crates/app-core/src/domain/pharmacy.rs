@@ -142,6 +142,8 @@ pub struct PrescriptionView {
     pub prescription: Prescription,
     pub patient_number: String,
     pub patient_name: String,
+    /// Patient allergies, so the dispensing counter can check before handing over.
+    pub allergies: Option<String>,
     pub encounter_number: String,
     pub items: Vec<PrescriptionItem>,
 }
@@ -163,6 +165,8 @@ pub struct DispenseItemInput {
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct DispenseInput {
+    /// Empty = dispense all remaining quantities (the pharmacy counter default).
+    #[serde(default)]
     pub items: Vec<DispenseItemInput>,
 }
 
