@@ -197,29 +197,43 @@ fn is_open_path(path: &str) -> bool {
     )
 }
 
-/// Workspace area for a product path (first segment after /api/v1).
+/// Workspace areas for a product path (first segment after /api/v1).
 /// Server-side enforcement of the fixed role matrix (`role_can`).
-fn area_for_path(path: &str) -> Option<&'static str> {
+/// Most paths belong to exactly one area; listing medicines is
+/// shared because the consultation prescription picker loads the
+/// same catalogue the pharmacy desk manages (creating medicines,
+/// receiving stock and dispensing stay pharmacy-only).
+fn areas_for_path(path: &str, method: &axum::http::Method) -> Option<&'static [&'static str]> {
+    if path == "/api/v1/medicines" && *method == axum::http::Method::GET {
+        return Some(&["pharmacy", "consultation"]);
+    }
     if path.contains("/lab-results") {
-        return Some("laboratory");
+        return Some(&["laboratory"]);
     }
     if path.ends_with("/invoice") {
-        return Some("billing");
+        return Some(&["billing"]);
     }
     let segment = path.strip_prefix("/api/v1/")?.split('/').next()?;
     Some(match segment {
-        "patients" => "patients",
-        "appointments" | "queue" => "queue",
-        "encounters" | "clinical-notes" | "diagnoses" => "consultation",
-        "medicines" | "prescriptions" | "stock-batches" => "pharmacy",
-        "lab-tests" | "lab-orders" => "laboratory",
-        "invoices" => "billing",
-        "accounts" => "accounts",
-        "staff" => "staff",
-        "payroll" => "payroll",
-        "users" => "users",
+        "patients" => &["patients"][..],
+        "appointments" | "queue" => &["queue"][..],
+        "encounters" | "clinical-notes" | "diagnoses" => &["consultation"][..],
+        "medicines" | "prescriptions" | "stock-batches" => &["pharmacy"][..],
+        "lab-tests" | "lab-orders" => &["laboratory"][..],
+        "invoices" => &["billing"][..],
+        "accounts" => &["accounts"][..],
+        "staff" => &["staff"][..],
+        "payroll" => &["payroll"][..],
+        "users" => &["users"][..],
         _ => return None,
     })
+}
+
+fn role_allowed(role: &str, path: &str, method: &axum::http::Method) -> bool {
+    match areas_for_path(path, method) {
+        Some(areas) => areas.iter().any(|a| role_can(role, a)),
+        None => true,
+    }
 }
 
 pub fn router(state: AppState) -> Router {
@@ -371,14 +385,12 @@ async fn check_host(
         ))
         .into_response();
     }
-    if let Some(area) = area_for_path(&path) {
-        if !role_can(&user.role, area) {
-            return ApiError(AppError::forbidden(format!(
-                "{} role cannot access this workspace",
-                role_label(&user.role)
-            )))
-            .into_response();
-        }
+    if !role_allowed(&user.role, &path, method) {
+        return ApiError(AppError::forbidden(format!(
+            "{} role cannot access this workspace",
+            role_label(&user.role)
+        )))
+        .into_response();
     }
     request.extensions_mut().insert(user);
     let response = next.run(request).await;
@@ -655,4 +667,50 @@ async fn restart(
         .map_err(|e| ApiError(AppError::conflict(format!("spawn replacement: {e}"))))?;
     let _ = state.shutdown.send(true);
     Ok(Json(serde_json::json!({ "status": "restarting" })))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::role_allowed;
+    use axum::http::Method;
+
+    #[test]
+    fn medicine_listing_is_shared_but_pharmacy_writes_stay_pharmacy_only() {
+        // The consultation prescription picker (clinician/nurse) and
+        // the pharmacy desk both list the catalogue.
+        for role in ["PHARMACY", "CLINICIAN", "NURSE", "ADMIN"] {
+            assert!(
+                role_allowed(role, "/api/v1/medicines", &Method::GET),
+                "{role} should list medicines"
+            );
+        }
+        // Catalogue writes, stock receiving, the pending queue and
+        // dispensing remain pharmacy-desk only.
+        for (path, method) in [
+            ("/api/v1/medicines", Method::POST),
+            ("/api/v1/stock-batches", Method::POST),
+            ("/api/v1/prescriptions", Method::GET),
+            ("/api/v1/prescriptions/some-id/dispense", Method::POST),
+        ] {
+            assert!(
+                !role_allowed("CLINICIAN", path, &method),
+                "CLINICIAN should not access {method} {path}"
+            );
+            assert!(
+                role_allowed("PHARMACY", path, &method),
+                "PHARMACY should access {method} {path}"
+            );
+        }
+        // Creating a prescription on an encounter is consultation work.
+        assert!(role_allowed(
+            "CLINICIAN",
+            "/api/v1/encounters/some-id/prescriptions",
+            &Method::POST
+        ));
+        assert!(!role_allowed(
+            "PHARMACY",
+            "/api/v1/encounters/some-id/prescriptions",
+            &Method::POST
+        ));
+    }
 }
