@@ -32,7 +32,7 @@
       {#if children}<div class="mt-3">{@render children()}</div>{/if}
       <div class="mt-5 flex justify-end gap-2">
         <AlertDialog.Cancel class="btn">{cancelLabel}</AlertDialog.Cancel>
-        <AlertDialog.Action class={danger ? 'btn btn-danger' : 'btn btn-primary'} onclick={() => onConfirm?.()}>{confirmLabel}</AlertDialog.Action>
+        <AlertDialog.Action class={danger ? 'btn btn-danger' : 'btn btn-primary'} onclick={() => { onConfirm?.(); open = false; }}>{confirmLabel}</AlertDialog.Action>
       </div>
     </AlertDialog.Content>
   </AlertDialog.Portal>

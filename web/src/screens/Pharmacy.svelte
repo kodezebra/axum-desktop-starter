@@ -31,6 +31,7 @@
   let showAddMed = $state(false);
   let savingStock = $state(false);
   let dispensing = $state(false);
+  let dispenseQty = $state<Record<string, string>>({});
   let dispenseConfirmOpen = $state(false);
   let dispenseKey = $state('');
 
@@ -113,6 +114,9 @@
   async function openRx(id: string) {
     try {
       selected = await getPrescription(id);
+      dispenseQty = Object.fromEntries(
+        selected.items.map((it) => [it.id, String(it.quantity - it.quantity_dispensed)]),
+      );
       dispenseKey = uuid();
     } catch (e) {
       showToast(e instanceof Error ? e.message : 'Load failed', 'err');
@@ -120,10 +124,20 @@
   }
 
   async function dispense(id: string) {
-    if (dispensing) return;
+    if (dispensing || !selected) return;
+    const items: { prescription_item_id: string; quantity: number }[] = [];
+    for (const it of selected.items) {
+      const qty = Number(dispenseQty[it.id] ?? 0);
+      const remaining = it.quantity - it.quantity_dispensed;
+      if (!Number.isInteger(qty) || qty < 0 || qty > remaining) {
+        return showToast(`Enter a quantity between 0 and ${remaining} for each item`, 'err');
+      }
+      if (qty > 0) items.push({ prescription_item_id: it.id, quantity: qty });
+    }
+    if (!items.length) return showToast('Enter a quantity to dispense', 'err');
     dispensing = true;
     try {
-      await dispensePrescription(id, { items: [] }, dispenseKey);
+      await dispensePrescription(id, { items }, dispenseKey);
       showToast('Dispensed — stock deducted, invoice charge added');
       selected = null;
       await load();
@@ -233,20 +247,33 @@
           <p class="mt-1 flex items-center gap-1 text-sm font-semibold text-danger"><TriangleAlert size={14} aria-hidden="true" /> Allergy: {selected.allergies} — check before dispensing</p>
         {/if}
         <table class="tbl mt-2">
-          <thead><tr><th>Medicine</th><th>Dose</th><th>Qty</th><th>Dispensed</th></tr></thead>
+          <thead><tr><th>Medicine</th><th>Dose</th><th>Qty</th><th>Dispensed</th><th>Dispense now</th></tr></thead>
           <tbody>
             {#each selected.items as it (it.id)}
               <tr>
                 <td>{medicines.find((m) => m.id === it.medicine_id)?.name ?? 'Unknown medicine'}</td>
                 <td>{it.dose} {it.route} {it.frequency}</td>
                 <td>{it.quantity}</td><td>{it.quantity_dispensed}</td>
+                <td>
+                  <input
+                    class="input w-20"
+                    type="number"
+                    min="0"
+                    max={it.quantity - it.quantity_dispensed}
+                    step="1"
+                    aria-label={`Quantity to dispense for ${medicines.find((m) => m.id === it.medicine_id)?.name ?? 'medicine'}`}
+                    value={dispenseQty[it.id] ?? String(it.quantity - it.quantity_dispensed)}
+                    oninput={(e) => (dispenseQty = { ...dispenseQty, [it.id]: (e.currentTarget as HTMLInputElement).value })}
+                  />
+                </td>
               </tr>
             {/each}
           </tbody>
         </table>
         <Button variant="primary" loading={dispensing} onclick={() => (dispenseConfirmOpen = true)} class="mt-3">
-          Dispense remaining (FEFO)
+          Dispense selected (FEFO)
         </Button>
+        <p class="muted mt-1 text-xs">Adjust quantities for partial dispensing (e.g. stock or affordability shortfalls) — the rest stays pending.</p>
         <p class="muted mt-1 text-xs">Selling prices are snapshotted onto the invoice at dispense time.</p>
       </div>
     {/if}
@@ -257,7 +284,7 @@
   <AlertDialog
     bind:open={dispenseConfirmOpen}
     title="Dispense this prescription?"
-    description={`${selected.patient_number} ${selected.patient_name} — ${selected.prescription.prescription_number}. Remaining items will be dispensed (FEFO), stock deducted, and the invoice charged.${selected.allergies ? ` Allergy on record: ${selected.allergies}.` : ''}`}
+    description={`${selected.patient_number} ${selected.patient_name} — ${selected.prescription.prescription_number}. The entered quantities will be dispensed (FEFO), stock deducted, and the invoice charged.${selected.allergies ? ` Allergy on record: ${selected.allergies}.` : ''}`}
     confirmLabel="Dispense (FEFO)"
     onConfirm={() => dispense(selected!.prescription.id)}
   />

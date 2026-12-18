@@ -234,6 +234,14 @@ pub fn validate_receive(input: &ReceiveStockInput) -> Result<String> {
     if input.purchase_price < 0 || input.selling_price < 0 {
         return Err(AppError::validation("prices cannot be negative"));
     }
+    // Stock bought at a cost must carry a selling price: dispensing
+    // snapshots the batch price, so 0 here would silently charge 0.
+    // (Genuinely free stock is purchase_price 0 as well.)
+    if input.selling_price == 0 && input.purchase_price > 0 {
+        return Err(AppError::validation(
+            "selling price is required — set the medicine's selling price first",
+        ));
+    }
     Ok(expiry)
 }
 

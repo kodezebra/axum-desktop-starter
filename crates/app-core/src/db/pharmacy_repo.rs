@@ -85,9 +85,11 @@ pub fn require_medicine(conn: &Connection, id: Uuid) -> Result<Medicine> {
 pub fn list_medicines(conn: &Connection, active_only: bool) -> Result<Vec<MedicineStock>> {
     let sql = format!(
         "SELECT {MEDICINE_COLUMNS},
-                (SELECT coalesce(SUM(quantity_remaining), 0) FROM stock_batches b WHERE b.medicine_id = m.id),
+                (SELECT coalesce(SUM(quantity_remaining), 0) FROM stock_batches b
+                 WHERE b.medicine_id = m.id AND b.expiry_date >= date('now', 'localtime')),
                 (SELECT MIN(b2.expiry_date) FROM stock_batches b2
-                 WHERE b2.medicine_id = m.id AND b2.quantity_remaining > 0)
+                 WHERE b2.medicine_id = m.id AND b2.quantity_remaining > 0
+                   AND b2.expiry_date >= date('now', 'localtime'))
          FROM medicines m
          WHERE (?1 = 0 OR m.is_active = 1)
          ORDER BY m.name"
@@ -145,11 +147,14 @@ pub fn get_batch(conn: &Connection, id: Uuid) -> Result<Option<StockBatch>> {
         .optional()?)
 }
 
-/// Batches with stock, first-expiry-first-out order.
+/// Batches with dispensable stock, first-expiry-first-out order.
+/// Expired batches are excluded: they must never reach a patient
+/// (write-off of expired stock is a separate stock movement).
 pub fn fefo_batches(conn: &Connection, medicine_id: Uuid) -> Result<Vec<StockBatch>> {
     let mut stmt = conn.prepare(&format!(
         "SELECT {BATCH_COLUMNS} FROM stock_batches
              WHERE medicine_id = ?1 AND quantity_remaining > 0
+               AND expiry_date >= date('now', 'localtime')
              ORDER BY expiry_date, created_at"
     ))?;
     let rows = stmt.query_map(params![medicine_id.to_string()], row_to_batch)?;
