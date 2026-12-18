@@ -34,6 +34,19 @@ Tauri CLI), then `bun run desktop`. Run a host with `--lan` and enter its
 address on the shell's first-run page — `127.0.0.1` when the shell runs on
 the same machine as the server, the server's LAN IP from other machines.
 
+### Windows host (install and go)
+
+Run `DrOryx-Setup-*.exe` on the host PC and accept the defaults: it installs
+the server machine-wide, allows it through the firewall on private networks,
+enables LAN mode, and starts it at sign-in. The app opens in the host's
+browser. On any other PC on the same private network, just open a browser,
+type the address shown on the host's Network screen (e.g.
+`http://192.168.1.20:8899`), and sign in — nothing needs installing there.
+If that address ever changes (DHCP), reopen the Network screen on the host
+to see the current one; reserving the host's IP in the router avoids that.
+The portable/dev exe is unchanged: start it with `--lan` and allow it
+through the firewall yourself.
+
 ## Verify
 
 ```bash

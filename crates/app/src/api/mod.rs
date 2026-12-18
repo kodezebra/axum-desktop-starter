@@ -482,6 +482,20 @@ async fn events(
     )
 }
 
+/// Preferred outbound IPv4 for the `lanUrl` hint shown to staff. A UDP
+/// connect sends no packets; the kernel just picks the source address for
+/// the default route. `None` when no usable (non-loopback) address exists.
+fn preferred_lan_ip() -> Option<String> {
+    let socket = std::net::UdpSocket::bind("0.0.0.0:0").ok()?;
+    socket.connect("8.8.8.8:80").ok()?;
+    match socket.local_addr().ok()?.ip() {
+        std::net::IpAddr::V4(ip) if !ip.is_loopback() && !ip.is_unspecified() => {
+            Some(ip.to_string())
+        }
+        _ => None,
+    }
+}
+
 async fn diagnostics(
     State(state): State<AppState>,
     Extension(user): Extension<CurrentUser>,
@@ -504,6 +518,11 @@ async fn diagnostics(
         "port": state.port,
         "lan": state.lan,
         "lanHostname": state.lan_hostname,
+        "lanUrl": if state.lan {
+            preferred_lan_ip().map(|ip| format!("http://{ip}:{}", state.port))
+        } else {
+            None::<String>
+        },
         "mode": if state.lan { "host" } else if state.local_mode { "local" } else { "standalone" },
         "dataDir": state.paths.data_dir.to_string_lossy(),
         "dbPath": db_path.to_string_lossy(),
@@ -671,8 +690,17 @@ async fn restart(
 
 #[cfg(test)]
 mod tests {
-    use super::role_allowed;
+    use super::{preferred_lan_ip, role_allowed};
     use axum::http::Method;
+
+    #[test]
+    fn preferred_lan_ip_is_none_or_a_usable_ipv4() {
+        // Sandboxes without a default route legitimately get `None`.
+        if let Some(ip) = preferred_lan_ip() {
+            let parsed: std::net::Ipv4Addr = ip.parse().expect("ipv4 literal");
+            assert!(!parsed.is_loopback() && !parsed.is_unspecified());
+        }
+    }
 
     #[test]
     fn medicine_listing_is_shared_but_pharmacy_writes_stay_pharmacy_only() {

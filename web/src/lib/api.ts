@@ -523,6 +523,7 @@ export interface Diagnostics {
   port: number;
   lan: boolean;
   lanHostname: string;
+  lanUrl: string | null;
   mode?: string;
   dataDir: string;
   dbPath: string;
