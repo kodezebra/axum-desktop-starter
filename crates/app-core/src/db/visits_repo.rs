@@ -1,5 +1,5 @@
 use crate::db::support::parse_time;
-use crate::domain::clinical::{ClinicalNote, Diagnosis, Encounter, Vitals};
+use crate::domain::clinical::{ClinicalNote, Diagnosis, Encounter, TriageVitals, Vitals};
 use crate::error::{AppError, Result};
 use rusqlite::{params, Connection, OptionalExtension};
 use uuid::Uuid;
@@ -10,6 +10,9 @@ const ENCOUNTER_COLUMNS: &str =
 const VITALS_COLUMNS: &str = "id, encounter_id, recorded_by, temperature, \
     blood_pressure_systolic, blood_pressure_diastolic, pulse, respiratory_rate, spo2, \
     weight, height, blood_glucose, pain_score, recorded_at";
+const TRIAGE_COLUMNS: &str = "id, queue_id, encounter_id, chief_complaint, recorded_by, \
+    temperature, blood_pressure_systolic, blood_pressure_diastolic, pulse, \
+    respiratory_rate, spo2, weight, height, blood_glucose, pain_score, recorded_at";
 const NOTE_COLUMNS: &str = "id, encounter_id, author_id, subjective, objective, assessment, \
     plan, status, created_at, updated_at, signed_at";
 const DIAGNOSIS_COLUMNS: &str =
@@ -48,6 +51,29 @@ fn row_to_vitals(row: &rusqlite::Row<'_>) -> rusqlite::Result<Vitals> {
         blood_glucose: row.get(11)?,
         pain_score: row.get(12)?,
         recorded_at: parse_time(row.get(13)?),
+    })
+}
+
+fn row_to_triage_vitals(row: &rusqlite::Row<'_>) -> rusqlite::Result<TriageVitals> {
+    Ok(TriageVitals {
+        id: parse_uuid(row.get(0)?),
+        queue_id: parse_uuid(row.get(1)?),
+        encounter_id: row
+            .get::<_, Option<String>>(2)?
+            .and_then(|s| Uuid::parse_str(&s).ok()),
+        chief_complaint: row.get(3)?,
+        recorded_by: row.get(4)?,
+        temperature: row.get(5)?,
+        blood_pressure_systolic: row.get(6)?,
+        blood_pressure_diastolic: row.get(7)?,
+        pulse: row.get(8)?,
+        respiratory_rate: row.get(9)?,
+        spo2: row.get(10)?,
+        weight: row.get(11)?,
+        height: row.get(12)?,
+        blood_glucose: row.get(13)?,
+        pain_score: row.get(14)?,
+        recorded_at: parse_time(row.get(15)?),
     })
 }
 
@@ -182,6 +208,69 @@ pub fn list_vitals(conn: &Connection, encounter_id: Uuid) -> Result<Vec<Vitals>>
         out.push(row?);
     }
     Ok(out)
+}
+
+pub fn insert_triage_vitals(conn: &Connection, v: &TriageVitals) -> Result<()> {
+    conn.execute(
+        &format!("INSERT INTO triage_vitals ({TRIAGE_COLUMNS}) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16)"),
+        params![
+            v.id.to_string(),
+            v.queue_id.to_string(),
+            v.encounter_id.map(|u| u.to_string()),
+            v.chief_complaint,
+            v.recorded_by,
+            v.temperature,
+            v.blood_pressure_systolic,
+            v.blood_pressure_diastolic,
+            v.pulse,
+            v.respiratory_rate,
+            v.spo2,
+            v.weight,
+            v.height,
+            v.blood_glucose,
+            v.pain_score,
+            v.recorded_at.to_rfc3339()
+        ],
+    )?;
+    Ok(())
+}
+
+pub fn list_triage_vitals(conn: &Connection, queue_id: Uuid) -> Result<Vec<TriageVitals>> {
+    let mut stmt = conn.prepare(&format!(
+        "SELECT {TRIAGE_COLUMNS} FROM triage_vitals WHERE queue_id = ?1 ORDER BY recorded_at"
+    ))?;
+    let rows = stmt.query_map(params![queue_id.to_string()], row_to_triage_vitals)?;
+    let mut out = Vec::new();
+    for row in rows {
+        out.push(row?);
+    }
+    Ok(out)
+}
+
+/// Stamp triage rows as transferred to an encounter (the breadcrumb
+/// that stops a row ever being copied into `vitals` twice).
+pub fn mark_triage_transferred(conn: &Connection, queue_id: Uuid, encounter_id: Uuid) -> Result<()> {
+    conn.execute(
+        "UPDATE triage_vitals SET encounter_id = ?2 WHERE queue_id = ?1 AND encounter_id IS NULL",
+        params![queue_id.to_string(), encounter_id.to_string()],
+    )?;
+    Ok(())
+}
+
+/// Latest non-empty triage chief complaint for the queue entry that
+/// belongs to this encounter, if the visit was triaged.
+pub fn latest_triage_complaint(conn: &Connection, encounter_id: Uuid) -> Result<Option<String>> {
+    Ok(conn
+        .query_row(
+            "SELECT tv.chief_complaint FROM triage_vitals tv \
+             JOIN queue_entries q ON q.id = tv.queue_id \
+             WHERE q.encounter_id = ?1 AND tv.chief_complaint IS NOT NULL \
+               AND trim(tv.chief_complaint) <> '' \
+             ORDER BY tv.recorded_at DESC LIMIT 1",
+            params![encounter_id.to_string()],
+            |row| row.get::<_, String>(0),
+        )
+        .optional()?)
 }
 
 pub fn insert_note(conn: &Connection, note: &ClinicalNote) -> Result<()> {

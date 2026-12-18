@@ -39,6 +39,10 @@ pub fn routes() -> Router<AppState> {
             axum::routing::post(check_in),
         )
         .route("/api/v1/queue", get(list_queue).post(create_queue))
+        .route(
+            "/api/v1/queue/{id}/triage-vitals",
+            axum::routing::post(record_triage_vitals),
+        )
         .route("/api/v1/queue/{id}/call", axum::routing::post(call_queue))
         .route("/api/v1/queue/{id}/start", axum::routing::post(start_queue))
         .route(
@@ -166,6 +170,26 @@ async fn list_queue(
     Query(q): Query<QueueQuery>,
 ) -> ApiResult<Json<Vec<QueueEntryView>>> {
     Ok(Json(crate::api::blocking(state.clinic.clone(), move |c| c.visits.list_queue(q.date.as_deref())).await?))
+}
+
+/// Triage vitals against the queue entry (reception/nurse station).
+/// Gated by the queue area, so Reception and Nurse can record them;
+/// the clinician adopts them when starting the encounter.
+async fn record_triage_vitals(
+    State(state): State<AppState>,
+    Extension(user): Extension<CurrentUser>,
+    Path(id): Path<Uuid>,
+    Json(input): Json<TriageVitalsInput>,
+) -> ApiResult<(StatusCode, Json<TriageVitals>)> {
+    Ok((
+        StatusCode::CREATED,
+        Json(
+            state
+                .clinic
+                .visits
+                .record_triage_vitals(id, input, &user.user_id.to_string())?,
+        ),
+    ))
 }
 
 async fn call_queue(

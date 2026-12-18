@@ -212,6 +212,80 @@ impl VisitsService {
         Ok(entry)
     }
 
+    /// Record vitals (+ optional chief complaint) at triage against
+    /// the queue entry. No encounter exists yet: the clinician's
+    /// Start creates it and adopts these rows (see `start_queue`).
+    pub fn record_triage_vitals(
+        &self,
+        queue_id: Uuid,
+        input: TriageVitalsInput,
+        actor: &str,
+    ) -> Result<TriageVitals> {
+        input.vitals.validate()?;
+        let complaint = input
+            .chief_complaint
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(str::to_string);
+        if let Some(c) = &complaint {
+            if c.chars().count() > 500 {
+                return Err(AppError::validation(
+                    "chief complaint is too long (max 500 characters)",
+                ));
+            }
+        }
+        if input.vitals.is_empty() && complaint.is_none() {
+            return Err(AppError::validation(
+                "record at least one vital sign or a chief complaint",
+            ));
+        }
+        let mut db = self.db.lock().expect("db lock poisoned");
+        let tx = db.transaction()?;
+        let entry = queue_repo::require_queue(&tx, queue_id)?;
+        if !matches!(
+            entry.status.as_str(),
+            QUEUE_WAITING | QUEUE_TRIAGED | QUEUE_CALLED
+        ) {
+            return Err(AppError::validation(format!(
+                "queue entry is {}, cannot be triaged",
+                entry.status
+            )));
+        }
+        let row = TriageVitals {
+            id: Uuid::new_v4(),
+            queue_id,
+            encounter_id: None,
+            chief_complaint: complaint.clone(),
+            recorded_by: Some(actor.to_string()),
+            temperature: input.vitals.temperature,
+            blood_pressure_systolic: input.vitals.blood_pressure_systolic,
+            blood_pressure_diastolic: input.vitals.blood_pressure_diastolic,
+            pulse: input.vitals.pulse,
+            respiratory_rate: input.vitals.respiratory_rate,
+            spo2: input.vitals.spo2,
+            weight: input.vitals.weight,
+            height: input.vitals.height,
+            blood_glucose: input.vitals.blood_glucose,
+            pain_score: input.vitals.pain_score,
+            recorded_at: Utc::now(),
+        };
+        visits_repo::insert_triage_vitals(&tx, &row)?;
+        if entry.status == QUEUE_WAITING {
+            queue_repo::set_queue_status(&tx, queue_id, QUEUE_TRIAGED, None, None, None)?;
+        }
+        support::audit(
+            &tx,
+            actor,
+            "TRIAGE_VITALS_RECORDED",
+            "queue_entry",
+            &queue_id.to_string(),
+            Some(complaint.as_deref().unwrap_or("vitals").to_string()),
+        )?;
+        tx.commit()?;
+        Ok(row)
+    }
+
     pub fn list_queue(&self, date: Option<&str>) -> Result<Vec<QueueEntryView>> {
         let db = self.db.lock().expect("db lock poisoned");
         queue_repo::list_queue_day(&db, date.unwrap_or(&support::today_local()))
@@ -245,12 +319,19 @@ impl VisitsService {
         queue_repo::require_queue(&db, id)
     }
 
-    /// Starting a queue entry creates the encounter for the visit.
+    /// Starting a queue entry (the clinician picking the patient up)
+    /// creates the encounter for the visit and adopts any triage
+    /// vitals recorded against the queue entry into it, preserving
+    /// ids, timestamps and who recorded them. Triage is optional: a
+    /// visit started without it behaves exactly as before.
     pub fn start_queue(&self, id: Uuid, actor: &str) -> Result<Encounter> {
         let mut db = self.db.lock().expect("db lock poisoned");
         let tx = db.transaction()?;
         let entry = queue_repo::require_queue(&tx, id)?;
-        if entry.status != QUEUE_WAITING && entry.status != QUEUE_CALLED {
+        if entry.status != QUEUE_WAITING
+            && entry.status != QUEUE_TRIAGED
+            && entry.status != QUEUE_CALLED
+        {
             return Err(AppError::validation(format!(
                 "queue entry is {}, cannot start",
                 entry.status
@@ -271,6 +352,43 @@ impl VisitsService {
             created_at: now,
         };
         visits_repo::insert_encounter(&tx, &encounter)?;
+        // Adopt triage readings taken before the encounter existed.
+        // All-null rows (complaint only) carry no vitals to copy; the
+        // complaint itself stays reachable via the triage breadcrumb.
+        for t in visits_repo::list_triage_vitals(&tx, id)? {
+            if t.encounter_id.is_some() {
+                continue;
+            }
+            let vitals = Vitals {
+                id: t.id,
+                encounter_id: encounter.id,
+                recorded_by: t.recorded_by,
+                temperature: t.temperature,
+                blood_pressure_systolic: t.blood_pressure_systolic,
+                blood_pressure_diastolic: t.blood_pressure_diastolic,
+                pulse: t.pulse,
+                respiratory_rate: t.respiratory_rate,
+                spo2: t.spo2,
+                weight: t.weight,
+                height: t.height,
+                blood_glucose: t.blood_glucose,
+                pain_score: t.pain_score,
+                recorded_at: t.recorded_at,
+            };
+            let any = vitals.temperature.is_some()
+                || vitals.blood_pressure_systolic.is_some()
+                || vitals.pulse.is_some()
+                || vitals.respiratory_rate.is_some()
+                || vitals.spo2.is_some()
+                || vitals.weight.is_some()
+                || vitals.height.is_some()
+                || vitals.blood_glucose.is_some()
+                || vitals.pain_score.is_some();
+            if any {
+                visits_repo::insert_vitals(&tx, &vitals)?;
+            }
+        }
+        visits_repo::mark_triage_transferred(&tx, id, encounter.id)?;
         queue_repo::set_queue_status(&tx, id, QUEUE_IN_PROGRESS, None, None, Some(encounter.id))?;
         support::audit(
             &tx,
@@ -290,7 +408,10 @@ impl VisitsService {
         }
         let db = self.db.lock().expect("db lock poisoned");
         let entry = queue_repo::require_queue(&db, id)?;
-        if entry.status != QUEUE_WAITING && entry.status != QUEUE_CALLED {
+        if entry.status != QUEUE_WAITING
+            && entry.status != QUEUE_TRIAGED
+            && entry.status != QUEUE_CALLED
+        {
             return Err(AppError::validation(format!(
                 "queue entry is {}, cannot be ended",
                 entry.status

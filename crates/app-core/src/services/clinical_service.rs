@@ -65,6 +65,7 @@ impl ClinicalService {
             diagnoses: visits_repo::list_diagnoses(&db, encounter_id)?,
             prescriptions: prescriptions_repo::list_for_encounter(&db, encounter_id)?,
             lab_orders: lab_repo::list_orders_for_encounter(&db, encounter_id)?,
+            triage_complaint: visits_repo::latest_triage_complaint(&db, encounter_id)?,
             encounter,
             patient,
         })

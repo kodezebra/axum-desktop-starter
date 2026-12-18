@@ -164,8 +164,8 @@ pub fn get_queue(conn: &Connection, id: Uuid) -> Result<Option<QueueEntry>> {
         .optional()?)
 }
 
-/// The patient's active queue entry for a date (WAITING/CALLED/
-/// IN_PROGRESS), if any — the duplicate guard for add-to-queue.
+/// The patient's active queue entry for a date (WAITING/TRIAGED/
+/// CALLED/IN_PROGRESS), if any — the duplicate guard for add-to-queue.
 pub fn find_active_for_patient_date(
     conn: &Connection,
     patient_id: Uuid,
@@ -176,7 +176,7 @@ pub fn find_active_for_patient_date(
             &format!(
                 "SELECT {QUEUE_COLUMNS} FROM queue_entries
                  WHERE patient_id = ?1 AND queue_date = ?2
-                   AND status IN ('WAITING', 'CALLED', 'IN_PROGRESS')
+                   AND status IN ('WAITING', 'TRIAGED', 'CALLED', 'IN_PROGRESS')
                  ORDER BY created_at LIMIT 1"
             ),
             params![patient_id.to_string(), date],
@@ -189,24 +189,62 @@ pub fn require_queue(conn: &Connection, id: Uuid) -> Result<QueueEntry> {
     get_queue(conn, id)?.ok_or_else(|| AppError::not_found("queue entry not found"))
 }
 
-/// Queue for one day with patient identity, in arrival order.
+/// Queue for one day with patient identity and the latest triage
+/// reading per visit. Ordered by stage, then acuity
+/// (EMERGENCY first), then arrival — the waiting-room rule triage
+/// stations work to.
 pub fn list_queue_day(conn: &Connection, date: &str) -> Result<Vec<QueueEntryView>> {
     let mut stmt = conn.prepare(
         "SELECT q.id, q.patient_id, q.encounter_id, q.queue_date, q.department, q.priority,
                 q.status, q.created_at, q.called_at, q.completed_at,
                 p.patient_number,
-                (p.first_name || ' ' || coalesce(p.middle_name || ' ', '') || p.last_name)
+                (p.first_name || ' ' || coalesce(p.middle_name || ' ', '') || p.last_name),
+                tv.temperature, tv.blood_pressure_systolic, tv.blood_pressure_diastolic,
+                tv.pulse, tv.spo2, tv.recorded_at,
+                (SELECT tv2.chief_complaint FROM triage_vitals tv2
+                 WHERE tv2.queue_id = q.id AND tv2.chief_complaint IS NOT NULL
+                   AND trim(tv2.chief_complaint) <> ''
+                 ORDER BY tv2.recorded_at DESC LIMIT 1)
          FROM queue_entries q JOIN patients p ON p.id = q.patient_id
+         LEFT JOIN triage_vitals tv ON tv.id = (
+             SELECT tv3.id FROM triage_vitals tv3 WHERE tv3.queue_id = q.id
+             ORDER BY tv3.recorded_at DESC LIMIT 1)
          WHERE q.queue_date = ?1
-         ORDER BY CASE q.status WHEN 'WAITING' THEN 0 WHEN 'CALLED' THEN 1
-                                 WHEN 'IN_PROGRESS' THEN 2 ELSE 3 END,
+         ORDER BY CASE q.status WHEN 'WAITING' THEN 0 WHEN 'TRIAGED' THEN 1
+                                 WHEN 'CALLED' THEN 2 WHEN 'IN_PROGRESS' THEN 3 ELSE 4 END,
+                  CASE q.priority WHEN 'EMERGENCY' THEN 0 WHEN 'URGENT' THEN 1
+                                  WHEN 'HIGH' THEN 2 ELSE 3 END,
                   q.created_at",
     )?;
     let rows = stmt.query_map(params![date], |row| {
+        let mut parts: Vec<String> = Vec::new();
+        if let Some(t) = row.get::<_, Option<f64>>(12)? {
+            parts.push(format!("{t}°"));
+        }
+        if let Some(s) = row.get::<_, Option<i64>>(13)? {
+            let d = row
+                .get::<_, Option<i64>>(14)?
+                .map(|v| v.to_string())
+                .unwrap_or_else(|| "—".to_string());
+            parts.push(format!("{s}/{d}"));
+        }
+        if let Some(p) = row.get::<_, Option<i64>>(15)? {
+            parts.push(p.to_string());
+        }
+        if let Some(s) = row.get::<_, Option<i64>>(16)? {
+            parts.push(format!("{s}%"));
+        }
         Ok(QueueEntryView {
             entry: row_to_queue(row)?,
             patient_number: row.get(10)?,
             patient_name: row.get(11)?,
+            vitals_summary: if parts.is_empty() {
+                None
+            } else {
+                Some(parts.join(" · "))
+            },
+            vitals_recorded_at: row.get::<_, Option<String>>(17)?.map(parse_time),
+            chief_complaint: row.get(18)?,
         })
     })?;
     let mut out = Vec::new();

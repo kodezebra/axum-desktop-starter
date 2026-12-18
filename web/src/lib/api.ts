@@ -86,6 +86,29 @@ export interface QueueEntry {
 export interface QueueEntryView extends QueueEntry {
   patient_number: string;
   patient_name: string;
+  vitals_summary: string | null;
+  vitals_recorded_at: string | null;
+  chief_complaint: string | null;
+}
+
+/** Vitals recorded at triage against a queue entry (no encounter yet). */
+export interface TriageVitals {
+  id: string;
+  queue_id: string;
+  encounter_id: string | null;
+  chief_complaint: string | null;
+  recorded_by: string | null;
+  temperature: number | null;
+  blood_pressure_systolic: number | null;
+  blood_pressure_diastolic: number | null;
+  pulse: number | null;
+  respiratory_rate: number | null;
+  spo2: number | null;
+  weight: number | null;
+  height: number | null;
+  blood_glucose: number | null;
+  pain_score: number | null;
+  recorded_at: string;
 }
 
 export interface Encounter {
@@ -478,6 +501,7 @@ export interface EncounterDetail {
   diagnoses: Diagnosis[];
   prescriptions: Prescription[];
   lab_orders: LabOrder[];
+  triage_complaint: string | null;
 }
 
 export interface DashboardSummary {
@@ -650,6 +674,12 @@ export const noShowQueue = (id: string) =>
 export const getEncounter = (id: string) => request<Encounter>(`${V1}/encounters/${enc(id)}`);
 export const encounterDetail = (id: string) =>
   request<EncounterDetail>(`${V1}/encounters/${enc(id)}/detail`);
+/** Triage vitals against a queue entry; adopted by the encounter on Start. */
+export const recordTriageVitals = (queueId: string, input: Record<string, unknown>) =>
+  request<TriageVitals>(`${V1}/queue/${enc(queueId)}/triage-vitals`, {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
 export const addVitals = (id: string, input: Record<string, unknown>) =>
   request<Vitals>(`${V1}/encounters/${enc(id)}/vitals`, {
     method: 'POST',

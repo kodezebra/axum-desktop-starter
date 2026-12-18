@@ -6,9 +6,11 @@
     callQueue,
     createAppointment,
     createQueueEntry,
+    fmtDate,
     listAppointments,
     listQueue,
     noShowQueue,
+    recordTriageVitals,
     startQueue,
     type AppointmentView,
     type QueueEntryView,
@@ -21,6 +23,7 @@
   import Badge, { badgeVariant } from '../lib/components/ui/Badge.svelte';
   import SegmentedControl from '../lib/components/ui/SegmentedControl.svelte';
   import NativeSelect from '../lib/components/ui/NativeSelect.svelte';
+  import VitalsForm from '../lib/components/VitalsForm.svelte';
   import { selectPatient, showToast, store } from '../lib/store.svelte';
   import { Plus } from 'lucide-svelte';
 
@@ -40,6 +43,8 @@
   let apptReason = $state('');
   let department = $state('');
   let priority = $state('NORMAL');
+  let triageFor = $state<QueueEntryView | null>(null);
+  let savingTriage = $state(false);
 
   async function load() {
     try {
@@ -93,6 +98,25 @@
     );
   }
 
+  // Triage (reception/nurse station): vitals against the queue
+  // entry. The encounter is only created when the clinician starts
+  // the visit, which adopts these readings.
+  async function submitTriage(values: Record<string, unknown>) {
+    if (!triageFor || savingTriage) return;
+    savingTriage = true;
+    try {
+      await recordTriageVitals(triageFor.id, values);
+      showToast('Triaged — ready for clinician');
+      triageFor = null;
+      await load();
+    } catch (e) {
+      showToast(e instanceof Error ? e.message : 'Triage failed', 'err');
+      throw e;
+    } finally {
+      savingTriage = false;
+    }
+  }
+
   async function start(entry: QueueEntryView) {
     try {
       const encounter = await startQueue(entry.id);
@@ -111,19 +135,30 @@
       <section class="card">
         <h3 class="mb-3 font-semibold">Today's queue</h3>
         <table class="tbl">
-          <thead><tr><th>Patient</th><th>Dept</th><th>Priority</th><th>Status</th><th></th></tr></thead>
+          <thead><tr><th>Patient</th><th>Dept</th><th>Priority</th><th>Triage vitals</th><th>Status</th><th></th></tr></thead>
           <tbody>
             {#each queue as q (q.id)}
               <tr>
-                <td>{q.patient_number}<br /><span class="muted">{q.patient_name}</span></td>
+                <td>{q.patient_number}<br /><span class="muted">{q.patient_name}</span>{#if q.chief_complaint}<br /><span class="muted">“{q.chief_complaint}”</span>{/if}</td>
                 <td>{q.department}</td>
                 <td><Badge variant={badgeVariant(q.priority)}>{q.priority}</Badge></td>
+                <td>
+                  {#if q.vitals_summary}
+                    <span class="font-medium">{q.vitals_summary}</span>
+                    {#if q.vitals_recorded_at}<br /><span class="muted text-xs">{fmtDate(q.vitals_recorded_at)}</span>{/if}
+                  {:else}
+                    <span class="muted">—</span>
+                  {/if}
+                </td>
                 <td><Badge variant={badgeVariant(q.status)}>{q.status}</Badge></td>
                 <td class="whitespace-nowrap">
                   {#if q.status === 'WAITING'}
                     <Button onclick={() => run(() => callQueue(q.id), 'Called')}>Call</Button>
                   {/if}
-                  {#if q.status === 'CALLED' || q.status === 'WAITING'}
+                  {#if q.status === 'WAITING' || q.status === 'TRIAGED'}
+                    <Button onclick={() => (triageFor = q)}>{q.status === 'TRIAGED' ? 'Re-triage' : 'Triage'}</Button>
+                  {/if}
+                  {#if q.status === 'CALLED' || q.status === 'WAITING' || q.status === 'TRIAGED'}
                     <Button variant="primary" onclick={() => start(q)}>Start</Button>
                     <Button onclick={() => run(() => noShowQueue(q.id), 'Marked no-show')}>No-show</Button>
                     <Button variant="danger" onclick={() => run(() => cancelQueue(q.id), 'Cancelled')}>Cancel</Button>
@@ -131,7 +166,7 @@
                 </td>
               </tr>
             {/each}
-            {#if !queue.length}<tr><td colspan="5" class="muted">Queue is empty.</td></tr>{/if}
+            {#if !queue.length}<tr><td colspan="6" class="muted">Queue is empty.</td></tr>{/if}
           </tbody>
         </table>
       </section>
@@ -161,6 +196,37 @@
         <Button variant="primary" onclick={walkIn} class="mt-3"><Plus size={14} aria-hidden="true" /> Add to queue</Button>
       </section>
     </div>
+
+    {#if triageFor}
+      <section class="card mt-4">
+        <div class="flex flex-wrap items-center gap-2">
+          <h3 class="font-semibold">Triage — {triageFor.patient_number} {triageFor.patient_name}</h3>
+          <span class="muted text-sm">{triageFor.department} · {triageFor.priority}</span>
+          <Button variant="ghost" size="sm" class="ml-auto" onclick={() => (triageFor = null)}>Close</Button>
+        </div>
+        {#if triageFor.chief_complaint || triageFor.vitals_summary}
+          <p class="muted mt-1 text-sm">
+            {#if triageFor.chief_complaint}Complaint: “{triageFor.chief_complaint}”{/if}
+            {#if triageFor.vitals_summary}
+              {#if triageFor.chief_complaint} · {/if}Latest: {triageFor.vitals_summary}{#if triageFor.vitals_recorded_at} · {fmtDate(triageFor.vitals_recorded_at)}{/if}
+            {/if}
+          </p>
+        {/if}
+        <div class="mt-3">
+          {#key triageFor.id}
+            <VitalsForm
+              idPrefix="tr"
+              showComplaint
+              draftKey={`triage-draft-${triageFor.id}`}
+              submitLabel="Save triage vitals"
+              saving={savingTriage}
+              onsubmit={submitTriage}
+            />
+          {/key}
+        </div>
+        <p class="muted mt-2 text-xs">The clinician receives these vitals when they start the encounter. Triage is optional — Start works without them.</p>
+      </section>
+    {/if}
 {/snippet}
 
 {#snippet appointmentsPanel()}
