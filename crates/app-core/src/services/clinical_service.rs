@@ -373,13 +373,14 @@ impl ClinicalService {
         let dtype = input
             .diagnosis_type
             .as_deref()
-            .unwrap_or("PRIMARY")
+            .unwrap_or("PROVISIONAL")
             .trim()
             .to_uppercase();
         if !DIAGNOSIS_TYPES.contains(&dtype.as_str()) {
-            return Err(AppError::validation(
-                "diagnosis type must be PRIMARY or SECONDARY",
-            ));
+            return Err(AppError::validation(format!(
+                "diagnosis type must be one of {}",
+                DIAGNOSIS_TYPES.join(", ")
+            )));
         }
         // Catalogue-save payload, validated before any DB write.
         let catalogue_save = if input.save_to_catalogue && input.catalogue_id.is_none() {

@@ -184,7 +184,10 @@
               </div>
             </Field>
           </div>
-          <Field label="Reason" forId="qu-reason" class="mt-2"><input id="qu-reason" class="input" bind:value={apptReason} /></Field>
+          <Field label="Reason" forId="qu-reason" class="mt-2"><input id="qu-reason" class="input" list="qu-appt-reason-list" bind:value={apptReason} /></Field>
+          <datalist id="qu-appt-reason-list">
+            {#each ['Follow-up', 'Review results', 'Medication refill', 'Consultation', 'Vaccination', 'Antenatal visit'] as r (r)}<option value={r}></option>{/each}
+          </datalist>
           <Button type="submit" class="mt-3">Book</Button>
         </form>
       </section>

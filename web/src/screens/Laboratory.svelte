@@ -36,8 +36,10 @@
   let pickedTests = $state<string[]>([]);
   let savingOrder = $state(false);
   let showCustomTest = $state(false);
-  let newTest = $state({ display_name: '', category: '', specimen_type: '', unit: '', ref_low: '', ref_high: '', price_ugx: '0', value_type: 'NUMERIC' });
+  let newTest = $state({ display_name: '', category: '', specimen_type: '', tube_type: '', unit: '', ref_low: '', ref_high: '', price_ugx: '0', value_type: 'NUMERIC' });
+  let newTestOtherTube = $state('');
   let sample = $state({ specimen_type: '', tube_type: '', condition: 'ACCEPTABLE' });
+  let sampleOtherTube = $state('');
   let savingSample = $state(false);
   // Batch result entry: one value per component test id, typed by value_type.
   let resultValues = $state<Record<string, string>>({});
@@ -48,6 +50,25 @@
   let verifyKey = $state('');
   let amend = $state({ result_id: '', reason: '', value_numeric: '', value_text: '' });
   let amendOpenFor = $state<string | null>(null);
+
+  // Mirrors TUBE_TYPES in crates/app-core/src/domain/laboratory.rs.
+  const TUBE_TYPES = ['EDTA - Purple Top', 'Plain - Red Top', 'Fluoride - Gray Top', 'Citrate - Blue Top', 'Other'];
+  const STANDARD_SPECIMENS = ['Blood', 'Serum', 'Plasma', 'Urine', 'Stool', 'Sputum', 'CSF'];
+  // Datalist vocabularies derived from the loaded catalogue, so custom
+  // entries stay possible but the common spellings stay consistent.
+  const specimenOptions = $derived([...new Set([...STANDARD_SPECIMENS, ...tests.map((t) => t.specimen_type).filter(Boolean)])]);
+  const categoryOptions = $derived([...new Set(tests.map((t) => t.category).filter(Boolean))].sort());
+  const unitOptions = $derived([...new Set(tests.map((t) => t.unit).filter((u): u is string => Boolean(u)))].sort());
+
+  /** Map a stored tube value onto the select (+ free text for non-standard tubes). */
+  function tubeSelection(stored: string | null | undefined) {
+    if (!stored) return { tube_type: '', other: '' };
+    return TUBE_TYPES.includes(stored) ? { tube_type: stored, other: '' } : { tube_type: 'Other', other: stored };
+  }
+  function resolveTube(selection: string, other: string): string | null {
+    if (!selection) return null;
+    return selection === 'Other' ? other.trim() || 'Other' : selection;
+  }
 
   const orderTotal = $derived(view ? view.items.reduce((s, it) => s + it.price_snapshot, 0) : 0);
   const hasCritical = $derived(view?.results.some((r) => r.flag === 'HH' || r.flag === 'LL') ?? false);
@@ -81,7 +102,9 @@
   async function openOrder(id: string) {
     try {
       view = await getLabOrder(id);
-      sample = { specimen_type: view.tests[0]?.specimen_type ?? '', tube_type: '', condition: 'ACCEPTABLE' };
+      const tubeSel = tubeSelection(view.items[0]?.tube_type_snapshot ?? view.tests[0]?.tube_type);
+      sample = { specimen_type: view.tests[0]?.specimen_type ?? '', tube_type: tubeSel.tube_type, condition: 'ACCEPTABLE' };
+      sampleOtherTube = tubeSel.other;
       verify = { comment: '', critical_notified_to: '' };
       amend = { result_id: '', reason: '', value_numeric: '', value_text: '' };
       amendOpenFor = null;
@@ -110,13 +133,14 @@
         ref_high: newTest.ref_high ? Number(newTest.ref_high) : null,
         price_ugx: Number(newTest.price_ugx),
         value_type: newTest.value_type,
-        synonyms: null, tube_type: null, loinc_code: null,
+        synonyms: null, tube_type: resolveTube(newTest.tube_type, newTestOtherTube), loinc_code: null,
         critical_low: null, critical_high: null, ref_text: null,
         allowed_values: [], normal_values: [], plain_explanation: null,
         quick_comments: [], component_ids: [],
       });
       showToast('Test added to catalogue');
-      newTest = { display_name: '', category: '', specimen_type: '', unit: '', ref_low: '', ref_high: '', price_ugx: '0', value_type: 'NUMERIC' };
+      newTest = { display_name: '', category: '', specimen_type: '', tube_type: '', unit: '', ref_low: '', ref_high: '', price_ugx: '0', value_type: 'NUMERIC' };
+      newTestOtherTube = '';
       await load();
     } catch (e) {
       showToast(e instanceof Error ? e.message : 'Save failed', 'err');
@@ -154,7 +178,7 @@
     try {
       await recordLabSample(view.order.id, {
         specimen_type: sample.specimen_type || null,
-        tube_type: sample.tube_type || null,
+        tube_type: resolveTube(sample.tube_type, sampleOtherTube),
         condition: sample.condition || null,
         collected_at: null,
         received_at: null,
@@ -320,9 +344,18 @@
       {#if showCustomTest}
       <form class="mt-3 grid grid-cols-2 gap-2" onsubmit={submitTest}>
         <Field label="Display name" forId="la-display-name" required class="col-span-2"><input id="la-display-name" class="input" required bind:value={newTest.display_name} /></Field>
-        <Field label="Category" forId="la-category"><input id="la-category" class="input" bind:value={newTest.category} /></Field>
-        <Field label="Specimen" forId="la-specimen"><input id="la-specimen" class="input" bind:value={newTest.specimen_type} placeholder="Serum, Whole blood…" /></Field>
-        <Field label="Unit" forId="la-unit"><input id="la-unit" class="input" bind:value={newTest.unit} /></Field>
+        <Field label="Category" forId="la-category"><input id="la-category" class="input" list="la-category-list" bind:value={newTest.category} /></Field>
+        <datalist id="la-category-list">{#each categoryOptions as c (c)}<option value={c}></option>{/each}</datalist>
+        <Field label="Specimen" forId="la-specimen"><input id="la-specimen" class="input" list="la-custom-specimen-list" bind:value={newTest.specimen_type} placeholder="Serum, Whole blood…" /></Field>
+        <datalist id="la-custom-specimen-list">{#each specimenOptions as s (s)}<option value={s}></option>{/each}</datalist>
+        <Field label="Unit" forId="la-unit"><input id="la-unit" class="input" list="la-unit-list" bind:value={newTest.unit} /></Field>
+        <datalist id="la-unit-list">{#each unitOptions as u (u)}<option value={u}></option>{/each}</datalist>
+        <Field label="Tube">
+          <Select ariaLabel="Tube type for custom test" allowEmpty bind:value={newTest.tube_type} placeholder="— select —" options={[{ value: '', label: '— select —' }, ...TUBE_TYPES.map((v) => ({ value: v, label: v }))]} />
+          {#if newTest.tube_type === 'Other'}
+            <input class="input mt-1" aria-label="Other tube type for custom test" bind:value={newTestOtherTube} placeholder="e.g. Heparin - Green Top" />
+          {/if}
+        </Field>
         <Field label="Price UGX" forId="la-price-ugx"><input id="la-price-ugx" class="input" type="number" min="0" bind:value={newTest.price_ugx} /></Field>
         <Field label="Ref low" forId="la-ref-low"><input id="la-ref-low" class="input" type="number" step="any" bind:value={newTest.ref_low} /></Field>
         <Field label="Ref high" forId="la-ref-high"><input id="la-ref-high" class="input" type="number" step="any" bind:value={newTest.ref_high} /></Field>
@@ -395,11 +428,17 @@
 
         <p class="label mt-3">Samples</p>
         {#if view.samples.length}
-          <ul class="text-sm">{#each view.samples as s (s.id)}<li>{s.accession_number} · {s.specimen_type} · {s.status}</li>{/each}</ul>
+          <ul class="text-sm">{#each view.samples as s (s.id)}<li>{s.accession_number} · {s.specimen_type}{#if s.tube_type} · {s.tube_type}{/if} · {s.status}</li>{/each}</ul>
         {/if}
         <form class="mt-2 grid grid-cols-3 gap-2" onsubmit={submitSample}>
-          <Field label="Specimen" forId="la-specimen-2"><input id="la-specimen-2" class="input" bind:value={sample.specimen_type} /></Field>
-          <Field label="Tube" forId="la-tube"><input id="la-tube" class="input" bind:value={sample.tube_type} /></Field>
+          <Field label="Specimen" forId="la-specimen-2"><input id="la-specimen-2" class="input" list="la-specimen-list" bind:value={sample.specimen_type} /></Field>
+          <datalist id="la-specimen-list">{#each specimenOptions as s (s)}<option value={s}></option>{/each}</datalist>
+          <Field label="Tube">
+            <Select ariaLabel="Tube type" allowEmpty bind:value={sample.tube_type} placeholder="— select —" options={[{ value: '', label: '— select —' }, ...TUBE_TYPES.map((v) => ({ value: v, label: v }))]} />
+            {#if sample.tube_type === 'Other'}
+              <input class="input mt-1" aria-label="Other tube type" bind:value={sampleOtherTube} placeholder="e.g. Heparin - Green Top" />
+            {/if}
+          </Field>
           <Field label="Condition">
             <Select ariaLabel="Condition" bind:value={sample.condition} options={['ACCEPTABLE', 'REJECTED'].map((v) => ({ value: v, label: v }))} />
           </Field>

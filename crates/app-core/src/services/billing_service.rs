@@ -1,7 +1,9 @@
 //! Invoices are generated from the encounter's actual services
 //! (consultation fee when configured + dispensed medicine snapshots).
-//! Payments are idempotent, partial-allowed, and never exceed the
-//! computed outstanding balance.
+//! Payments are idempotent and partial-allowed. Cash tendered above
+//! the outstanding balance is not an error: only the balance is
+//! recorded as paid and the excess is change handed back, never a
+//! stored overpayment. Electronic methods must match the balance.
 
 use crate::db::{
     accounts_repo, billing_repo, lab_views_repo, patients_repo, prescriptions_repo, support,
@@ -190,19 +192,29 @@ impl BillingService {
         }
         let paid = billing_repo::paid_sum(&tx, invoice_id)?;
         let balance = invoice.total - paid;
-        if input.amount > balance {
-            return Err(AppError::validation(format!(
-                "payment of {} exceeds outstanding balance of {}",
-                input.amount, balance
-            )));
-        }
+        // Excess cash is change, not an error: record only the balance
+        // as paid. Electronic tenders cannot be "given change", so an
+        // amount above the balance there is a likely typo.
+        let applied = if input.amount > balance {
+            if method != "CASH" {
+                return Err(AppError::validation(format!(
+                    "payment of {amount} exceeds outstanding balance of {balance} — \
+                     {method} payments must not exceed the balance; \
+                     use CASH if the patient handed over more",
+                    amount = input.amount,
+                )));
+            }
+            balance
+        } else {
+            input.amount
+        };
         let year = numbering::today_year();
         let seq = support::next_number(&tx, &format!("receipt:{year}"))?;
         let payment = Payment {
             id: Uuid::new_v4(),
             invoice_id,
             receipt_number: numbering::format_receipt(&year, seq as u64),
-            amount: input.amount,
+            amount: applied,
             payment_method: method,
             reference_number: input
                 .reference_number
