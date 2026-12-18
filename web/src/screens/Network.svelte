@@ -64,13 +64,17 @@
         <li>Mode: <strong>{diag?.mode ?? health.mode ?? '—'}</strong></li>
         <li>Address: <strong>{window.location.origin}</strong></li>
         <li>LAN sharing: <strong>{diag ? (diag.lan ? `on (${diag.lanHostname}:${diag.port})` : 'off — loopback only') : 'unknown'}</strong></li>
+        {#if diag?.lanUrl}
+          <li>Open on other computers: <strong>{diag.lanUrl}</strong></li>
+        {/if}
       </ul>
     {:else}
       <p class="text-danger">Server not reachable.</p>
     {/if}
     <p class="muted mt-3 text-sm">
-      Other computers on the same private network open this address in the app
-      (desktop shell) or a browser and sign in with their own user account.
+      On other computers on the same private network, type the address above
+      into a browser and sign in with their own user account. Nothing needs
+      to be installed there.
       Discovery is not authorization — every user still signs in, and the
       server enforces each role's workspaces.
     </p>
