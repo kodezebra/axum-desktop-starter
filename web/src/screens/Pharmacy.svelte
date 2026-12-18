@@ -160,7 +160,7 @@
       <h4 class="mb-2 font-semibold">Receive stock</h4>
       <form class="grid grid-cols-2 gap-2" onsubmit={submitStock}>
         <Field label="Medicine" required>
-          <Select ariaLabel="Medicine" required allowEmpty bind:value={stock.medicine_id} options={[{ value: '', label: '— select —' }, ...medicines.map((m) => ({ value: m.id, label: m.name }))]} />
+          <Select ariaLabel="Medicine" required allowEmpty bind:value={stock.medicine_id} options={[{ value: '', label: '— select —' }, ...medicines.map((m) => ({ value: m.id, label: `${m.name} · ${m.code}` }))]} />
         </Field>
         <Field label="Batch" forId="ph-batch" required><input id="ph-batch" class="input" required bind:value={stock.batch_number} /></Field>
         <Field label="Expiry" required><DatePicker bind:value={stock.expiry_date} label="Expiry date" /></Field>
@@ -194,7 +194,7 @@
           <tbody>
             {#each selected.items as it (it.id)}
               <tr>
-                <td>{medicines.find((m) => m.id === it.medicine_id)?.name ?? it.medicine_id.slice(0, 8)}</td>
+                <td>{medicines.find((m) => m.id === it.medicine_id)?.name ?? 'Unknown medicine'}</td>
                 <td>{it.dose} {it.route} {it.frequency}</td>
                 <td>{it.quantity}</td><td>{it.quantity_dispensed}</td>
               </tr>

@@ -143,6 +143,7 @@
             pickedPatientId = p.id;
             selectPatient(p);
           }}
+          onclear={() => { pickedPatientId = ''; selectPatient(null); }}
         />
         <div class="mt-3 grid grid-cols-2 gap-2">
           <Field label="Department" forId="qu-department"><input id="qu-department" class="input" list="qu-dept-list" bind:value={department} placeholder="General, Dental…" onkeydown={(e) => { if (e.key === 'Enter') { e.preventDefault(); void walkIn(); } }} /></Field>
@@ -171,6 +172,7 @@
             pickedPatientId = p.id;
             selectPatient(p);
           }}
+          onclear={() => { pickedPatientId = ''; selectPatient(null); }}
         />
         <form class="mt-3" onsubmit={bookAppointment}>
           <div class="grid grid-cols-2 gap-2">
