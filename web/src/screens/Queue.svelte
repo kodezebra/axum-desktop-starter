@@ -20,6 +20,7 @@
   import DatePicker from '../lib/components/ui/DatePicker.svelte';
   import Badge, { badgeVariant } from '../lib/components/ui/Badge.svelte';
   import SegmentedControl from '../lib/components/ui/SegmentedControl.svelte';
+  import NativeSelect from '../lib/components/ui/NativeSelect.svelte';
   import { selectPatient, showToast, store } from '../lib/store.svelte';
   import { Plus } from 'lucide-svelte';
 
@@ -29,6 +30,13 @@
   let pickedPatientId = $state('');
   let apptDate = $state(new Date().toISOString().slice(0, 10));
   let apptTime = $state('');
+  const HOURS = Array.from({ length: 24 }, (_, i) => ({ value: String(i).padStart(2, '0'), label: String(i).padStart(2, '0') }));
+  const MINUTES = ['00', '15', '30', '45'].map((m) => ({ value: m, label: m }));
+  const apptHour = $derived(apptTime ? apptTime.slice(0, 2) : '');
+  const apptMinute = $derived(apptTime ? apptTime.slice(3, 5) : '');
+  function setApptTime(hour: string, minute: string) {
+    apptTime = `${hour || '09'}:${minute || '00'}`;
+  }
   let apptReason = $state('');
   let department = $state('');
   let priority = $state('NORMAL');
@@ -167,7 +175,12 @@
         <form class="mt-3" onsubmit={bookAppointment}>
           <div class="grid grid-cols-2 gap-2">
             <Field label="Date"><DatePicker bind:value={apptDate} label="Appointment date" /></Field>
-            <Field label="Time" forId="qu-time"><input id="qu-time" class="input" type="time" bind:value={apptTime} /></Field>
+            <Field label="Time">
+              <div class="flex gap-2">
+                <NativeSelect ariaLabel="Appointment hour" placeholder="--" options={HOURS} value={apptHour} onchange={(v) => setApptTime(v, apptMinute)} />
+                <NativeSelect ariaLabel="Appointment minute" placeholder="--" options={MINUTES} value={apptMinute} onchange={(v) => setApptTime(apptHour, v)} />
+              </div>
+            </Field>
           </div>
           <Field label="Reason" forId="qu-reason" class="mt-2"><input id="qu-reason" class="input" bind:value={apptReason} /></Field>
           <Button type="submit" class="mt-3">Book</Button>

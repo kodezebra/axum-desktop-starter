@@ -33,6 +33,9 @@
   const EMPTY = '__empty__';
   const toBits = (v: string) => (allowEmpty && v === '' ? EMPTY : v);
   const fromBits = (v: string) => (allowEmpty && v === EMPTY ? '' : v);
+  // Render the label ourselves: bits' Select.Value falls back to the raw
+  // sentinel value while the portal items are unmounted, leaking "__empty__".
+  const currentLabel = $derived(options.find((o) => o.value === value)?.label ?? placeholder);
 </script>
 
 <Select.Root
@@ -45,13 +48,15 @@
     onchange?.(value);
   }}
 >
-  <Select.Trigger class="input flex items-center justify-between gap-2 text-left {triggerClass}" {disabled} aria-label={ariaLabel}>
-    <Select.Value {placeholder} />
+  <Select.Trigger class="input flex min-w-0 items-center justify-between gap-2 text-left {triggerClass}" {disabled} aria-label={ariaLabel}>
+    <span class="min-w-0 truncate">{currentLabel}</span>
     <ChevronDown size={15} class="muted shrink-0" />
   </Select.Trigger>
   <Select.Portal>
     <Select.Content
-      class="bits-select-content z-50 max-h-64 overflow-y-auto rounded-lg border shadow-xl bg-surface border-border text-ink"
+      align="start"
+      collisionPadding={8}
+      class="bits-select-content z-50 max-h-(--bits-floating-available-height) w-(--bits-select-anchor-width) max-w-[92vw] overflow-y-auto rounded-lg border shadow-xl bg-surface border-border text-ink"
     >
       <Select.Viewport>
         {#each options as opt (opt.value)}
