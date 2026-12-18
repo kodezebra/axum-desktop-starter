@@ -131,7 +131,7 @@
 </script>
 
 {#snippet queuePanel()}
-    <div class="grid gap-4 xl:grid-cols-2">
+    <div class="flex flex-col gap-4">
       <section class="card">
         <h3 class="mb-3 font-semibold">Today's queue</h3>
         <div class="overflow-x-auto">
