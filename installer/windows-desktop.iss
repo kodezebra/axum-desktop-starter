@@ -1,4 +1,4 @@
-; Notes desktop shell installer (per-user, no admin). Contains the Tauri
+; Dr Oryx desktop shell installer (per-user, no admin). Contains the Tauri
 ; shell plus the bundled server exe used for offline local mode. Clones:
 ; rename product, regenerate AppId GUID.
 
@@ -6,19 +6,19 @@
   #define AppVersion "0.0.0"
 #endif
 
-#define MyAppName "Notes Desktop"
+#define MyAppName "Dr Oryx Desktop"
 #define MyAppExeName "app-ui.exe"
 
 [Setup]
 AppId={{1B604161-092F-4153-B9B0-20BFF44A01C0}
 AppName={#MyAppName}
 AppVersion={#AppVersion}
-AppPublisher=Notes
+AppPublisher=Dr Oryx
 DefaultDirName={localappdata}\Programs\{#MyAppName}
 DisableProgramGroupPage=yes
 PrivilegesRequired=lowest
 OutputDir=..\release-assets
-OutputBaseFilename=NotesDesktop-Setup-v{#AppVersion}
+OutputBaseFilename=DrOryxDesktop-Setup-v{#AppVersion}
 Compression=lzma
 SolidCompression=yes
 WizardStyle=modern

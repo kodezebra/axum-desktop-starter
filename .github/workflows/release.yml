@@ -79,7 +79,7 @@ jobs:
           Copy-Item target\release\app-ui.exe release-assets\staging-desktop\
           Copy-Item target\release\app-server.exe release-assets\staging-desktop\
           $version = "${{ github.ref_name }}".TrimStart('v')
-          Compress-Archive -Path release-assets\staging\app-server.exe -DestinationPath "release-assets\Notes-Portable-v$version.zip"
+          Compress-Archive -Path release-assets\staging\app-server.exe -DestinationPath "release-assets\DrOryx-Portable-v$version.zip"
 
       - name: Install Inno Setup
         shell: pwsh
