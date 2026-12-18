@@ -36,6 +36,44 @@
   let statusFilter = $state('');
   let pickedTests = $state<string[]>([]);
   let savingOrder = $state(false);
+  // Catalogue typeahead: search filters the loaded catalogue
+  // client-side; picking a result turns it into a removable chip.
+  let labSearchOpen = $state(false);
+  let labHighlight = $state(0);
+  const labMatches = $derived.by(() => {
+    const q = testQuery.trim().toLowerCase();
+    const pool = tests.filter((t) => !pickedTests.includes(t.id));
+    const hits = q
+      ? pool.filter((t) => [t.display_name, t.local_code, t.specimen_type, t.category, t.synonyms ?? ''].join(' ').toLowerCase().includes(q))
+      : pool;
+    return hits.slice(0, 8);
+  });
+
+  function pickLabTest(t: LabTest) {
+    pickedTests = [...pickedTests, t.id];
+    testQuery = '';
+    labHighlight = 0;
+    labSearchOpen = false;
+    requestAnimationFrame(() => document.getElementById('la-test-search')?.focus());
+  }
+
+  function onLabSearchKeydown(e: KeyboardEvent) {
+    if (e.key === 'ArrowDown' && labMatches.length) {
+      e.preventDefault();
+      labHighlight = Math.min(labHighlight + 1, labMatches.length - 1);
+    } else if (e.key === 'ArrowUp' && labMatches.length) {
+      e.preventDefault();
+      labHighlight = Math.max(labHighlight - 1, 0);
+    } else if (e.key === 'Enter') {
+      const pick = labMatches[labHighlight];
+      if (pick) {
+        e.preventDefault();
+        pickLabTest(pick);
+      }
+    } else if (e.key === 'Escape') {
+      labSearchOpen = false;
+    }
+  }
   let newOrderOpen = $state(false);
   let detailEl = $state<HTMLElement | null>(null);
   let ordersEl = $state<HTMLElement | null>(null);
@@ -103,7 +141,7 @@
 
   async function load() {
     try {
-      [tests, orders] = await Promise.all([listLabTests(testQuery), listLabOrders(statusFilter)]);
+      [tests, orders] = await Promise.all([listLabTests(''), listLabOrders(statusFilter)]);
     } catch (e) {
       showToast(e instanceof Error ? e.message : 'Load failed', 'err');
     }
@@ -174,7 +212,7 @@
   async function submitOrder() {
     if (savingOrder) return;
     if (!store.patient) return showToast('Pick a patient first', 'err');
-    if (!pickedTests.length) return showToast('Tick at least one test', 'err');
+    if (!pickedTests.length) return showToast('Search and add at least one test', 'err');
     savingOrder = true;
     try {
       const order = await createLabOrder({
@@ -567,19 +605,26 @@
   <form id="lab-order-form" onsubmit={(e) => { e.preventDefault(); void submitOrder(); }}>
     <PatientPicker onselect={(p) => { selectPatient(p); void loadPatientResults(); }} onclear={() => selectPatient(null)} />
     <div class="mt-2"><EncounterPicker /></div>
-    <p class="label mt-3">Tests (tick to order)</p>
-    <input class="input mb-2" placeholder="Search catalogue…" bind:value={testQuery} oninput={load} />
-    <div class="max-h-72 space-y-1 overflow-auto">
-      {#each tests as t (t.id)}
-        <label class="flex items-center gap-2 text-sm">
-          <input type="checkbox" bind:group={pickedTests} value={t.id} />
-          <span>{t.display_name} <span class="muted">· {t.local_code} · {t.specimen_type} · {ugx(t.price_ugx)}{t.is_panel ? ' · panel' : ''}</span></span>
-        </label>
-      {/each}
+    <p class="label mt-3">Tests (search to add)</p>
+    <div class="relative">
+      <input id="la-test-search" class="input" type="text" placeholder="Search catalogue e.g. haemoglobin, malaria, FBC…" autocomplete="off" aria-label="Search lab tests" bind:value={testQuery}
+        oninput={() => { labSearchOpen = true; labHighlight = 0; }} onfocus={() => { labSearchOpen = true; labHighlight = 0; }} onkeydown={onLabSearchKeydown} />
+      {#if labSearchOpen && labMatches.length}
+        <div class="absolute top-full z-20 mt-1 max-h-56 w-full overflow-auto rounded-lg border border-border bg-surface shadow-lg" role="listbox" aria-label="Lab tests">
+          {#each labMatches as t, i (t.id)}
+            <button type="button" class="flex w-full items-center gap-2 px-3 py-1.5 text-left text-sm hover:opacity-90 {i === labHighlight ? 'bg-accent-soft' : ''}" onmouseenter={() => (labHighlight = i)} onclick={() => pickLabTest(t)}>
+              <span class="min-w-0 truncate">{t.display_name} <span class="muted">· {t.local_code} · {t.specimen_type}{t.is_panel ? ' · panel' : ''}</span></span>
+              <span class="muted ml-auto shrink-0 text-xs">{ugx(t.price_ugx)}</span>
+            </button>
+          {/each}
+        </div>
+      {:else if labSearchOpen && testQuery.trim()}
+        <p class="muted mt-1 text-sm">No tests match “{testQuery.trim()}”.</p>
+      {/if}
     </div>
     {#if pickedTests.length}
       <div class="mt-2 flex flex-wrap items-center gap-1">
-        <span class="muted text-xs">Ordered:</span>
+        <span class="muted text-xs">Selected:</span>
         {#each pickedTests as id (id)}
           {@const t = tests.find((x) => x.id === id)}
           {#if t}
