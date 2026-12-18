@@ -14,11 +14,11 @@
     uuid,
     verifyLabOrder,
     fmtDate,
-    type LabOrder,
     type LabOrderView,
     type LabResult,
     type LabTest,
   } from '../lib/api';
+  import AlertDialog from '../lib/components/ui/AlertDialog.svelte';
   import PatientPicker from '../lib/components/PatientPicker.svelte';
   import Button from '../lib/components/ui/Button.svelte';
   import Field from '../lib/components/ui/Field.svelte';
@@ -29,16 +29,39 @@
   import Select from '../lib/components/ui/Select.svelte';
 
   let tests = $state<LabTest[]>([]);
-  let orders = $state<LabOrder[]>([]);
+  let orders = $state<LabOrderView[]>([]);
   let view = $state<LabOrderView | null>(null);
   let testQuery = $state('');
   let statusFilter = $state('');
   let pickedTests = $state<string[]>([]);
+  let savingOrder = $state(false);
+  let showCustomTest = $state(false);
   let newTest = $state({ display_name: '', category: '', specimen_type: '', unit: '', ref_low: '', ref_high: '', price_ugx: '0', value_type: 'NUMERIC' });
-  let sample = $state({ specimen_type: '', tube_type: '', condition: 'GOOD' });
-  let result = $state({ component_test_id: '', value_numeric: '', value_text: '' });
+  let sample = $state({ specimen_type: '', tube_type: '', condition: 'ACCEPTABLE' });
+  let savingSample = $state(false);
+  // Batch result entry: one value per component test id, typed by value_type.
+  let resultValues = $state<Record<string, string>>({});
+  let savingResults = $state(false);
   let verify = $state({ comment: '', critical_notified_to: '' });
+  let savingVerify = $state(false);
+  let verifyConfirmOpen = $state(false);
+  let verifyKey = $state('');
   let amend = $state({ result_id: '', reason: '', value_numeric: '', value_text: '' });
+  let amendOpenFor = $state<string | null>(null);
+
+  const orderTotal = $derived(view ? view.items.reduce((s, it) => s + it.price_snapshot, 0) : 0);
+  const hasCritical = $derived(view?.results.some((r) => r.flag === 'HH' || r.flag === 'LL') ?? false);
+  const resultDraftKey = (orderId: string) => `lab-results-draft-${orderId}`;
+
+  $effect(() => {
+    // Autosave batch-entered values per order (bench interruptions, screen switches).
+    if (view && !savingResults) {
+      const key = resultDraftKey(view.order.id);
+      const dirty = Object.values(resultValues).some((v) => String(v).trim() !== '');
+      if (dirty) localStorage.setItem(key, JSON.stringify(resultValues));
+      else localStorage.removeItem(key);
+    }
+  });
   let patientResults = $state<LabResult[]>([]);
   let trendTestId = $state('');
   let trend = $state<LabResult[]>([]);
@@ -58,6 +81,18 @@
   async function openOrder(id: string) {
     try {
       view = await getLabOrder(id);
+      sample = { specimen_type: view.tests[0]?.specimen_type ?? '', tube_type: '', condition: 'ACCEPTABLE' };
+      verify = { comment: '', critical_notified_to: '' };
+      amend = { result_id: '', reason: '', value_numeric: '', value_text: '' };
+      amendOpenFor = null;
+      let restored: Record<string, string> = {};
+      try {
+        const raw = localStorage.getItem(resultDraftKey(id));
+        if (raw) restored = JSON.parse(raw) as Record<string, string>;
+      } catch {
+        // ignore corrupt draft
+      }
+      resultValues = restored;
     } catch (e) {
       showToast(e instanceof Error ? e.message : 'Load failed', 'err');
     }
@@ -89,8 +124,10 @@
   }
 
   async function submitOrder() {
+    if (savingOrder) return;
     if (!store.patient) return showToast('Pick a patient first', 'err');
     if (!pickedTests.length) return showToast('Tick at least one test', 'err');
+    savingOrder = true;
     try {
       const order = await createLabOrder({
         patient_id: store.patient.id,
@@ -105,12 +142,15 @@
       await openOrder(order.id);
     } catch (e) {
       showToast(e instanceof Error ? e.message : 'Order failed', 'err');
+    } finally {
+      savingOrder = false;
     }
   }
 
   async function submitSample(ev: SubmitEvent) {
     ev.preventDefault();
-    if (!view) return;
+    if (!view || savingSample) return;
+    savingSample = true;
     try {
       await recordLabSample(view.order.id, {
         specimen_type: sample.specimen_type || null,
@@ -123,53 +163,98 @@
       view = await getLabOrder(view.order.id);
     } catch (e) {
       showToast(e instanceof Error ? e.message : 'Sample failed', 'err');
+    } finally {
+      savingSample = false;
     }
   }
 
-  async function submitResult(ev: SubmitEvent) {
+  async function submitResults(ev: SubmitEvent) {
     ev.preventDefault();
-    if (!view) return;
+    if (!view || savingResults) return;
+    const orderId = view.order.id;
+    const sampleId = view.samples[0]?.id ?? null;
+    const entries = view.tests.filter((t) => String(resultValues[t.id] ?? '').trim() !== '');
+    if (!entries.length) return showToast('Enter at least one result', 'err');
+    savingResults = true;
+    let ok = 0;
+    let failed = 0;
     try {
-      await enterLabResult(view.order.id, {
-        component_test_id: result.component_test_id,
-        sample_id: view.samples[0]?.id ?? null,
-        value_numeric: result.value_numeric ? Number(result.value_numeric) : null,
-        value_text: result.value_text || null,
-        value_code: null,
-      });
-      showToast('Result entered');
-      result = { component_test_id: '', value_numeric: '', value_text: '' };
-      view = await getLabOrder(view.order.id);
+      for (const t of entries) {
+        const raw = String(resultValues[t.id] ?? '').trim();
+        try {
+          await enterLabResult(orderId, {
+            component_test_id: t.id,
+            sample_id: sampleId,
+            value_numeric: t.value_type === 'NUMERIC' ? Number(raw) : null,
+            value_text: t.value_type === 'TEXT' ? raw : null,
+            value_code: t.value_type === 'CODED' ? raw : null,
+          });
+          ok += 1;
+          const next = { ...resultValues };
+          delete next[t.id];
+          resultValues = next;
+        } catch {
+          failed += 1;
+        }
+      }
+      showToast(
+        failed ? `Entered ${ok}, ${failed} failed — values kept for retry` : `Entered ${ok} result${ok === 1 ? '' : 's'}`,
+        failed && !ok ? 'err' : 'ok',
+      );
+      view = await getLabOrder(orderId);
     } catch (e) {
       showToast(e instanceof Error ? e.message : 'Result failed', 'err');
+    } finally {
+      savingResults = false;
     }
+  }
+
+  function requestVerify(ev: SubmitEvent) {
+    ev.preventDefault();
+    if (!view || savingVerify) return;
+    if (hasCritical && !verify.critical_notified_to.trim()) {
+      showToast('Critical result — record who was notified before verifying', 'err');
+      document.getElementById('la-critical-notified-to-if-hh-ll')?.focus();
+      return;
+    }
+    verifyKey = uuid();
+    verifyConfirmOpen = true;
   }
 
   async function submitVerify() {
-    if (!view) return;
+    if (!view || savingVerify) return;
+    savingVerify = true;
     try {
       view = await verifyLabOrder(view.order.id, {
         comment: verify.comment || null,
         critical_notified_to: verify.critical_notified_to || null,
-      }, uuid());
+      }, verifyKey);
       showToast('Order verified and charged to invoice');
+      localStorage.removeItem(resultDraftKey(view.order.id));
+      resultValues = {};
       await load();
     } catch (e) {
       showToast(e instanceof Error ? e.message : 'Verify failed', 'err');
+    } finally {
+      savingVerify = false;
     }
   }
 
   async function submitAmend(ev: SubmitEvent) {
     ev.preventDefault();
     try {
+      const res = view?.results.find((r) => r.id === amend.result_id);
+      const test = view?.tests.find((t) => t.id === res?.component_test_id);
       await amendLabResult(amend.result_id, {
         reason: amend.reason,
         sample_id: null,
-        value_numeric: amend.value_numeric ? Number(amend.value_numeric) : null,
-        value_text: amend.value_text || null,
-        value_code: null,
+        value_numeric: test?.value_type === 'NUMERIC' ? Number(amend.value_numeric) : null,
+        value_text: test?.value_type === 'TEXT' ? amend.value_text || null : null,
+        value_code: test?.value_type === 'CODED' ? amend.value_text || null : null,
       });
       showToast('Amendment saved as a new result row');
+      amend = { result_id: '', reason: '', value_numeric: '', value_text: '' };
+      amendOpenFor = null;
       if (view) view = await getLabOrder(view.order.id);
     } catch (e) {
       showToast(e instanceof Error ? e.message : 'Amend failed', 'err');
@@ -210,12 +295,16 @@
           </label>
         {/each}
       </div>
-      <Button variant="primary" onclick={submitOrder} class="mt-3">Create order</Button>
+      <Button variant="primary" onclick={submitOrder} loading={savingOrder} class="mt-3">{savingOrder ? 'Creating…' : 'Create order'}</Button>
     </section>
 
     <section class="card">
-      <h4 class="mb-2 font-semibold">Custom test</h4>
-      <form class="grid grid-cols-2 gap-2" onsubmit={submitTest}>
+      <div class="flex items-center gap-2">
+        <h4 class="font-semibold">Custom test</h4>
+        <Button variant="ghost" size="sm" class="ml-auto" onclick={() => (showCustomTest = !showCustomTest)}>{showCustomTest ? 'Hide' : 'Show form'}</Button>
+      </div>
+      {#if showCustomTest}
+      <form class="mt-3 grid grid-cols-2 gap-2" onsubmit={submitTest}>
         <Field label="Display name" forId="la-display-name" required class="col-span-2"><input id="la-display-name" class="input" required bind:value={newTest.display_name} /></Field>
         <Field label="Category" forId="la-category"><input id="la-category" class="input" bind:value={newTest.category} /></Field>
         <Field label="Specimen" forId="la-specimen"><input id="la-specimen" class="input" bind:value={newTest.specimen_type} placeholder="Serum, Whole blood…" /></Field>
@@ -225,6 +314,7 @@
         <Field label="Ref high" forId="la-ref-high"><input id="la-ref-high" class="input" type="number" step="any" bind:value={newTest.ref_high} /></Field>
         <div><Button type="submit"><Plus size={14} aria-hidden="true" /> Add test</Button></div>
       </form>
+      {/if}
     </section>
 
     <section class="card">
@@ -270,11 +360,11 @@
       <table class="tbl">
         <thead><tr><th>Order</th><th>Patient</th><th>Status</th></tr></thead>
         <tbody>
-          {#each orders as o (o.id)}
-            <tr class="cursor-pointer" onclick={() => openOrder(o.id)}>
-              <td class="font-semibold">{o.order_number}</td>
-              <td>{o.patient_id.slice(0, 8)}…</td>
-              <td><Badge variant={badgeVariant(o.status)}>{o.status}</Badge></td>
+          {#each orders as o (o.order.id)}
+            <tr class="cursor-pointer" onclick={() => openOrder(o.order.id)}>
+              <td class="font-semibold">{o.order.order_number}</td>
+              <td>{o.patient_number}<br /><span class="muted">{o.patient_name}</span></td>
+              <td><Badge variant={badgeVariant(o.order.status)}>{o.order.status}</Badge></td>
             </tr>
           {/each}
           {#if !orders.length}<tr><td colspan="3" class="muted">No orders.</td></tr>{/if}
@@ -296,50 +386,93 @@
         <form class="mt-2 grid grid-cols-3 gap-2" onsubmit={submitSample}>
           <Field label="Specimen" forId="la-specimen-2"><input id="la-specimen-2" class="input" bind:value={sample.specimen_type} /></Field>
           <Field label="Tube" forId="la-tube"><input id="la-tube" class="input" bind:value={sample.tube_type} /></Field>
-          <Field label="Condition" forId="la-condition"><input id="la-condition" class="input" bind:value={sample.condition} /></Field>
-          <div><Button type="submit"><TestTubeDiagonal size={14} aria-hidden="true" /> Record sample</Button></div>
+          <Field label="Condition">
+            <Select ariaLabel="Condition" bind:value={sample.condition} options={['ACCEPTABLE', 'REJECTED'].map((v) => ({ value: v, label: v }))} />
+          </Field>
+          <div><Button type="submit" loading={savingSample}><TestTubeDiagonal size={14} aria-hidden="true" /> {savingSample ? 'Recording…' : 'Record sample'}</Button></div>
         </form>
 
         <p class="label mt-4">Results</p>
         {#if view.results.length}
           <table class="tbl">
-            <thead><tr><th>Test</th><th>Value</th><th>Flag</th><th>Status</th></tr></thead>
+            <thead><tr><th>Test</th><th>Value</th><th>Flag</th><th>Status</th><th></th></tr></thead>
             <tbody>
               {#each view.results as r (r.id)}
-                <tr><td>{r.display_name_snapshot}</td><td>{r.value_numeric ?? r.value_text ?? '—'} {r.unit_snapshot ?? ''}</td>
-                <td><Badge variant={badgeVariant(r.flag)}>{r.flag_label}</Badge></td><td>{r.status}</td></tr>
+                <tr><td>{r.display_name_snapshot}</td><td>{r.value_numeric ?? r.value_text ?? r.value_code ?? '—'} {r.unit_snapshot ?? ''}</td>
+                <td><Badge variant={badgeVariant(r.flag)}>{r.flag_label}</Badge></td><td>{r.status}</td>
+                <td class="whitespace-nowrap"><Button size="sm" onclick={() => { amend = { result_id: r.id, reason: '', value_numeric: '', value_text: '' }; amendOpenFor = r.id; }}>Amend</Button></td></tr>
               {/each}
             </tbody>
           </table>
         {/if}
-        <form class="mt-2 grid grid-cols-3 gap-2" onsubmit={submitResult}>
-          <Field label="Component test" required>
-            <Select ariaLabel="Component test" required allowEmpty bind:value={result.component_test_id} options={[{ value: '', label: '— select —' }, ...view.tests.map((t) => ({ value: t.id, label: `${t.display_name}${t.unit ? ` (${t.unit})` : ''}` }))]} />
-          </Field>
-          <Field label="Numeric value" forId="la-numeric-value"><input id="la-numeric-value" class="input" type="number" step="any" bind:value={result.value_numeric} /></Field>
-          <Field label="Text value" forId="la-text-value"><input id="la-text-value" class="input" bind:value={result.value_text} /></Field>
-          <div><Button type="submit"><FlaskConical size={14} aria-hidden="true" /> Enter result</Button></div>
-        </form>
 
-        <form class="mt-3 grid grid-cols-2 gap-2" onsubmit={submitVerify}>
-          <Field label="Verify comment" forId="la-verify-comment"><input id="la-verify-comment" class="input" bind:value={verify.comment} /></Field>
-          <Field label="Critical notified to (if HH/LL)" forId="la-critical-notified-to-if-hh-ll"><input id="la-critical-notified-to-if-hh-ll" class="input" bind:value={verify.critical_notified_to} /></Field>
-          <div><Button variant="primary" type="button" onclick={submitVerify}>Verify order & charge</Button></div>
-        </form>
-
-        <form class="mt-3 border-t pt-3 border-border" onsubmit={submitAmend}>
-          <p class="label">Amend a result (creates a new row)</p>
-          <div class="grid grid-cols-2 gap-2">
-            <Field label="Result" required>
-              <Select ariaLabel="Result" required allowEmpty bind:value={amend.result_id} options={[{ value: '', label: '— select —' }, ...view.results.map((r) => ({ value: r.id, label: `${r.display_name_snapshot} — ${r.value_numeric ?? r.value_text ?? '—'}` }))]} />
-            </Field>
-            <Field label="Reason" forId="la-reason" required><input id="la-reason" class="input" required bind:value={amend.reason} /></Field>
-            <Field label="New numeric" forId="la-new-numeric"><input id="la-new-numeric" class="input" type="number" step="any" bind:value={amend.value_numeric} /></Field>
-            <Field label="New text" forId="la-new-text"><input id="la-new-text" class="input" bind:value={amend.value_text} /></Field>
+        {#if view.tests.length}
+        <form class="mt-3" onsubmit={submitResults}>
+          <p class="label">Enter results — one row per component; blank rows are skipped</p>
+          <div class="space-y-2">
+            {#each view.tests as t (t.id)}
+              {@const entered = view.results.find((r) => r.component_test_id === t.id)}
+              <div class="grid grid-cols-[1fr_180px] items-end gap-2">
+                <div>
+                  <p class="text-sm font-medium">{t.display_name}{t.unit ? ` (${t.unit})` : ''}</p>
+                  <p class="muted text-xs">
+                    {#if t.ref_low != null || t.ref_high != null}Ref {t.ref_low ?? '—'}–{t.ref_high ?? '—'} · {/if}
+                    {#if entered}Entered: {entered.value_numeric ?? entered.value_text ?? entered.value_code ?? '—'} ({entered.flag_label}){:else}Not entered{/if}
+                  </p>
+                </div>
+                {#if t.value_type === 'NUMERIC'}
+                  <input id={`la-result-${t.id}`} class="input" type="number" step="any" aria-label={`Result for ${t.display_name}`} bind:value={resultValues[t.id]} />
+                {:else if t.value_type === 'CODED' && t.allowed_values.length}
+                  <Select ariaLabel={`Result for ${t.display_name}`} allowEmpty bind:value={resultValues[t.id]} placeholder="— select —" options={[{ value: '', label: '— select —' }, ...t.allowed_values.map((v) => ({ value: v, label: v }))]} />
+                {:else}
+                  <input id={`la-result-${t.id}`} class="input" aria-label={`Result for ${t.display_name}`} bind:value={resultValues[t.id]} />
+                {/if}
+              </div>
+            {/each}
           </div>
-          <Button type="submit" class="mt-2"><Check size={14} aria-hidden="true" /> Save amendment</Button>
+          <Button variant="primary" type="submit" loading={savingResults} class="mt-3"><FlaskConical size={14} aria-hidden="true" /> {savingResults ? 'Entering…' : 'Enter results'}</Button>
         </form>
+        {/if}
+
+        <form class="mt-3 grid grid-cols-2 gap-2 border-t pt-3 border-border" onsubmit={requestVerify}>
+          <Field label="Verify comment" forId="la-verify-comment"><input id="la-verify-comment" class="input" bind:value={verify.comment} /></Field>
+          <Field label="Critical notified to (if HH/LL)" forId="la-critical-notified-to-if-hh-ll" required={hasCritical} hint={hasCritical ? 'Critical value present — who was notified is required' : undefined}><input id="la-critical-notified-to-if-hh-ll" class="input" bind:value={verify.critical_notified_to} /></Field>
+          <div><Button variant="primary" type="submit" loading={savingVerify}>Verify order & charge</Button></div>
+        </form>
+
+        {#if amendOpenFor}
+          {@const current = view.results.find((r) => r.id === amendOpenFor)}
+          {@const currentTest = view.tests.find((t) => t.id === current?.component_test_id)}
+          <form class="mt-3 border-t pt-3 border-border" onsubmit={submitAmend}>
+            <p class="label">Amend result (creates a new row)</p>
+            {#if current}
+              <p class="muted mb-2 text-sm">Current: <strong>{current.display_name_snapshot}</strong> — {current.value_numeric ?? current.value_text ?? current.value_code ?? '—'} {current.unit_snapshot ?? ''} ({current.flag_label})</p>
+            {/if}
+            <div class="grid grid-cols-2 gap-2">
+              <Field label="Reason" forId="la-reason" required><input id="la-reason" class="input" required bind:value={amend.reason} /></Field>
+              {#if currentTest?.value_type === 'NUMERIC'}
+                <Field label="New numeric" forId="la-new-numeric" required><input id="la-new-numeric" class="input" type="number" step="any" required bind:value={amend.value_numeric} /></Field>
+              {:else}
+                <Field label="New text" forId="la-new-text" required><input id="la-new-text" class="input" required bind:value={amend.value_text} /></Field>
+              {/if}
+            </div>
+            <div class="mt-2 flex gap-2">
+              <Button type="submit"><Check size={14} aria-hidden="true" /> Save amendment</Button>
+              <Button type="button" onclick={() => (amendOpenFor = null)}>Cancel</Button>
+            </div>
+          </form>
+        {/if}
       </section>
     {/if}
   </div>
 </div>
+
+{#if view}
+  <AlertDialog
+    bind:open={verifyConfirmOpen}
+    title="Verify order & charge?"
+    description={`Verify ${view.order.order_number} for ${view.patient_number} ${view.patient_name} and charge ${ugx(orderTotal)} to the invoice?${hasCritical ? ` Critical value(s) flagged — notified: ${verify.critical_notified_to}.` : ''}`}
+    confirmLabel="Verify & charge"
+    onConfirm={() => void submitVerify()}
+  />
+{/if}

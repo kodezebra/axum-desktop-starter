@@ -22,7 +22,8 @@
   import EncounterPicker from '../lib/components/EncounterPicker.svelte';
   import Select from '../lib/components/ui/Select.svelte';
   import { go, selectPatient, showToast, store } from '../lib/store.svelte';
-  import { Activity, Pill, Plus, Settings as SettingsIcon } from 'lucide-svelte';
+  import { Activity, Pill, Plus, Settings as SettingsIcon, TriangleAlert } from 'lucide-svelte';
+  import AlertDialog from '../lib/components/ui/AlertDialog.svelte';
   import Badge, { badgeVariant } from '../lib/components/ui/Badge.svelte';
 
   let detail = $state<EncounterDetail | null>(null);
@@ -30,16 +31,34 @@
   let catalogueHits = $state<DiagnosisCatalogueEntry[]>([]);
   let error = $state('');
 
-  let vitals = $state({
+  const blankVitals = () => ({
     temperature: '', blood_pressure_systolic: '', blood_pressure_diastolic: '',
     pulse: '', respiratory_rate: '', spo2: '', weight: '', height: '', blood_glucose: '', pain_score: '',
   });
-  let note = $state({ subjective: '', objective: '', assessment: '', plan: '' });
+  const blankNote = () => ({ subjective: '', objective: '', assessment: '', plan: '' });
+  const blankRx = () => ({ medicine_id: '', dose: '', route: 'oral', frequency: '', duration: '', quantity: '1', instructions: '' });
+  let vitals = $state(blankVitals());
+  let savingVitals = $state(false);
+  let vitalsSavedAt = $state('');
+  // Weight/height are copy-forward stable fields, so "dirty" means a fresh reading exists.
+  const vitalsCoreDirty = $derived(Boolean(
+    vitals.temperature || vitals.blood_pressure_systolic || vitals.blood_pressure_diastolic ||
+    vitals.pulse || vitals.respiratory_rate || vitals.spo2 || vitals.blood_glucose || vitals.pain_score,
+  ));
+  let note = $state(blankNote());
   let editingNoteId = $state('');
+  let noteBackup = $state<{ subjective: string; objective: string; assessment: string; plan: string } | null>(null);
   let draftSavedAt = $state('');
   const noteDirty = $derived(Boolean(note.subjective || note.objective || note.assessment || note.plan));
   let diagnosis = $state({ icd10_code: '', description: '', diagnosis_type: 'PROVISIONAL', catalogue_id: '' });
-  let rx = $state({ medicine_id: '', dose: '', route: 'oral', frequency: '', duration: '', quantity: '1', instructions: '' });
+  let rx = $state(blankRx());
+  let savingRx = $state(false);
+  let rxSavedAt = $state('');
+  const rxDirty = $derived(Boolean(rx.medicine_id || rx.dose || rx.frequency || rx.duration || rx.instructions));
+  let closeConfirmOpen = $state(false);
+  let closingEncounter = $state(false);
+  // Autosave effects must not clear drafts for an encounter loadDraft hasn't run for yet.
+  let draftsLoadedFor = $state('');
 
   $effect(() => {
     void store.refreshTick;
@@ -53,7 +72,7 @@
   });
   $effect(() => {
     // Autosave the in-progress SOAP draft per encounter.
-    if (store.encounterId && !editingNoteId) {
+    if (store.encounterId && !editingNoteId && draftsLoadedFor === store.encounterId) {
       const empty = !note.subjective && !note.objective && !note.assessment && !note.plan;
       if (empty) {
         localStorage.removeItem(`soap-draft-${store.encounterId}`);
@@ -65,11 +84,37 @@
     }
   });
 
+  $effect(() => {
+    // Autosave vitals / prescription drafts per encounter, like the SOAP draft.
+    if (store.encounterId && draftsLoadedFor === store.encounterId) {
+      if (vitalsCoreDirty) {
+        localStorage.setItem(`vitals-draft-${store.encounterId}`, JSON.stringify(vitals));
+        vitalsSavedAt = new Date().toLocaleTimeString();
+      } else {
+        localStorage.removeItem(`vitals-draft-${store.encounterId}`);
+        vitalsSavedAt = '';
+      }
+      if (rxDirty) {
+        localStorage.setItem(`rx-draft-${store.encounterId}`, JSON.stringify(rx));
+        rxSavedAt = new Date().toLocaleTimeString();
+      } else {
+        localStorage.removeItem(`rx-draft-${store.encounterId}`);
+        rxSavedAt = '';
+      }
+    }
+  });
+
   async function loadDetail(id: string) {
     try {
       detail = await encounterDetail(id);
       error = '';
       if (!store.patient && detail) selectPatient(detail.patient);
+      // Copy forward stable measurements when the form is still blank.
+      const last = detail?.vitals[detail.vitals.length - 1];
+      if (last) {
+        if (vitals.weight === '' && last.weight != null) vitals.weight = String(last.weight);
+        if (vitals.height === '' && last.height != null) vitals.height = String(last.height);
+      }
     } catch (e) {
       error = e instanceof Error ? e.message : 'Could not load encounter';
       detail = null;
@@ -85,19 +130,60 @@
   void loadMedicines();
 
   function loadDraft(id: string) {
+    draftsLoadedFor = id;
     try {
       const raw = localStorage.getItem(`soap-draft-${id}`);
       if (raw && !editingNoteId) note = { ...note, ...(JSON.parse(raw) as typeof note) };
     } catch {
       // ignore corrupt draft
     }
+    try {
+      const raw = localStorage.getItem(`vitals-draft-${id}`);
+      if (raw) vitals = { ...blankVitals(), ...(JSON.parse(raw) as typeof vitals) };
+    } catch {
+      // ignore corrupt draft
+    }
+    try {
+      const raw = localStorage.getItem(`rx-draft-${id}`);
+      if (raw) rx = { ...blankRx(), ...(JSON.parse(raw) as typeof rx) };
+    } catch {
+      // ignore corrupt draft
+    }
   }
 
-  const num = (v: string) => (v.trim() === '' ? null : Number(v));
+  // Number-input bindings store numbers at runtime despite the string types above.
+  const num = (v: unknown): number | null => {
+    if (v == null || v === '') return null;
+    const n = Number(v);
+    return Number.isNaN(n) ? null : n;
+  };
+
+  const vitalsWarnings = $derived.by(() => {
+    const w: string[] = [];
+    const temp = num(vitals.temperature);
+    if (temp != null && temp >= 38) w.push('Fever');
+    const spo2 = num(vitals.spo2);
+    if (spo2 != null && spo2 < 90) w.push('Low SpO₂');
+    const pulse = num(vitals.pulse);
+    if (pulse != null && (pulse > 120 || pulse < 50)) w.push('Pulse out of range');
+    const resp = num(vitals.respiratory_rate);
+    if (resp != null && resp > 24) w.push('High respiratory rate');
+    const sys = num(vitals.blood_pressure_systolic);
+    if (sys != null && sys >= 160) w.push('High systolic BP');
+    const pain = num(vitals.pain_score);
+    if (pain != null && pain >= 7) w.push('Severe pain');
+    return w;
+  });
 
   async function submitVitals(ev: SubmitEvent) {
     ev.preventDefault();
-    if (!store.encounterId) return;
+    if (!store.encounterId || savingVitals) return;
+    if (!vitalsCoreDirty && !vitals.weight && !vitals.height) {
+      showToast('Enter at least one vital sign', 'err');
+      document.getElementById('co-temp-c')?.focus();
+      return;
+    }
+    savingVitals = true;
     try {
       await addVitals(store.encounterId, {
         temperature: num(vitals.temperature),
@@ -112,10 +198,28 @@
         pain_score: num(vitals.pain_score),
       });
       showToast('Vitals recorded');
+      // Reset for the next reading cycle, keeping stable weight/height.
+      vitals = { ...blankVitals(), weight: vitals.weight, height: vitals.height };
       await loadDetail(store.encounterId);
+      document.getElementById('co-temp-c')?.focus();
     } catch (e) {
       showToast(e instanceof Error ? e.message : 'Vitals failed', 'err');
+    } finally {
+      savingVitals = false;
     }
+  }
+
+  function startEditNote(n: { id: string; subjective: string; objective: string; assessment: string; plan: string }) {
+    // Preserve any in-progress new-note draft while editing a saved note.
+    if (!editingNoteId && noteDirty) noteBackup = { ...note };
+    editingNoteId = n.id;
+    note = { subjective: n.subjective, objective: n.objective, assessment: n.assessment, plan: n.plan };
+  }
+
+  function cancelEditNote() {
+    editingNoteId = '';
+    note = noteBackup ?? blankNote();
+    noteBackup = null;
   }
 
   async function submitNote(ev: SubmitEvent) {
@@ -126,12 +230,14 @@
         await updateClinicalNote(editingNoteId, note);
         showToast('Note updated');
         editingNoteId = '';
+        note = noteBackup ?? blankNote();
+        noteBackup = null;
       } else {
         await createClinicalNote(store.encounterId, note);
         showToast('Note added');
         localStorage.removeItem(`soap-draft-${store.encounterId}`);
+        note = blankNote();
       }
-      note = { subjective: '', objective: '', assessment: '', plan: '' };
       await loadDetail(store.encounterId);
     } catch (e) {
       showToast(e instanceof Error ? e.message : 'Note failed', 'err');
@@ -173,7 +279,9 @@
 
   async function submitPrescription(ev: SubmitEvent) {
     ev.preventDefault();
-    if (!store.encounterId || !rx.medicine_id) return showToast('Pick a medicine', 'err');
+    if (!store.encounterId || savingRx) return;
+    if (!rx.medicine_id) return showToast('Pick a medicine', 'err');
+    savingRx = true;
     try {
       await createPrescription(store.encounterId, {
         items: [{
@@ -187,21 +295,26 @@
         }],
       });
       showToast('Prescription created — send to pharmacy');
-      rx = { medicine_id: '', dose: '', route: 'oral', frequency: '', duration: '', quantity: '1', instructions: '' };
+      rx = blankRx();
       await loadDetail(store.encounterId);
     } catch (e) {
       showToast(e instanceof Error ? e.message : 'Prescription failed', 'err');
+    } finally {
+      savingRx = false;
     }
   }
 
   async function close() {
-    if (!store.encounterId) return;
+    if (!store.encounterId || closingEncounter) return;
+    closingEncounter = true;
     try {
       await closeEncounter(store.encounterId);
       showToast('Encounter closed');
       await loadDetail(store.encounterId);
     } catch (e) {
       showToast(e instanceof Error ? e.message : 'Close failed', 'err');
+    } finally {
+      closingEncounter = false;
     }
   }
 
@@ -243,7 +356,7 @@
     </div>
     {#if detail?.encounter.status === 'IN_PROGRESS'}
       <Button onclick={invoice}>Generate invoice</Button>
-      <Button variant="danger" onclick={close}>Close encounter</Button>
+      <Button variant="danger" loading={closingEncounter} onclick={() => (closeConfirmOpen = true)}>Close encounter</Button>
     {/if}
   </div>
 {/if}
@@ -255,6 +368,9 @@
     <div class="space-y-4">
       <section class="card">
         <h4 class="mb-2 font-semibold">Vitals</h4>
+        {#if vitalsCoreDirty}
+          <p class="muted mb-2 text-xs">Draft saved locally{vitalsSavedAt ? ` · ${vitalsSavedAt}` : ''} — restored if you leave and return.</p>
+        {/if}
         {#if detail.vitals.length}
           <table class="tbl mb-3">
             <thead><tr><th>Time</th><th>Temp</th><th>BP</th><th>Pulse</th><th>SpO₂</th><th>Wt</th></tr></thead>
@@ -280,8 +396,11 @@
           <Field label="Height cm" forId="co-height-cm"><input id="co-height-cm" class="input" type="number" step="0.1" bind:value={vitals.height} /></Field>
           <Field label="Glucose" forId="co-glucose"><input id="co-glucose" class="input" type="number" step="0.1" bind:value={vitals.blood_glucose} /></Field>
           <Field label="Pain 0–10" forId="co-pain-0-10"><input id="co-pain-0-10" class="input" type="number" bind:value={vitals.pain_score} /></Field>
-          <div class="flex items-end"><Button variant="primary" type="submit"><Activity size={14} aria-hidden="true" /> Record vitals</Button></div>
+          <div class="flex items-end"><Button variant="primary" type="submit" loading={savingVitals}><Activity size={14} aria-hidden="true" /> {savingVitals ? 'Recording…' : 'Record vitals'}</Button></div>
         </form>
+        {#if vitalsWarnings.length}
+          <p class="mt-2 flex items-center gap-1 text-xs font-semibold text-danger"><TriangleAlert size={13} aria-hidden="true" /> Check: {vitalsWarnings.join(' · ')}</p>
+        {/if}
       </section>
 
       <section class="card">
@@ -331,7 +450,7 @@
           <Field label="Assessment" forId="co-assessment"><textarea id="co-assessment" class="input" rows="2" bind:value={note.assessment}></textarea></Field>
           <Field label="Plan" forId="co-plan"><textarea id="co-plan" class="input" rows="2" bind:value={note.plan}></textarea></Field>
           <Button variant="primary" type="submit">{editingNoteId ? 'Save note' : 'Add note'}</Button>
-          {#if editingNoteId}<Button type="button" onclick={() => { editingNoteId = ''; note = { subjective: '', objective: '', assessment: '', plan: '' }; }}>Cancel edit</Button>{/if}
+          {#if editingNoteId}<Button type="button" onclick={cancelEditNote}>Cancel edit</Button>{/if}
         </form>
         {#each detail.notes as n (n.id)}
           <div class="mt-3 border-t pt-2 border-border">
@@ -345,7 +464,7 @@
             {#if n.plan}<p class="text-sm"><strong>P:</strong> {n.plan}</p>{/if}
             {#if n.status !== 'SIGNED'}
               <div class="mt-1 flex gap-2">
-                <Button onclick={() => { editingNoteId = n.id; note = { subjective: n.subjective, objective: n.objective, assessment: n.assessment, plan: n.plan }; }}><SettingsIcon size={13} aria-hidden="true" /> Edit</Button>
+                <Button onclick={() => startEditNote(n)}><SettingsIcon size={13} aria-hidden="true" /> Edit</Button>
                 <Button variant="primary" onclick={async () => { try { await signClinicalNote(n.id); showToast('Note signed'); await loadDetail(store.encounterId); } catch (e) { showToast(e instanceof Error ? e.message : 'Sign failed', 'err'); } }}>Sign</Button>
               </div>
             {/if}
@@ -355,6 +474,9 @@
 
       <section class="card">
         <h4 class="mb-2 font-semibold">Prescriptions</h4>
+        {#if rxDirty}
+          <p class="muted mb-2 text-xs">Draft saved locally{rxSavedAt ? ` · ${rxSavedAt}` : ''} — restored if you leave and return.</p>
+        {/if}
         {#if detail.prescriptions.length}
           <ul class="mb-3 space-y-1 text-sm">
             {#each detail.prescriptions as p (p.id)}
@@ -372,13 +494,19 @@
           </Field>
           <div class="grid grid-cols-3 gap-2">
             <Field label="Dose" forId="co-dose" required><input id="co-dose" class="input" required bind:value={rx.dose} placeholder="500mg" /></Field>
-            <Field label="Frequency" forId="co-frequency" required><input id="co-frequency" class="input" required bind:value={rx.frequency} placeholder="BD" /></Field>
+            <Field label="Frequency" forId="co-frequency" required><input id="co-frequency" class="input" list="rx-freq-list" required bind:value={rx.frequency} placeholder="BD" /></Field>
+            <datalist id="rx-freq-list">
+              {#each ['OD', 'BD', 'TDS', 'QDS', 'Nocte'] as f (f)}<option value={f}></option>{/each}
+            </datalist>
             <Field label="Duration" forId="co-duration" required><input id="co-duration" class="input" required bind:value={rx.duration} placeholder="3 days" /></Field>
             <Field label="Quantity" forId="co-quantity" required><input id="co-quantity" class="input" type="number" min="1" required bind:value={rx.quantity} /></Field>
-            <Field label="Route" forId="co-route"><input id="co-route" class="input" bind:value={rx.route} /></Field>
+            <Field label="Route" forId="co-route"><input id="co-route" class="input" list="rx-route-list" bind:value={rx.route} /></Field>
+            <datalist id="rx-route-list">
+              {#each ['oral', 'IV', 'IM', 'topical'] as r (r)}<option value={r}></option>{/each}
+            </datalist>
             <Field label="Instructions" forId="co-instructions"><input id="co-instructions" class="input" bind:value={rx.instructions} /></Field>
           </div>
-          <Button type="submit"><Pill size={14} aria-hidden="true" /> Add prescription</Button>
+          <Button type="submit" loading={savingRx}><Pill size={14} aria-hidden="true" /> {savingRx ? 'Adding…' : 'Add prescription'}</Button>
         </form>
         {#if detail.lab_orders.length}
           <p class="label mt-4">Lab orders on this encounter</p>
@@ -389,4 +517,15 @@
   </div>
 {:else if store.patient}
   <p class="muted">Start an encounter from the Queue (Call → Start), then it appears here.</p>
+{/if}
+
+{#if detail}
+  <AlertDialog
+    bind:open={closeConfirmOpen}
+    title="Close encounter?"
+    description={`Close encounter ${detail.encounter.encounter_number} for ${detail.patient.patient_number} ${detail.patient.first_name} ${detail.patient.last_name}?`}
+    confirmLabel="Close encounter"
+    danger
+    onConfirm={() => void close()}
+  />
 {/if}

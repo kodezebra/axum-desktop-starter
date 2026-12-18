@@ -63,6 +63,12 @@ export interface Appointment {
   created_at: string;
 }
 
+// Server flattens `appointment` (#[serde(flatten)]): fields sit at top level.
+export interface AppointmentView extends Appointment {
+  patient_number: string;
+  patient_name: string;
+}
+
 export interface QueueEntry {
   id: string;
   patient_id: string;
@@ -207,6 +213,7 @@ export interface PrescriptionView {
   prescription: Prescription;
   patient_number: string;
   patient_name: string;
+  allergies: string | null;
   encounter_number: string;
   items: PrescriptionItem[];
 }
@@ -613,7 +620,7 @@ export const patientEncounters = (id: string) =>
 
 // ---- queue & appointments ----
 export const listAppointments = (date?: string) =>
-  request<Appointment[]>(`${V1}/appointments${date ? `?date=${enc(date)}` : ''}`);
+  request<AppointmentView[]>(`${V1}/appointments${date ? `?date=${enc(date)}` : ''}`);
 export const createAppointment = (input: Record<string, unknown>) =>
   request<Appointment>(`${V1}/appointments`, {
     method: 'POST',
@@ -803,7 +810,7 @@ export const listLabOrders = (status = '', patientId = '') => {
   if (status) params.set('status', status);
   if (patientId) params.set('patient_id', patientId);
   const qs = params.toString();
-  return request<LabOrder[]>(`${V1}/lab-orders${qs ? `?${qs}` : ''}`);
+  return request<LabOrderView[]>(`${V1}/lab-orders${qs ? `?${qs}` : ''}`);
 };
 export const createLabOrder = (input: Record<string, unknown>, idempotencyKey?: string) =>
   request<LabOrder>(`${V1}/lab-orders`, {

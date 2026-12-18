@@ -106,7 +106,7 @@ async fn list_appointments(
     State(state): State<AppState>,
     Extension(_user): Extension<CurrentUser>,
     Query(q): Query<AppointmentsQuery>,
-) -> ApiResult<Json<Vec<Appointment>>> {
+) -> ApiResult<Json<Vec<AppointmentView>>> {
     Ok(Json(
         state
             .clinic

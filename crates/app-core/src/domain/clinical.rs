@@ -46,6 +46,15 @@ pub struct Appointment {
     pub created_at: DateTime<Utc>,
 }
 
+/// Appointment row with the patient identity the appointments screen needs.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct AppointmentView {
+    #[serde(flatten)]
+    pub appointment: Appointment,
+    pub patient_number: String,
+    pub patient_name: String,
+}
+
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct AppointmentInput {
     pub patient_id: Uuid,

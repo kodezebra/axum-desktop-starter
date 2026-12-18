@@ -73,7 +73,7 @@ impl VisitsService {
         &self,
         date: Option<&str>,
         patient_id: Option<Uuid>,
-    ) -> Result<Vec<Appointment>> {
+    ) -> Result<Vec<AppointmentView>> {
         let db = self.db.lock().expect("db lock poisoned");
         queue_repo::list_appointments(&db, date, patient_id)
     }

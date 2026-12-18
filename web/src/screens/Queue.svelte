@@ -10,7 +10,7 @@
     listQueue,
     noShowQueue,
     startQueue,
-    type Appointment,
+    type AppointmentView,
     type QueueEntryView,
   } from '../lib/api';
   import PatientPicker from '../lib/components/PatientPicker.svelte';
@@ -18,13 +18,13 @@
   import Field from '../lib/components/ui/Field.svelte';
   import Tabs from '../lib/components/ui/Tabs.svelte';
   import DatePicker from '../lib/components/ui/DatePicker.svelte';
-  import Select from '../lib/components/ui/Select.svelte';
   import Badge, { badgeVariant } from '../lib/components/ui/Badge.svelte';
+  import SegmentedControl from '../lib/components/ui/SegmentedControl.svelte';
   import { selectPatient, showToast, store } from '../lib/store.svelte';
   import { Plus } from 'lucide-svelte';
 
   let tab = $state('queue');
-  let appointments = $state<Appointment[]>([]);
+  let appointments = $state<AppointmentView[]>([]);
   let queue = $state<QueueEntryView[]>([]);
   let pickedPatientId = $state('');
   let apptDate = $state(new Date().toISOString().slice(0, 10));
@@ -137,9 +137,16 @@
           }}
         />
         <div class="mt-3 grid grid-cols-2 gap-2">
-          <Field label="Department" forId="qu-department"><input id="qu-department" class="input" bind:value={department} placeholder="General, Dental…" /></Field>
+          <Field label="Department" forId="qu-department"><input id="qu-department" class="input" list="qu-dept-list" bind:value={department} placeholder="General, Dental…" onkeydown={(e) => { if (e.key === 'Enter') { e.preventDefault(); void walkIn(); } }} /></Field>
+          <datalist id="qu-dept-list">
+            {#each ['General', 'Dental', 'Outpatient'] as d (d)}<option value={d}></option>{/each}
+          </datalist>
           <Field label="Priority">
-            <Select ariaLabel="Priority" bind:value={priority} options={['NORMAL', 'URGENT', 'EMERGENCY'].map((v) => ({ value: v, label: v }))} />
+            <SegmentedControl ariaLabel="Priority" size="sm" bind:value={priority} options={[
+              { value: 'NORMAL', label: 'Normal' },
+              { value: 'URGENT', label: 'Urgent' },
+              { value: 'EMERGENCY', label: 'Emergency' },
+            ]} />
           </Field>
         </div>
         <Button variant="primary" onclick={walkIn} class="mt-3"><Plus size={14} aria-hidden="true" /> Add to queue</Button>
@@ -175,7 +182,7 @@
             {#each appointments as a (a.id)}
               <tr>
                 <td>{a.appointment_date} {a.appointment_time ?? ''}</td>
-                <td>{a.patient_id.slice(0, 8)}…{#if a.reason}<br /><span class="muted">{a.reason}</span>{/if}</td>
+                <td>{a.patient_number} {a.patient_name}{#if a.reason}<br /><span class="muted">{a.reason}</span>{/if}</td>
                 <td><Badge variant={badgeVariant(a.status)}>{a.status}</Badge></td>
                 <td class="whitespace-nowrap">
                   {#if a.status === 'BOOKED'}
@@ -191,5 +198,23 @@
       </section>
     </div>
 {/snippet}
+
+{#if store.patient}
+  <div class="card mb-4 flex flex-wrap items-center gap-2">
+    <p class="text-sm">
+      <span class="font-semibold">{store.patient.patient_number}</span> {store.patient.first_name} {store.patient.last_name}
+      {#if pickedPatientId === store.patient.id}
+        <span class="font-semibold text-success">— in use below</span>
+      {:else}
+        <span class="muted">— selected from Patients</span>
+      {/if}
+    </p>
+    {#if pickedPatientId === store.patient.id}
+      <Button variant="ghost" size="sm" class="ml-auto" onclick={() => (pickedPatientId = '')}>Clear</Button>
+    {:else}
+      <Button size="sm" class="ml-auto" onclick={() => { pickedPatientId = store.patient!.id; showToast('Patient set for walk-in & booking'); }}>Use for walk-in & booking</Button>
+    {/if}
+  </div>
+{/if}
 
 <Tabs bind:value={tab} tabs={[{ value: 'queue', label: 'Queue' }, { value: 'appointments', label: 'Appointments' }]} panels={{ queue: queuePanel, appointments: appointmentsPanel }} />

@@ -12,10 +12,15 @@
   import Button from '../lib/components/ui/Button.svelte';
   import { Contrast, Download, Moon, Sun } from 'lucide-svelte';
   import SegmentedControl from '../lib/components/ui/SegmentedControl.svelte';
+  import AlertDialog from '../lib/components/ui/AlertDialog.svelte';
 
   let diag = $state<Diagnostics | null>(null);
   let logs = $state('');
   let busy = $state(false);
+  let restoreFile = $state<File | null>(null);
+  let restoreOpen = $state(false);
+  let importRows = $state<Record<string, unknown>[] | null>(null);
+  let importOpen = $state(false);
 
   async function loadDiag() {
     try {
@@ -80,12 +85,26 @@
   }
 
   async function importPatients(ev: Event) {
-    const file = (ev.target as HTMLInputElement).files?.[0];
+    const input = ev.target as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = '';
     if (!file) return;
-    busy = true;
     try {
       const parsed = JSON.parse(await file.text()) as { patients?: Record<string, unknown>[] } | Record<string, unknown>[];
       const rows = Array.isArray(parsed) ? parsed : (parsed.patients ?? []);
+      if (!rows.length) return showToast('No patient rows found in that file', 'err');
+      importRows = rows;
+      importOpen = true;
+    } catch (e) {
+      showToast(e instanceof Error ? e.message : 'Could not read that file', 'err');
+    }
+  }
+
+  async function runImport() {
+    const rows = importRows;
+    if (!rows || busy) return;
+    busy = true;
+    try {
       let ok = 0;
       let failed = 0;
       for (const row of rows) {
@@ -115,6 +134,7 @@
       showToast(e instanceof Error ? e.message : 'Import failed', 'err');
     } finally {
       busy = false;
+      importRows = null;
     }
   }
 
@@ -130,18 +150,26 @@
     }
   }
 
-  async function doRestore(ev: Event) {
-    const file = (ev.target as HTMLInputElement).files?.[0];
+  function doRestore(ev: Event) {
+    const input = ev.target as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = '';
     if (!file) return;
-    if (!confirm('Restore this database? The server restarts and the current database is backed up first.')) return;
+    restoreFile = file;
+    restoreOpen = true;
+  }
+
+  async function doRestoreConfirmed() {
+    if (!restoreFile || busy) return;
     busy = true;
     try {
-      await restoreDatabase(file);
+      await restoreDatabase(restoreFile);
       showToast('Restore staged — server restarting…');
     } catch (e) {
       showToast(e instanceof Error ? e.message : 'Restore failed', 'err');
     } finally {
       busy = false;
+      restoreFile = null;
     }
   }
 </script>
@@ -229,3 +257,22 @@
     <pre class="max-h-[480px] overflow-auto rounded-lg border p-3 text-xs border-border bg-surface-2">{logs || 'Select Refresh to load diagnostics and logs (administrator sign-in required).'}</pre>
   </section>
 </div>
+
+<AlertDialog
+  bind:open={restoreOpen}
+  title="Restore this database?"
+  description={`Restore ${restoreFile?.name ?? 'the selected file'}? The current database is backed up first, then the server restarts with the restored data.`}
+  confirmLabel="Restore database"
+  cancelLabel="Cancel"
+  danger
+  onConfirm={() => void doRestoreConfirmed()}
+/>
+
+<AlertDialog
+  bind:open={importOpen}
+  title="Import patients?"
+  description={`${importRows?.length ?? 0} patients will be created as new records with fresh patient numbers. If they already exist, they will be duplicated. Continue?`}
+  confirmLabel="Import patients"
+  cancelLabel="Cancel"
+  onConfirm={() => void runImport()}
+/>

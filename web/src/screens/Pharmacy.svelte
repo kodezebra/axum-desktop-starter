@@ -14,7 +14,8 @@
   import { showToast, store } from '../lib/store.svelte';
   import Button from '../lib/components/ui/Button.svelte';
   import Field from '../lib/components/ui/Field.svelte';
-  import { Plus } from 'lucide-svelte';
+  import { Plus, TriangleAlert } from 'lucide-svelte';
+  import AlertDialog from '../lib/components/ui/AlertDialog.svelte';
   import DatePicker from '../lib/components/ui/DatePicker.svelte';
   import Select from '../lib/components/ui/Select.svelte';
   import Badge, { badgeVariant } from '../lib/components/ui/Badge.svelte';
@@ -24,6 +25,11 @@
   let selected = $state<PrescriptionView | null>(null);
   let med = $state({ code: '', name: '', generic_name: '', strength: '', dosage_form: '', unit: '' });
   let stock = $state({ medicine_id: '', batch_number: '', expiry_date: '', purchase_price: '0', selling_price: '0', quantity: '1' });
+  let showAddMed = $state(false);
+  let savingStock = $state(false);
+  let dispensing = $state(false);
+  let dispenseConfirmOpen = $state(false);
+  let dispenseKey = $state('');
 
   async function load() {
     try {
@@ -58,6 +64,8 @@
 
   async function submitStock(ev: SubmitEvent) {
     ev.preventDefault();
+    if (savingStock) return;
+    savingStock = true;
     try {
       await receiveStock({
         medicine_id: stock.medicine_id,
@@ -68,28 +76,39 @@
         quantity: Number(stock.quantity),
       });
       showToast('Stock received');
+      // Repeat-entry: keep medicine + prices for the next delivery-note line,
+      // clear the per-line fields so the same line can't be received twice.
+      stock = { ...stock, batch_number: '', expiry_date: '', quantity: '1' };
       await load();
+      document.getElementById('ph-batch')?.focus();
     } catch (e) {
       showToast(e instanceof Error ? e.message : 'Receive failed', 'err');
+    } finally {
+      savingStock = false;
     }
   }
 
   async function openRx(id: string) {
     try {
       selected = await getPrescription(id);
+      dispenseKey = uuid();
     } catch (e) {
       showToast(e instanceof Error ? e.message : 'Load failed', 'err');
     }
   }
 
   async function dispense(id: string) {
+    if (dispensing) return;
+    dispensing = true;
     try {
-      await dispensePrescription(id, {}, uuid());
+      await dispensePrescription(id, { items: [] }, dispenseKey);
       showToast('Dispensed — stock deducted, invoice charge added');
       selected = null;
       await load();
     } catch (e) {
       showToast(e instanceof Error ? e.message : 'Dispense failed', 'err');
+    } finally {
+      dispensing = false;
     }
   }
 </script>
@@ -114,16 +133,27 @@
     </section>
 
     <section class="card">
-      <h4 class="mb-2 font-semibold">Add medicine</h4>
-      <form class="grid grid-cols-2 gap-2" onsubmit={submitMedicine}>
+      <div class="flex items-center gap-2">
+        <h4 class="font-semibold">Add medicine</h4>
+        <Button variant="ghost" size="sm" class="ml-auto" onclick={() => (showAddMed = !showAddMed)}>{showAddMed ? 'Hide' : 'Show form'}</Button>
+      </div>
+      {#if showAddMed}
+      <form class="mt-3 grid grid-cols-2 gap-2" onsubmit={submitMedicine}>
         <Field label="Code" forId="ph-code" required><input id="ph-code" class="input" required bind:value={med.code} /></Field>
         <Field label="Name" forId="ph-name" required><input id="ph-name" class="input" required bind:value={med.name} /></Field>
         <Field label="Generic" forId="ph-generic"><input id="ph-generic" class="input" bind:value={med.generic_name} /></Field>
         <Field label="Strength" forId="ph-strength"><input id="ph-strength" class="input" bind:value={med.strength} /></Field>
-        <Field label="Dosage form" forId="ph-dosage-form"><input id="ph-dosage-form" class="input" bind:value={med.dosage_form} /></Field>
-        <Field label="Unit" forId="ph-unit"><input id="ph-unit" class="input" bind:value={med.unit} placeholder="tablet" /></Field>
+        <Field label="Dosage form" forId="ph-dosage-form"><input id="ph-dosage-form" class="input" list="ph-dosage-form-list" bind:value={med.dosage_form} /></Field>
+        <datalist id="ph-dosage-form-list">
+          {#each ['Tablet', 'Capsule', 'Syrup', 'Injection', 'Cream', 'Drops'] as f (f)}<option value={f}></option>{/each}
+        </datalist>
+        <Field label="Unit" forId="ph-unit"><input id="ph-unit" class="input" list="ph-unit-list" bind:value={med.unit} placeholder="tablet" /></Field>
+        <datalist id="ph-unit-list">
+          {#each ['tablet', 'capsule', 'bottle', 'vial', 'tube', 'sachet'] as u (u)}<option value={u}></option>{/each}
+        </datalist>
         <div><Button variant="primary" type="submit"><Plus size={14} aria-hidden="true" /> Add medicine</Button></div>
       </form>
+      {/if}
     </section>
 
     <section class="card">
@@ -137,7 +167,7 @@
         <Field label="Quantity" forId="ph-quantity" required><input id="ph-quantity" class="input" type="number" min="1" required bind:value={stock.quantity} /></Field>
         <Field label="Purchase UGX" forId="ph-purchase-ugx"><input id="ph-purchase-ugx" class="input" type="number" min="0" bind:value={stock.purchase_price} /></Field>
         <Field label="Selling UGX" forId="ph-selling-ugx"><input id="ph-selling-ugx" class="input" type="number" min="0" bind:value={stock.selling_price} /></Field>
-        <div><Button type="submit">Receive</Button></div>
+        <div><Button type="submit" loading={savingStock}>{savingStock ? 'Receiving…' : 'Receive'}</Button></div>
       </form>
     </section>
   </div>
@@ -155,7 +185,10 @@
 
     {#if selected}
       <div class="mt-3 border-t pt-3 border-border">
-        <p class="font-semibold">{selected.prescription.prescription_number} — {selected.patient_name}</p>
+        <p class="font-semibold">{selected.prescription.prescription_number} — {selected.patient_number} {selected.patient_name}</p>
+        {#if selected.allergies}
+          <p class="mt-1 flex items-center gap-1 text-sm font-semibold text-danger"><TriangleAlert size={14} aria-hidden="true" /> Allergy: {selected.allergies} — check before dispensing</p>
+        {/if}
         <table class="tbl mt-2">
           <thead><tr><th>Medicine</th><th>Dose</th><th>Qty</th><th>Dispensed</th></tr></thead>
           <tbody>
@@ -168,7 +201,7 @@
             {/each}
           </tbody>
         </table>
-        <Button variant="primary" onclick={() => dispense(selected!.prescription.id)} class="mt-3">
+        <Button variant="primary" loading={dispensing} onclick={() => (dispenseConfirmOpen = true)} class="mt-3">
           Dispense remaining (FEFO)
         </Button>
         <p class="muted mt-1 text-xs">Selling prices are snapshotted onto the invoice at dispense time.</p>
@@ -176,3 +209,13 @@
     {/if}
   </section>
 </div>
+
+{#if selected}
+  <AlertDialog
+    bind:open={dispenseConfirmOpen}
+    title="Dispense this prescription?"
+    description={`${selected.patient_number} ${selected.patient_name} — ${selected.prescription.prescription_number}. Remaining items will be dispensed (FEFO), stock deducted, and the invoice charged.${selected.allergies ? ` Allergy on record: ${selected.allergies}.` : ''}`}
+    confirmLabel="Dispense (FEFO)"
+    onConfirm={() => dispense(selected!.prescription.id)}
+  />
+{/if}
