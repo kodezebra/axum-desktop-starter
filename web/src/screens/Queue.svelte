@@ -153,7 +153,7 @@
                 </td>
                 <td><Badge variant={badgeVariant(q.status)}>{q.status}</Badge></td>
                 <td>
-                  <div class="ml-auto flex max-w-[170px] flex-wrap justify-end gap-1">
+                  <div class="ml-auto flex w-[132px] flex-col items-stretch gap-1">
                     {#if q.status === 'WAITING'}
                       <Button size="sm" onclick={() => run(() => callQueue(q.id), 'Called')}>Call</Button>
                     {/if}
@@ -272,11 +272,13 @@
                 <td>{a.appointment_date} {a.appointment_time ?? ''}</td>
                 <td>{a.patient_number} {a.patient_name}{#if a.reason}<br /><span class="muted">{a.reason}</span>{/if}</td>
                 <td><Badge variant={badgeVariant(a.status)}>{a.status}</Badge></td>
-                <td class="whitespace-nowrap">
-                  {#if a.status === 'BOOKED'}
-                    <Button variant="primary" onclick={() => run(() => checkInAppointment(a.id), 'Checked in')}>Check in</Button>
-                    <Button variant="danger" onclick={() => run(() => cancelAppointment(a.id), 'Cancelled')}>Cancel</Button>
-                  {/if}
+                <td>
+                  <div class="ml-auto flex w-[120px] flex-col items-stretch gap-1">
+                    {#if a.status === 'BOOKED'}
+                      <Button size="sm" variant="primary" onclick={() => run(() => checkInAppointment(a.id), 'Checked in')}>Check in</Button>
+                      <Button size="sm" variant="danger" onclick={() => run(() => cancelAppointment(a.id), 'Cancelled')}>Cancel</Button>
+                    {/if}
+                  </div>
                 </td>
               </tr>
             {/each}
