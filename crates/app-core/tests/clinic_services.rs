@@ -7,7 +7,9 @@ use app_core::domain::clinical::{
     ClinicalNoteInput, DiagnosisInput, Encounter, QueueEntry, QueueInput, TriageVitalsInput,
     VitalsInput, QUEUE_NO_SHOW,
 };
-use app_core::domain::laboratory::CreateLabOrderInput;
+use app_core::domain::laboratory::{
+    CreateLabOrderInput, ResultInput, SampleInput, VerifyLabOrderInput,
+};
 use app_core::domain::patients::{Patient, PatientInput};
 use app_core::domain::pharmacy::{
     CreatePrescriptionInput, MedicineInput, PrescriptionItemInput, ReceiveStockInput,
@@ -749,6 +751,86 @@ fn expired_batches_are_never_dispensed_and_zero_selling_price_is_rejected() {
         listed.iter().find(|m| m.medicine.id == med.id).unwrap().quantity_remaining,
         4
     );
+}
+
+#[test]
+fn lab_rejected_sample_blocks_results_and_paid_invoice_is_not_charged() {
+    let (svc, actor, invoice) = setup_invoice();
+    let c = &svc.clinic;
+    let encounter_id = invoice.invoice.encounter_id.unwrap();
+    let hb = c
+        .laboratory
+        .list_tests(true, None, Some("Haemoglobin"))
+        .unwrap()
+        .into_iter()
+        .find(|t| t.local_code == "LAB-HB")
+        .unwrap();
+    c.laboratory.set_test_price(hb.id, 4_000, &actor).unwrap();
+    let order = c
+        .laboratory
+        .create_order(
+            CreateLabOrderInput {
+                patient_id: invoice.invoice.patient_id,
+                encounter_id: Some(encounter_id),
+                test_ids: vec![hb.id],
+                priority: None,
+                reason: None,
+            },
+            &actor,
+            None,
+        )
+        .unwrap();
+    let sample = |condition: &str| SampleInput {
+        specimen_type: Some("Blood".into()),
+        tube_type: None,
+        collected_at: None,
+        received_at: None,
+        condition: Some(condition.into()),
+    };
+    let rejected = c.laboratory.record_sample(order.id, sample("REJECTED"), &actor).unwrap();
+    let enter = |sample_id| ResultInput {
+        component_test_id: hb.id,
+        sample_id: Some(sample_id),
+        value_numeric: Some(12.5),
+        value_text: None,
+        value_code: None,
+    };
+    // Results against a rejected sample are refused.
+    assert!(c.laboratory.enter_result(order.id, enter(rejected.id), &actor).is_err());
+    let good = c.laboratory.record_sample(order.id, sample("ACCEPTABLE"), &actor).unwrap();
+    c.laboratory.enter_result(order.id, enter(good.id), &actor).unwrap();
+
+    // Pay the encounter invoice in full, then verify: the result
+    // verifies, but no lab charge is posted to a PAID invoice and
+    // charged_at stays empty so the UI can flag it.
+    c.billing
+        .record_payment(
+            invoice.invoice.id,
+            PaymentInput {
+                amount: invoice.balance,
+                payment_method: "CASH".into(),
+                reference_number: None,
+            },
+            &actor,
+            Some("pay-lab-audit"),
+        )
+        .unwrap();
+    let view = c
+        .laboratory
+        .verify_order(
+            order.id,
+            VerifyLabOrderInput {
+                comment: None,
+                critical_notified_to: None,
+            },
+            &actor,
+            Some("verify-audit"),
+        )
+        .unwrap();
+    assert_eq!(view.order.status, "COMPLETED");
+    assert!(view.order.charged_at.is_none());
+    let after = c.billing.get_invoice(invoice.invoice.id).unwrap();
+    assert_eq!(after.invoice.total, 1_800);
 }
 
 #[test]

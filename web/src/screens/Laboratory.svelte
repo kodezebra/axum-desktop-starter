@@ -28,6 +28,7 @@
   import { selectPatient, showToast, store } from '../lib/store.svelte';
   import { ArrowLeft, Check, FlaskConical, Plus, TestTubeDiagonal, X } from 'lucide-svelte';
   import Badge, { badgeVariant } from '../lib/components/ui/Badge.svelte';
+  import SegmentedControl from '../lib/components/ui/SegmentedControl.svelte';
   import Select from '../lib/components/ui/Select.svelte';
 
   let tests = $state<LabTest[]>([]);
@@ -36,6 +37,8 @@
   let testQuery = $state('');
   let statusFilter = $state('');
   let pickedTests = $state<string[]>([]);
+  let orderPriority = $state('ROUTINE');
+  let orderReason = $state('');
   let savingOrder = $state(false);
   // Catalogue typeahead: search filters the loaded catalogue
   // client-side; picking a result turns it into a removable chip.
@@ -251,11 +254,13 @@
         patient_id: store.patient.id,
         encounter_id: store.encounterId || null,
         test_ids: pickedTests,
-        priority: null,
-        reason: null,
+        priority: orderPriority,
+        reason: orderReason.trim() || null,
       }, uuid());
       showToast(`Order ${order.order_number} created`);
       pickedTests = [];
+      orderPriority = 'ROUTINE';
+      orderReason = '';
       newOrderOpen = false;
       await load();
       await openOrder(order.id);
@@ -553,6 +558,11 @@
             {/each}
           </ol>
         {/if}
+        {#if view.order.status === 'COMPLETED' && !view.order.charged_at && view.order.encounter_id}
+          <p class="mb-3 rounded-lg border border-warning bg-accent-soft px-3 py-2 text-sm font-semibold text-warning">
+            Verified but not charged — the encounter invoice was already paid when this was verified. Arrange the lab charge with Billing.
+          </p>
+        {/if}
         <p class="label mt-3">Items</p>
         <ul class="text-sm">{#each view.items as it (it.id)}<li>{it.display_name_snapshot} — {ugx(it.price_snapshot)}</li>{/each}</ul>
 
@@ -704,6 +714,17 @@
         <span class="ml-auto text-sm font-semibold">{ugx(pickedTests.reduce((s, id) => s + (tests.find((t) => t.id === id)?.price_ugx ?? 0), 0))}</span>
       </div>
     {/if}
+    <div class="mt-3">
+      <span class="label">Priority</span>
+      <SegmentedControl ariaLabel="Lab priority" size="sm" bind:value={orderPriority} options={[
+        { value: 'ROUTINE', label: 'Routine' },
+        { value: 'STAT', label: 'Stat' },
+        { value: 'URGENT', label: 'Urgent' },
+      ]} />
+    </div>
+    <div class="mt-2">
+      <Field label="Reason (optional)" forId="la-order-reason"><input id="la-order-reason" class="input" bind:value={orderReason} placeholder="e.g. fever workup" /></Field>
+    </div>
   </form>
 </Dialog>
 
