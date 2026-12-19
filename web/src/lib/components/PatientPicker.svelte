@@ -22,21 +22,32 @@
   let results = $state<Patient[]>([]);
   let selected = $state<Patient | null>(initial);
 
-  async function search(q: string) {
-    try {
-      results = await listPatients(q);
-    } catch {
-      results = [];
-    }
+  // Debounced + sequence-guarded: typing must not fire a request per
+  // keystroke, and a slow earlier response must not overwrite a newer one.
+  let searchTimer: ReturnType<typeof setTimeout> | undefined;
+  let searchSeq = 0;
+  function search(q: string) {
+    clearTimeout(searchTimer);
+    const seq = ++searchSeq;
+    searchTimer = setTimeout(async () => {
+      try {
+        const r = await listPatients(q);
+        if (seq === searchSeq) results = r;
+      } catch {
+        if (seq === searchSeq) results = [];
+      }
+    }, 150);
   }
 
   function choose(p: Patient) {
+    searchSeq++;
     selected = p;
     results = [];
     onselect(p);
   }
 
   function clear() {
+    searchSeq++;
     selected = null;
     results = [];
     onclear?.();

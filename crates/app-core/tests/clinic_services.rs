@@ -170,7 +170,7 @@ fn full_clinic_workflow_and_idempotency() {
         .dispense(rx.id, None, &actor, Some("dispense-1"))
         .unwrap();
     assert_eq!(d1.record.id, d2.record.id);
-    let after = c.pharmacy.list_medicines(false).unwrap();
+    let after = c.pharmacy.list_medicines(false, None, None).unwrap();
     let stock: i64 = after.iter().map(|m| m.quantity_remaining).sum();
     assert_eq!(stock, 44, "stock deducted exactly once");
 
@@ -760,7 +760,7 @@ fn uncharged_lab_charge_posts_after_payment_without_double_billing() {
     let c = &svc.clinic;
     let hb = c
         .laboratory
-        .list_tests(true, None, Some("Haemoglobin"))
+        .list_tests(true, None, Some("Haemoglobin"), None)
         .unwrap()
         .into_iter()
         .find(|t| t.local_code == "LAB-HB")
@@ -878,7 +878,7 @@ fn lab_price_applies_to_future_orders_only_and_imaging_is_seeded() {
     // Imaging orderables are seeded (price set by the clinic later).
     let imaging = c
         .laboratory
-        .list_tests(true, Some("Imaging"), None)
+        .list_tests(true, Some("Imaging"), None, None)
         .unwrap();
     let codes: Vec<&str> = imaging.iter().map(|t| t.local_code.as_str()).collect();
     for code in ["IMG-CXR", "IMG-ABD-US", "IMG-PELV-US", "IMG-OBS-US"] {
@@ -888,7 +888,7 @@ fn lab_price_applies_to_future_orders_only_and_imaging_is_seeded() {
 
     let hb = c
         .laboratory
-        .list_tests(true, None, Some("Haemoglobin"))
+        .list_tests(true, None, Some("Haemoglobin"), None)
         .unwrap()
         .into_iter()
         .find(|t| t.local_code == "LAB-HB")
@@ -944,7 +944,7 @@ fn medicine_master_price_defaults_and_updates() {
     let _ = encounter;
     let updated = c.pharmacy.set_medicine_price(med.id, 300, &actor).unwrap();
     assert_eq!(updated.selling_price, 300);
-    let listed = c.pharmacy.list_medicines(false).unwrap();
+    let listed = c.pharmacy.list_medicines(false, None, None).unwrap();
     assert_eq!(
         listed
             .iter()
@@ -1025,7 +1025,7 @@ fn expired_batches_are_never_dispensed_and_zero_selling_price_is_rejected() {
             .unwrap();
     }
     // Stock counts dispensable (unexpired) units only.
-    let listed = c.pharmacy.list_medicines(false).unwrap();
+    let listed = c.pharmacy.list_medicines(false, None, None).unwrap();
     assert_eq!(
         listed.iter().find(|m| m.medicine.id == med.id).unwrap().quantity_remaining,
         10
@@ -1060,7 +1060,7 @@ fn expired_batches_are_never_dispensed_and_zero_selling_price_is_rejected() {
         .map(|i| i.unit_price)
         .collect();
     assert_eq!(charges, vec![300]);
-    let listed = c.pharmacy.list_medicines(false).unwrap();
+    let listed = c.pharmacy.list_medicines(false, None, None).unwrap();
     assert_eq!(
         listed.iter().find(|m| m.medicine.id == med.id).unwrap().quantity_remaining,
         4
@@ -1074,7 +1074,7 @@ fn lab_rejected_sample_blocks_results_and_paid_invoice_is_not_charged() {
     let encounter_id = invoice.invoice.encounter_id.unwrap();
     let hb = c
         .laboratory
-        .list_tests(true, None, Some("Haemoglobin"))
+        .list_tests(true, None, Some("Haemoglobin"), None)
         .unwrap()
         .into_iter()
         .find(|t| t.local_code == "LAB-HB")

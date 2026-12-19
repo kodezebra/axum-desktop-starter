@@ -71,9 +71,14 @@ impl PharmacyService {
         Ok(updated)
     }
 
-    pub fn list_medicines(&self, active_only: bool) -> Result<Vec<MedicineStock>> {
+    pub fn list_medicines(
+        &self,
+        active_only: bool,
+        query: Option<&str>,
+        limit: Option<usize>,
+    ) -> Result<Vec<MedicineStock>> {
         let db = self.db.lock().expect("db lock poisoned");
-        pharmacy_repo::list_medicines(&db, active_only)
+        pharmacy_repo::list_medicines(&db, active_only, query, limit)
     }
 
     pub fn receive_stock(&self, input: ReceiveStockInput, actor: &str) -> Result<StockBatch> {

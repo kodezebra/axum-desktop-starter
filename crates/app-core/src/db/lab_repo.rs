@@ -178,6 +178,7 @@ pub fn list_tests(
     active_only: bool,
     category: Option<&str>,
     query: Option<&str>,
+    limit: Option<usize>,
 ) -> Result<Vec<LabTest>> {
     let mut sql = format!("SELECT {TEST_COLUMNS} FROM lab_tests WHERE (?1 = 0 OR is_active = 1)");
     let mut params_vec: Vec<String> = vec![if active_only { "1" } else { "0" }.to_string()];
@@ -194,7 +195,10 @@ pub fn list_tests(
         ));
         params_vec.push(pat);
     }
-    sql.push_str(" ORDER BY category, display_name LIMIT 500");
+    sql.push_str(&format!(
+        " ORDER BY category, display_name LIMIT {}",
+        limit.unwrap_or(500).clamp(1, 500)
+    ));
     let mut stmt = conn.prepare(&sql)?;
     let refs: Vec<&dyn rusqlite::ToSql> = params_vec
         .iter()
