@@ -64,11 +64,15 @@
   let query = $state('');
   let open = $state(false);
   let inputEl = $state<HTMLInputElement | null>(null);
+  // Remember picked options so chips/totals survive async result changes
+  // replacing `options` (a picked item may leave the current result page).
+  let pickedOptions = $state<Record<string, CommandOption>>({});
+  const findOption = (id: string) => options.find((o) => o.id === id) ?? pickedOptions[id];
 
-  const selectedOption = $derived(options.find((o) => o.id === value));
+  const selectedOption = $derived(value ? findOption(value) : undefined);
   const visibleOptions = $derived(mode === 'multi' ? options.filter((o) => !picked.includes(o.id)) : options);
   const showChip = $derived(mode === 'single' && selectedDisplay === 'chip' && Boolean(value) && Boolean(selectedOption));
-  const total = $derived(picked.reduce((s, id) => s + (options.find((o) => o.id === id)?.price ?? 0), 0));
+  const total = $derived(picked.reduce((s, id) => s + (findOption(id)?.price ?? 0), 0));
   const hasPrices = $derived(options.some((o) => o.price != null));
 
   function restoreInputLabel() {
@@ -76,6 +80,7 @@
   }
 
   function pick(option: CommandOption) {
+    pickedOptions = { ...pickedOptions, [option.id]: option };
     if (mode === 'multi') {
       picked = [...picked, option.id];
       query = '';
@@ -89,6 +94,11 @@
   }
 
   function clearSingle() {
+    if (value) {
+      const next = { ...pickedOptions };
+      delete next[value];
+      pickedOptions = next;
+    }
     value = '';
     query = '';
     open = false;
@@ -186,7 +196,7 @@
   <div class="mt-2 flex flex-wrap items-center gap-1">
     <span class="muted text-xs">Selected:</span>
     {#each picked as id (id)}
-      {@const option = options.find((o) => o.id === id)}
+      {@const option = findOption(id)}
       {#if option}
         <button
           type="button"

@@ -1,4 +1,4 @@
-use crate::db::support::parse_time;
+use crate::db::support::{like_pattern, parse_time};
 use crate::domain::pharmacy::{Medicine, MedicineStock, StockBatch, StockMovement};
 use crate::error::{AppError, Result};
 use rusqlite::{params, Connection, OptionalExtension};
@@ -82,8 +82,13 @@ pub fn require_medicine(conn: &Connection, id: Uuid) -> Result<Medicine> {
     get_medicine(conn, id)?.ok_or_else(|| AppError::not_found("medicine not found"))
 }
 
-pub fn list_medicines(conn: &Connection, active_only: bool) -> Result<Vec<MedicineStock>> {
-    let sql = format!(
+pub fn list_medicines(
+    conn: &Connection,
+    active_only: bool,
+    query: Option<&str>,
+    limit: Option<usize>,
+) -> Result<Vec<MedicineStock>> {
+    let mut sql = format!(
         "SELECT {MEDICINE_COLUMNS},
                 (SELECT coalesce(SUM(quantity_remaining), 0) FROM stock_batches b
                  WHERE b.medicine_id = m.id AND b.expiry_date >= date('now', 'localtime')),
@@ -91,11 +96,28 @@ pub fn list_medicines(conn: &Connection, active_only: bool) -> Result<Vec<Medici
                  WHERE b2.medicine_id = m.id AND b2.quantity_remaining > 0
                    AND b2.expiry_date >= date('now', 'localtime'))
          FROM medicines m
-         WHERE (?1 = 0 OR m.is_active = 1)
-         ORDER BY m.name"
+         WHERE (?1 = 0 OR m.is_active = 1)"
     );
+    let mut params_vec: Vec<String> = vec![if active_only { "1" } else { "0" }.to_string()];
+    if let Some(q) = query.map(str::trim).filter(|s| !s.is_empty()) {
+        let pat = like_pattern(q);
+        sql.push_str(&format!(
+            " AND (m.name LIKE ?{0} ESCAPE '\\' OR m.code LIKE ?{0} ESCAPE '\\' \
+             OR m.generic_name LIKE ?{0} ESCAPE '\\')",
+            params_vec.len() + 1
+        ));
+        params_vec.push(pat);
+    }
+    sql.push_str(" ORDER BY m.name");
+    if let Some(l) = limit {
+        sql.push_str(&format!(" LIMIT {}", l.clamp(1, 500)));
+    }
+    let refs: Vec<&dyn rusqlite::ToSql> = params_vec
+        .iter()
+        .map(|p| p as &dyn rusqlite::ToSql)
+        .collect();
     let mut stmt = conn.prepare(&sql)?;
-    let rows = stmt.query_map(params![if active_only { 1 } else { 0 }], |row| {
+    let rows = stmt.query_map(rusqlite::params_from_iter(refs), |row| {
         Ok(MedicineStock {
             medicine: row_to_medicine(row)?,
             quantity_remaining: row.get(10)?,

@@ -24,8 +24,25 @@
   import Tabs from '../lib/components/ui/Tabs.svelte';
 
   let medicines = $state<MedicineStock[]>([]);
+  // Receive-stock picker: server-side search (50/page, debounced) — rendering
+  // every medicine as a picker item froze typing on large catalogues.
+  let receiveResults = $state<MedicineStock[]>([]);
+  let receiveTimer: ReturnType<typeof setTimeout> | undefined;
+  let receiveSeq = 0;
+  function searchReceiveMedicines(q: string) {
+    clearTimeout(receiveTimer);
+    const seq = ++receiveSeq;
+    receiveTimer = setTimeout(async () => {
+      try {
+        const r = await listMedicines(false, q, 50);
+        if (seq === receiveSeq) receiveResults = r;
+      } catch {
+        if (seq === receiveSeq) receiveResults = [];
+      }
+    }, 150);
+  }
   const medicineOptions = $derived<CommandOption[]>(
-    medicines.map((m) => ({ id: m.id, label: m.name, detail: m.code, keywords: [m.name, m.code, m.generic_name ?? '', m.strength ?? ''] })),
+    receiveResults.map((m) => ({ id: m.id, label: m.name, detail: m.code, keywords: [m.name, m.code, m.generic_name ?? '', m.strength ?? ''] })),
   );
   let pending = $state<PrescriptionView[]>([]);
   let selected = $state<PrescriptionView | null>(null);
@@ -439,7 +456,10 @@
             inputId="ph-medicine"
             placeholder="Search medicine or code…"
             ariaLabel="Medicine"
+            asyncSearch
             emptyText="No medicines match your search."
+            onQueryChange={(q) => searchReceiveMedicines(q)}
+            onFocusInput={() => searchReceiveMedicines('')}
             onSelectOption={(o) => { const m = medicines.find((x) => x.id === o.id); if (m) stock = { ...stock, selling_price: String(m.selling_price) }; }}
           />
         </Field>
