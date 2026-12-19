@@ -41,6 +41,8 @@
   const isDirty = $derived(JSON.stringify(form) !== JSON.stringify(initialForm));
   let resetFor = $state<AppUser | null>(null);
   let resetValue = $state('');
+  let createGeneratedPin = $state('');
+  let resetGeneratedPin = $state('');
 
   async function load() {
     try {
@@ -56,9 +58,58 @@
 
   const credentialKind = $derived(form.role === 'ADMIN' || form.role === 'BILLING' ? 'Password' : 'PIN');
 
+  // Unbiased 6-digit PIN (000000-999999) via rejection sampling.
+  // Never Math.random — this is a login credential, even if temporary.
+  function generatePin(): string {
+    const limit = Math.floor(0x100000000 / 1_000_000) * 1_000_000;
+    const buf = new Uint32Array(1);
+    do {
+      crypto.getRandomValues(buf);
+    } while (buf[0] >= limit);
+    return String(buf[0] % 1_000_000).padStart(6, '0');
+  }
+
+  function generateForCreate() {
+    try {
+      const pin = generatePin();
+      form.credential = pin;
+      createGeneratedPin = pin;
+    } catch {
+      showToast('Secure PIN generation is unavailable in this browser', 'err');
+    }
+  }
+
+  function generateForReset() {
+    try {
+      const pin = generatePin();
+      resetValue = pin;
+      resetGeneratedPin = pin;
+    } catch {
+      showToast('Secure PIN generation is unavailable in this browser', 'err');
+    }
+  }
+
+  async function copyPin(pin: string) {
+    try {
+      await navigator.clipboard.writeText(pin);
+      showToast('PIN copied');
+    } catch {
+      showToast('Copy failed — read the PIN shown', 'err');
+    }
+  }
+
+  function onRoleChange(role: string) {
+    // A generated PIN is invalid for password roles — drop it and its notice.
+    if (role === 'ADMIN' || role === 'BILLING') {
+      if (createGeneratedPin && form.credential === createGeneratedPin) form.credential = '';
+      createGeneratedPin = '';
+    }
+  }
+
   function openCreate() {
     form = blankForm();
     initialForm = blankForm();
+    createGeneratedPin = '';
     dialogOpen = true;
   }
 
@@ -74,6 +125,7 @@
       showToast('User created — they must change the credential at first login');
       form = blankForm();
       initialForm = blankForm();
+      createGeneratedPin = '';
       dialogOpen = false;
       await load();
     } catch (e) {
@@ -89,6 +141,7 @@
       showToast('Credential reset — user must change it at next login');
       resetFor = null;
       resetValue = '';
+      resetGeneratedPin = '';
       await load();
     } catch (e) {
       showToast(e instanceof Error ? e.message : 'Reset failed', 'err');
@@ -124,7 +177,7 @@
             <td><Switch checked={u.active} label={`Activate ${u.username}`} onchange={(v) => toggle(u, v)} /></td>
             <td>{u.must_change ? 'Yes' : '—'}</td>
             <td class="whitespace-nowrap">
-              <Button onclick={() => { resetFor = u; resetValue = ''; }}>Reset credential</Button>
+              <Button onclick={() => { resetFor = u; resetValue = ''; resetGeneratedPin = ''; }}>Reset credential</Button>
             </td>
           </tr>
         {/each}
@@ -136,11 +189,20 @@
     {#if resetFor}
       <form class="mt-4 border-t pt-3 border-border" onsubmit={doReset}>
         <p class="label">Reset credential for {resetFor.username} ({resetFor.credential_kind})</p>
-        <div class="flex gap-2">
-          <input class="input" required bind:value={resetValue} placeholder={resetFor.credential_kind === 'PIN' ? 'New PIN (4–8 digits)' : 'New password (8+ chars)'} />
+        <div class="flex flex-wrap gap-2">
+          <input class="input min-w-48 flex-1" type="password" autocomplete="new-password" inputmode={resetFor.credential_kind === 'PIN' ? 'numeric' : undefined} aria-label={`New credential for ${resetFor.username}`} required bind:value={resetValue} oninput={() => { if (resetGeneratedPin && resetValue !== resetGeneratedPin) resetGeneratedPin = ''; }} placeholder={resetFor.credential_kind === 'PIN' ? 'New PIN (4–8 digits)' : 'New password (8+ chars)'} />
+          {#if resetFor.credential_kind === 'PIN'}
+            <Button type="button" onclick={generateForReset}>Generate PIN</Button>
+          {/if}
           <Button variant="primary" type="submit">Reset</Button>
-          <Button type="button" onclick={() => (resetFor = null)}>Cancel</Button>
+          <Button type="button" onclick={() => { resetFor = null; resetGeneratedPin = ''; }}>Cancel</Button>
         </div>
+        {#if resetGeneratedPin}
+          <p class="muted mt-2 text-xs" role="status">
+            Temporary PIN <span class="font-mono font-semibold">{resetGeneratedPin}</span> — give it to the user; they must change it at next login.
+            <Button size="sm" type="button" onclick={() => void copyPin(resetGeneratedPin)}>Copy</Button>
+          </p>
+        {/if}
       </form>
     {/if}
   </section>
@@ -157,7 +219,7 @@
       <div class="space-y-2">
         <Field label="Username" forId="us-username" required><input id="us-username" class="input" required bind:value={form.username} /></Field>
         <Field label="Role">
-          <Select ariaLabel="Role" options={ROLES.map((r) => ({ value: r, label: roleLabel(r) }))} bind:value={form.role} />
+          <Select ariaLabel="Role" options={ROLES.map((r) => ({ value: r, label: roleLabel(r) }))} bind:value={form.role} onchange={onRoleChange} />
           <span class="muted text-xs">{HINTS[form.role]}</span>
         </Field>
         <Field label="Linked staff member (optional)">
@@ -172,7 +234,18 @@
           />
         </Field>
         <Field label={credentialKind} forId="us-field" required>
-          <input id="us-field" class="input" required bind:value={form.credential} placeholder={credentialKind === 'PIN' ? '4–8 digits' : 'At least 8 characters'} />
+          <div class="flex flex-wrap gap-2">
+            <input id="us-field" class="input min-w-48 flex-1" type="password" autocomplete="new-password" inputmode={credentialKind === 'PIN' ? 'numeric' : undefined} required bind:value={form.credential} oninput={() => { if (createGeneratedPin && form.credential !== createGeneratedPin) createGeneratedPin = ''; }} placeholder={credentialKind === 'PIN' ? '4–8 digits, or generate' : 'At least 8 characters'} />
+            {#if credentialKind === 'PIN'}
+              <Button type="button" onclick={generateForCreate}>Generate PIN</Button>
+            {/if}
+          </div>
+          {#if createGeneratedPin}
+            <p class="muted mt-2 text-xs" role="status">
+              Temporary PIN <span class="font-mono font-semibold">{createGeneratedPin}</span> — give it to the user; they must change it at first login.
+              <Button size="sm" type="button" onclick={() => void copyPin(createGeneratedPin)}>Copy</Button>
+            </p>
+          {/if}
         </Field>
       </div>
     </form>
