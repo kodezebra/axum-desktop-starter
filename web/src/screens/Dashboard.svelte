@@ -38,7 +38,7 @@
 {/if}
 
 {#if summary}
-  <div class="grid grid-cols-2 gap-3 lg:grid-cols-3">
+  <div class="grid grid-cols-2 gap-3 @2xl:grid-cols-3">
     {#each cards as c (c.label)}
       <button class="card text-left hover:opacity-90" onclick={() => go(c.screen)}>
         <div class="flex items-center justify-between">

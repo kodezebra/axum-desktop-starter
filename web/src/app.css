@@ -316,6 +316,18 @@ html[data-density='large'] table.tbl th {
 table.tbl tbody tr[data-selected='true'] {
   background: var(--accent-soft);
 }
+/* Internal horizontal scroll for wide tables so the page never scrolls
+   sideways. The sticky variant pins the header in max-height wrappers. */
+.table-wrap {
+  max-width: 100%;
+  overflow-x: auto;
+}
+.table-wrap-sticky thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--surface);
+}
 .badge {
   display: inline-block;
   border: 1px solid var(--border);
@@ -489,6 +501,8 @@ table.tbl tbody tr[data-selected='true'] {
 }
 .bits-tabs-list {
   display: inline-flex;
+  max-width: 100%;
+  overflow-x: auto;
   gap: 4px;
   border: 1px solid var(--border);
   background: var(--surface);

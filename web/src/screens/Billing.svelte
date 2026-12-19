@@ -304,7 +304,7 @@
   </Field>
 </div>
 
-<div class="grid gap-4 xl:grid-cols-2">
+<div class="grid gap-4 @4xl:grid-cols-2">
   <section class="card">
     {#if uncharged.length}
       <section class="card mb-4 border-warning">
@@ -327,6 +327,7 @@
       </section>
     {/if}
     <h3 class="mb-3 font-semibold">Invoices</h3>
+    <div class="table-wrap">
     <table class="tbl">
       <thead><tr><th>Patient</th><th>Status</th><th>Total</th><th>Due</th></tr></thead>
       <tbody>
@@ -344,6 +345,7 @@
         {#if !invoices.length}<tr><td colspan="4" class="muted">No invoices.</td></tr>{/if}
       </tbody>
     </table>
+    </div>
   </section>
 
   <section class="card h-fit">
@@ -362,6 +364,7 @@
         <Button size="sm" onclick={() => void printInvoice()}><Printer size={13} aria-hidden="true" /> Print</Button>
       </div>
 
+      <div class="table-wrap">
       <table class="tbl mt-3">
         <thead><tr><th>Item</th><th>Qty</th><th>Unit</th><th>Total</th></tr></thead>
         <tbody>
@@ -370,6 +373,7 @@
           {/each}
         </tbody>
       </table>
+      </div>
 
       {#if detail.payments.length}
         <p class="label mt-3">Payments</p>
@@ -397,10 +401,10 @@
       {/if}
 
       {#if detail.invoice.status !== 'PAID'}
-        <form class="mt-4 grid grid-cols-3 gap-2" onsubmit={submitPayment}>
+        <form class="mt-4 grid grid-cols-1 @md:grid-cols-3 gap-2" onsubmit={submitPayment}>
           <Field label="Amount UGX" forId="bi-amount-ugx" required><input id="bi-amount-ugx" class="input" type="number" min="1" required bind:value={payment.amount} /></Field>
           <Field label="Reference" forId="bi-reference" hint={REF_HINTS[payment.payment_method]}><input id="bi-reference" class="input" bind:value={payment.reference_number} /></Field>
-          <div class="col-span-3">
+          <div class="@md:col-span-3">
             <span class="label">Method</span>
             <SegmentedControl ariaLabel="Method" size="sm" bind:value={payment.payment_method} options={[
               { value: 'CASH', label: 'Cash' },
@@ -411,7 +415,7 @@
             ]} />
           </div>
           {#if tendered > 0}
-            <p class="col-span-3 text-sm" aria-live="polite">
+            <p class="@md:col-span-3 text-sm" aria-live="polite">
               {#if changeDue > 0 && payment.payment_method === 'CASH'}
                 Covers the balance in full — change to return: <strong>{ugx(changeDue)}</strong>
               {:else if overpaidElectronic}
@@ -424,7 +428,7 @@
               {/if}
             </p>
           {/if}
-          <div class="col-span-3"><Button variant="primary" type="submit" loading={savingPayment} disabled={overpaidElectronic}><Wallet size={14} aria-hidden="true" /> {savingPayment ? 'Recording…' : 'Record payment'}</Button></div>
+          <div class="@md:col-span-3"><Button variant="primary" type="submit" loading={savingPayment} disabled={overpaidElectronic}><Wallet size={14} aria-hidden="true" /> {savingPayment ? 'Recording…' : 'Record payment'}</Button></div>
         </form>
 
         <div class="mt-3 flex gap-2">
@@ -433,7 +437,7 @@
         </div>
 
         {#if showDiscount}
-        <form class="mt-3 grid grid-cols-2 gap-2" onsubmit={(e) => { e.preventDefault(); discountConfirmOpen = true; }}>
+        <form class="mt-3 grid grid-cols-1 @sm:grid-cols-2 gap-2" onsubmit={(e) => { e.preventDefault(); discountConfirmOpen = true; }}>
           <Field label="Discount UGX" forId="bi-discount-ugx" required><input id="bi-discount-ugx" class="input" type="number" min="1" required bind:value={discount.amount} /></Field>
           <Field label="Reason" forId="bi-reason" required hint="Required for audit — e.g. staff waiver, billing correction"><input id="bi-reason" class="input" required bind:value={discount.reason} /></Field>
           <div><Button type="submit">Apply discount</Button></div>
@@ -441,7 +445,7 @@
         {/if}
 
         {#if showInvSettings}
-        <div class="mt-3 grid grid-cols-2 gap-2">
+        <div class="mt-3 grid grid-cols-1 @sm:grid-cols-2 gap-2">
           <Field label="Assign to account" hint="Applies immediately">
             <CommandPicker
               options={accountOptions}

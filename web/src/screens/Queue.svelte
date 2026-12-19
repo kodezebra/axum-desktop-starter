@@ -365,7 +365,7 @@
 {/snippet}
 
 {#snippet queuePanel()}
-  <div class="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_360px]">
+  <div class="grid items-start gap-4 @4xl:grid-cols-[minmax(0,1fr)_360px]">
     <section class="card min-w-0">
       <div class="mb-1 flex flex-wrap items-baseline gap-x-3 gap-y-1">
         <h2 class="font-semibold">Today's queue</h2>
@@ -460,7 +460,7 @@
       </div>
     </section>
 
-    <div class="flex flex-col gap-4 xl:sticky xl:top-4">
+    <div class="flex flex-col gap-4 @4xl:sticky @4xl:top-4">
       {#if triageEntry}
         <section class="card" aria-labelledby="qu-triage-heading">
           <div class="flex flex-wrap items-center gap-2">
@@ -515,7 +515,7 @@
               <TriangleAlert size={13} aria-hidden="true" />{patientError}
             </p>
           {/if}
-          <div class="mt-3 grid grid-cols-2 gap-2">
+          <div class="mt-3 grid grid-cols-1 @sm:grid-cols-2 gap-2">
             <Field label="Department" forId="qu-department"><input id="qu-department" class="input" list="qu-dept-list" bind:value={department} placeholder="General, Dental…" onkeydown={(e) => { if (e.key === 'Enter') { e.preventDefault(); void walkIn(); } }} /></Field>
             <datalist id="qu-dept-list">
               {#each ['General', 'Dental', 'Outpatient'] as d (d)}<option value={d}></option>{/each}
@@ -538,7 +538,7 @@
 {/snippet}
 
 {#snippet appointmentsPanel()}
-  <div class="grid gap-4 xl:grid-cols-2">
+  <div class="grid gap-4 @4xl:grid-cols-2">
     <section class="card h-fit">
       <h2 class="mb-3 font-semibold">Book appointment</h2>
       {#key pickerEpoch}
@@ -559,7 +559,7 @@
         </p>
       {/if}
       <form class="mt-3" onsubmit={bookAppointment}>
-        <div class="grid grid-cols-2 gap-2">
+        <div class="grid grid-cols-1 @sm:grid-cols-2 gap-2">
           <Field label="Date"><DatePicker bind:value={apptDate} label="Appointment date" /></Field>
           <Field label="Time">
             <div class="flex gap-2">

@@ -330,7 +330,8 @@
       // desktop already show it; no jump needed there.)
       {
         requestAnimationFrame(() => {
-          detailEl?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          const stacked = !detailEl || !ordersEl || detailEl.getBoundingClientRect().top > ordersEl.getBoundingClientRect().bottom - 8;
+          if (stacked) detailEl?.scrollIntoView({ behavior: 'smooth', block: 'start' });
           flashDetail = true;
           window.setTimeout(() => (flashDetail = false), 1500);
         });
@@ -593,7 +594,7 @@
         {#if view.samples.length}
           <ul class="text-sm">{#each view.samples as s (s.id)}<li>{s.accession_number} · {s.specimen_type}{#if s.tube_type} · {s.tube_type}{/if} · {s.status}</li>{/each}</ul>
         {/if}
-        <form class="mt-2 grid grid-cols-3 gap-2" onsubmit={submitSample}>
+        <form class="mt-2 grid grid-cols-1 @md:grid-cols-3 gap-2" onsubmit={submitSample}>
           <Field label={isImaging ? 'Modality' : 'Specimen'} forId="la-specimen-2"><input id="la-specimen-2" class="input" list="la-specimen-list" bind:value={sample.specimen_type} /></Field>
           <datalist id="la-specimen-list">{#each specimenOptions as s (s)}<option value={s}></option>{/each}</datalist>
           {#if !isImaging}
@@ -721,7 +722,7 @@
                           <p class="muted text-sm">
                             Current: <strong>{entered.value_numeric ?? entered.value_text ?? entered.value_code ?? '—'} {entered.unit_snapshot ?? ''}</strong> ({entered.flag_label})
                           </p>
-                          <div class="grid grid-cols-2 gap-2">
+                          <div class="grid grid-cols-1 @sm:grid-cols-2 gap-2">
                             <Field label="Reason" forId={`la-reason-${entered.id}`} required><input id={`la-reason-${entered.id}`} class="input" required bind:value={amend.reason} /></Field>
                             {#if t.value_type === 'NUMERIC'}
                               <Field label="New numeric" forId={`la-new-numeric-${entered.id}`} required><input id={`la-new-numeric-${entered.id}`} class="input font-mono" type="number" step="any" required bind:value={amend.value_numeric} /></Field>
@@ -763,7 +764,7 @@
         <p class="label mt-3">Items</p>
         <ul class="text-sm">{#each view.items as it (it.id)}<li>{it.display_name_snapshot} — {ugx(it.price_snapshot)}</li>{/each}</ul>
 
-        <form class="mt-3 grid grid-cols-2 gap-2 border-t pt-3 border-border" onsubmit={requestVerify}>
+        <form class="mt-3 grid grid-cols-1 @sm:grid-cols-2 gap-2 border-t pt-3 border-border" onsubmit={requestVerify}>
           <Field label="Verify comment" forId="la-verify-comment"><input id="la-verify-comment" class="input" bind:value={verify.comment} /></Field>
           <Field label="Critical notified to (if HH/LL)" forId="la-critical-notified-to-if-hh-ll" required={hasCritical} hint={hasCritical ? 'Critical value present — who was notified is required' : undefined}><input id="la-critical-notified-to-if-hh-ll" class="input" bind:value={verify.critical_notified_to} /></Field>
           <div><Button variant="primary" type="submit" loading={savingVerify}>Verify order & charge</Button></div>
@@ -773,8 +774,8 @@
 {/snippet}
 
 {#snippet worklistPanel()}
-  <div class="flex flex-col gap-4">
-      <section class="card" bind:this={ordersEl}>
+  <div class="grid items-start gap-4 @4xl:grid-cols-[minmax(280px,340px)_minmax(0,1fr)]">
+      <section class="card @4xl:sticky @4xl:top-4" bind:this={ordersEl}>
         <h3 class="mb-2 font-semibold">Orders</h3>
         <div class="mb-3 flex flex-wrap gap-2" role="group" aria-label="Filter orders by status">
           {#each STATUS_FILTERS as f (f.value)}
@@ -783,20 +784,20 @@
             </Button>
           {/each}
         </div>
-        <div class="flex max-h-52 flex-wrap gap-2 overflow-y-auto" aria-label="Lab orders">
+        <div class="flex max-h-52 flex-wrap gap-2 overflow-y-auto @4xl:max-h-[calc(100vh-280px)] @4xl:flex-col @4xl:flex-nowrap" aria-label="Lab orders">
           {#each filteredOrders as o (o.order.id)}
             {@const selected = view?.order.id === o.order.id}
             <button
               type="button"
               aria-current={selected ? 'true' : undefined}
-              class="btn justify-start gap-2 px-3 py-2 text-left {selected ? 'btn-primary' : ''}"
+              class="btn min-w-0 justify-start gap-2 px-3 py-2 text-left @4xl:w-full {selected ? 'btn-primary' : ''}"
               onclick={() => openOrder(o.order.id)}
             >
-              <span class="min-w-0 max-w-64 leading-tight">
+              <span class="min-w-0 flex-1 leading-tight @4xl:max-w-none">
                 <span class="block truncate font-semibold" title={`${o.order.order_number} · ${o.patient_number}`}>{o.patient_name}</span>
                 <span class="block truncate font-mono text-xs opacity-75">{o.order.order_number}</span>
               </span>
-              <Badge variant={badgeVariant(o.order.status)}>{o.order.status}</Badge>
+              <Badge variant={badgeVariant(o.order.status)} class="shrink-0">{o.order.status}</Badge>
             </button>
           {/each}
           {#if !filteredOrders.length}<p class="muted text-sm">No orders.</p>{/if}
@@ -807,7 +808,7 @@
     {#if view}
       <section class="card scroll-mt-2 transition-shadow {flashDetail ? 'ring-2 ring-accent' : ''}" bind:this={detailEl}>
         <div class="sticky top-0 z-10 -mx-4 -mt-4 mb-3 flex flex-wrap items-center gap-2 border-b border-border bg-surface px-4 pt-4 pb-3">
-          <Button size="sm" class="lg:hidden" onclick={backToOrders}><ArrowLeft size={13} aria-hidden="true" /> Orders</Button>
+          <Button size="sm" class="@4xl:hidden" onclick={backToOrders}><ArrowLeft size={13} aria-hidden="true" /> Orders</Button>
           <h3 class="font-semibold">
             {view.patient_name} <span class="muted text-sm font-normal">{view.order.order_number} · {view.patient_number}</span>
           </h3>
@@ -903,12 +904,12 @@
 {/snippet}
 
 {#snippet cataloguePanel()}
-  <div class="grid items-start gap-4 xl:grid-cols-2">
+  <div class="grid items-start gap-4 @4xl:grid-cols-2">
     <section class="card">
       <h4 class="mb-1 font-semibold">Lab & imaging prices</h4>
       <p class="muted mb-2 text-xs">Changes apply to future orders. Panels priced UGX 0 charge the sum of their components.</p>
       <input class="input mb-2" type="text" placeholder="Search tests…" aria-label="Search tests to price" bind:value={priceQuery} />
-      <div class="max-h-96 overflow-auto">
+      <div class="table-wrap table-wrap-sticky max-h-96 overflow-auto">
         <table class="tbl">
           <thead>
             <tr>
@@ -984,8 +985,8 @@
         <Button variant="ghost" size="sm" class="ml-auto" onclick={() => (showCustomTest = !showCustomTest)}>{showCustomTest ? 'Hide' : 'Show form'}</Button>
       </div>
       {#if showCustomTest}
-      <form class="mt-3 grid grid-cols-2 gap-2" onsubmit={submitTest}>
-        <Field label="Display name" forId="la-display-name" required class="col-span-2"><input id="la-display-name" class="input" required bind:value={newTest.display_name} /></Field>
+      <form class="mt-3 grid grid-cols-1 @sm:grid-cols-2 gap-2" onsubmit={submitTest}>
+        <Field label="Display name" forId="la-display-name" required class="@sm:col-span-2"><input id="la-display-name" class="input" required bind:value={newTest.display_name} /></Field>
         <Field label="Category" forId="la-category"><input id="la-category" class="input" list="la-category-list" bind:value={newTest.category} /></Field>
         <datalist id="la-category-list">{#each categoryOptions as c (c)}<option value={c}></option>{/each}</datalist>
         <Field label="Specimen" forId="la-specimen"><input id="la-specimen" class="input" list="la-custom-specimen-list" bind:value={newTest.specimen_type} placeholder="Serum, Whole blood…" /></Field>

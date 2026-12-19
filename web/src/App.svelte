@@ -30,7 +30,7 @@
   import Settings from './screens/Settings.svelte';
   import {
     Activity, Bell, Building2, ChevronDown, CircleCheck, FlaskConical, IdCard, KeyRound,
-    LayoutGrid, ListOrdered, LogIn, LogOut, Network as NetworkIcon, Pill, Plus, Receipt,
+    LayoutGrid, ListOrdered, LogIn, LogOut, Menu as MenuIcon, Network as NetworkIcon, PanelLeft, Pill, Plus, Receipt,
     RotateCcw, Settings as SettingsIcon, Stethoscope, TriangleAlert, Users as UsersIcon, Wallet,
     WifiOff, X,
   } from 'lucide-svelte';
@@ -47,6 +47,13 @@
   let curCred = $state('');
   let bootstrapName = $state('');
   let bootstrapCred = $state('');
+  let navOpen = $state(false);
+  let navCollapsed = $state(localStorage.getItem('droryx-sidebar') === 'collapsed');
+
+  function toggleNavCollapsed() {
+    navCollapsed = !navCollapsed;
+    localStorage.setItem('droryx-sidebar', navCollapsed ? 'collapsed' : 'expanded');
+  }
 
   const NAV: { screen: Screen; label: string; icon: typeof Activity; area?: string; group: string }[] = [
     { screen: 'dashboard', label: 'Overview', icon: LayoutGrid, group: '' },
@@ -129,6 +136,11 @@
     };
     window.addEventListener('auth-expired', onExpired);
     return () => window.removeEventListener('auth-expired', onExpired);
+  });
+
+  $effect(() => {
+    void store.screen;
+    navOpen = false;
   });
 
   $effect(() => {
@@ -221,6 +233,50 @@
 {/snippet}
 
 <style>
+  /* Sidebar modes: below lg it is an off-canvas drawer (visibility keeps
+     the closed drawer out of the tab order); at lg+ the persisted
+     collapse preference switches between the 15rem panel and 68px rail. */
+  @media (max-width: 1023px) {
+    .app-sidebar {
+      position: fixed;
+      top: 0;
+      bottom: 0;
+      left: 0;
+      z-index: 40;
+      width: 15rem;
+      visibility: hidden;
+      transform: translateX(-105%);
+      transition: transform 0.2s ease, visibility 0s 0.2s;
+      box-shadow: 0 0 40px rgb(0 0 0 / 0.25);
+    }
+    .app-sidebar.open {
+      visibility: visible;
+      transform: none;
+      transition: transform 0.2s ease;
+    }
+  }
+  @media (min-width: 1024px) {
+    .app-sidebar {
+      width: 15rem;
+    }
+    .app-sidebar.collapsed {
+      width: 68px;
+    }
+    .app-sidebar.collapsed .nav-label,
+    .app-sidebar.collapsed .sidebar-word,
+    .app-sidebar.collapsed .sidebar-user,
+    .app-sidebar.collapsed .navgroup {
+      display: none !important;
+    }
+    .app-sidebar.collapsed .navitem {
+      justify-content: center;
+    }
+    .app-sidebar.collapsed .sidebar-head {
+      justify-content: center;
+      padding-right: 0;
+      padding-left: 0;
+    }
+  }
   .login-card {
     padding: 28px;
   }
@@ -343,34 +399,36 @@
 {:else}
   <div class="flex h-full">
     <a href="#main-content" class="skip-link">Skip to main content</a>
-    <aside class="flex w-[68px] shrink-0 flex-col border-r lg:w-60 bg-surface border-border" aria-label="Application sidebar">
-      <div class="flex items-center gap-2.5 px-3 pt-4 pb-3 lg:px-4">
+    {#if navOpen}<button type="button" class="fixed inset-0 z-30 bg-black/50 lg:hidden" aria-label="Close navigation" onclick={() => (navOpen = false)}></button>{/if}
+    <aside class="app-sidebar {navOpen ? 'open' : ''} {navCollapsed ? 'collapsed' : ''} flex shrink-0 flex-col border-r bg-surface border-border" aria-label="Application sidebar">
+      <div class="sidebar-head flex items-center gap-2.5 px-3 pt-4 pb-3 lg:px-4">
         <Logo size={36} />
-        <div class="hidden min-w-0 lg:block">
+        <div class="sidebar-word min-w-0">
           <p class="truncate font-semibold">{@render wordmark()}</p>
           <p class="muted truncate text-xs">Signed in · {roleLabel(store.user.role)}</p>
         </div>
       </div>
       <nav class="flex-1 overflow-y-auto px-2 pb-2" aria-label="Primary">
         {#each visibleNav.filter((n) => n.group === '') as item (item.screen)}
-          <button class="navitem justify-center lg:justify-start" class:active={store.screen === item.screen} aria-current={store.screen === item.screen ? 'page' : undefined} title={item.label} onclick={() => go(item.screen)}>
-            <item.icon size={17} aria-hidden="true" /> <span class="hidden lg:inline">{item.label}</span>
+          <button class="navitem" class:active={store.screen === item.screen} aria-current={store.screen === item.screen ? 'page' : undefined} title={item.label} onclick={() => go(item.screen)}>
+            <item.icon size={17} aria-hidden="true" /> <span class="nav-label">{item.label}</span>
           </button>
         {/each}
         {#each visibleGroups as group (group.label)}
-          <p class="navgroup hidden lg:block">{group.label}</p>
+          <p class="navgroup">{group.label}</p>
           {#each group.items as item (item.screen)}
-            <button class="navitem justify-center lg:justify-start" class:active={store.screen === item.screen} aria-current={store.screen === item.screen ? 'page' : undefined} title={item.label} onclick={() => go(item.screen)}>
-              <item.icon size={17} aria-hidden="true" /> <span class="hidden lg:inline">{item.label}</span>
+            <button class="navitem" class:active={store.screen === item.screen} aria-current={store.screen === item.screen ? 'page' : undefined} title={item.label} onclick={() => go(item.screen)}>
+              <item.icon size={17} aria-hidden="true" /> <span class="nav-label">{item.label}</span>
             </button>
           {/each}
         {/each}
       </nav>
       <div class="border-t px-2 py-3 lg:px-3 border-border">
+        <button type="button" class="btn mb-2 hidden w-full justify-center lg:flex" onclick={toggleNavCollapsed} aria-pressed={navCollapsed} title={navCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}><PanelLeft size={16} aria-hidden="true" /> <span class="nav-label">{navCollapsed ? 'Expand' : 'Collapse'}</span></button>
         {#if roleCan(store.user.role, 'patients')}
-          <Button variant="primary" label="New Patient" title="New Patient" onclick={() => go('patients')} class="w-full justify-center"><Plus size={15} aria-hidden="true" /> <span class="hidden lg:inline">New Patient</span></Button>
+          <Button variant="primary" label="New Patient" title="New Patient" onclick={() => go('patients')} class="w-full justify-center"><Plus size={15} aria-hidden="true" /> <span class="nav-label">New Patient</span></Button>
         {/if}
-        <p class="muted mt-2 hidden truncate text-xs lg:block">{store.user.username}</p>
+        <p class="sidebar-user muted mt-2 truncate text-xs">{store.user.username}</p>
       </div>
     </aside>
 
@@ -378,6 +436,7 @@
       <header
         class="flex h-14 shrink-0 items-center gap-3 border-b px-3 lg:px-4 bg-surface border-border"
       >
+        <button type="button" class="btn shrink-0 px-2 lg:hidden" aria-label="Open navigation" onclick={() => (navOpen = true)}><MenuIcon size={18} aria-hidden="true" /></button>
         <div class="min-w-0">
           <h1 class="truncate text-base font-semibold">{TITLES[store.screen]}</h1>
           <p class="muted hidden truncate text-xs md:block">{SUBTITLES[store.screen]}</p>
@@ -474,8 +533,8 @@
         {/each}
       </div>
 
-      <div id="main-content" tabindex="-1" class="min-h-0 flex-1 overflow-y-auto p-4 xl:p-6">
-        <div class="mx-auto w-full max-w-[1600px]">
+      <div id="main-content" tabindex="-1" class="min-h-0 flex-1 overflow-y-auto overflow-x-clip p-4 xl:p-6">
+        <div class="mx-auto w-full max-w-[1600px] @container/main">
         {#key store.screen}
           {#if store.screen === 'dashboard'}<Dashboard />
           {:else if store.screen === 'patients'}<Patients />

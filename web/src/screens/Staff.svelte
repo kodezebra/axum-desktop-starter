@@ -93,6 +93,7 @@
       <input class="input" placeholder="Search staff…" bind:value={query} oninput={load} />
       <Button onclick={startNew}><Plus size={14} aria-hidden="true" /> New</Button>
     </div>
+    <div class="table-wrap">
     <table class="tbl">
       <thead><tr><th>Name</th><th>Job title</th><th>Status</th><th>Monthly gross</th><th></th></tr></thead>
       <tbody>
@@ -108,6 +109,7 @@
         {#if !staff.length}<tr><td colspan="5" class="muted">No staff found.</td></tr>{/if}
       </tbody>
     </table>
+    </div>
   </section>
 
   {#snippet staffFooter(requestClose: () => void)}
@@ -126,7 +128,7 @@
           {#each ['Doctor', 'Clinical Officer', 'Nurse', 'Midwife', 'Pharmacist', 'Lab Technologist', 'Receptionist', 'Accounts', 'Cleaner', 'Cook', 'Driver'] as t (t)}<option value={t}></option>{/each}
         </datalist>
         <Field label="Phone" forId="sf-phone"><input id="sf-phone" class="input" bind:value={form.phone} /></Field>
-        <div class="grid grid-cols-2 gap-2">
+        <div class="grid grid-cols-1 @sm:grid-cols-2 gap-2">
           <Field label="Status"><Select ariaLabel="Status" bind:value={form.status} options={['ACTIVE', 'ON_LEAVE', 'INACTIVE'].map((v) => ({ value: v, label: v }))} /></Field>
           <Field label="Start date"><DatePicker bind:value={form.start_date} label="Start date" /></Field>
         </div>

@@ -15,7 +15,7 @@
   import { showToast, store } from '../lib/store.svelte';
   import Button from '../lib/components/ui/Button.svelte';
   import Field from '../lib/components/ui/Field.svelte';
-  import { Plus, TriangleAlert } from 'lucide-svelte';
+  import { ArrowLeft, Plus, TriangleAlert } from 'lucide-svelte';
   import AlertDialog from '../lib/components/ui/AlertDialog.svelte';
   import DatePicker from '../lib/components/ui/DatePicker.svelte';
   import Select from '../lib/components/ui/Select.svelte';
@@ -37,6 +37,11 @@
   let savingStock = $state(false);
   let dispensing = $state(false);
   let detailEl = $state<HTMLElement | null>(null);
+  let listEl = $state<HTMLElement | null>(null);
+
+  function backToList() {
+    listEl?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
   let rxTab = $state('dispense');
   const allergyPendingCount = $derived(pending.filter((v) => v.allergies).length);
   let dispenseQty = $state<Record<string, string>>({});
@@ -204,7 +209,10 @@
         selected.items.map((it) => [it.id, String(it.quantity - it.quantity_dispensed)]),
       );
       dispenseKey = uuid();
-      requestAnimationFrame(() => detailEl?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+      requestAnimationFrame(() => {
+        const stacked = !detailEl || !listEl || detailEl.getBoundingClientRect().top > listEl.getBoundingClientRect().bottom - 8;
+        if (stacked) detailEl?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      });
     } catch (e) {
       showToast(e instanceof Error ? e.message : 'Load failed', 'err');
     }
@@ -237,20 +245,22 @@
 </script>
 
 {#snippet dispensePanel()}
-  <div class="flex flex-col gap-4">
-    <section class="card">
+  <div class="grid items-start gap-4 @4xl:grid-cols-[minmax(280px,340px)_minmax(0,1fr)]">
+    <section class="card @4xl:sticky @4xl:top-4" bind:this={listEl}>
       <div class="mb-1 flex flex-wrap items-baseline gap-x-3">
         <h3 class="font-semibold">Pending prescriptions</h3>
         <span class="muted text-xs">{pending.length} pending{#if allergyPendingCount} · <span class="font-semibold text-danger">{allergyPendingCount} allergy flagged</span>{/if}</span>
       </div>
-    <div class="flex max-h-52 flex-wrap gap-2 overflow-y-auto">
+    <div class="flex max-h-52 flex-wrap gap-2 overflow-y-auto @4xl:max-h-[calc(100vh-280px)] @4xl:flex-col @4xl:flex-nowrap">
     {#each pending as v (v.prescription.id)}
-      <button class="rounded-lg border px-3 py-2 text-left border-border {selected?.prescription.id === v.prescription.id ? 'bg-accent-soft' : ''}" onclick={() => openRx(v.prescription.id)}>
-        <span class="font-semibold">{v.patient_name}</span>
-        <span class="muted">· {v.prescription.prescription_number}</span>
-        {#if v.allergies}<span class="ml-2 rounded-full border border-danger px-1.5 py-0.5 text-[11px] font-semibold text-danger">Allergy</span>{/if}
+      <button class="min-w-0 rounded-lg border px-3 py-2 text-left border-border @4xl:flex @4xl:w-full @4xl:items-center @4xl:gap-2 {selected?.prescription.id === v.prescription.id ? 'bg-accent-soft' : ''}" onclick={() => openRx(v.prescription.id)}>
+        <span class="min-w-0 flex-1">
+          <span class="font-semibold @4xl:block @4xl:truncate">{v.patient_name}</span>
+          <span class="muted @4xl:block @4xl:truncate">· {v.prescription.prescription_number}</span>
+        </span>
+        {#if v.allergies}<span class="ml-2 shrink-0 rounded-full border border-danger px-1.5 py-0.5 text-[11px] font-semibold text-danger">Allergy</span>{/if}
         <span class="sr-only">Patient {v.patient_number}, encounter {v.encounter_number}</span>
-        <Badge variant={badgeVariant(v.prescription.status)}>{v.prescription.status}</Badge>
+        <Badge variant={badgeVariant(v.prescription.status)} class="shrink-0">{v.prescription.status}</Badge>
       </button>
     {/each}
     {#if !pending.length}<p class="muted">Nothing pending.</p>{/if}
@@ -262,6 +272,7 @@
       {#if selected}
         <section class="card scroll-mt-2" bind:this={detailEl}>
           <div class="sticky top-0 z-10 -mx-4 -mt-4 mb-3 flex flex-wrap items-center gap-2 border-b border-border bg-surface px-4 pt-4 pb-3">
+            <Button size="sm" class="@4xl:hidden" onclick={backToList}><ArrowLeft size={13} aria-hidden="true" /> Pending</Button>
             <h3 class="font-semibold">
               {selected.patient_name} <span class="muted text-sm font-normal">{selected.prescription.prescription_number} · {selected.patient_number}</span>
             </h3>
@@ -271,6 +282,7 @@
         {#if selected.allergies}
           <p class="mt-1 flex items-center gap-1 text-sm font-semibold text-danger"><TriangleAlert size={14} aria-hidden="true" /> Allergy: {selected.allergies} — check before dispensing</p>
         {/if}
+        <div class="table-wrap">
         <table class="tbl mt-2">
           <thead><tr><th>Medicine</th><th>Dose</th><th>Qty</th><th>Dispensed</th><th>Dispense now</th></tr></thead>
           <tbody>
@@ -301,6 +313,7 @@
             {/each}
           </tbody>
         </table>
+        </div>
         <div class="sticky bottom-0 mt-2 flex flex-wrap items-center gap-2 border-t border-border bg-surface py-2">
           <span class="text-sm">
             <strong>{dispenseTotalQty} item{dispenseTotalQty === 1 ? '' : 's'} to dispense</strong>
@@ -329,6 +342,7 @@
   <div class="space-y-4">
     <section class="card">
       <h3 class="mb-3 font-semibold">Medicines & stock</h3>
+      <div class="table-wrap">
       <table class="tbl">
         <thead><tr><th>Code</th><th>Name</th><th>Price (UGX)</th><th class="w-10"><span class="sr-only">Status</span></th><th>Stock</th><th>Nearest expiry</th></tr></thead>
         <tbody>
@@ -378,6 +392,7 @@
           {#if !medicines.length}<tr><td colspan="6" class="muted">No medicines yet.</td></tr>{/if}
         </tbody>
       </table>
+      </div>
       <div class="sticky bottom-0 mt-2 flex flex-wrap items-center gap-2 border-t border-border bg-surface py-2">
         <span class="text-sm">
           <strong>{changedMedCount} unsaved change{changedMedCount === 1 ? '' : 's'}</strong>
@@ -395,7 +410,7 @@
         <Button variant="ghost" size="sm" class="ml-auto" onclick={() => (showAddMed = !showAddMed)}>{showAddMed ? 'Hide' : 'Show form'}</Button>
       </div>
       {#if showAddMed}
-      <form class="mt-3 grid grid-cols-2 gap-2" onsubmit={submitMedicine}>
+      <form class="mt-3 grid grid-cols-1 @sm:grid-cols-2 gap-2" onsubmit={submitMedicine}>
         <Field label="Code" forId="ph-code" required><input id="ph-code" class="input" required bind:value={med.code} /></Field>
         <Field label="Name" forId="ph-name" required><input id="ph-name" class="input" required bind:value={med.name} /></Field>
         <Field label="Generic" forId="ph-generic"><input id="ph-generic" class="input" bind:value={med.generic_name} /></Field>
@@ -419,7 +434,7 @@
   <div class="max-w-2xl">
     <section class="card">
       <h4 class="mb-2 font-semibold">Receive stock</h4>
-      <form class="grid grid-cols-2 gap-2" onsubmit={submitStock}>
+      <form class="grid grid-cols-1 @sm:grid-cols-2 gap-2" onsubmit={submitStock}>
         <Field label="Medicine" required>
           <CommandPicker
             options={medicineOptions}
