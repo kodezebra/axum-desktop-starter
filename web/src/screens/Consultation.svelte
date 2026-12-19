@@ -32,7 +32,7 @@
   import Select from '../lib/components/ui/Select.svelte';
   import SegmentedControl from '../lib/components/ui/SegmentedControl.svelte';
   import { go, roleCan, selectPatient, showToast, store } from '../lib/store.svelte';
-  import { FlaskConical, Pill, Plus, Settings as SettingsIcon, X } from 'lucide-svelte';
+  import { FlaskConical, Pill, Plus, Settings as SettingsIcon, X, TriangleAlert } from 'lucide-svelte';
   import AlertDialog from '../lib/components/ui/AlertDialog.svelte';
   import Badge, { badgeVariant } from '../lib/components/ui/Badge.svelte';
 
@@ -462,6 +462,132 @@
   const DURATION_CHIPS = ['3 days', '5 days', '7 days', '2 weeks', '1 month'];
   const INSTRUCTION_CHIPS = ['After food', 'Before food', 'At night', 'When in pain'];
 
+  // Diagnosis-driven suggestions (deterministic, offline): catalogue
+  // wording/code keywords map to commonly indicated labs and Rx
+  // templates. Suggestions only prefill forms — the clinician edits
+  // and submits; nothing is ordered automatically.
+  interface RxTemplate {
+    search: string;
+    dose?: string;
+    frequency: string;
+    duration: string;
+    instructions?: string;
+  }
+  interface SuggestionRule {
+    label: string;
+    match: (text: string, code: string) => boolean;
+    labs: string[];
+    meds: RxTemplate[];
+  }
+  const SUGGESTION_RULES: SuggestionRule[] = [
+    {
+      label: 'Malaria',
+      match: (_t, code) => /^B5[0-4]/.test(code),
+      labs: ['malaria parasite', 'haemoglobin', 'white cell count'],
+      meds: [{ search: 'artemether', frequency: 'BD', duration: '3 days', instructions: 'With food' }, { search: 'lumefantrine', frequency: 'BD', duration: '3 days', instructions: 'With food' }],
+    },
+    {
+      label: 'Pneumonia',
+      match: (t, code) => /^J1[58]/.test(code) || t.includes('pneumonia'),
+      labs: ['white cell count', 'haemoglobin', 'malaria parasite'],
+      meds: [{ search: 'amoxicillin', frequency: 'BD', duration: '5 days', instructions: 'After food' }],
+    },
+    {
+      label: 'Typhoid / enteric fever',
+      match: (t, code) => /^A01/.test(code) || t.includes('typhoid'),
+      labs: ['white cell count', 'malaria parasite', 'haemoglobin'],
+      meds: [{ search: 'ciprofloxacin', frequency: 'BD', duration: '7 days', instructions: 'After food' }],
+    },
+    {
+      label: 'Diarrhoea / gastroenteritis',
+      match: (t, code) => /^A09/.test(code) || /^K52/.test(code) || t.includes('diarrh') || t.includes('gastroenteritis') || t.includes('dehydration'),
+      labs: ['urea', 'creatinine', 'sodium', 'potassium'],
+      meds: [
+        { search: 'oral rehydration', frequency: 'PRN', duration: '2 days', instructions: 'After each stool' },
+        { search: 'zinc', frequency: 'OD', duration: '10 days' },
+      ],
+    },
+    {
+      label: 'Diabetes',
+      match: (t, code) => /^E1[01]/.test(code) || t.includes('diabetes') || t.includes('diabetic'),
+      labs: ['fasting glucose', 'creatinine', 'sodium', 'potassium'],
+      meds: [{ search: 'metformin', frequency: 'BD', duration: '30 days', instructions: 'After food' }],
+    },
+    {
+      label: 'Hypertension',
+      match: (t, code) => /^I10/.test(code) || t.includes('hypertension') || t.includes('high blood pressure'),
+      labs: ['creatinine', 'sodium', 'potassium', 'fasting glucose'],
+      meds: [{ search: 'amlodipine', frequency: 'OD', duration: '30 days' }],
+    },
+    {
+      label: 'Anaemia',
+      match: (t, code) => /^D5[0-9]|^D6[0-9]/.test(code) || t.includes('anaemia') || t.includes('anemia'),
+      labs: ['haemoglobin', 'malaria parasite', 'mcv'],
+      meds: [{ search: 'ferrous', frequency: 'OD', duration: '30 days', instructions: 'On an empty stomach' }, { search: 'folic acid', frequency: 'OD', duration: '30 days' }],
+    },
+    {
+      label: 'Upper respiratory infection',
+      match: (t, code) => /^J0[06]/.test(code) || t.includes('urti') || t.includes('upper respiratory') || t.includes('common cold'),
+      labs: [],
+      meds: [{ search: 'paracetamol', frequency: 'PRN', duration: '3 days', instructions: 'When in pain or fever' }],
+    },
+  ];
+
+  const activeRules = $derived.by(() => {
+    if (!detail) return [];
+    const out: { rule: SuggestionRule; diagnosis: string }[] = [];
+    for (const d of detail.diagnoses) {
+      const text = d.description.toLowerCase();
+      const code = (d.icd10_code ?? '').toUpperCase();
+      const rule = SUGGESTION_RULES.find((r) => r.match(text, code));
+      if (rule && !out.some((o) => o.rule.label === rule.label)) out.push({ rule, diagnosis: d.description });
+    }
+    return out;
+  });
+
+  let dismissedRules = $state<string[]>([]);
+  $effect(() => {
+    void store.encounterId;
+    dismissedRules = [];
+  });
+
+  function resolveLab(search: string) {
+    const q = search.toLowerCase();
+    return labTests.find((t) => t.display_name.toLowerCase().includes(q) || (t.synonyms ?? '').toLowerCase().includes(q));
+  }
+  function resolveMed(search: string) {
+    const q = search.toLowerCase();
+    return medicines.find(
+      (m) => m.name.toLowerCase().includes(q) || m.code.toLowerCase().includes(q) || (m.generic_name ?? '').toLowerCase().includes(q),
+    );
+  }
+  function applyRxTemplate(med: MedicineStock, tpl: RxTemplate) {
+    const perDay = FREQ_PER_DAY[tpl.frequency] ?? 1;
+    const dm = tpl.duration.match(/^(\d+)\s*(day|days|week|weeks|month|months)?$/i);
+    const days = dm ? Number(dm[1]) * ((dm[2] ?? 'days').toLowerCase().startsWith('week') ? 7 : (dm[2] ?? '').toLowerCase().startsWith('month') ? 30 : 1) : 0;
+    rx = {
+      medicine_id: med.id,
+      dose: tpl.dose ?? med.strength ?? '',
+      route: routeForForm(med.dosage_form) ?? rx.route,
+      frequency: tpl.frequency,
+      duration: tpl.duration,
+      quantity: days > 0 ? String(perDay * days) : '1',
+      instructions: tpl.instructions ?? '',
+    };
+    requestAnimationFrame(() => document.getElementById('co-frequency')?.focus());
+  }
+
+  // Soft safety nudges for the prescription form.
+  const allergyMatch = $derived.by(() => {
+    const med = selectedMed;
+    const allergies = store.patient?.allergies;
+    if (!med || !allergies) return null;
+    const hay = `${med.name} ${med.code} ${med.generic_name ?? ''}`.toLowerCase();
+    const tokens = allergies.toLowerCase().split(/[^a-z0-9]+/).filter((t) => t.length > 3);
+    const hit = tokens.find((t) => hay.includes(t));
+    return hit ? allergies : null;
+  });
+
   function appendInstruction(text: string) {
     const cur = rx.instructions.trim();
     const sep = !cur ? '' : /[.,;]\s*$/.test(cur) ? ' ' : ', ';
@@ -772,6 +898,48 @@
 
     <div class:hidden={section !== 'orders'}>
       <div class="space-y-4">
+      {#if activeRules.some((a) => !dismissedRules.includes(a.rule.label))}
+        <section class="card" aria-label="Suggested orders">
+          <h4 class="mb-1 font-semibold">Suggested for your diagnoses</h4>
+          <p class="muted mb-2 text-xs">Tap to prefill the forms below — check and edit before submitting. Nothing is ordered automatically.</p>
+          {#each activeRules.filter((a) => !dismissedRules.includes(a.rule.label)) as a (a.rule.label)}
+            <div class="mb-2 flex flex-wrap items-center gap-1.5">
+              <span class="text-sm font-medium">{a.rule.label}:</span>
+              {#each a.rule.labs as labSearch (labSearch)}
+                {@const lab = resolveLab(labSearch)}
+                {#if lab}
+                  <button
+                    type="button"
+                    class="rounded-full border border-border px-2 py-0.5 text-xs hover:bg-surface2 {pickedLabTests.includes(lab.id) ? 'bg-accent-soft font-semibold' : ''}"
+                    aria-label={`Add ${lab.display_name} to lab order`}
+                    onclick={() => {
+                      if (!pickedLabTests.includes(lab.id)) pickedLabTests = [...pickedLabTests, lab.id];
+                    }}
+                  >
+                    + {lab.display_name}
+                  </button>
+                {/if}
+              {/each}
+              {#each a.rule.meds as tpl (tpl.search)}
+                {@const med = resolveMed(tpl.search)}
+                {#if med}
+                  <button
+                    type="button"
+                    class="rounded-full border border-border px-2 py-0.5 text-xs hover:bg-surface2 {rx.medicine_id === med.id ? 'bg-accent-soft font-semibold' : ''}"
+                    aria-label={`Prefill prescription from ${med.name} template`}
+                    onclick={() => applyRxTemplate(med, tpl)}
+                  >
+                    Rx: {med.name} {tpl.frequency} · {tpl.duration}
+                  </button>
+                {/if}
+              {/each}
+              <button type="button" class="btn btn-sm ml-auto px-1.5" aria-label={`Dismiss ${a.rule.label} suggestions`} onclick={() => (dismissedRules = [...dismissedRules, a.rule.label])}>
+                <X size={13} aria-hidden="true" />
+              </button>
+            </div>
+          {/each}
+        </section>
+      {/if}
       <section class="card">
         <h4 class="mb-2 font-semibold">Prescriptions</h4>
         {#if rxDirty}
@@ -789,7 +957,7 @@
             {#if rx.medicine_id}
               <div class="input flex items-center gap-2">
                 <span class="min-w-0 truncate font-medium">{selectedMed?.name ?? 'Selected medicine'}</span>
-                {#if selectedMed}<span class="muted shrink-0 text-xs">stock {selectedMed.quantity_remaining}</span>{/if}
+                {#if selectedMed}<span class={`shrink-0 text-xs ${selectedMed.quantity_remaining === 0 ? 'font-semibold text-danger' : 'muted'}`}>stock {selectedMed.quantity_remaining}</span>{/if}
                 <button type="button" class="btn ml-auto shrink-0 px-1.5" aria-label="Clear medicine" onclick={clearMed}><X size={14} /></button>
               </div>
             {:else}
@@ -803,6 +971,16 @@
               />
             {/if}
           </Field>
+          {#if allergyMatch}
+            <p class="flex items-center gap-1 text-sm font-semibold text-danger" role="alert">
+              <TriangleAlert size={14} aria-hidden="true" /> Possible allergy match ({allergyMatch}) — check before prescribing {selectedMed?.name}.
+            </p>
+          {/if}
+          {#if rx.medicine_id && detail && detail.diagnoses.length === 0}
+            <p class="flex items-center gap-1 text-sm text-warning" role="status">
+              <TriangleAlert size={14} aria-hidden="true" /> No diagnosis captured yet for this visit.
+            </p>
+          {/if}
           <div class="grid grid-cols-3 gap-2">
             <Field label="Dose" forId="co-dose" required>
               <input id="co-dose" class="input" required bind:value={rx.dose} placeholder="500mg" />
