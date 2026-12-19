@@ -23,7 +23,8 @@
   import { Contrast, Download, Moon, Sun } from 'lucide-svelte';
   import SegmentedControl from '../lib/components/ui/SegmentedControl.svelte';
   import AlertDialog from '../lib/components/ui/AlertDialog.svelte';
-  import { invalidateFacilityCache } from '../lib/printReport';
+  import { escapeHtml, invalidateFacilityCache, letterhead, loadFacility } from '../lib/printReport';
+  import PrintPreview from '../lib/components/PrintPreview.svelte';
   import { SYSTEM_PHRASES } from '../lib/phrases';
 
   let diag = $state<Diagnostics | null>(null);
@@ -118,6 +119,36 @@
         .catch(() => (phrases = []));
     }
   });
+
+  let printOpen = $state(false);
+  let printTitle = $state('');
+  let printBody = $state('');
+  let printFacility = $state<FacilityProfile | null>(null);
+
+  async function printPhraseReference() {
+    const fac = await loadFacility().catch(() => null);
+    printFacility = fac;
+    const merged = new Map<string, { expansion: string; source: string }>();
+    for (const [abbr, expansion] of Object.entries(SYSTEM_PHRASES)) {
+      merged.set(abbr, { expansion, source: 'System' });
+    }
+    for (const ph of phrases) merged.set(ph.abbreviation.toLowerCase(), { expansion: ph.expansion, source: 'Yours' });
+    const rows = [...merged.entries()]
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(
+        ([abbr, info]) =>
+          `<tr><td class="mono">.${escapeHtml(abbr)}</td><td>${escapeHtml(info.expansion)}</td><td>${escapeHtml(info.source)}</td></tr>`,
+      )
+      .join('');
+    printTitle = 'Note phrase reference';
+    printBody =
+      letterhead('Note phrases', fac) +
+      `<div class="doc-title">Note phrase reference</div>` +
+      `<p class="doc-sub">Type the trigger followed by Space or Enter in a SOAP note field.</p>` +
+      `<table class="report"><thead><tr><th>Trigger</th><th>Expands to</th><th>Source</th></tr></thead><tbody>${rows}</tbody></table>` +
+      `<div class="footer"><span>Keep this by the workstation — your phrases are also listed in Settings.</span><span>Printed ${escapeHtml(new Date().toLocaleString())}</span></div>`;
+    printOpen = true;
+  }
 
   async function submitPhrase(ev: SubmitEvent) {
     ev.preventDefault();
@@ -437,7 +468,10 @@
     {/if}
 
     <section class="card">
-      <h3 class="mb-2 font-semibold">Note phrases</h3>
+      <div class="mb-2 flex items-center gap-2">
+        <h3 class="font-semibold">Note phrases</h3>
+        <Button size="sm" variant="ghost" class="ml-auto" onclick={() => void printPhraseReference()}>Print reference</Button>
+      </div>
       <p class="muted mb-3 text-sm">
         Type <span class="font-mono">.abbreviation</span> followed by Space or Enter in a SOAP note to expand it.
         Your phrases follow your login; system phrases are available to everyone.
@@ -503,6 +537,8 @@
     <pre class="max-h-[480px] overflow-auto rounded-lg border p-3 text-xs border-border bg-surface-2">{logs || 'Select Refresh to load diagnostics and logs (administrator sign-in required).'}</pre>
   </section>
 </div>
+
+<PrintPreview bind:open={printOpen} title={printTitle} bodyHtml={printBody} docKind="lab" facility={printFacility} />
 
 <AlertDialog
   bind:open={restoreOpen}
