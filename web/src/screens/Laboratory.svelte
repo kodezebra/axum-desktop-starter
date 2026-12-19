@@ -330,7 +330,8 @@
       // desktop already show it; no jump needed there.)
       {
         requestAnimationFrame(() => {
-          detailEl?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          const stacked = !detailEl || !ordersEl || detailEl.getBoundingClientRect().top > ordersEl.getBoundingClientRect().bottom - 8;
+          if (stacked) detailEl?.scrollIntoView({ behavior: 'smooth', block: 'start' });
           flashDetail = true;
           window.setTimeout(() => (flashDetail = false), 1500);
         });
@@ -773,8 +774,8 @@
 {/snippet}
 
 {#snippet worklistPanel()}
-  <div class="flex flex-col gap-4">
-      <section class="card" bind:this={ordersEl}>
+  <div class="grid items-start gap-4 @4xl:grid-cols-[minmax(280px,340px)_minmax(0,1fr)]">
+      <section class="card @4xl:sticky @4xl:top-4" bind:this={ordersEl}>
         <h3 class="mb-2 font-semibold">Orders</h3>
         <div class="mb-3 flex flex-wrap gap-2" role="group" aria-label="Filter orders by status">
           {#each STATUS_FILTERS as f (f.value)}
@@ -783,20 +784,20 @@
             </Button>
           {/each}
         </div>
-        <div class="flex max-h-52 flex-wrap gap-2 overflow-y-auto" aria-label="Lab orders">
+        <div class="flex max-h-52 flex-wrap gap-2 overflow-y-auto @4xl:max-h-[calc(100vh-280px)] @4xl:flex-col @4xl:flex-nowrap" aria-label="Lab orders">
           {#each filteredOrders as o (o.order.id)}
             {@const selected = view?.order.id === o.order.id}
             <button
               type="button"
               aria-current={selected ? 'true' : undefined}
-              class="btn justify-start gap-2 px-3 py-2 text-left {selected ? 'btn-primary' : ''}"
+              class="btn min-w-0 justify-start gap-2 px-3 py-2 text-left @4xl:w-full {selected ? 'btn-primary' : ''}"
               onclick={() => openOrder(o.order.id)}
             >
-              <span class="min-w-0 max-w-64 leading-tight">
+              <span class="min-w-0 flex-1 leading-tight @4xl:max-w-none">
                 <span class="block truncate font-semibold" title={`${o.order.order_number} · ${o.patient_number}`}>{o.patient_name}</span>
                 <span class="block truncate font-mono text-xs opacity-75">{o.order.order_number}</span>
               </span>
-              <Badge variant={badgeVariant(o.order.status)}>{o.order.status}</Badge>
+              <Badge variant={badgeVariant(o.order.status)} class="shrink-0">{o.order.status}</Badge>
             </button>
           {/each}
           {#if !filteredOrders.length}<p class="muted text-sm">No orders.</p>{/if}
@@ -807,7 +808,7 @@
     {#if view}
       <section class="card scroll-mt-2 transition-shadow {flashDetail ? 'ring-2 ring-accent' : ''}" bind:this={detailEl}>
         <div class="sticky top-0 z-10 -mx-4 -mt-4 mb-3 flex flex-wrap items-center gap-2 border-b border-border bg-surface px-4 pt-4 pb-3">
-          <Button size="sm" class="lg:hidden" onclick={backToOrders}><ArrowLeft size={13} aria-hidden="true" /> Orders</Button>
+          <Button size="sm" class="@4xl:hidden" onclick={backToOrders}><ArrowLeft size={13} aria-hidden="true" /> Orders</Button>
           <h3 class="font-semibold">
             {view.patient_name} <span class="muted text-sm font-normal">{view.order.order_number} · {view.patient_number}</span>
           </h3>
