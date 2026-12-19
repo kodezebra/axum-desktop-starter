@@ -593,7 +593,7 @@
         {#if view.samples.length}
           <ul class="text-sm">{#each view.samples as s (s.id)}<li>{s.accession_number} · {s.specimen_type}{#if s.tube_type} · {s.tube_type}{/if} · {s.status}</li>{/each}</ul>
         {/if}
-        <form class="mt-2 grid grid-cols-3 gap-2" onsubmit={submitSample}>
+        <form class="mt-2 grid grid-cols-1 @md:grid-cols-3 gap-2" onsubmit={submitSample}>
           <Field label={isImaging ? 'Modality' : 'Specimen'} forId="la-specimen-2"><input id="la-specimen-2" class="input" list="la-specimen-list" bind:value={sample.specimen_type} /></Field>
           <datalist id="la-specimen-list">{#each specimenOptions as s (s)}<option value={s}></option>{/each}</datalist>
           {#if !isImaging}
@@ -721,7 +721,7 @@
                           <p class="muted text-sm">
                             Current: <strong>{entered.value_numeric ?? entered.value_text ?? entered.value_code ?? '—'} {entered.unit_snapshot ?? ''}</strong> ({entered.flag_label})
                           </p>
-                          <div class="grid grid-cols-2 gap-2">
+                          <div class="grid grid-cols-1 @sm:grid-cols-2 gap-2">
                             <Field label="Reason" forId={`la-reason-${entered.id}`} required><input id={`la-reason-${entered.id}`} class="input" required bind:value={amend.reason} /></Field>
                             {#if t.value_type === 'NUMERIC'}
                               <Field label="New numeric" forId={`la-new-numeric-${entered.id}`} required><input id={`la-new-numeric-${entered.id}`} class="input font-mono" type="number" step="any" required bind:value={amend.value_numeric} /></Field>
@@ -763,7 +763,7 @@
         <p class="label mt-3">Items</p>
         <ul class="text-sm">{#each view.items as it (it.id)}<li>{it.display_name_snapshot} — {ugx(it.price_snapshot)}</li>{/each}</ul>
 
-        <form class="mt-3 grid grid-cols-2 gap-2 border-t pt-3 border-border" onsubmit={requestVerify}>
+        <form class="mt-3 grid grid-cols-1 @sm:grid-cols-2 gap-2 border-t pt-3 border-border" onsubmit={requestVerify}>
           <Field label="Verify comment" forId="la-verify-comment"><input id="la-verify-comment" class="input" bind:value={verify.comment} /></Field>
           <Field label="Critical notified to (if HH/LL)" forId="la-critical-notified-to-if-hh-ll" required={hasCritical} hint={hasCritical ? 'Critical value present — who was notified is required' : undefined}><input id="la-critical-notified-to-if-hh-ll" class="input" bind:value={verify.critical_notified_to} /></Field>
           <div><Button variant="primary" type="submit" loading={savingVerify}>Verify order & charge</Button></div>
@@ -903,12 +903,12 @@
 {/snippet}
 
 {#snippet cataloguePanel()}
-  <div class="grid items-start gap-4 xl:grid-cols-2">
+  <div class="grid items-start gap-4 @4xl:grid-cols-2">
     <section class="card">
       <h4 class="mb-1 font-semibold">Lab & imaging prices</h4>
       <p class="muted mb-2 text-xs">Changes apply to future orders. Panels priced UGX 0 charge the sum of their components.</p>
       <input class="input mb-2" type="text" placeholder="Search tests…" aria-label="Search tests to price" bind:value={priceQuery} />
-      <div class="max-h-96 overflow-auto">
+      <div class="table-wrap table-wrap-sticky max-h-96 overflow-auto">
         <table class="tbl">
           <thead>
             <tr>
@@ -984,8 +984,8 @@
         <Button variant="ghost" size="sm" class="ml-auto" onclick={() => (showCustomTest = !showCustomTest)}>{showCustomTest ? 'Hide' : 'Show form'}</Button>
       </div>
       {#if showCustomTest}
-      <form class="mt-3 grid grid-cols-2 gap-2" onsubmit={submitTest}>
-        <Field label="Display name" forId="la-display-name" required class="col-span-2"><input id="la-display-name" class="input" required bind:value={newTest.display_name} /></Field>
+      <form class="mt-3 grid grid-cols-1 @sm:grid-cols-2 gap-2" onsubmit={submitTest}>
+        <Field label="Display name" forId="la-display-name" required class="@sm:col-span-2"><input id="la-display-name" class="input" required bind:value={newTest.display_name} /></Field>
         <Field label="Category" forId="la-category"><input id="la-category" class="input" list="la-category-list" bind:value={newTest.category} /></Field>
         <datalist id="la-category-list">{#each categoryOptions as c (c)}<option value={c}></option>{/each}</datalist>
         <Field label="Specimen" forId="la-specimen"><input id="la-specimen" class="input" list="la-custom-specimen-list" bind:value={newTest.specimen_type} placeholder="Serum, Whole blood…" /></Field>

@@ -271,6 +271,7 @@
         {#if selected.allergies}
           <p class="mt-1 flex items-center gap-1 text-sm font-semibold text-danger"><TriangleAlert size={14} aria-hidden="true" /> Allergy: {selected.allergies} — check before dispensing</p>
         {/if}
+        <div class="table-wrap">
         <table class="tbl mt-2">
           <thead><tr><th>Medicine</th><th>Dose</th><th>Qty</th><th>Dispensed</th><th>Dispense now</th></tr></thead>
           <tbody>
@@ -301,6 +302,7 @@
             {/each}
           </tbody>
         </table>
+        </div>
         <div class="sticky bottom-0 mt-2 flex flex-wrap items-center gap-2 border-t border-border bg-surface py-2">
           <span class="text-sm">
             <strong>{dispenseTotalQty} item{dispenseTotalQty === 1 ? '' : 's'} to dispense</strong>
@@ -329,6 +331,7 @@
   <div class="space-y-4">
     <section class="card">
       <h3 class="mb-3 font-semibold">Medicines & stock</h3>
+      <div class="table-wrap">
       <table class="tbl">
         <thead><tr><th>Code</th><th>Name</th><th>Price (UGX)</th><th class="w-10"><span class="sr-only">Status</span></th><th>Stock</th><th>Nearest expiry</th></tr></thead>
         <tbody>
@@ -378,6 +381,7 @@
           {#if !medicines.length}<tr><td colspan="6" class="muted">No medicines yet.</td></tr>{/if}
         </tbody>
       </table>
+      </div>
       <div class="sticky bottom-0 mt-2 flex flex-wrap items-center gap-2 border-t border-border bg-surface py-2">
         <span class="text-sm">
           <strong>{changedMedCount} unsaved change{changedMedCount === 1 ? '' : 's'}</strong>
@@ -395,7 +399,7 @@
         <Button variant="ghost" size="sm" class="ml-auto" onclick={() => (showAddMed = !showAddMed)}>{showAddMed ? 'Hide' : 'Show form'}</Button>
       </div>
       {#if showAddMed}
-      <form class="mt-3 grid grid-cols-2 gap-2" onsubmit={submitMedicine}>
+      <form class="mt-3 grid grid-cols-1 @sm:grid-cols-2 gap-2" onsubmit={submitMedicine}>
         <Field label="Code" forId="ph-code" required><input id="ph-code" class="input" required bind:value={med.code} /></Field>
         <Field label="Name" forId="ph-name" required><input id="ph-name" class="input" required bind:value={med.name} /></Field>
         <Field label="Generic" forId="ph-generic"><input id="ph-generic" class="input" bind:value={med.generic_name} /></Field>
@@ -419,7 +423,7 @@
   <div class="max-w-2xl">
     <section class="card">
       <h4 class="mb-2 font-semibold">Receive stock</h4>
-      <form class="grid grid-cols-2 gap-2" onsubmit={submitStock}>
+      <form class="grid grid-cols-1 @sm:grid-cols-2 gap-2" onsubmit={submitStock}>
         <Field label="Medicine" required>
           <CommandPicker
             options={medicineOptions}

@@ -386,7 +386,7 @@
   }
 </script>
 
-<div class="grid gap-4 xl:grid-cols-2">
+<div class="grid gap-4 @4xl:grid-cols-2">
   <div class="space-y-4">
     <section class="card">
       <h3 class="mb-3 font-semibold">Appearance</h3>
@@ -458,14 +458,14 @@
           Leave a field empty to hide it on documents.
         </p>
         <form onsubmit={submitFacility}>
-          <div class="grid grid-cols-2 gap-2">
-            <Field label="Facility name" forId="se-facility-name" class="col-span-2"><input id="se-facility-name" class="input" maxlength="120" bind:value={facility.name} /></Field>
+          <div class="grid grid-cols-1 @sm:grid-cols-2 gap-2">
+            <Field label="Facility name" forId="se-facility-name" class="@sm:col-span-2"><input id="se-facility-name" class="input" maxlength="120" bind:value={facility.name} /></Field>
             <Field label="Phone" forId="se-facility-phone"><input id="se-facility-phone" class="input" maxlength="40" bind:value={facility.phone} /></Field>
             <Field label="Email" forId="se-facility-email"><input id="se-facility-email" class="input" type="email" maxlength="254" bind:value={facility.email} /></Field>
             <Field label="Website" forId="se-facility-website"><input id="se-facility-website" class="input" maxlength="200" bind:value={facility.website} placeholder="example.com" /></Field>
             <Field label="Tax ID" forId="se-facility-tax-id"><input id="se-facility-tax-id" class="input" maxlength="60" bind:value={facility.tax_id} /></Field>
-            <Field label="Address" forId="se-facility-address" class="col-span-2"><textarea id="se-facility-address" class="input" rows="2" maxlength="500" bind:value={facility.address}></textarea></Field>
-            <Field label="Receipt footer" forId="se-facility-footer" class="col-span-2"><input id="se-facility-footer" class="input" maxlength="500" bind:value={facility.receipt_footer} placeholder="Thank you." /></Field>
+            <Field label="Address" forId="se-facility-address" class="@sm:col-span-2"><textarea id="se-facility-address" class="input" rows="2" maxlength="500" bind:value={facility.address}></textarea></Field>
+            <Field label="Receipt footer" forId="se-facility-footer" class="@sm:col-span-2"><input id="se-facility-footer" class="input" maxlength="500" bind:value={facility.receipt_footer} placeholder="Thank you." /></Field>
             <Field label="Invoice paper" forId="se-facility-invoice-paper">
               <select id="se-facility-invoice-paper" class="input" bind:value={facility.invoice_paper}>
                 <option value="a4">A4</option><option value="a5">A5</option><option value="thermal80">Thermal 80mm</option><option value="thermal58">Thermal 58mm</option>

@@ -804,6 +804,7 @@
           <p class="muted mb-2 text-xs">No triage vitals yet — recording here is optional.</p>
         {/if}
         {#if detail.vitals.length}
+          <div class="table-wrap">
           <table class="tbl mb-3">
             <thead><tr><th>Time</th><th>Temp</th><th>BP</th><th>Pulse</th><th>SpO₂</th><th>Wt</th></tr></thead>
             <tbody>
@@ -816,6 +817,7 @@
               {/each}
             </tbody>
           </table>
+          </div>
         {/if}
         {#key store.encounterId}
           <VitalsForm
@@ -854,7 +856,7 @@
               {/each}
             </div>
           {/if}
-          <div class="grid grid-cols-2 gap-2">
+          <div class="grid grid-cols-1 @sm:grid-cols-2 gap-2">
             <Field label="ICD-10 code" forId="co-icd-10-code" hint={diagnosis.catalogue_id ? 'Auto-filled from catalogue — wording above stays editable' : 'Optional — fills in when you pick a catalogue match'}><input id="co-icd-10-code" class="input font-mono" bind:value={diagnosis.icd10_code} /></Field>
             <Field label="Type">
               <Select ariaLabel="Type" bind:value={diagnosis.diagnosis_type} options={['PROVISIONAL', 'CONFIRMED', 'DIFFERENTIAL'].map((v) => ({ value: v, label: v }))} />
@@ -1025,7 +1027,7 @@
               <TriangleAlert size={14} aria-hidden="true" /> No diagnosis captured yet for this visit.
             </p>
           {/if}
-          <div class="grid grid-cols-3 gap-2">
+          <div class="grid grid-cols-1 @md:grid-cols-3 gap-2">
             <Field label="Dose" forId="co-dose" required>
               <input id="co-dose" class="input" required bind:value={rx.dose} placeholder="500mg" />
               {#if selectedMed?.strength}

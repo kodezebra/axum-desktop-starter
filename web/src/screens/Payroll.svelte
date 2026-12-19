@@ -77,7 +77,7 @@
   }
 </script>
 
-<div class="grid gap-4 xl:grid-cols-2">
+<div class="grid gap-4 @4xl:grid-cols-2">
   <section class="card h-fit">
     <h3 class="mb-3 font-semibold">Preview & finalize</h3>
     <div class="flex items-end gap-2">
@@ -88,6 +88,7 @@
     </div>
 
     {#if preview}
+      <div class="table-wrap">
       <table class="tbl mt-3">
         <thead><tr><th>Staff</th><th>Gross</th><th>PAYE</th><th>NSSF emp</th><th>Net</th></tr></thead>
         <tbody>
@@ -106,6 +107,7 @@
           </tr>
         </tfoot>
       </table>
+      </div>
       <p class="muted mt-2 text-sm">Employer NSSF: {ugx(preview.total_nssf_employer_ugx)}</p>
     {:else}
       <p class="muted mt-3 text-sm">Choose a period and preview before finalizing.</p>
@@ -114,6 +116,7 @@
 
   <section class="card h-fit">
     <h3 class="mb-3 font-semibold">Finalized runs</h3>
+    <div class="table-wrap">
     <table class="tbl">
       <thead><tr><th>Period</th><th>Gross</th><th>Net</th><th></th></tr></thead>
       <tbody>
@@ -124,9 +127,11 @@
         {#if !runs.length}<tr><td colspan="4" class="muted">No runs yet.</td></tr>{/if}
       </tbody>
     </table>
+    </div>
 
     {#if detail}
       <p class="label mt-4">Run {detail.run.period}</p>
+      <div class="table-wrap">
       <table class="tbl">
         <thead><tr><th>Staff</th><th>Gross</th><th>PAYE</th><th>NSSF</th><th>Net</th></tr></thead>
         <tbody>
@@ -135,6 +140,7 @@
           {/each}
         </tbody>
       </table>
+      </div>
     {/if}
   </section>
 

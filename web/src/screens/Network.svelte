@@ -55,7 +55,7 @@
   }
 </script>
 
-<div class="grid gap-4 xl:grid-cols-2">
+<div class="grid gap-4 @4xl:grid-cols-2">
   <section class="card">
     <h3 class="mb-2 font-semibold">This computer's server</h3>
     {#if health}

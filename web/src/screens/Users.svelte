@@ -112,6 +112,7 @@
       <h3 class="font-semibold">App users</h3>
       <Button class="ml-auto" onclick={openCreate}><Plus size={14} aria-hidden="true" /> New user</Button>
     </div>
+    <div class="table-wrap">
     <table class="tbl">
       <thead><tr><th>Username</th><th>Role</th><th>Credential</th><th>Active</th><th>Must change</th><th></th></tr></thead>
       <tbody>
@@ -130,6 +131,7 @@
         {#if !users.length}<tr><td colspan="6" class="muted">No users.</td></tr>{/if}
       </tbody>
     </table>
+    </div>
 
     {#if resetFor}
       <form class="mt-4 border-t pt-3 border-border" onsubmit={doReset}>

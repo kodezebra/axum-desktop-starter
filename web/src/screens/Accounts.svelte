@@ -117,12 +117,13 @@
   }
 </script>
 
-<div class="grid gap-4 xl:grid-cols-2">
+<div class="grid gap-4 @4xl:grid-cols-2">
   <section class="card">
     <div class="mb-3 flex items-center gap-2">
       <h3 class="font-semibold">Company accounts</h3>
       <Button class="ml-auto" onclick={openCreate}><Plus size={14} aria-hidden="true" /> New account</Button>
     </div>
+    <div class="table-wrap">
     <table class="tbl">
       <thead><tr><th>Account</th><th>Billed</th><th>Paid</th><th>Owed</th><th>Overdue</th></tr></thead>
       <tbody>
@@ -137,6 +138,7 @@
         {#if !accounts.length}<tr><td colspan="5" class="muted">No accounts yet.</td></tr>{/if}
       </tbody>
     </table>
+    </div>
 
   </section>
 
@@ -149,6 +151,7 @@
         Open invoices {selected.open_invoice_count} · Overdue {selected.overdue_count}
       </p>
       {#if invoices.length}
+        <div class="table-wrap">
         <table class="tbl mt-3">
           <thead><tr><th>Invoice</th><th>Status</th><th>Total</th><th>Due</th></tr></thead>
           <tbody>
@@ -157,11 +160,12 @@
             {/each}
           </tbody>
         </table>
+        </div>
       {/if}
-      <form class="mt-4 grid grid-cols-3 gap-2" onsubmit={submitPayment}>
+      <form class="mt-4 grid grid-cols-1 @md:grid-cols-3 gap-2" onsubmit={submitPayment}>
         <Field label="Amount UGX" forId="ac-amount-ugx" required><input id="ac-amount-ugx" class="input" type="number" min="1" required bind:value={payment.amount} /></Field>
         <Field label="Reference" forId="ac-reference" hint={REF_HINTS[payment.payment_method]}><input id="ac-reference" class="input" bind:value={payment.reference_number} /></Field>
-        <div class="col-span-3">
+        <div class="@md:col-span-3">
           <span class="label">Method</span>
           <SegmentedControl ariaLabel="Method" size="sm" bind:value={payment.payment_method} options={[
             { value: 'BANK', label: 'Bank' },
@@ -171,7 +175,7 @@
             { value: 'CHEQUE', label: 'Cheque' },
           ]} />
         </div>
-        <div class="col-span-3"><Button variant="primary" type="submit" loading={savingPayment}><Wallet size={14} aria-hidden="true" /> {savingPayment ? 'Recording…' : 'Record account payment'}</Button></div>
+        <div class="@md:col-span-3"><Button variant="primary" type="submit" loading={savingPayment}><Wallet size={14} aria-hidden="true" /> {savingPayment ? 'Recording…' : 'Record account payment'}</Button></div>
       </form>
     {:else}
       <p class="muted">Select an account to see its statement.</p>
@@ -188,8 +192,8 @@
 
 <Dialog bind:open={dialogOpen} placement="right" dirty={isDirty} title="New account" footer={accountFooter}>
   <form id="account-form" onsubmit={submit}>
-    <div class="grid grid-cols-2 gap-2">
-      <Field label="Name" forId="ac-name" required class="col-span-2"><input id="ac-name" class="input" required bind:value={form.name} /></Field>
+    <div class="grid grid-cols-1 @sm:grid-cols-2 gap-2">
+      <Field label="Name" forId="ac-name" required class="@sm:col-span-2"><input id="ac-name" class="input" required bind:value={form.name} /></Field>
       <Field label="Type">
         <Select ariaLabel="Type" bind:value={form.account_type} options={['COMPANY', 'INSURANCE', 'NGO', 'GOVERNMENT'].map((v) => ({ value: v, label: v }))} />
       </Field>
@@ -206,7 +210,7 @@
       {/if}
       <Field label="Contact person" forId="ac-contact-person"><input id="ac-contact-person" class="input" bind:value={form.contact_person} /></Field>
       <Field label="Phone" forId="ac-phone"><input id="ac-phone" class="input" bind:value={form.phone} /></Field>
-      <Field label="Notes" forId="ac-notes" class="col-span-2"><input id="ac-notes" class="input" bind:value={form.notes} /></Field>
+      <Field label="Notes" forId="ac-notes" class="@sm:col-span-2"><input id="ac-notes" class="input" bind:value={form.notes} /></Field>
     </div>
   </form>
 </Dialog>

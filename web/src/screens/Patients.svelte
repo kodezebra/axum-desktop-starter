@@ -136,7 +136,7 @@
       <input class="input" placeholder="Search name or patient number (e.g. PT-000124)…" bind:value={query} oninput={load} />
       <Button onclick={startNew}><Plus size={14} aria-hidden="true" /> New patient</Button>
     </div>
-    <div class="max-h-[60vh] overflow-auto">
+    <div class="table-wrap table-wrap-sticky max-h-[60vh] overflow-auto">
       <table class="tbl">
         <thead><tr><th>Name</th><th>Sex</th><th>DOB</th><th>Phone</th><th>Blood</th><th></th></tr></thead>
         <tbody>
@@ -219,15 +219,15 @@
       <section>
         <h4 class="mb-2 font-semibold">Identity</h4>
         <div class="space-y-2">
-          <div class="grid grid-cols-2 gap-2">
+          <div class="grid grid-cols-1 @sm:grid-cols-2 gap-2">
             <Field label="First name" forId="pf-first-name" required><input id="pf-first-name" class="input" required bind:value={form.first_name} /></Field>
             <Field label="Middle name" forId="pf-middle-name"><input id="pf-middle-name" class="input" bind:value={form.middle_name} /></Field>
           </div>
-          <div class="grid grid-cols-2 gap-2">
+          <div class="grid grid-cols-1 @sm:grid-cols-2 gap-2">
             <Field label="Last name" forId="pf-last-name" required><input id="pf-last-name" class="input" required bind:value={form.last_name} /></Field>
             <Field label="Sex" required><Select ariaLabel="Sex" bind:value={form.sex} options={['F', 'M', 'U'].map((v) => ({ value: v, label: v }))} /></Field>
           </div>
-          <div class="grid grid-cols-2 gap-2">
+          <div class="grid grid-cols-1 @sm:grid-cols-2 gap-2">
             <Field label="Date of birth"><DatePicker bind:value={form.date_of_birth} label="Date of birth" maxValue={new Date().toISOString().slice(0, 10)} /></Field>
             <Field label="Phone" forId="pf-phone"><input id="pf-phone" class="input" bind:value={form.phone} /></Field>
           </div>
@@ -237,7 +237,7 @@
         <h4 class="mb-2 font-semibold">Clinical safety</h4>
         <div class="space-y-2">
           <Field label="Allergies" forId="pf-allergies" hint="Shown in red on the patient banner everywhere"><input id="pf-allergies" class="input" bind:value={form.allergies} placeholder="e.g. penicillin" /></Field>
-          <div class="grid grid-cols-2 gap-2">
+          <div class="grid grid-cols-1 @sm:grid-cols-2 gap-2">
             <Field label="Blood group"><Select allowEmpty ariaLabel="Blood group" bind:value={form.blood_group} options={[{ value: '', label: '—' }, ...['O+', 'O-', 'A+', 'A-', 'B+', 'B-', 'AB+', 'AB-'].map((v) => ({ value: v, label: v }))]} /></Field>
             <Field label="Chronic conditions" forId="pf-chronic"><input id="pf-chronic" class="input" bind:value={form.chronic_conditions} /></Field>
           </div>
@@ -247,7 +247,7 @@
         <h4 class="mb-2 font-semibold">Contact & next of kin</h4>
         <div class="space-y-2">
           <Field label="Address" forId="pf-address"><input id="pf-address" class="input" bind:value={form.address} /></Field>
-          <div class="grid grid-cols-2 gap-2">
+          <div class="grid grid-cols-1 @sm:grid-cols-2 gap-2">
             <Field label="Next of kin" forId="pf-next-of-kin"><input id="pf-next-of-kin" class="input" bind:value={form.next_of_kin} /></Field>
             <Field label="Kin phone" forId="pf-next-of-kin-phone"><input id="pf-next-of-kin-phone" class="input" bind:value={form.next_of_kin_phone} /></Field>
           </div>
