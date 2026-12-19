@@ -869,6 +869,14 @@
       <section class="card">
         <h4 class="mb-2 font-semibold">SOAP note {editingNoteId ? '(editing)' : ''}</h4>
         <p class="muted mb-2 text-xs">Pre-filled from triage, vitals and diagnoses where available — edit freely before signing.</p>
+        <details class="mb-2">
+          <summary class="muted cursor-pointer list-none text-xs underline decoration-dotted underline-offset-4">Phrase shortcuts (.code + space)</summary>
+          <ul class="mt-1 max-h-40 space-y-0.5 overflow-y-auto text-xs">
+            {#each [...phraseMap.entries()].sort(([a], [b]) => a.localeCompare(b)) as [abbr, expansion] (abbr)}
+              <li><span class="font-mono font-semibold">.{abbr}</span> <span class="muted">— {expansion.length > 90 ? `${expansion.slice(0, 90)}…` : expansion}</span>{#if personalPhrases.some((x) => x.abbreviation === abbr)} <span class="text-accent-ink-text">· yours</span>{/if}</li>
+            {/each}
+          </ul>
+        </details>
         {#if editingNoteId}
           <p class="muted mb-2 text-xs">Editing a saved note — changes are not autosaved. Save or cancel to return to a draft.</p>
         {:else if noteDirty}
