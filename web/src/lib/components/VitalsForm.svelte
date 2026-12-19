@@ -108,6 +108,48 @@
     return w;
   });
 
+  // Unified entry-table rows (same pattern as lab result entry):
+  // one row per vital, reference hint, live out-of-range dot.
+  type VitalKey = keyof ReturnType<typeof blank>;
+  const ROWS: { key: VitalKey; label: string; suffix: string; ref: string; step?: string }[] = [
+    { key: 'temperature', label: 'Temp', suffix: 'temp-c', ref: '36.5–37.5 °C', step: '0.1' },
+    { key: 'blood_pressure_systolic', label: 'Systolic', suffix: 'systolic', ref: '90–120 mmHg' },
+    { key: 'blood_pressure_diastolic', label: 'Diastolic', suffix: 'diastolic', ref: '60–80 mmHg' },
+    { key: 'pulse', label: 'Pulse', suffix: 'pulse', ref: '60–100 /min' },
+    { key: 'respiratory_rate', label: 'Resp rate', suffix: 'resp-rate', ref: '12–20 /min' },
+    { key: 'spo2', label: 'SpO₂', suffix: 'spo', ref: '94–100 %' },
+    { key: 'weight', label: 'Weight', suffix: 'weight-kg', ref: '— kg', step: '0.1' },
+    { key: 'height', label: 'Height', suffix: 'height-cm', ref: '— cm', step: '0.1' },
+    { key: 'blood_glucose', label: 'Glucose', suffix: 'glucose', ref: '70–140 mg/dL', step: '0.1' },
+    { key: 'pain_score', label: 'Pain', suffix: 'pain-0-10', ref: '0–10' },
+  ];
+  const enteredCount = $derived(ROWS.filter((r) => String(fields[r.key]).trim() !== '').length);
+
+  function rowFlag(key: VitalKey): { label: string; bad: boolean } | null {
+    const n = num(fields[key]);
+    if (n == null) return null;
+    switch (key) {
+      case 'temperature': return n >= 38 ? { label: 'Fever', bad: false } : null;
+      case 'spo2': return n < 90 ? { label: 'Low SpO₂', bad: true } : null;
+      case 'pulse': return n > 120 || n < 50 ? { label: 'Pulse out of range', bad: false } : null;
+      case 'respiratory_rate': return n > 24 ? { label: 'High respiratory rate', bad: false } : null;
+      case 'blood_pressure_systolic': return n >= 160 ? { label: 'High systolic BP', bad: false } : null;
+      case 'pain_score': return n >= 7 ? { label: 'Severe pain', bad: false } : null;
+      default: return null;
+    }
+  }
+
+  function onVitalKeydown(e: KeyboardEvent, idx: number) {
+    if (e.key !== 'Enter') return;
+    e.preventDefault();
+    const next = ROWS[idx + 1];
+    if (next) {
+      document.getElementById(`${idPrefix}-${next.suffix}`)?.focus();
+    } else {
+      (e.currentTarget as HTMLInputElement).form?.requestSubmit();
+    }
+  }
+
   async function submit(ev: SubmitEvent) {
     ev.preventDefault();
     if (saving) return;
@@ -150,18 +192,50 @@
     <input id="{idPrefix}-complaint" class="input" bind:value={complaint} placeholder="e.g. fever two days, abdominal pain…" />
   </Field>
 {/if}
-<form class="grid grid-cols-3 gap-2 {showComplaint ? 'mt-2' : ''}" onsubmit={submit}>
-  <Field label="Temp °C" forId="{idPrefix}-temp-c"><input id="{idPrefix}-temp-c" class="input font-mono tabular-nums" type="number" step="0.1" bind:value={fields.temperature} /></Field>
-  <Field label="Systolic" forId="{idPrefix}-systolic"><input id="{idPrefix}-systolic" class="input font-mono tabular-nums" type="number" bind:value={fields.blood_pressure_systolic} /></Field>
-  <Field label="Diastolic" forId="{idPrefix}-diastolic"><input id="{idPrefix}-diastolic" class="input font-mono tabular-nums" type="number" bind:value={fields.blood_pressure_diastolic} /></Field>
-  <Field label="Pulse" forId="{idPrefix}-pulse"><input id="{idPrefix}-pulse" class="input font-mono tabular-nums" type="number" bind:value={fields.pulse} /></Field>
-  <Field label="Resp rate" forId="{idPrefix}-resp-rate"><input id="{idPrefix}-resp-rate" class="input font-mono tabular-nums" type="number" bind:value={fields.respiratory_rate} /></Field>
-  <Field label="SpO₂ %" forId="{idPrefix}-spo"><input id="{idPrefix}-spo" class="input font-mono tabular-nums" type="number" bind:value={fields.spo2} /></Field>
-  <Field label="Weight kg" forId="{idPrefix}-weight-kg"><input id="{idPrefix}-weight-kg" class="input font-mono tabular-nums" type="number" step="0.1" bind:value={fields.weight} /></Field>
-  <Field label="Height cm" forId="{idPrefix}-height-cm"><input id="{idPrefix}-height-cm" class="input font-mono tabular-nums" type="number" step="0.1" bind:value={fields.height} /></Field>
-  <Field label="Glucose" forId="{idPrefix}-glucose"><input id="{idPrefix}-glucose" class="input font-mono tabular-nums" type="number" step="0.1" bind:value={fields.blood_glucose} /></Field>
-  <Field label="Pain 0–10" forId="{idPrefix}-pain-0-10"><input id="{idPrefix}-pain-0-10" class="input font-mono tabular-nums" type="number" bind:value={fields.pain_score} /></Field>
-  <div class="flex items-end"><Button variant="primary" type="submit" loading={saving}><Activity size={14} aria-hidden="true" /> {saving ? 'Recording…' : submitLabel}</Button></div>
+<form class="{showComplaint ? 'mt-2' : ''}" onsubmit={submit}>
+  <div class="overflow-x-auto">
+    <table class="tbl">
+      <thead>
+        <tr>
+          <th scope="col">Vital</th>
+          <th scope="col">Reference</th>
+          <th scope="col">Value</th>
+          <th scope="col" class="w-10"><span class="sr-only">Flag</span></th>
+        </tr>
+      </thead>
+      <tbody>
+        {#each ROWS as row, i (row.key)}
+          {@const flag = rowFlag(row.key)}
+          <tr>
+            <td><span class="font-medium">{row.label}</span></td>
+            <td class="muted font-mono text-xs">{row.ref}</td>
+            <td>
+              <input
+                id={`${idPrefix}-${row.suffix}`}
+                class="input font-mono tabular-nums w-32"
+                type="number"
+                step={row.step}
+                aria-label={row.label}
+                bind:value={fields[row.key]}
+                onkeydown={(e) => onVitalKeydown(e, i)}
+              />
+            </td>
+            <td class="w-10 text-center">
+              {#if flag}
+                <span class={`status-dot ${flag.bad ? 'status-dot-bad' : 'status-dot-warn'}`} title={flag.label} aria-hidden="true"></span>
+                <span class="sr-only">{flag.label}</span>
+              {/if}
+            </td>
+          </tr>
+        {/each}
+      </tbody>
+    </table>
+  </div>
+  <div class="sticky bottom-0 mt-2 flex flex-wrap items-center gap-2 border-t border-border bg-surface py-2">
+    <span class="text-sm"><strong>{enteredCount} of {ROWS.length} entered</strong></span>
+    <span class="muted ml-auto hidden text-xs sm:inline">Enter moves to the next vital.</span>
+    <Button variant="primary" type="submit" loading={saving}><Activity size={14} aria-hidden="true" /> {saving ? 'Recording…' : submitLabel}</Button>
+  </div>
 </form>
 {#if warnings.length}
   <p class="mt-2 flex items-center gap-1 text-xs font-semibold text-danger"><TriangleAlert size={13} aria-hidden="true" /> Check: {warnings.join(' · ')}</p>
