@@ -36,6 +36,7 @@
   let showAddMed = $state(false);
   let savingStock = $state(false);
   let dispensing = $state(false);
+  let detailEl = $state<HTMLElement | null>(null);
   let rxTab = $state('dispense');
   const allergyPendingCount = $derived(pending.filter((v) => v.allergies).length);
   let dispenseQty = $state<Record<string, string>>({});
@@ -74,9 +75,25 @@
     }
   }
 
-  async function saveMedicinePrice(m: MedicineStock) {
+  const medPriceChanged = (m: MedicineStock) => {
+    const d = priceDrafts[m.id];
+    return d !== undefined && Number(d) !== m.selling_price;
+  };
+  const medPriceInvalid = (m: MedicineStock) => {
+    const d = priceDrafts[m.id];
+    if (d === undefined) return false;
+    const n = Number(d);
+    return !Number.isFinite(n) || n < 0 || !Number.isInteger(n);
+  };
+  const changedMedCount = $derived(medicines.filter(medPriceChanged).length);
+  const anyMedPriceInvalid = $derived(medicines.some(medPriceInvalid));
+
+  async function saveMedicinePrice(m: MedicineStock): Promise<boolean> {
     const price = Number(priceDrafts[m.id] ?? m.selling_price);
-    if (!Number.isFinite(price) || price < 0) return showToast('Price must be 0 or more', 'err');
+    if (!Number.isFinite(price) || price < 0) {
+      showToast('Price must be 0 or more', 'err');
+      return false;
+    }
     savingPriceId = m.id;
     try {
       await setMedicinePrice(m.id, price);
@@ -85,10 +102,72 @@
       priceDrafts = next;
       showToast(`${m.name} price set to ${ugx(price)}`);
       await load();
+      return true;
     } catch (e) {
       showToast(e instanceof Error ? e.message : 'Could not save price', 'err');
+      return false;
     } finally {
       savingPriceId = null;
+    }
+  }
+
+  async function saveMedPriceAndAdvance(m: MedicineStock) {
+    if (!medPriceChanged(m) || medPriceInvalid(m)) return;
+    if (!(await saveMedicinePrice(m))) return;
+    const idx = medicines.findIndex((x) => x.id === m.id);
+    const next = medicines[idx + 1];
+    if (next) {
+      requestAnimationFrame(() => {
+        const el = document.getElementById(`ph-price-${next.id}`) as HTMLInputElement | null;
+        el?.scrollIntoView({ block: 'center' });
+        el?.focus();
+        el?.select();
+      });
+    }
+  }
+
+  async function saveAllMedPrices() {
+    const changed = medicines.filter((m) => medPriceChanged(m) && !medPriceInvalid(m));
+    if (!changed.length) return;
+    let ok = 0;
+    let failed = 0;
+    for (const m of changed) {
+      if (await saveMedicinePrice(m)) ok += 1;
+      else failed += 1;
+    }
+    showToast(
+      failed ? `Saved ${ok}, ${failed} failed — remaining values kept` : `Saved ${ok} price${ok === 1 ? '' : 's'}`,
+      failed && !ok ? 'err' : 'ok',
+    );
+  }
+
+  // Dispense quantities: live validation (dot + blocked confirm).
+  const dispenseInvalid = (it: { id: string; quantity: number; quantity_dispensed: number }) => {
+    const raw = dispenseQty[it.id];
+    if (raw === undefined) return false;
+    const n = Number(raw);
+    const remaining = it.quantity - it.quantity_dispensed;
+    return !Number.isFinite(n) || !Number.isInteger(n) || n < 0 || n > remaining;
+  };
+  const anyDispenseInvalid = $derived(selected?.items.some(dispenseInvalid) ?? false);
+  const dispenseTotalQty = $derived(
+    selected?.items.reduce((s, it) => {
+      const n = Number(dispenseQty[it.id] ?? it.quantity - it.quantity_dispensed);
+      return s + (Number.isFinite(n) && n > 0 ? n : 0);
+    }, 0) ?? 0,
+  );
+  function onDispenseKeydown(e: KeyboardEvent, it: { id: string; medicine_id: string }) {
+    if (e.key !== 'Enter' || !selected) return;
+    e.preventDefault();
+    const idx = selected.items.findIndex((x) => x.id === it.id);
+    const next = selected.items[idx + 1];
+    if (next) {
+      requestAnimationFrame(() => {
+        const el = document.getElementById(`ph-dispense-${next.id}`) as HTMLInputElement | null;
+        el?.scrollIntoView({ block: 'center' });
+        el?.focus();
+        el?.select();
+      });
     }
   }
 
@@ -125,6 +204,7 @@
         selected.items.map((it) => [it.id, String(it.quantity - it.quantity_dispensed)]),
       );
       dispenseKey = uuid();
+      requestAnimationFrame(() => detailEl?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
     } catch (e) {
       showToast(e instanceof Error ? e.message : 'Load failed', 'err');
     }
@@ -157,14 +237,15 @@
 </script>
 
 {#snippet dispensePanel()}
-  <div class="grid items-start gap-4 xl:grid-cols-[380px_minmax(0,1fr)]">
-    <section class="card xl:sticky xl:top-4">
+  <div class="flex flex-col gap-4">
+    <section class="card">
       <div class="mb-1 flex flex-wrap items-baseline gap-x-3">
         <h3 class="font-semibold">Pending prescriptions</h3>
         <span class="muted text-xs">{pending.length} pending{#if allergyPendingCount} · <span class="font-semibold text-danger">{allergyPendingCount} allergy flagged</span>{/if}</span>
       </div>
+    <div class="flex max-h-52 flex-wrap gap-2 overflow-y-auto">
     {#each pending as v (v.prescription.id)}
-      <button class="mb-2 block w-full rounded-lg border px-3 py-2 text-left border-border" onclick={() => openRx(v.prescription.id)}>
+      <button class="rounded-lg border px-3 py-2 text-left border-border {selected?.prescription.id === v.prescription.id ? 'bg-accent-soft' : ''}" onclick={() => openRx(v.prescription.id)}>
         <span class="font-semibold">{v.patient_name}</span>
         <span class="muted">· {v.prescription.prescription_number}</span>
         {#if v.allergies}<span class="ml-2 rounded-full border border-danger px-1.5 py-0.5 text-[11px] font-semibold text-danger">Allergy</span>{/if}
@@ -173,12 +254,13 @@
       </button>
     {/each}
     {#if !pending.length}<p class="muted">Nothing pending.</p>{/if}
+    </div>
 
     </section>
 
     <div class="min-w-0">
       {#if selected}
-        <section class="card">
+        <section class="card scroll-mt-2" bind:this={detailEl}>
           <div class="sticky top-0 z-10 -mx-4 -mt-4 mb-3 flex flex-wrap items-center gap-2 border-b border-border bg-surface px-4 pt-4 pb-3">
             <h3 class="font-semibold">
               {selected.patient_name} <span class="muted text-sm font-normal">{selected.prescription.prescription_number} · {selected.patient_number}</span>
@@ -197,9 +279,10 @@
                 <td>{medicines.find((m) => m.id === it.medicine_id)?.name ?? 'Unknown medicine'}</td>
                 <td>{it.dose} {it.route} {it.frequency}</td>
                 <td>{it.quantity}</td><td>{it.quantity_dispensed}</td>
-                <td>
+                <td class="whitespace-nowrap">
                   <input
-                    class="input w-20"
+                    id={`ph-dispense-${it.id}`}
+                    class={`input font-mono w-20 ${dispenseInvalid(it) ? 'ring-2 ring-danger' : ''}`}
                     type="number"
                     min="0"
                     max={it.quantity - it.quantity_dispensed}
@@ -207,15 +290,28 @@
                     aria-label={`Quantity to dispense for ${medicines.find((m) => m.id === it.medicine_id)?.name ?? 'medicine'}`}
                     value={dispenseQty[it.id] ?? String(it.quantity - it.quantity_dispensed)}
                     oninput={(e) => (dispenseQty = { ...dispenseQty, [it.id]: (e.currentTarget as HTMLInputElement).value })}
+                    onkeydown={(e) => onDispenseKeydown(e, it)}
                   />
+                  {#if dispenseInvalid(it)}
+                    <span class="status-dot status-dot-bad ml-1.5 align-middle" title="Invalid quantity" aria-hidden="true"></span>
+                    <span class="sr-only">Invalid quantity</span>
+                  {/if}
                 </td>
               </tr>
             {/each}
           </tbody>
         </table>
-        <Button variant="primary" loading={dispensing} onclick={() => (dispenseConfirmOpen = true)} class="mt-3">
-          Dispense selected (FEFO)
-        </Button>
+        <div class="sticky bottom-0 mt-2 flex flex-wrap items-center gap-2 border-t border-border bg-surface py-2">
+          <span class="text-sm">
+            <strong>{dispenseTotalQty} item{dispenseTotalQty === 1 ? '' : 's'} to dispense</strong>
+            {#if anyDispenseInvalid}<span class="font-semibold text-danger"> · check highlighted quantities</span>{/if}
+          </span>
+          <span class="ml-auto">
+            <Button variant="primary" loading={dispensing} disabled={anyDispenseInvalid || !dispenseTotalQty} onclick={() => (dispenseConfirmOpen = true)}>
+              Dispense selected (FEFO)
+            </Button>
+          </span>
+        </div>
         <p class="muted mt-1 text-xs">Adjust quantities for partial dispensing (e.g. stock or affordability shortfalls) — the rest stays pending.</p>
         <p class="muted mt-1 text-xs">Selling prices are snapshotted onto the invoice at dispense time.</p>
         </section>
@@ -234,38 +330,65 @@
     <section class="card">
       <h3 class="mb-3 font-semibold">Medicines & stock</h3>
       <table class="tbl">
-        <thead><tr><th>Code</th><th>Name</th><th>Price (UGX)</th><th>Stock</th><th>Nearest expiry</th></tr></thead>
+        <thead><tr><th>Code</th><th>Name</th><th>Price (UGX)</th><th class="w-10"><span class="sr-only">Status</span></th><th>Stock</th><th>Nearest expiry</th></tr></thead>
         <tbody>
           {#each medicines as m (m.id)}
             {@const draft = priceDrafts[m.id]}
-            <tr>
+            {@const changed = medPriceChanged(m)}
+            {@const invalid = medPriceInvalid(m)}
+            <tr class={changed ? 'bg-accent-soft' : ''}>
               <td>{m.code}</td><td>{m.name}</td>
               <td>
                 <div class="flex items-center gap-1.5">
                   <input
-                    class="input w-24"
+                    id={`ph-price-${m.id}`}
+                    class={`input font-mono w-24 ${invalid ? 'ring-2 ring-danger' : ''}`}
                     type="number"
                     min="0"
                     step="1"
                     aria-label={`Selling price for ${m.name}`}
                     value={draft ?? String(m.selling_price)}
                     oninput={(e) => (priceDrafts = { ...priceDrafts, [m.id]: (e.currentTarget as HTMLInputElement).value })}
+                    onkeydown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        void saveMedPriceAndAdvance(m);
+                      }
+                    }}
                   />
                   <Button
                     size="sm"
                     loading={savingPriceId === m.id}
-                    disabled={draft === undefined || Number(draft) === m.selling_price}
+                    disabled={!changed || invalid}
                     onclick={() => saveMedicinePrice(m)}
                   >Save</Button>
                 </div>
+              </td>
+              <td class="w-10 text-center">
+                {#if invalid}
+                  <span class="status-dot status-dot-bad" title="Invalid price" aria-hidden="true"></span><span class="sr-only">Invalid price</span>
+                {:else if changed}
+                  <span class="status-dot status-dot-warn" title="Unsaved changes" aria-hidden="true"></span><span class="sr-only">Unsaved changes</span>
+                {/if}
               </td>
               <td><Badge variant={m.quantity_remaining <= 10 ? 'bad' : 'neutral'}>{m.quantity_remaining}</Badge></td>
               <td>{m.nearest_expiry ?? '—'}</td>
             </tr>
           {/each}
-          {#if !medicines.length}<tr><td colspan="5" class="muted">No medicines yet.</td></tr>{/if}
+          {#if !medicines.length}<tr><td colspan="6" class="muted">No medicines yet.</td></tr>{/if}
         </tbody>
-      </table>    </section>
+      </table>
+      <div class="sticky bottom-0 mt-2 flex flex-wrap items-center gap-2 border-t border-border bg-surface py-2">
+        <span class="text-sm">
+          <strong>{changedMedCount} unsaved change{changedMedCount === 1 ? '' : 's'}</strong>
+          {#if anyMedPriceInvalid}<span class="font-semibold text-danger"> · some values invalid</span>{/if}
+        </span>
+        <span class="muted ml-auto hidden text-xs sm:inline">Enter in a price saves that row and moves to the next medicine.</span>
+        <Button variant="primary" disabled={!changedMedCount || anyMedPriceInvalid} onclick={() => saveAllMedPrices()}>
+          Save all prices
+        </Button>
+      </div>
+    </section>
     <section class="card">
       <div class="flex items-center gap-2">
         <h4 class="font-semibold">Add medicine</h4>
