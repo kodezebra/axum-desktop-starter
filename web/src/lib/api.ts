@@ -696,6 +696,30 @@ export interface NotePhrase {
   created_at: string;
   updated_at: string;
 }
+export interface VitalsDefaults {
+  temp_low: number;
+  temp_high: number;
+  systolic_low: number;
+  systolic_high: number;
+  diastolic_low: number;
+  diastolic_high: number;
+  pulse_low: number;
+  pulse_high: number;
+  resp_low: number;
+  resp_high: number;
+  spo2_low: number;
+  spo2_high: number;
+  glucose_low: number;
+  glucose_high: number;
+  pain_high: number;
+}
+export const getVitalsDefaults = () => request<VitalsDefaults>(`${V1}/settings/vitals-defaults`);
+export const setVitalsDefaults = (defaults: VitalsDefaults) =>
+  request<VitalsDefaults>(`${V1}/settings/vitals-defaults`, {
+    method: 'PUT',
+    body: JSON.stringify(defaults),
+  });
+
 export const listNotePhrases = () => request<NotePhrase[]>(`${V1}/note-phrases`);
 export const createNotePhrase = (abbreviation: string, expansion: string) =>
   request<NotePhrase>(`${V1}/note-phrases`, {

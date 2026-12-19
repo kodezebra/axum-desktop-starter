@@ -3,6 +3,8 @@
   import Button from './ui/Button.svelte';
   import Field from './ui/Field.svelte';
   import { showToast } from '../store.svelte';
+  import { DEFAULT_VITALS, loadVitalsDefaults } from '../vitalsDefaults';
+  import type { VitalsDefaults } from '../api';
 
   /**
    * Shared vitals entry: consultation (clinician adds/updates) and
@@ -35,6 +37,10 @@
     pulse: '', respiratory_rate: '', spo2: '', weight: '', height: '', blood_glucose: '', pain_score: '',
   });
   let fields = $state(blank());
+  let vitalsDefaults = $state<VitalsDefaults>(DEFAULT_VITALS);
+  $effect(() => {
+    void loadVitalsDefaults().then((d) => (vitalsDefaults = d));
+  });
   let complaint = $state('');
   let draftSavedAt = $state('');
 
@@ -91,51 +97,64 @@
     }
   });
 
-  const warnings = $derived.by(() => {
-    const w: string[] = [];
-    const temp = num(fields.temperature);
-    if (temp != null && temp >= 38) w.push('Fever');
-    const spo2 = num(fields.spo2);
-    if (spo2 != null && spo2 < 90) w.push('Low SpO₂');
-    const pulse = num(fields.pulse);
-    if (pulse != null && (pulse > 120 || pulse < 50)) w.push('Pulse out of range');
-    const resp = num(fields.respiratory_rate);
-    if (resp != null && resp > 24) w.push('High respiratory rate');
-    const sys = num(fields.blood_pressure_systolic);
-    if (sys != null && sys >= 160) w.push('High systolic BP');
-    const pain = num(fields.pain_score);
-    if (pain != null && pain >= 7) w.push('Severe pain');
-    return w;
-  });
 
   // Unified entry-table rows (same pattern as lab result entry):
   // one row per vital, reference hint, live out-of-range dot.
   type VitalKey = keyof ReturnType<typeof blank>;
-  const ROWS: { key: VitalKey; label: string; suffix: string; ref: string; step?: string }[] = [
-    { key: 'temperature', label: 'Temp', suffix: 'temp-c', ref: '36.5–37.5 °C', step: '0.1' },
-    { key: 'blood_pressure_systolic', label: 'Systolic', suffix: 'systolic', ref: '90–120 mmHg' },
-    { key: 'blood_pressure_diastolic', label: 'Diastolic', suffix: 'diastolic', ref: '60–80 mmHg' },
-    { key: 'pulse', label: 'Pulse', suffix: 'pulse', ref: '60–100 /min' },
-    { key: 'respiratory_rate', label: 'Resp rate', suffix: 'resp-rate', ref: '12–20 /min' },
-    { key: 'spo2', label: 'SpO₂', suffix: 'spo', ref: '94–100 %' },
-    { key: 'weight', label: 'Weight', suffix: 'weight-kg', ref: '— kg', step: '0.1' },
-    { key: 'height', label: 'Height', suffix: 'height-cm', ref: '— cm', step: '0.1' },
-    { key: 'blood_glucose', label: 'Glucose', suffix: 'glucose', ref: '70–140 mg/dL', step: '0.1' },
-    { key: 'pain_score', label: 'Pain', suffix: 'pain-0-10', ref: '0–10' },
+  const ROWS: { key: VitalKey; label: string; suffix: string; step?: string }[] = [
+    { key: 'temperature', label: 'Temp', suffix: 'temp-c', step: '0.1' },
+    { key: 'blood_pressure_systolic', label: 'Systolic', suffix: 'systolic' },
+    { key: 'blood_pressure_diastolic', label: 'Diastolic', suffix: 'diastolic' },
+    { key: 'pulse', label: 'Pulse', suffix: 'pulse' },
+    { key: 'respiratory_rate', label: 'Resp rate', suffix: 'resp-rate' },
+    { key: 'spo2', label: 'SpO₂', suffix: 'spo' },
+    { key: 'weight', label: 'Weight', suffix: 'weight-kg', step: '0.1' },
+    { key: 'height', label: 'Height', suffix: 'height-cm', step: '0.1' },
+    { key: 'blood_glucose', label: 'Glucose', suffix: 'glucose', step: '0.1' },
+    { key: 'pain_score', label: 'Pain', suffix: 'pain-0-10' },
   ];
   const enteredCount = $derived(ROWS.filter((r) => String(fields[r.key]).trim() !== '').length);
+
+  function refFor(key: VitalKey): string {
+    const d = vitalsDefaults;
+    switch (key) {
+      case 'temperature': return `${d.temp_low}–${d.temp_high} °C`;
+      case 'blood_pressure_systolic': return `${d.systolic_low}–${d.systolic_high} mmHg`;
+      case 'blood_pressure_diastolic': return `${d.diastolic_low}–${d.diastolic_high} mmHg`;
+      case 'pulse': return `${d.pulse_low}–${d.pulse_high} /min`;
+      case 'respiratory_rate': return `${d.resp_low}–${d.resp_high} /min`;
+      case 'spo2': return `${d.spo2_low}–${d.spo2_high} %`;
+      case 'weight': return '— kg';
+      case 'height': return '— cm';
+      case 'blood_glucose': return `${d.glucose_low}–${d.glucose_high} mg/dL`;
+      case 'pain_score': return `0–10`;
+    }
+  }
 
   function rowFlag(key: VitalKey): { label: string; bad: boolean } | null {
     const n = num(fields[key]);
     if (n == null) return null;
+    const d = vitalsDefaults;
+    const out = (label: string, bad = false) => ({ label, bad });
     switch (key) {
-      case 'temperature': return n >= 38 ? { label: 'Fever', bad: false } : null;
-      case 'spo2': return n < 90 ? { label: 'Low SpO₂', bad: true } : null;
-      case 'pulse': return n > 120 || n < 50 ? { label: 'Pulse out of range', bad: false } : null;
-      case 'respiratory_rate': return n > 24 ? { label: 'High respiratory rate', bad: false } : null;
-      case 'blood_pressure_systolic': return n >= 160 ? { label: 'High systolic BP', bad: false } : null;
-      case 'pain_score': return n >= 7 ? { label: 'Severe pain', bad: false } : null;
-      default: return null;
+      case 'temperature':
+        return n > d.temp_high ? out('Fever') : n < d.temp_low ? out('Low temperature') : null;
+      case 'spo2':
+        return n < d.spo2_low - 4 ? out('Low SpO₂', true) : n < d.spo2_low ? out('Low SpO₂') : n > d.spo2_high ? out('High SpO₂') : null;
+      case 'pulse':
+        return n < d.pulse_low || n > d.pulse_high ? out('Pulse out of range') : null;
+      case 'respiratory_rate':
+        return n > d.resp_high ? out('High respiratory rate') : n < d.resp_low ? out('Low respiratory rate') : null;
+      case 'blood_pressure_systolic':
+        return n < d.systolic_low || n > d.systolic_high ? out('Systolic out of range') : null;
+      case 'blood_pressure_diastolic':
+        return n < d.diastolic_low || n > d.diastolic_high ? out('Diastolic out of range') : null;
+      case 'blood_glucose':
+        return n < d.glucose_low || n > d.glucose_high ? out('Glucose out of range') : null;
+      case 'pain_score':
+        return n >= d.pain_high ? out('Severe pain') : null;
+      default:
+        return null;
     }
   }
 
@@ -149,6 +168,10 @@
       (e.currentTarget as HTMLInputElement).form?.requestSubmit();
     }
   }
+
+  const warnings = $derived(
+    ROWS.map((r) => rowFlag(r.key)?.label).filter((l): l is string => Boolean(l)),
+  );
 
   async function submit(ev: SubmitEvent) {
     ev.preventDefault();
@@ -208,7 +231,7 @@
           {@const flag = rowFlag(row.key)}
           <tr>
             <td><span class="font-medium">{row.label}</span></td>
-            <td class="muted font-mono text-xs">{row.ref}</td>
+            <td class="muted font-mono text-xs">{refFor(row.key)}</td>
             <td>
               <input
                 id={`${idPrefix}-${row.suffix}`}

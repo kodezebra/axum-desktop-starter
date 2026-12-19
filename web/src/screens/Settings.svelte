@@ -7,13 +7,16 @@
     createNotePhrase,
     deleteNotePhrase,
     getFacility,
+    getVitalsDefaults,
     listNotePhrases,
     getLogs,
     listPatients,
     restoreDatabase,
     setConsultationFee,
+    setVitalsDefaults,
     setFacility,
     type FacilityProfile,
+    type VitalsDefaults,
     ugx,
     type Diagnostics,
   } from '../lib/api';
@@ -26,6 +29,7 @@
   import { escapeHtml, invalidateFacilityCache, letterhead, loadFacility } from '../lib/printReport';
   import PrintPreview from '../lib/components/PrintPreview.svelte';
   import { SYSTEM_PHRASES } from '../lib/phrases';
+  import { DEFAULT_VITALS } from '../lib/vitalsDefaults';
 
   let diag = $state<Diagnostics | null>(null);
   let logs = $state('');
@@ -148,6 +152,44 @@
       `<table class="report"><thead><tr><th>Trigger</th><th>Expands to</th><th>Source</th></tr></thead><tbody>${rows}</tbody></table>` +
       `<div class="footer"><span>Keep this by the workstation — your phrases are also listed in Settings.</span><span>Printed ${escapeHtml(new Date().toLocaleString())}</span></div>`;
     printOpen = true;
+  }
+
+  let vitalsForm = $state<VitalsDefaults>({ ...DEFAULT_VITALS });
+  const VITAL_RANGES: { label: string; low: keyof VitalsDefaults; high: keyof VitalsDefaults }[] = [
+    { label: 'Temp °C', low: 'temp_low', high: 'temp_high' },
+    { label: 'Systolic mmHg', low: 'systolic_low', high: 'systolic_high' },
+    { label: 'Diastolic mmHg', low: 'diastolic_low', high: 'diastolic_high' },
+    { label: 'Pulse /min', low: 'pulse_low', high: 'pulse_high' },
+    { label: 'Resp rate /min', low: 'resp_low', high: 'resp_high' },
+    { label: 'SpO₂ %', low: 'spo2_low', high: 'spo2_high' },
+    { label: 'Glucose mg/dL', low: 'glucose_low', high: 'glucose_high' },
+  ];
+  let savingVitalsDefaults = $state(false);
+  let vitalsLoaded = false;
+
+  $effect(() => {
+    if (store.user?.role === 'ADMIN' && !vitalsLoaded) {
+      vitalsLoaded = true;
+      void getVitalsDefaults()
+        .then((r) => (vitalsForm = r))
+        .catch(() => undefined);
+    }
+  });
+
+  async function submitVitalsDefaults(ev: SubmitEvent) {
+    ev.preventDefault();
+    if (savingVitalsDefaults) return;
+    savingVitalsDefaults = true;
+    try {
+      vitalsForm = await setVitalsDefaults(vitalsForm);
+      showToast('Vitals reference ranges saved');
+      const { invalidateVitalsCache } = await import('../lib/vitalsDefaults');
+      invalidateVitalsCache();
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Could not save ranges', 'err');
+    } finally {
+      savingVitalsDefaults = false;
+    }
   }
 
   async function submitPhrase(ev: SubmitEvent) {
@@ -463,6 +505,36 @@
             <p class="muted mt-1 text-[11px]">Letterhead preview</p>
           </div>
           <Button variant="primary" type="submit" class="mt-3" loading={savingFacility}>Save facility details</Button>
+        </form>
+      </section>
+    {/if}
+
+    {#if store.user?.role === 'ADMIN'}
+      <section class="card">
+        <h3 class="mb-2 font-semibold">Vitals reference ranges</h3>
+        <p class="muted mb-3 text-sm">
+          Normal ranges shown beside vitals entry; values outside flag amber (SpO₂ far below flags red).
+          Changes apply to new entries everywhere.
+        </p>
+        <form onsubmit={submitVitalsDefaults}>
+          <div class="grid grid-cols-2 gap-2 lg:grid-cols-3">
+            {#each VITAL_RANGES as range (range.label)}
+              {@const label = range.label}
+              {@const lowKey = range.low}
+              {@const highKey = range.high}
+              <Field label={label}>
+                <span class="flex items-center gap-1">
+                  <input class="input font-mono" type="number" step="any" min="0" aria-label={`${label} low`} bind:value={vitalsForm[lowKey]} />
+                  <span class="muted" aria-hidden="true">–</span>
+                  <input class="input font-mono" type="number" step="any" min="0" aria-label={`${label} high`} bind:value={vitalsForm[highKey]} />
+                </span>
+              </Field>
+            {/each}
+            <Field label="Pain flag at or above">
+              <input class="input font-mono" type="number" step="any" min="1" max="10" aria-label="Pain flag threshold" bind:value={vitalsForm.pain_high} />
+            </Field>
+          </div>
+          <Button variant="primary" type="submit" class="mt-3" loading={savingVitalsDefaults}>Save ranges</Button>
         </form>
       </section>
     {/if}

@@ -92,6 +92,10 @@ pub fn routes() -> Router<AppState> {
             get(list_note_phrases).post(create_note_phrase),
         )
         .route("/api/v1/note-phrases/{id}", axum::routing::delete(delete_note_phrase))
+        .route(
+            "/api/v1/settings/vitals-defaults",
+            get(get_vitals_defaults).put(set_vitals_defaults),
+        )
         .route("/api/v1/dashboard", get(dashboard))
 }
 
@@ -368,6 +372,32 @@ async fn sign_note(
             .clinic
             .clinical
             .sign_note(id, &user.user_id.to_string())?,
+    ))
+}
+
+/// Vitals reference ranges for entry flags. Readable by any
+/// signed-in role (triage/consultation use them); writes admin-only.
+async fn get_vitals_defaults(
+    State(state): State<AppState>,
+    Extension(_user): Extension<CurrentUser>,
+) -> ApiResult<Json<VitalsDefaults>> {
+    Ok(Json(
+        crate::api::blocking(state.clinic.clone(), move |c| c.clinical.vitals_defaults()).await?,
+    ))
+}
+
+async fn set_vitals_defaults(
+    State(state): State<AppState>,
+    Extension(user): Extension<CurrentUser>,
+    Json(input): Json<VitalsDefaults>,
+) -> ApiResult<Json<VitalsDefaults>> {
+    crate::api::require_admin(&user)?;
+    let uid = user.user_id.to_string();
+    Ok(Json(
+        crate::api::blocking(state.clinic.clone(), move |c| {
+            c.clinical.set_vitals_defaults(&input, &uid)
+        })
+        .await?,
     ))
 }
 

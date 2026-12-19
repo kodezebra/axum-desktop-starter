@@ -677,6 +677,38 @@ fn note_phrases_are_per_user_and_normalised() {
 }
 
 #[test]
+fn vitals_defaults_roundtrip_and_validate_ranges() {
+    let (svc, actor, _encounter) = setup_encounter();
+    let c = &svc.clinic;
+
+    let initial = c.clinical.vitals_defaults().unwrap();
+    assert_eq!(initial.temp_high, 37.5);
+    assert_eq!(initial.spo2_low, 94.0);
+    assert_eq!(initial.pain_high, 7.0);
+
+    let saved = c
+        .clinical
+        .set_vitals_defaults(
+            &app_core::domain::clinical::VitalsDefaults {
+                temp_high: 38.2,
+                spo2_low: 92.0,
+                ..initial.clone()
+            },
+            &actor,
+        )
+        .unwrap();
+    assert_eq!(saved.temp_high, 38.2);
+    assert_eq!(c.clinical.vitals_defaults().unwrap().spo2_low, 92.0);
+
+    let bad = app_core::domain::clinical::VitalsDefaults {
+        pulse_low: 100.0,
+        pulse_high: 60.0,
+        ..saved
+    };
+    assert!(c.clinical.set_vitals_defaults(&bad, &actor).is_err());
+}
+
+#[test]
 fn lab_price_applies_to_future_orders_only_and_imaging_is_seeded() {
     let (svc, actor, encounter) = setup_encounter();
     let c = &svc.clinic;
