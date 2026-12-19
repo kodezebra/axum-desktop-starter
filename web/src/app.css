@@ -253,17 +253,6 @@ textarea.input {
     width: 100%;
   }
 }
-/* Number fields are keyboard-entry in this app; native spinners waste width
-   and invite mis-taps on dense vitals/payment grids. */
-input[type='number']::-webkit-outer-spin-button,
-input[type='number']::-webkit-inner-spin-button {
-  -webkit-appearance: none;
-  margin: 0;
-}
-input[type='number'] {
-  -moz-appearance: textfield;
-  appearance: textfield;
-}
 .label {
   display: block;
   font-size: 11px;

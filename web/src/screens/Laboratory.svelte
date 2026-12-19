@@ -657,8 +657,8 @@
                         <input
                           id={`la-result-${t.id}`}
                           class="input font-mono w-36"
-                          type="number"
-                          step="any"
+                          type="text"
+                          inputmode="decimal"
                           aria-label={`Result for ${t.display_name}`}
                           disabled={locked || savingResults || !activeSample}
                           bind:value={resultValues[t.id]}
@@ -725,7 +725,7 @@
                           <div class="grid grid-cols-1 @sm:grid-cols-2 gap-2">
                             <Field label="Reason" forId={`la-reason-${entered.id}`} required><input id={`la-reason-${entered.id}`} class="input" required bind:value={amend.reason} /></Field>
                             {#if t.value_type === 'NUMERIC'}
-                              <Field label="New numeric" forId={`la-new-numeric-${entered.id}`} required><input id={`la-new-numeric-${entered.id}`} class="input font-mono" type="number" step="any" required bind:value={amend.value_numeric} /></Field>
+                              <Field label="New numeric" forId={`la-new-numeric-${entered.id}`} required><input id={`la-new-numeric-${entered.id}`} class="input font-mono" type="text" inputmode="decimal" required bind:value={amend.value_numeric} /></Field>
                             {:else}
                               <Field label="New text" forId={`la-new-text-${entered.id}`} required><input id={`la-new-text-${entered.id}`} class="input font-mono" required bind:value={amend.value_text} /></Field>
                             {/if}
@@ -935,9 +935,8 @@
                   <input
                     id={`la-price-${t.id}`}
                     class={`input font-mono w-28 ${invalid ? 'ring-2 ring-danger' : ''}`}
-                    type="number"
-                    min="0"
-                    step="1"
+                    type="text"
+                    inputmode="numeric"
                     aria-label={`Price for ${t.display_name}`}
                     value={draft ?? String(t.price_ugx)}
                     oninput={(e) => (priceDrafts = { ...priceDrafts, [t.id]: (e.currentTarget as HTMLInputElement).value })}
@@ -999,9 +998,9 @@
             <input class="input mt-1" aria-label="Other tube type for custom test" bind:value={newTestOtherTube} placeholder="e.g. Heparin - Green Top" />
           {/if}
         </Field>
-        <Field label="Price UGX" forId="la-price-ugx"><input id="la-price-ugx" class="input" type="number" min="0" bind:value={newTest.price_ugx} /></Field>
-        <Field label="Ref low" forId="la-ref-low"><input id="la-ref-low" class="input" type="number" step="any" bind:value={newTest.ref_low} /></Field>
-        <Field label="Ref high" forId="la-ref-high"><input id="la-ref-high" class="input" type="number" step="any" bind:value={newTest.ref_high} /></Field>
+        <Field label="Price UGX" forId="la-price-ugx"><input id="la-price-ugx" class="input" type="text" inputmode="numeric" bind:value={newTest.price_ugx} /></Field>
+        <Field label="Ref low" forId="la-ref-low"><input id="la-ref-low" class="input" type="text" inputmode="decimal" bind:value={newTest.ref_low} /></Field>
+        <Field label="Ref high" forId="la-ref-high"><input id="la-ref-high" class="input" type="text" inputmode="decimal" bind:value={newTest.ref_high} /></Field>
         <div><Button type="submit"><Plus size={14} aria-hidden="true" /> Add test</Button></div>
       </form>
       {/if}    </section>

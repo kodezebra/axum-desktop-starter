@@ -1056,7 +1056,7 @@
               </div>
             </Field>
             <Field label="Quantity" forId="co-quantity" required>
-              <input id="co-quantity" class="input font-mono" type="number" min="1" required bind:value={rx.quantity} />
+              <input id="co-quantity" class="input font-mono" type="text" inputmode="numeric" required bind:value={rx.quantity} />
               {#if suggestedQty && Number(rx.quantity) !== suggestedQty}
                 <button type="button" class="mt-1 rounded-full border border-border px-2 py-0.5 text-xs hover:bg-surface2" onclick={() => (rx.quantity = String(suggestedQty))}>
                   Use suggested {suggestedQty} ({rx.frequency} × {rx.duration})
