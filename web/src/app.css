@@ -339,6 +339,20 @@ table.tbl tbody tr[data-selected='true'] {
   border-color: var(--danger);
   color: var(--danger);
 }
+/* Quiet per-row status dots (unsaved/invalid) for inline-edit tables. */
+.status-dot {
+  display: inline-block;
+  height: 10px;
+  width: 10px;
+  border-radius: 9999px;
+}
+.status-dot-warn {
+  background: var(--warning);
+}
+.status-dot-bad {
+  background: var(--danger);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--danger) 25%, transparent);
+}
 .navitem {
   display: flex;
   align-items: center;

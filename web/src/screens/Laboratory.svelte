@@ -33,7 +33,7 @@
   import { ArrowLeft, Check, FlaskConical, Plus, Printer, TestTubeDiagonal, X } from 'lucide-svelte';
   import { escapeHtml, letterhead, loadFacility, metaStrip } from '../lib/printReport';
   import PrintPreview from '../lib/components/PrintPreview.svelte';
-  import Badge, { badgeVariant } from '../lib/components/ui/Badge.svelte';
+  import Badge, { badgeVariant, type BadgeVariant } from '../lib/components/ui/Badge.svelte';
   import SegmentedControl from '../lib/components/ui/SegmentedControl.svelte';
   import Tabs from '../lib/components/ui/Tabs.svelte';
   import Select from '../lib/components/ui/Select.svelte';
@@ -88,6 +88,85 @@
   let amend = $state({ result_id: '', reason: '', value_numeric: '', value_text: '' });
   let amendOpenFor = $state<string | null>(null);
 
+  // Latest entered result per component (amendments append rows).
+  function latestResult(componentId: string) {
+    const rows = (view?.results ?? []).filter((r) => r.component_test_id === componentId);
+    return rows.reduce<typeof rows[number] | undefined>(
+      (best, r) => (!best || r.created_at > best.created_at ? r : best),
+      undefined,
+    );
+  }
+  const enteredCount = $derived(view ? view.tests.filter((t) => latestResult(t.id)).length : 0);
+  // Results require an acceptable sample first (enforced server-side too).
+  const activeSample = $derived(
+    view?.samples.filter((sm) => sm.condition !== 'REJECTED' && sm.status !== 'REJECTED').at(-1) ?? null,
+  );
+  const typedCount = $derived(Object.values(resultValues).filter((v) => String(v).trim() !== '').length);
+
+  type FlagInfo = { label: string; variant: BadgeVariant; bar: string };
+  function liveFlag(t: {
+    id: string;
+    value_type: string;
+    ref_low?: number | null;
+    ref_high?: number | null;
+    critical_low?: number | null;
+    critical_high?: number | null;
+  }): FlagInfo | null {
+    const raw = String(resultValues[t.id] ?? '').trim();
+    if (!raw) return null;
+    if (t.value_type !== 'NUMERIC') return { label: 'Entered', variant: 'neutral', bar: 'bg-accent' };
+    const n = Number(raw);
+    if (Number.isNaN(n)) return null;
+    if (t.critical_low != null && n < t.critical_low) return { label: 'Critical low', variant: 'bad', bar: 'bg-danger' };
+    if (t.critical_high != null && n > t.critical_high) return { label: 'Critical high', variant: 'bad', bar: 'bg-danger' };
+    if (t.ref_low != null && n < t.ref_low) return { label: 'Low', variant: 'warn', bar: 'bg-warning' };
+    if (t.ref_high != null && n > t.ref_high) return { label: 'High', variant: 'warn', bar: 'bg-warning' };
+    return { label: 'Normal', variant: 'ok', bar: 'bg-success' };
+  }
+
+  function focusNextUnentered() {
+    const next = view?.tests.find((t) => !latestResult(t.id));
+    if (!next) return;
+    requestAnimationFrame(() => {
+      const el = document.getElementById(`la-result-${next.id}`);
+      el?.scrollIntoView({ block: 'center' });
+      el?.focus();
+    });
+  }
+
+  async function saveOne(t: { id: string; value_type: string; display_name: string }) {
+    if (!view || savingResults) return;
+    const raw = String(resultValues[t.id] ?? '').trim();
+    if (!raw) return;
+    savingResults = true;
+    try {
+      await enterLabResult(view.order.id, {
+        component_test_id: t.id,
+        sample_id: activeSample?.id ?? null,
+        value_numeric: t.value_type === 'NUMERIC' ? Number(raw) : null,
+        value_text: t.value_type === 'TEXT' ? raw : null,
+        value_code: t.value_type === 'CODED' ? raw : null,
+      });
+      const next = { ...resultValues };
+      delete next[t.id];
+      resultValues = next;
+      view = await getLabOrder(view.order.id);
+      showToast(`${t.display_name} result saved`);
+      focusNextUnentered();
+    } catch (e) {
+      showToast(e instanceof Error ? e.message : 'Result failed', 'err');
+    } finally {
+      savingResults = false;
+    }
+  }
+
+  function onResultKeydown(e: KeyboardEvent, t: { id: string; value_type: string; display_name: string }) {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      void saveOne(t);
+    }
+  }
+
   // Mirrors TUBE_TYPES in crates/app-core/src/domain/laboratory.rs.
   const TUBE_TYPES = ['EDTA - Purple Top', 'Plain - Red Top', 'Fluoride - Gray Top', 'Citrate - Blue Top', 'Other'];
   const STANDARD_SPECIMENS = ['Blood', 'Serum', 'Plasma', 'Urine', 'Stool', 'Sputum', 'CSF'];
@@ -127,9 +206,25 @@
       : tests;
   });
 
-  async function saveTestPrice(t: LabTest) {
+  const priceChanged = (t: LabTest) => {
+    const d = priceDrafts[t.id];
+    return d !== undefined && Number(d) !== t.price_ugx;
+  };
+  const priceInvalid = (t: LabTest) => {
+    const d = priceDrafts[t.id];
+    if (d === undefined) return false;
+    const n = Number(d);
+    return !Number.isFinite(n) || n < 0 || !Number.isInteger(n);
+  };
+  const changedPriceCount = $derived(tests.filter(priceChanged).length);
+  const anyPriceInvalid = $derived(tests.some(priceInvalid));
+
+  async function saveTestPrice(t: LabTest): Promise<boolean> {
     const price = Number(priceDrafts[t.id] ?? t.price_ugx);
-    if (!Number.isFinite(price) || price < 0) return showToast('Price must be 0 or more', 'err');
+    if (!Number.isFinite(price) || price < 0) {
+      showToast('Price must be 0 or more', 'err');
+      return false;
+    }
     savingPriceId = t.id;
     try {
       await setLabTestPrice(t.id, price);
@@ -138,11 +233,44 @@
       priceDrafts = next;
       showToast(`${t.display_name} price set to ${ugx(price)}`);
       await load();
+      return true;
     } catch (e) {
       showToast(e instanceof Error ? e.message : 'Could not save price', 'err');
+      return false;
     } finally {
       savingPriceId = null;
     }
+  }
+
+  async function savePriceAndAdvance(t: LabTest) {
+    if (!priceChanged(t) || priceInvalid(t)) return;
+    const ok = await saveTestPrice(t);
+    if (!ok) return;
+    const idx = priceMatches.findIndex((x) => x.id === t.id);
+    const next = priceMatches[idx + 1];
+    if (next) {
+      requestAnimationFrame(() => {
+        const el = document.getElementById(`la-price-${next.id}`);
+        el?.scrollIntoView({ block: 'center' });
+        el?.focus();
+        (el as HTMLInputElement | null)?.select();
+      });
+    }
+  }
+
+  async function saveAllPrices() {
+    const changed = tests.filter((t) => priceChanged(t) && !priceInvalid(t));
+    if (!changed.length) return;
+    let ok = 0;
+    let failed = 0;
+    for (const t of changed) {
+      if (await saveTestPrice(t)) ok += 1;
+      else failed += 1;
+    }
+    showToast(
+      failed ? `Saved ${ok}, ${failed} failed — remaining values kept` : `Saved ${ok} price${ok === 1 ? '' : 's'}`,
+      failed && !ok ? 'err' : 'ok',
+    );
   }
 
   function backToOrders() {
@@ -200,7 +328,7 @@
       // Stacked layout: bring the detail to the reader instead of
       // leaving it far below the worklist. (Side-by-side panes on
       // desktop already show it; no jump needed there.)
-      if (window.innerWidth < 1024) {
+      {
         requestAnimationFrame(() => {
           detailEl?.scrollIntoView({ behavior: 'smooth', block: 'start' });
           flashDetail = true;
@@ -286,11 +414,10 @@
     }
   }
 
-  async function submitResults(ev: SubmitEvent) {
-    ev.preventDefault();
+  async function saveAllEntered() {
     if (!view || savingResults) return;
     const orderId = view.order.id;
-    const sampleId = view.samples[0]?.id ?? null;
+    const sampleId = activeSample?.id ?? null;
     const entries = view.tests.filter((t) => String(resultValues[t.id] ?? '').trim() !== '');
     if (!entries.length) return showToast('Enter at least one result', 'err');
     savingResults = true;
@@ -406,7 +533,7 @@
       v.order.status !== 'COMPLETED' || v.results.some((r) => r.status !== 'VERIFIED');
     const rows = v.tests
       .map((t) => {
-        const entered = v.results.find((r) => r.component_test_id === t.id);
+        const entered = v.results.filter((r) => r.component_test_id === t.id).sort((a, b) => b.created_at.localeCompare(a.created_at))[0];
         const value = entered
           ? `${entered.value_numeric ?? entered.value_text ?? entered.value_code ?? '—'}${entered.unit_snapshot ? ` ${entered.unit_snapshot}` : ''}`
           : 'Not entered';
@@ -488,71 +615,147 @@
 
 {#snippet labResultsPanel()}
 {#if view}
-        <p class="label mt-4">Results</p>
-        {#if view.results.length}
-          <table class="tbl">
-            <thead><tr><th>Test</th><th>Value</th><th>Flag</th><th>Status</th><th></th></tr></thead>
-            <tbody>
-              {#each view.results as r (r.id)}
-                <tr><td>{r.display_name_snapshot}</td><td>{r.value_numeric ?? r.value_text ?? r.value_code ?? '—'} {r.unit_snapshot ?? ''}</td>
-                <td><Badge variant={badgeVariant(r.flag)}>{r.flag_label}</Badge></td><td>{r.status}</td>
-                <td class="whitespace-nowrap"><Button size="sm" onclick={() => { amend = { result_id: r.id, reason: '', value_numeric: '', value_text: '' }; amendOpenFor = r.id; }}>Amend</Button></td></tr>
-              {/each}
-            </tbody>
-          </table>
+        {@const locked = view.order.status === 'COMPLETED' || view.order.status === 'CANCELLED'}
+        {#if !activeSample && !locked}
+          <p class="mb-2 flex flex-wrap items-center gap-2 text-sm">
+            <span class="font-semibold text-warning">{isImaging ? 'No study recorded yet.' : 'No acceptable sample recorded yet.'}</span>
+            <span class="muted">Record the sample first — results attach to it and entry unlocks.</span>
+            <Button size="sm" onclick={() => (detailTab = 'samples')}>{isImaging ? 'Record study' : 'Record sample'}</Button>
+          </p>
         {/if}
+        {#if isImaging}<p class="muted mb-2 text-xs">Write the imaging report in the Result column (findings + conclusion).</p>{/if}
 
         {#if view.tests.length}
-        <form class="mt-3" onsubmit={submitResults}>
-          <p class="label">Enter results — one row per component; blank rows are skipped</p>
-          {#if isImaging}<p class="muted mb-2 text-xs">Write the imaging report below (findings + conclusion).</p>{/if}
-          <div class="space-y-2">
-            {#each view.tests as t (t.id)}
-              {@const entered = view.results.find((r) => r.component_test_id === t.id)}
-              <div class="grid grid-cols-[1fr_180px] items-end gap-2">
-                <div>
-                  <p class="text-sm font-medium">{t.display_name}{t.unit ? ` (${t.unit})` : ''}</p>
-                  <p class="muted text-xs">
-                    {#if t.ref_low != null || t.ref_high != null}Ref {t.ref_low ?? '—'}–{t.ref_high ?? '—'} · {/if}
-                    {#if entered}Entered: {entered.value_numeric ?? entered.value_text ?? entered.value_code ?? '—'} ({entered.flag_label}){:else}Not entered{/if}
-                  </p>
-                </div>
-                {#if t.value_type === 'NUMERIC'}
-                  <input id={`la-result-${t.id}`} class="input font-mono" type="number" step="any" aria-label={`Result for ${t.display_name}`} bind:value={resultValues[t.id]} />
-                {:else if t.value_type === 'CODED' && t.allowed_values.length}
-                  <Select ariaLabel={`Result for ${t.display_name}`} allowEmpty bind:value={resultValues[t.id]} placeholder="— select —" options={[{ value: '', label: '— select —' }, ...t.allowed_values.map((v) => ({ value: v, label: v }))]} />
-                {:else}
-                  <input id={`la-result-${t.id}`} class="input font-mono" aria-label={`Result for ${t.display_name}`} bind:value={resultValues[t.id]} />
-                {/if}
-              </div>
-            {/each}
+          <div class="overflow-x-auto">
+            <table class="tbl">
+              <thead>
+                <tr>
+                  <th scope="col">Test</th>
+                  <th scope="col">Ref range</th>
+                  <th scope="col">Result</th>
+                  <th scope="col">Flag</th>
+                  <th scope="col" class="w-10"><span class="sr-only">Status</span></th>
+                  <th scope="col"><span class="sr-only">Actions</span></th>
+                </tr>
+              </thead>
+              <tbody>
+                {#each view.tests as t (t.id)}
+                  {@const entered = latestResult(t.id)}
+                  {@const flag = liveFlag(t)}
+                  {@const typed = String(resultValues[t.id] ?? '').trim() !== ''}
+                  <tr>
+                    <td>
+                      <span class="font-medium">{t.display_name}</span>
+                      {#if t.unit}<span class="muted"> ({t.unit})</span>{/if}
+                    </td>
+                    <td class="font-mono text-xs">
+                      {#if t.ref_low != null || t.ref_high != null}{t.ref_low ?? '—'}–{t.ref_high ?? '—'}{:else}{t.ref_text ?? '—'}{/if}
+                    </td>
+                    <td>
+                      {#if t.value_type === 'NUMERIC'}
+                        <input
+                          id={`la-result-${t.id}`}
+                          class="input font-mono w-36"
+                          type="number"
+                          step="any"
+                          aria-label={`Result for ${t.display_name}`}
+                          disabled={locked || savingResults || !activeSample}
+                          bind:value={resultValues[t.id]}
+                          onkeydown={(e) => onResultKeydown(e, t)}
+                        />
+                      {:else if t.value_type === 'CODED' && t.allowed_values.length}
+                        <Select ariaLabel={`Result for ${t.display_name}`} allowEmpty disabled={!activeSample || locked} bind:value={resultValues[t.id]} placeholder="— select —" options={[{ value: '', label: '— select —' }, ...t.allowed_values.map((v) => ({ value: v, label: v }))]} />
+                      {:else}
+                        <input
+                          id={`la-result-${t.id}`}
+                          class="input font-mono w-44"
+                          aria-label={`Result for ${t.display_name}`}
+                          disabled={locked || savingResults || !activeSample}
+                          bind:value={resultValues[t.id]}
+                          onkeydown={(e) => onResultKeydown(e, t)}
+                        />
+                      {/if}
+                      {#if flag}
+                        <span class={`mt-1 block h-1 w-full rounded ${flag.bar}`} aria-hidden="true"></span>
+                      {/if}
+                    </td>
+                    <td>
+                      {#if flag}
+                        <Badge variant={flag.variant}>{flag.label}</Badge>
+                      {:else if entered}
+                        <Badge variant={badgeVariant(entered.flag)}>{entered.flag_label}</Badge>
+                      {:else}
+                        <span class="muted">—</span>
+                      {/if}
+                    </td>
+                    <td>
+                      {#if entered}
+                        <Badge variant={badgeVariant(entered.status)}>{entered.status}</Badge>
+                      {:else}
+                        <span class="muted">Not entered</span>
+                      {/if}
+                    </td>
+                    <td class="whitespace-nowrap">
+                      <Button size="sm" variant="primary" loading={savingResults} disabled={locked || !activeSample || !typed} onclick={() => saveOne(t)}>
+                        Save
+                      </Button>
+                      {#if entered}
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onclick={() => {
+                            amend = { result_id: entered.id, reason: '', value_numeric: '', value_text: '' };
+                            amendOpenFor = amendOpenFor === entered.id ? null : entered.id;
+                          }}
+                        >
+                          Amend
+                        </Button>
+                      {/if}
+                    </td>
+                  </tr>
+                  {#if entered && amendOpenFor === entered.id}
+                    <tr>
+                      <td colspan="6" class="bg-accent-soft">
+                        <form onsubmit={submitAmend} class="space-y-2">
+                          <p class="label">Amend {entered.display_name_snapshot} (creates a new row)</p>
+                          <p class="muted text-sm">
+                            Current: <strong>{entered.value_numeric ?? entered.value_text ?? entered.value_code ?? '—'} {entered.unit_snapshot ?? ''}</strong> ({entered.flag_label})
+                          </p>
+                          <div class="grid grid-cols-2 gap-2">
+                            <Field label="Reason" forId={`la-reason-${entered.id}`} required><input id={`la-reason-${entered.id}`} class="input" required bind:value={amend.reason} /></Field>
+                            {#if t.value_type === 'NUMERIC'}
+                              <Field label="New numeric" forId={`la-new-numeric-${entered.id}`} required><input id={`la-new-numeric-${entered.id}`} class="input font-mono" type="number" step="any" required bind:value={amend.value_numeric} /></Field>
+                            {:else}
+                              <Field label="New text" forId={`la-new-text-${entered.id}`} required><input id={`la-new-text-${entered.id}`} class="input font-mono" required bind:value={amend.value_text} /></Field>
+                            {/if}
+                          </div>
+                          <div class="flex gap-2">
+                            <Button type="submit"><Check size={14} aria-hidden="true" /> Save amendment</Button>
+                            <Button type="button" onclick={() => (amendOpenFor = null)}>Cancel</Button>
+                          </div>
+                        </form>
+                      </td>
+                    </tr>
+                  {/if}
+                {/each}
+              </tbody>
+            </table>
           </div>
-          <Button variant="primary" type="submit" loading={savingResults} class="mt-3"><FlaskConical size={14} aria-hidden="true" /> {savingResults ? 'Entering…' : 'Enter results'}</Button>
-        </form>
-        {/if}
 
-        {#if amendOpenFor}
-          {@const current = view.results.find((r) => r.id === amendOpenFor)}
-          {@const currentTest = view.tests.find((t) => t.id === current?.component_test_id)}
-          <form class="mt-3 border-t pt-3 border-border" onsubmit={submitAmend}>
-            <p class="label">Amend result (creates a new row)</p>
-            {#if current}
-              <p class="muted mb-2 text-sm">Current: <strong>{current.display_name_snapshot}</strong> — {current.value_numeric ?? current.value_text ?? current.value_code ?? '—'} {current.unit_snapshot ?? ''} ({current.flag_label})</p>
-            {/if}
-            <div class="grid grid-cols-2 gap-2">
-              <Field label="Reason" forId="la-reason" required><input id="la-reason" class="input" required bind:value={amend.reason} /></Field>
-              {#if currentTest?.value_type === 'NUMERIC'}
-                <Field label="New numeric" forId="la-new-numeric" required><input id="la-new-numeric" class="input" type="number" step="any" required bind:value={amend.value_numeric} /></Field>
-              {:else}
-                <Field label="New text" forId="la-new-text" required><input id="la-new-text" class="input" required bind:value={amend.value_text} /></Field>
-              {/if}
-            </div>
-            <div class="mt-2 flex gap-2">
-              <Button type="submit"><Check size={14} aria-hidden="true" /> Save amendment</Button>
-              <Button type="button" onclick={() => (amendOpenFor = null)}>Cancel</Button>
-            </div>
-          </form>
-        {/if}{/if}
+          <div class="sticky bottom-0 mt-2 flex flex-wrap items-center gap-2 border-t border-border bg-surface py-2">
+            <span class="text-sm">
+              <strong>{enteredCount} of {view.tests.length} entered</strong>
+              {#if typedCount}<span class="muted"> · {typedCount} typed, not saved</span>{/if}
+            </span>
+            <span class="muted ml-auto hidden text-xs sm:inline">Enter in a result saves that row and moves to the next unentered test.</span>
+            <Button variant="primary" loading={savingResults} disabled={locked || !activeSample || !typedCount} onclick={() => saveAllEntered()}>
+              <FlaskConical size={14} aria-hidden="true" /> Save entered values
+            </Button>
+          </div>
+        {:else}
+          <p class="muted text-sm">No components on this order.</p>
+        {/if}
+{/if}
 {/snippet}
 
 {#snippet labSummaryPanel()}
@@ -570,9 +773,8 @@
 {/snippet}
 
 {#snippet worklistPanel()}
-  <div class="grid items-start gap-4 lg:grid-cols-[380px_minmax(0,1fr)]">
-    <div bind:this={ordersEl}>
-      <section class="card lg:sticky lg:top-4 lg:z-10">
+  <div class="flex flex-col gap-4">
+      <section class="card" bind:this={ordersEl}>
         <h3 class="mb-2 font-semibold">Orders</h3>
         <div class="mb-3 flex flex-wrap gap-2" role="group" aria-label="Filter orders by status">
           {#each STATUS_FILTERS as f (f.value)}
@@ -581,16 +783,16 @@
             </Button>
           {/each}
         </div>
-        <div class="space-y-1.5" aria-label="Lab orders">
+        <div class="flex max-h-52 flex-wrap gap-2 overflow-y-auto" aria-label="Lab orders">
           {#each filteredOrders as o (o.order.id)}
             {@const selected = view?.order.id === o.order.id}
             <button
               type="button"
               aria-current={selected ? 'true' : undefined}
-              class="btn w-full justify-start gap-2 px-3 py-2 text-left {selected ? 'btn-primary' : ''}"
+              class="btn justify-start gap-2 px-3 py-2 text-left {selected ? 'btn-primary' : ''}"
               onclick={() => openOrder(o.order.id)}
             >
-              <span class="min-w-0 flex-1 leading-tight">
+              <span class="min-w-0 max-w-64 leading-tight">
                 <span class="block truncate font-semibold" title={`${o.order.order_number} · ${o.patient_number}`}>{o.patient_name}</span>
                 <span class="block truncate font-mono text-xs opacity-75">{o.order.order_number}</span>
               </span>
@@ -600,7 +802,6 @@
           {#if !filteredOrders.length}<p class="muted text-sm">No orders.</p>{/if}
         </div>
       </section>
-    </div>
 
   <div class="min-w-0">
     {#if view}
@@ -707,32 +908,75 @@
       <h4 class="mb-1 font-semibold">Lab & imaging prices</h4>
       <p class="muted mb-2 text-xs">Changes apply to future orders. Panels priced UGX 0 charge the sum of their components.</p>
       <input class="input mb-2" type="text" placeholder="Search tests…" aria-label="Search tests to price" bind:value={priceQuery} />
-      <div class="max-h-80 space-y-1 overflow-auto pr-1">
-        {#each priceMatches as t (t.id)}
-          {@const draft = priceDrafts[t.id]}
-          <div class="flex items-center gap-2">
-            <div class="min-w-0 flex-1 leading-tight">
-              <p class="truncate text-sm font-medium">{t.display_name}</p>
-              <p class="muted truncate text-xs">{t.local_code} · {t.category}{t.is_panel ? ' · panel' : ''}</p>
-            </div>
-            <input
-              class="input w-24 shrink-0"
-              type="number"
-              min="0"
-              step="1"
-              aria-label={`Price for ${t.display_name}`}
-              value={draft ?? String(t.price_ugx)}
-              oninput={(e) => (priceDrafts = { ...priceDrafts, [t.id]: (e.currentTarget as HTMLInputElement).value })}
-            />
-            <Button
-              size="sm"
-              loading={savingPriceId === t.id}
-              disabled={draft === undefined || Number(draft) === t.price_ugx}
-              onclick={() => saveTestPrice(t)}
-            >Save</Button>
-          </div>
-        {/each}
-        {#if !priceMatches.length}<p class="muted text-sm">No tests match.</p>{/if}
+      <div class="max-h-96 overflow-auto">
+        <table class="tbl">
+          <thead>
+            <tr>
+              <th scope="col">Test</th>
+              <th scope="col">Current</th>
+              <th scope="col">New price (UGX)</th>
+              <th scope="col">Status</th>
+              <th scope="col"><span class="sr-only">Actions</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            {#each priceMatches as t (t.id)}
+              {@const draft = priceDrafts[t.id]}
+              {@const changed = priceChanged(t)}
+              {@const invalid = priceInvalid(t)}
+              <tr class={changed ? 'bg-accent-soft' : ''}>
+                <td>
+                  <span class="font-medium">{t.display_name}</span><br />
+                  <span class="muted text-xs">{t.local_code} · {t.category}{t.is_panel ? ' · panel' : ''}</span>
+                </td>
+                <td class="font-mono">{ugx(t.price_ugx)}</td>
+                <td>
+                  <input
+                    id={`la-price-${t.id}`}
+                    class={`input font-mono w-28 ${invalid ? 'ring-2 ring-danger' : ''}`}
+                    type="number"
+                    min="0"
+                    step="1"
+                    aria-label={`Price for ${t.display_name}`}
+                    value={draft ?? String(t.price_ugx)}
+                    oninput={(e) => (priceDrafts = { ...priceDrafts, [t.id]: (e.currentTarget as HTMLInputElement).value })}
+                    onkeydown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        void savePriceAndAdvance(t);
+                      }
+                    }}
+                  />
+                </td>
+                <td class="w-10 text-center">
+                  {#if invalid}
+                    <span class="status-dot status-dot-bad" title="Invalid price" aria-hidden="true"></span>
+                    <span class="sr-only">Invalid price</span>
+                  {:else if changed}
+                    <span class="status-dot status-dot-warn" title="Unsaved changes" aria-hidden="true"></span>
+                    <span class="sr-only">Unsaved changes</span>
+                  {/if}
+                </td>
+                <td class="whitespace-nowrap">
+                  <Button size="sm" loading={savingPriceId === t.id} disabled={!changed || invalid} onclick={() => saveTestPrice(t)}>
+                    Save
+                  </Button>
+                </td>
+              </tr>
+            {/each}
+            {#if !priceMatches.length}<tr><td colspan="5" class="muted">No tests match.</td></tr>{/if}
+          </tbody>
+        </table>
+      </div>
+      <div class="sticky bottom-0 mt-2 flex flex-wrap items-center gap-2 border-t border-border bg-surface py-2">
+        <span class="text-sm">
+          <strong>{changedPriceCount} unsaved change{changedPriceCount === 1 ? '' : 's'}</strong>
+          {#if anyPriceInvalid}<span class="font-semibold text-danger"> · some values invalid</span>{/if}
+        </span>
+        <span class="muted ml-auto hidden text-xs sm:inline">Enter in a price saves that row and moves to the next test.</span>
+        <Button variant="primary" disabled={!changedPriceCount || anyPriceInvalid} onclick={() => saveAllPrices()}>
+          Save all prices
+        </Button>
       </div>    </section>
     <section class="card">
       <div class="flex items-center gap-2">

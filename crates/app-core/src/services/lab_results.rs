@@ -98,7 +98,22 @@ impl super::lab_service::LaboratoryService {
         sample_id: Option<Uuid>,
     ) -> Result<Option<Uuid>> {
         match sample_id {
-            None => Ok(None),
+            // Results must attach to a recorded sample: with no explicit
+            // sample, fall back to the latest acceptable one — and refuse
+            // outright when the order has none yet.
+            None => {
+                let samples = lab_repo::list_samples_for_order(conn, order_id)?;
+                match samples
+                    .iter()
+                    .rev()
+                    .find(|s| s.condition != "REJECTED" && s.status != "REJECTED")
+                {
+                    Some(sample) => Ok(Some(sample.id)),
+                    None => Err(AppError::validation(
+                        "record a sample before entering results",
+                    )),
+                }
+            }
             Some(id) => {
                 let sample = lab_repo::get_sample(conn, id)?
                     .ok_or_else(|| AppError::not_found("lab sample not found"))?;

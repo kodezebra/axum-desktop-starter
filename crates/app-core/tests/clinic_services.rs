@@ -845,6 +845,21 @@ fn lab_rejected_sample_blocks_results_and_paid_invoice_is_not_charged() {
         received_at: None,
         condition: Some(condition.into()),
     };
+    // No sample recorded yet: results are refused outright.
+    assert!(c
+        .laboratory
+        .enter_result(
+            order.id,
+            ResultInput {
+                component_test_id: hb.id,
+                sample_id: None,
+                value_numeric: Some(12.5),
+                value_text: None,
+                value_code: None,
+            },
+            &actor,
+        )
+        .is_err());
     let rejected = c.laboratory.record_sample(order.id, sample("REJECTED"), &actor).unwrap();
     let enter = |sample_id| ResultInput {
         component_test_id: hb.id,
@@ -857,6 +872,20 @@ fn lab_rejected_sample_blocks_results_and_paid_invoice_is_not_charged() {
     assert!(c.laboratory.enter_result(order.id, enter(rejected.id), &actor).is_err());
     let good = c.laboratory.record_sample(order.id, sample("ACCEPTABLE"), &actor).unwrap();
     c.laboratory.enter_result(order.id, enter(good.id), &actor).unwrap();
+    // Omitting the sample attaches the latest acceptable one.
+    c.laboratory
+        .enter_result(
+            order.id,
+            ResultInput {
+                component_test_id: hb.id,
+                sample_id: None,
+                value_numeric: Some(13.0),
+                value_text: None,
+                value_code: None,
+            },
+            &actor,
+        )
+        .unwrap();
 
     // Pay the encounter invoice in full, then verify: the result
     // verifies, but no lab charge is posted to a PAID invoice and
