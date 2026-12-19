@@ -295,10 +295,8 @@
                   <input
                     id={`ph-dispense-${it.id}`}
                     class={`input font-mono w-20 ${dispenseInvalid(it) ? 'ring-2 ring-danger' : ''}`}
-                    type="number"
-                    min="0"
-                    max={it.quantity - it.quantity_dispensed}
-                    step="1"
+                    type="text"
+                    inputmode="numeric"
                     aria-label={`Quantity to dispense for ${medicines.find((m) => m.id === it.medicine_id)?.name ?? 'medicine'}`}
                     value={dispenseQty[it.id] ?? String(it.quantity - it.quantity_dispensed)}
                     oninput={(e) => (dispenseQty = { ...dispenseQty, [it.id]: (e.currentTarget as HTMLInputElement).value })}
@@ -357,9 +355,8 @@
                   <input
                     id={`ph-price-${m.id}`}
                     class={`input font-mono w-24 ${invalid ? 'ring-2 ring-danger' : ''}`}
-                    type="number"
-                    min="0"
-                    step="1"
+                    type="text"
+                    inputmode="numeric"
                     aria-label={`Selling price for ${m.name}`}
                     value={draft ?? String(m.selling_price)}
                     oninput={(e) => (priceDrafts = { ...priceDrafts, [m.id]: (e.currentTarget as HTMLInputElement).value })}
@@ -420,7 +417,7 @@
           {#each ['Tablet', 'Capsule', 'Syrup', 'Injection', 'Cream', 'Drops'] as f (f)}<option value={f}></option>{/each}
         </datalist>
         <Field label="Unit" forId="ph-unit"><input id="ph-unit" class="input" list="ph-unit-list" bind:value={med.unit} placeholder="tablet" /></Field>
-        <Field label="Selling price (UGX)" forId="ph-med-selling-price" hint="Default selling price — used to prefill Receive stock"><input id="ph-med-selling-price" class="input" type="number" min="0" step="1" bind:value={med.selling_price} /></Field>
+        <Field label="Selling price (UGX)" forId="ph-med-selling-price" hint="Default selling price — used to prefill Receive stock"><input id="ph-med-selling-price" class="input" type="text" inputmode="numeric" bind:value={med.selling_price} /></Field>
         <datalist id="ph-unit-list">
           {#each ['tablet', 'capsule', 'bottle', 'vial', 'tube', 'sachet'] as u (u)}<option value={u}></option>{/each}
         </datalist>
@@ -448,9 +445,9 @@
         </Field>
         <Field label="Batch" forId="ph-batch" required><input id="ph-batch" class="input" required bind:value={stock.batch_number} /></Field>
         <Field label="Expiry" required><DatePicker bind:value={stock.expiry_date} label="Expiry date" /></Field>
-        <Field label="Quantity" forId="ph-quantity" required><input id="ph-quantity" class="input" type="number" min="1" required bind:value={stock.quantity} /></Field>
-        <Field label="Purchase UGX" forId="ph-purchase-ugx"><input id="ph-purchase-ugx" class="input" type="number" min="0" bind:value={stock.purchase_price} /></Field>
-        <Field label="Selling UGX" forId="ph-selling-ugx" hint="Prefilled from the medicine price — this batch's price is what dispensing charges"><input id="ph-selling-ugx" class="input" type="number" min="0" bind:value={stock.selling_price} /></Field>
+        <Field label="Quantity" forId="ph-quantity" required><input id="ph-quantity" class="input" type="text" inputmode="numeric" required bind:value={stock.quantity} /></Field>
+        <Field label="Purchase UGX" forId="ph-purchase-ugx"><input id="ph-purchase-ugx" class="input" type="text" inputmode="numeric" bind:value={stock.purchase_price} /></Field>
+        <Field label="Selling UGX" forId="ph-selling-ugx" hint="Prefilled from the medicine price — this batch's price is what dispensing charges"><input id="ph-selling-ugx" class="input" type="text" inputmode="numeric" bind:value={stock.selling_price} /></Field>
         <div><Button type="submit" loading={savingStock}>{savingStock ? 'Receiving…' : 'Receive'}</Button></div>
       </form>    </section>
   </div>

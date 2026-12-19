@@ -154,7 +154,13 @@
     printOpen = true;
   }
 
-  let vitalsForm = $state<VitalsDefaults>({ ...DEFAULT_VITALS });
+  // String-backed for the text inputs (Firefox number fields reject junk
+  // invisibly); converted to numbers only at submit.
+  const vitalsAsText = (d: VitalsDefaults): Record<keyof VitalsDefaults, string> =>
+    Object.fromEntries(Object.entries(d).map(([k, v]) => [k, String(v)])) as Record<keyof VitalsDefaults, string>;
+  const vitalsAsNumbers = (d: Record<keyof VitalsDefaults, string>): VitalsDefaults =>
+    Object.fromEntries(Object.entries(d).map(([k, v]) => [k, Number(v)])) as unknown as VitalsDefaults;
+  let vitalsForm = $state<Record<keyof VitalsDefaults, string>>(vitalsAsText(DEFAULT_VITALS));
   const VITAL_RANGES: { label: string; low: keyof VitalsDefaults; high: keyof VitalsDefaults }[] = [
     { label: 'Temp °C', low: 'temp_low', high: 'temp_high' },
     { label: 'Systolic mmHg', low: 'systolic_low', high: 'systolic_high' },
@@ -171,7 +177,7 @@
     if (store.user?.role === 'ADMIN' && !vitalsLoaded) {
       vitalsLoaded = true;
       void getVitalsDefaults()
-        .then((r) => (vitalsForm = r))
+        .then((r) => (vitalsForm = vitalsAsText(r)))
         .catch(() => undefined);
     }
   });
@@ -181,7 +187,7 @@
     if (savingVitalsDefaults) return;
     savingVitalsDefaults = true;
     try {
-      vitalsForm = await setVitalsDefaults(vitalsForm);
+      vitalsForm = vitalsAsText(await setVitalsDefaults(vitalsAsNumbers(vitalsForm)));
       showToast('Vitals reference ranges saved');
       const { invalidateVitalsCache } = await import('../lib/vitalsDefaults');
       invalidateVitalsCache();
@@ -443,7 +449,7 @@
         </p>
         <form class="flex items-end gap-2" onsubmit={submitFee}>
           <Field label="Consultation fee (UGX)" forId="se-consultation-fee" class="flex-1">
-            <input id="se-consultation-fee" class="input" type="number" min="0" step="1" required bind:value={feeInput} placeholder="0" />
+            <input id="se-consultation-fee" class="input" type="text" inputmode="numeric" required bind:value={feeInput} placeholder="0" />
           </Field>
           <Button variant="primary" type="submit" loading={savingFee}>Save fee</Button>
         </form>
@@ -524,14 +530,14 @@
               {@const highKey = range.high}
               <Field label={label}>
                 <span class="flex items-center gap-1">
-                  <input class="input font-mono" type="number" step="any" min="0" aria-label={`${label} low`} bind:value={vitalsForm[lowKey]} />
+                  <input class="input font-mono" type="text" inputmode="decimal" aria-label={`${label} low`} bind:value={vitalsForm[lowKey]} />
                   <span class="muted" aria-hidden="true">–</span>
-                  <input class="input font-mono" type="number" step="any" min="0" aria-label={`${label} high`} bind:value={vitalsForm[highKey]} />
+                  <input class="input font-mono" type="text" inputmode="decimal" aria-label={`${label} high`} bind:value={vitalsForm[highKey]} />
                 </span>
               </Field>
             {/each}
             <Field label="Pain flag at or above">
-              <input class="input font-mono" type="number" step="any" min="1" max="10" aria-label="Pain flag threshold" bind:value={vitalsForm.pain_high} />
+              <input class="input font-mono" type="text" inputmode="decimal" aria-label="Pain flag threshold" bind:value={vitalsForm.pain_high} />
             </Field>
           </div>
           <Button variant="primary" type="submit" class="mt-3" loading={savingVitalsDefaults}>Save ranges</Button>

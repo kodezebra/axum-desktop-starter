@@ -132,7 +132,7 @@
           <Field label="Status"><Select ariaLabel="Status" bind:value={form.status} options={['ACTIVE', 'ON_LEAVE', 'INACTIVE'].map((v) => ({ value: v, label: v }))} /></Field>
           <Field label="Start date"><DatePicker bind:value={form.start_date} label="Start date" /></Field>
         </div>
-        <Field label="Monthly gross UGX" forId="sf-monthly-gross"><input id="sf-monthly-gross" class="input" type="number" min="0" bind:value={form.monthly_gross_ugx} /></Field>
+        <Field label="Monthly gross UGX" forId="sf-monthly-gross"><input id="sf-monthly-gross" class="input" type="text" inputmode="numeric" bind:value={form.monthly_gross_ugx} /></Field>
       </div>
     </form>
   </Dialog>

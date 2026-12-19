@@ -163,7 +163,7 @@
         </div>
       {/if}
       <form class="mt-4 grid grid-cols-1 @md:grid-cols-3 gap-2" onsubmit={submitPayment}>
-        <Field label="Amount UGX" forId="ac-amount-ugx" required><input id="ac-amount-ugx" class="input" type="number" min="1" required bind:value={payment.amount} /></Field>
+        <Field label="Amount UGX" forId="ac-amount-ugx" required><input id="ac-amount-ugx" class="input" type="text" inputmode="numeric" required bind:value={payment.amount} /></Field>
         <Field label="Reference" forId="ac-reference" hint={REF_HINTS[payment.payment_method]}><input id="ac-reference" class="input" bind:value={payment.reference_number} /></Field>
         <div class="@md:col-span-3">
           <span class="label">Method</span>
@@ -206,7 +206,7 @@
         ]} />
       </Field>
       {#if form.payment_terms === 'CUSTOM_DAYS'}
-        <Field label="Terms days" forId="ac-terms-days" required><input id="ac-terms-days" class="input" type="number" min="1" max="365" required bind:value={form.terms_days} /></Field>
+        <Field label="Terms days" forId="ac-terms-days" required><input id="ac-terms-days" class="input" type="text" inputmode="numeric" required bind:value={form.terms_days} /></Field>
       {/if}
       <Field label="Contact person" forId="ac-contact-person"><input id="ac-contact-person" class="input" bind:value={form.contact_person} /></Field>
       <Field label="Phone" forId="ac-phone"><input id="ac-phone" class="input" bind:value={form.phone} /></Field>

@@ -67,10 +67,17 @@
     }
   });
 
+  // Text inputs (not type=number): Firefox displays junk in number fields
+  // but reports value='' + badInput, blocking submit with a native bubble
+  // even when digits are visible. Parse here instead: trim, comma decimal,
+  // and ignore any trailing unit text ("120 cm" -> 120).
   const num = (v: unknown): number | null => {
-    if (v == null || v === '') return null;
-    const n = Number(v);
-    return Number.isNaN(n) ? null : n;
+    if (v == null) return null;
+    const s = String(v).trim().replace(',', '.');
+    const m = s.match(/^[+-]?(\d+(\.\d*)?|\.\d+)/);
+    if (!m) return null;
+    const n = Number(m[0]);
+    return Number.isFinite(n) ? n : null;
   };
 
   // Weight/height are copy-forward stable fields, so "dirty" means a fresh reading exists.
@@ -101,16 +108,16 @@
   // Unified entry-table rows (same pattern as lab result entry):
   // one row per vital, reference hint, live out-of-range dot.
   type VitalKey = keyof ReturnType<typeof blank>;
-  const ROWS: { key: VitalKey; label: string; suffix: string; step?: string }[] = [
-    { key: 'temperature', label: 'Temp', suffix: 'temp-c', step: '0.1' },
+  const ROWS: { key: VitalKey; label: string; suffix: string }[] = [
+    { key: 'temperature', label: 'Temp', suffix: 'temp-c' },
     { key: 'blood_pressure_systolic', label: 'Systolic', suffix: 'systolic' },
     { key: 'blood_pressure_diastolic', label: 'Diastolic', suffix: 'diastolic' },
     { key: 'pulse', label: 'Pulse', suffix: 'pulse' },
     { key: 'respiratory_rate', label: 'Resp rate', suffix: 'resp-rate' },
     { key: 'spo2', label: 'SpO₂', suffix: 'spo' },
-    { key: 'weight', label: 'Weight', suffix: 'weight-kg', step: '0.1' },
-    { key: 'height', label: 'Height', suffix: 'height-cm', step: '0.1' },
-    { key: 'blood_glucose', label: 'Glucose', suffix: 'glucose', step: '0.1' },
+    { key: 'weight', label: 'Weight', suffix: 'weight-kg' },
+    { key: 'height', label: 'Height', suffix: 'height-cm' },
+    { key: 'blood_glucose', label: 'Glucose', suffix: 'glucose' },
     { key: 'pain_score', label: 'Pain', suffix: 'pain-0-10' },
   ];
   const enteredCount = $derived(ROWS.filter((r) => String(fields[r.key]).trim() !== '').length);
@@ -169,9 +176,12 @@
     }
   }
 
-  const warnings = $derived(
-    ROWS.map((r) => rowFlag(r.key)?.label).filter((l): l is string => Boolean(l)),
-  );
+  const warnings = $derived([
+    ...ROWS.map((r) => rowFlag(r.key)?.label).filter((l): l is string => Boolean(l)),
+    ...ROWS.filter((r) => String(fields[r.key]).trim() !== '' && num(fields[r.key]) == null).map(
+      (r) => `${r.label} not a number`,
+    ),
+  ]);
 
   async function submit(ev: SubmitEvent) {
     ev.preventDefault();
@@ -236,8 +246,8 @@
               <input
                 id={`${idPrefix}-${row.suffix}`}
                 class="input font-mono tabular-nums w-32"
-                type="number"
-                step={row.step}
+                type="text"
+                inputmode="decimal"
                 aria-label={row.label}
                 bind:value={fields[row.key]}
                 onkeydown={(e) => onVitalKeydown(e, i)}

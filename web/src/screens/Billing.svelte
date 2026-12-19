@@ -402,7 +402,7 @@
 
       {#if detail.invoice.status !== 'PAID'}
         <form class="mt-4 grid grid-cols-1 @md:grid-cols-3 gap-2" onsubmit={submitPayment}>
-          <Field label="Amount UGX" forId="bi-amount-ugx" required><input id="bi-amount-ugx" class="input" type="number" min="1" required bind:value={payment.amount} /></Field>
+          <Field label="Amount UGX" forId="bi-amount-ugx" required><input id="bi-amount-ugx" class="input" type="text" inputmode="numeric" required bind:value={payment.amount} /></Field>
           <Field label="Reference" forId="bi-reference" hint={REF_HINTS[payment.payment_method]}><input id="bi-reference" class="input" bind:value={payment.reference_number} /></Field>
           <div class="@md:col-span-3">
             <span class="label">Method</span>
@@ -438,7 +438,7 @@
 
         {#if showDiscount}
         <form class="mt-3 grid grid-cols-1 @sm:grid-cols-2 gap-2" onsubmit={(e) => { e.preventDefault(); discountConfirmOpen = true; }}>
-          <Field label="Discount UGX" forId="bi-discount-ugx" required><input id="bi-discount-ugx" class="input" type="number" min="1" required bind:value={discount.amount} /></Field>
+          <Field label="Discount UGX" forId="bi-discount-ugx" required><input id="bi-discount-ugx" class="input" type="text" inputmode="numeric" required bind:value={discount.amount} /></Field>
           <Field label="Reason" forId="bi-reason" required hint="Required for audit — e.g. staff waiver, billing correction"><input id="bi-reason" class="input" required bind:value={discount.reason} /></Field>
           <div><Button type="submit">Apply discount</Button></div>
         </form>
