@@ -14,6 +14,8 @@ use uuid::Uuid;
 #[derive(Debug, Deserialize)]
 pub struct MedicinesQuery {
     pub active: Option<String>,
+    pub q: Option<String>,
+    pub limit: Option<usize>,
 }
 
 pub fn routes() -> Router<AppState> {
@@ -73,7 +75,9 @@ async fn list_medicines(
     Query(q): Query<MedicinesQuery>,
 ) -> ApiResult<Json<Vec<MedicineStock>>> {
     let active_only = q.active.as_deref() != Some("false");
-    Ok(Json(crate::api::blocking(state.clinic.clone(), move |c| c.pharmacy.list_medicines(active_only)).await?))
+    Ok(Json(crate::api::blocking(state.clinic.clone(), move |c| {
+        c.pharmacy.list_medicines(active_only, q.q.as_deref(), q.limit)
+    }).await?))
 }
 
 async fn receive_stock(

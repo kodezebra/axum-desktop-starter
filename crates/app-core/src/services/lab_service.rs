@@ -254,9 +254,10 @@ impl LaboratoryService {
         active_only: bool,
         category: Option<&str>,
         query: Option<&str>,
+        limit: Option<usize>,
     ) -> Result<Vec<LabTest>> {
         let db = self.db.lock().expect("db lock poisoned");
-        lab_repo::list_tests(&db, active_only, category, query)
+        lab_repo::list_tests(&db, active_only, category, query, limit)
     }
 
     pub fn get_test(&self, id: Uuid) -> Result<LabTestDetail> {

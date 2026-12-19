@@ -300,17 +300,27 @@
   let diagHighlight = $state(0);
   let lastPickedText = $state('');
 
-  async function searchCatalogue(q: string) {
+  let catalogueTimer: ReturnType<typeof setTimeout> | undefined;
+  let catalogueSeq = 0;
+  function searchCatalogue(q: string) {
+    clearTimeout(catalogueTimer);
     if (q.trim().length < 2) {
+      catalogueSeq++;
       catalogueHits = [];
       return;
     }
-    try {
-      catalogueHits = await listDiagnosisCatalogue(q);
-      diagHighlight = 0;
-    } catch {
-      catalogueHits = [];
-    }
+    const seq = ++catalogueSeq;
+    catalogueTimer = setTimeout(async () => {
+      try {
+        const r = await listDiagnosisCatalogue(q);
+        if (seq === catalogueSeq) {
+          catalogueHits = r;
+          diagHighlight = 0;
+        }
+      } catch {
+        if (seq === catalogueSeq) catalogueHits = [];
+      }
+    }, 150);
   }
 
   function pickCatalogue(h: DiagnosisCatalogueEntry) {
@@ -393,16 +403,24 @@
     });
   }
 
-  async function searchAssess(q: string) {
+  let assessTimer: ReturnType<typeof setTimeout> | undefined;
+  let assessSeq = 0;
+  function searchAssess(q: string) {
+    clearTimeout(assessTimer);
     if (q.trim().length < 2) {
+      assessSeq++;
       assessHits = [];
       return;
     }
-    try {
-      assessHits = await listDiagnosisCatalogue(q);
-    } catch {
-      assessHits = [];
-    }
+    const seq = ++assessSeq;
+    assessTimer = setTimeout(async () => {
+      try {
+        const r = await listDiagnosisCatalogue(q);
+        if (seq === assessSeq) assessHits = r;
+      } catch {
+        if (seq === assessSeq) assessHits = [];
+      }
+    }, 150);
   }
 
   function insertAssessment(h: DiagnosisCatalogueEntry) {
@@ -430,8 +448,26 @@
   });
 
   // --- Medicine typeahead (replaces the long dropdown) ---
+  // Server-side search (50/page, debounced): rendering every medicine as a
+  // picker item froze typing on large catalogues. `medicines` (full list,
+  // loaded above) still backs selectedMed/stock displays.
+  let medResults = $state<MedicineStock[]>([]);
+  let medSearchTimer: ReturnType<typeof setTimeout> | undefined;
+  let medSearchSeq = 0;
+  function searchMedicines(q: string) {
+    clearTimeout(medSearchTimer);
+    const seq = ++medSearchSeq;
+    medSearchTimer = setTimeout(async () => {
+      try {
+        const r = await listMedicines(true, q, 50);
+        if (seq === medSearchSeq) medResults = r;
+      } catch {
+        if (seq === medSearchSeq) medResults = [];
+      }
+    }, 150);
+  }
   const medOptions = $derived<CommandOption[]>(
-    medicines.map((m) => ({
+    medResults.map((m) => ({
       id: m.id,
       label: m.name,
       detail: `${m.code}${m.generic_name ? ` · ${m.generic_name}` : ''}${m.strength ? ` · ${m.strength}` : ''} · stock ${m.quantity_remaining}`,
@@ -1012,7 +1048,10 @@
                 inputId="co-medicine"
                 placeholder="Search medicine or code…"
                 ariaLabel="Medicine"
+                asyncSearch
                 emptyText="No medicines match your search."
+                onQueryChange={(q) => searchMedicines(q)}
+                onFocusInput={() => searchMedicines('')}
                 onSelectOption={chooseMedWithDefaults}
               />
             {/if}
@@ -1099,7 +1138,7 @@
         {#if canOrderLab && detail.encounter.status === 'IN_PROGRESS'}
           <form onsubmit={submitLabOrder} class="space-y-2">
             {#key detail.encounter.id}
-              <LabTestPicker bind:picked={pickedLabTests} tests={labTests} inputId="co-lab-search" />
+              <LabTestPicker bind:picked={pickedLabTests} inputId="co-lab-search" />
             {/key}
             <div>
               <span class="label">Priority</span>

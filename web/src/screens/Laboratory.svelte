@@ -1029,7 +1029,7 @@
     <PatientPicker onselect={(p) => { selectPatient(p); void loadPatientResults(); }} onclear={() => selectPatient(null)} />
     <div class="mt-2"><EncounterPicker /></div>
     <p class="label mt-3">Tests (search to add)</p>
-    <LabTestPicker bind:picked={pickedTests} {tests} inputId="la-test-search" />
+    <LabTestPicker bind:picked={pickedTests} inputId="la-test-search" />
     <div class="mt-3">
       <span class="label">Priority</span>
       <SegmentedControl ariaLabel="Lab priority" size="sm" bind:value={orderPriority} options={[

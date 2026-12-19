@@ -16,6 +16,7 @@ pub struct LabTestsQuery {
     pub q: Option<String>,
     pub category: Option<String>,
     pub active: Option<String>,
+    pub limit: Option<usize>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -105,6 +106,7 @@ async fn list_lab_tests(
         active_only,
         q.category.as_deref(),
         q.q.as_deref(),
+        q.limit,
     )).await?))
 }
 
