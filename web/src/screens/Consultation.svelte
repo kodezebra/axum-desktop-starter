@@ -211,6 +211,21 @@
     }
   }
 
+  let prefilledFor = '';
+  $effect(() => {
+    const d = detail;
+    const encId = d?.encounter.id;
+    if (!d || !encId || prefilledFor === encId || editingNoteId) return;
+    prefilledFor = encId;
+    const patch: Partial<typeof note> = {};
+    if (!note.subjective && d.triage_complaint) patch.subjective = d.triage_complaint;
+    if (!note.objective && latestVitalsText) patch.objective = latestVitalsText;
+    if (!note.assessment && d.diagnoses.length) {
+      patch.assessment = d.diagnoses.map((x) => x.description).join('\n');
+    }
+    if (Object.keys(patch).length) note = { ...note, ...patch };
+  });
+
   function loadDraft(id: string) {
     draftsLoadedFor = id;
     try {
@@ -280,6 +295,7 @@
   }
 
   let diagHighlight = $state(0);
+  let lastPickedText = $state('');
 
   async function searchCatalogue(q: string) {
     if (q.trim().length < 2) {
@@ -298,6 +314,7 @@
     diagnosis.description = h.description;
     diagnosis.icd10_code = h.icd10_code ?? '';
     diagnosis.catalogue_id = h.id;
+    lastPickedText = h.description;
     catalogueHits = [];
   }
 
@@ -324,9 +341,20 @@
   let assessHits = $state<DiagnosisCatalogueEntry[]>([]);
 
   function appendNote(field: 'subjective' | 'objective' | 'assessment' | 'plan', text: string) {
-    const cur = note[field];
-    const sep = !cur ? '' : field === 'objective' || field === 'plan' ? '\n' : /[.,;]\s*$/.test(cur) ? ' ' : ', ';
-    note = { ...note, [field]: cur + sep + text };
+    const cur = note[field] ?? '';
+    const el = document.getElementById(`co-${field}`) as HTMLTextAreaElement | null;
+    const pos = el?.selectionStart ?? cur.length;
+    const before = cur.slice(0, pos);
+    const after = cur.slice(pos);
+    const listField = field === 'subjective' || field === 'assessment';
+    const joinBefore = !before || /\s$/.test(before) ? '' : /[,.;]$/.test(before) ? ' ' : listField ? ', ' : '\n';
+    const joinAfter = after && !/^\s/.test(after) ? ' ' : '';
+    const inserted = joinBefore + text + joinAfter;
+    note = { ...note, [field]: before + inserted + after };
+    requestAnimationFrame(() => {
+      el?.focus();
+      el?.setSelectionRange(pos + inserted.length, pos + inserted.length);
+    });
   }
 
   async function searchAssess(q: string) {
@@ -376,10 +404,54 @@
   );
   const selectedMed = $derived(medicines.find((m) => m.id === rx.medicine_id));
 
+  // Bahmni-style form defaults: route/dose prefilled from the drug form,
+  // always editable afterwards.
+  function routeForForm(form: string | null | undefined): string | null {
+    const f = (form ?? '').toLowerCase();
+    if (!f) return null;
+    if (f.includes('inject') || f.includes('infus')) return 'IV';
+    if (f.includes('cream') || f.includes('ointment') || f.includes('gel') || f.includes('lotion') || f.includes('drop')) return 'topical';
+    if (f.includes('tablet') || f.includes('capsule') || f.includes('syrup') || f.includes('liquid') || f.includes('sachet') || f.includes('oral')) return 'oral';
+    return null;
+  }
+  function chooseMedWithDefaults(option: { id: string }) {
+    const med = medicines.find((m) => m.id === option.id);
+    if (!med) {
+      rx = { ...rx, medicine_id: option.id };
+      return;
+    }
+    rx = {
+      ...rx,
+      medicine_id: med.id,
+      route: routeForForm(med.dosage_form) ?? rx.route,
+      dose: rx.dose || med.strength || '',
+    };
+  }
+
+  const FREQ_PER_DAY: Record<string, number> = { OD: 1, BD: 2, TDS: 3, QDS: 4, Nocte: 1, STAT: 1 };
+  const suggestedQty = $derived.by(() => {
+    const perDay = FREQ_PER_DAY[rx.frequency];
+    if (!perDay) return null;
+    const m = rx.duration.trim().match(/^(\d+)\s*(day|days|week|weeks|month|months)?$/i);
+    if (!m) return null;
+    const n = Number(m[1]);
+    const unit = (m[2] ?? 'days').toLowerCase();
+    const days = unit.startsWith('week') ? n * 7 : unit.startsWith('month') ? n * 30 : n;
+    return days > 0 ? perDay * days : null;
+  });
+
   // Friendly single-select chips over the free-text Rx fields: clicking
   // a chip fills the input, but the input (and datalists) stay editable
   // for anything the chips don't cover ("BD after food", "every 4h").
-  const FREQ_CHIPS = ['OD', 'BD', 'TDS', 'QDS', 'Nocte', 'STAT', 'PRN'];
+  const FREQ_CHIPS = [
+    { value: 'OD', label: 'Once daily' },
+    { value: 'BD', label: 'Twice daily' },
+    { value: 'TDS', label: 'Three times daily' },
+    { value: 'QDS', label: 'Four times daily' },
+    { value: 'Nocte', label: 'At night' },
+    { value: 'STAT', label: 'Stat' },
+    { value: 'PRN', label: 'As needed' },
+  ];
   const ROUTE_CHIPS = [
     { value: 'oral', label: 'Oral' },
     { value: 'IV', label: 'IV' },
@@ -603,25 +675,25 @@
         {#if detail.diagnoses.length}
           <ul class="mb-3 space-y-1 text-sm">
             {#each detail.diagnoses as d (d.id)}
-              <li><Badge>{d.icd10_code ?? 'uncoded'}</Badge> {d.description} <span class="muted">({d.diagnosis_type})</span></li>
+              <li><span class="font-medium">{d.description}</span> <span class="muted font-mono text-xs">{d.icd10_code ?? 'uncoded'}</span> <span class="muted">({d.diagnosis_type})</span></li>
             {/each}
           </ul>
         {/if}
         <form onsubmit={submitDiagnosis} class="space-y-2">
-          <Field label="Description" forId="co-description" required>
-            <input id="co-description" class="input" required bind:value={diagnosis.description} placeholder="Search or type e.g. malaria…" oninput={() => searchCatalogue(diagnosis.description)} onkeydown={onDiagKeydown} />
+          <Field label="Diagnosis" forId="co-description" required>
+            <input id="co-description" class="input" required bind:value={diagnosis.description} placeholder="Search or type e.g. malaria…" oninput={() => { if (diagnosis.catalogue_id && diagnosis.description !== lastPickedText) diagnosis.catalogue_id = ''; searchCatalogue(diagnosis.description); }} onkeydown={onDiagKeydown} />
           </Field>
           {#if catalogueHits.length}
             <div class="max-h-40 overflow-auto rounded-lg border border-border" role="listbox" aria-label="Diagnosis catalogue">
               {#each catalogueHits.slice(0, 8) as h, i (h.id)}
                 <button type="button" class="block w-full px-3 py-1.5 text-left hover:opacity-80 {i === diagHighlight ? 'bg-accent-soft' : ''}" onmouseenter={() => (diagHighlight = i)} onclick={() => pickCatalogue(h)}>
-                  <Badge>{h.icd10_code ?? '—'}</Badge> {h.description} <span class="muted">{h.category}</span>
+                  <span class="font-medium">{h.description}</span> <span class="muted font-mono text-xs">{h.icd10_code ?? '—'}</span> <span class="muted">{h.category}</span>
                 </button>
               {/each}
             </div>
           {/if}
           <div class="grid grid-cols-2 gap-2">
-            <Field label="ICD-10 code" forId="co-icd-10-code"><input id="co-icd-10-code" class="input" bind:value={diagnosis.icd10_code} /></Field>
+            <Field label="ICD-10 code" forId="co-icd-10-code" hint={diagnosis.catalogue_id ? 'Auto-filled from catalogue — wording above stays editable' : 'Optional — fills in when you pick a catalogue match'}><input id="co-icd-10-code" class="input font-mono" bind:value={diagnosis.icd10_code} /></Field>
             <Field label="Type">
               <Select ariaLabel="Type" bind:value={diagnosis.diagnosis_type} options={['PROVISIONAL', 'CONFIRMED', 'DIFFERENTIAL'].map((v) => ({ value: v, label: v }))} />
             </Field>
@@ -634,6 +706,7 @@
     <div class:hidden={section !== 'note'}>
       <section class="card">
         <h4 class="mb-2 font-semibold">SOAP note {editingNoteId ? '(editing)' : ''}</h4>
+        <p class="muted mb-2 text-xs">Pre-filled from triage, vitals and diagnoses where available — edit freely before signing.</p>
         {#if editingNoteId}
           <p class="muted mb-2 text-xs">Editing a saved note — changes are not autosaved. Save or cancel to return to a draft.</p>
         {:else if noteDirty}
@@ -641,7 +714,7 @@
         {/if}
         <form class="space-y-2" onsubmit={submitNote}>
           <Field label="Subjective" forId="co-subjective">
-            <textarea id="co-subjective" class="input" rows="2" bind:value={note.subjective}></textarea>
+            <textarea id="co-subjective" class="input" rows="2" placeholder="Patient's story — symptoms, duration, what helps or worsens…" bind:value={note.subjective}></textarea>
             <div class="mt-1 flex flex-wrap gap-1">
               {#each SUBJECTIVE_CHIPS as chip (chip)}
                 <button type="button" class="rounded-full border border-border px-2 py-0.5 text-xs hover:bg-surface2" onclick={() => appendNote('subjective', chip)}>{chip}</button>
@@ -649,13 +722,13 @@
             </div>
           </Field>
           <Field label="Objective" forId="co-objective">
-            <textarea id="co-objective" class="input" rows="2" bind:value={note.objective}></textarea>
+            <textarea id="co-objective" class="input" rows="2" placeholder="Examination findings — vitals are pre-filled where recorded…" bind:value={note.objective}></textarea>
             <div class="mt-1">
               <button type="button" class="rounded-full border border-border px-2 py-0.5 text-xs hover:bg-surface2 disabled:opacity-50" disabled={!latestVitalsText} onclick={() => appendNote('objective', latestVitalsText)}>Insert latest vitals</button>
             </div>
           </Field>
           <Field label="Assessment" forId="co-assessment">
-            <textarea id="co-assessment" class="input" rows="2" bind:value={note.assessment}></textarea>
+            <textarea id="co-assessment" class="input" rows="2" placeholder="Your impression — most likely diagnoses, differentials…" bind:value={note.assessment}></textarea>
             <input class="input mt-1" placeholder="Search catalogue to insert…" aria-label="Search diagnosis catalogue to insert into assessment" bind:value={assessQuery} oninput={() => searchAssess(assessQuery)} />
             {#if assessHits.length}
               <div class="mt-1 flex flex-wrap gap-1">
@@ -666,7 +739,7 @@
             {/if}
           </Field>
           <Field label="Plan" forId="co-plan">
-            <textarea id="co-plan" class="input" rows="2" bind:value={note.plan}></textarea>
+            <textarea id="co-plan" class="input" rows="2" placeholder="Treatment, tests ordered, follow-up and safety-net advice…" bind:value={note.plan}></textarea>
             <div class="mt-1 flex flex-wrap gap-1">
               {#each PLAN_CHIPS as chip (chip)}
                 <button type="button" class="rounded-full border border-border px-2 py-0.5 text-xs hover:bg-surface2" onclick={() => appendNote('plan', chip)}>{chip}</button>
@@ -726,7 +799,7 @@
                 placeholder="Search medicine or code…"
                 ariaLabel="Medicine"
                 emptyText="No medicines match your search."
-                onSelectOption={(o) => (rx = { ...rx, medicine_id: o.id })}
+                onSelectOption={chooseMedWithDefaults}
               />
             {/if}
           </Field>
@@ -742,13 +815,13 @@
             <Field label="Frequency" forId="co-frequency" required>
               <input id="co-frequency" class="input" list="rx-freq-list" required bind:value={rx.frequency} placeholder="BD" />
               <div class="mt-1 flex flex-wrap gap-1">
-                {#each FREQ_CHIPS as f (f)}
-                  <button type="button" class="rounded-full border border-border px-2 py-0.5 text-xs hover:bg-surface2 {rx.frequency === f ? 'bg-accent-soft font-semibold' : ''}" onclick={() => (rx.frequency = f)}>{f}</button>
+                {#each FREQ_CHIPS as f (f.value)}
+                  <button type="button" class="rounded-full border border-border px-2 py-0.5 text-xs hover:bg-surface2 {rx.frequency === f.value ? 'bg-accent-soft font-semibold' : ''}" onclick={() => (rx.frequency = f.value)}>{f.label}</button>
                 {/each}
               </div>
             </Field>
             <datalist id="rx-freq-list">
-              {#each FREQ_CHIPS as f (f)}<option value={f}></option>{/each}
+              {#each FREQ_CHIPS as f (f.value)}<option value={f.value}>{f.label}</option>{/each}
             </datalist>
             <Field label="Duration" forId="co-duration" required>
               <input id="co-duration" class="input" required bind:value={rx.duration} placeholder="3 days" />
@@ -758,7 +831,14 @@
                 {/each}
               </div>
             </Field>
-            <Field label="Quantity" forId="co-quantity" required><input id="co-quantity" class="input" type="number" min="1" required bind:value={rx.quantity} /></Field>
+            <Field label="Quantity" forId="co-quantity" required>
+              <input id="co-quantity" class="input font-mono" type="number" min="1" required bind:value={rx.quantity} />
+              {#if suggestedQty && Number(rx.quantity) !== suggestedQty}
+                <button type="button" class="mt-1 rounded-full border border-border px-2 py-0.5 text-xs hover:bg-surface2" onclick={() => (rx.quantity = String(suggestedQty))}>
+                  Use suggested {suggestedQty} ({rx.frequency} × {rx.duration})
+                </button>
+              {/if}
+            </Field>
             <Field label="Route" forId="co-route">
               <input id="co-route" class="input" list="rx-route-list" bind:value={rx.route} />
               <div class="mt-1 flex flex-wrap gap-1">
