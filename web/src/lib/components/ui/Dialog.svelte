@@ -78,7 +78,7 @@
       onInteractOutside={handleInteractOutside}
       onEscapeKeydown={handleEscapeKeydown}
       class={placement === 'right'
-        ? 'fixed top-0 right-0 z-50 flex h-full w-[min(92vw,600px)] flex-col border-l border-border bg-surface text-ink shadow-xl'
+        ? 'fixed inset-x-0 bottom-0 z-50 flex max-h-[88vh] flex-col rounded-t-xl border-t border-border bg-surface text-ink shadow-xl sm:top-0 sm:left-auto sm:h-full sm:max-h-none sm:w-[min(92vw,600px)] sm:rounded-none sm:border-t-0 sm:border-l'
         : wide
           ? 'fixed top-1/2 left-1/2 z-50 flex max-h-[92vh] w-[min(96vw,980px)] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-xl border border-border bg-surface text-ink shadow-xl'
           : 'fixed top-1/2 left-1/2 z-50 flex max-h-[88vh] w-[min(92vw,580px)] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-xl border border-border bg-surface text-ink shadow-xl'}
@@ -90,7 +90,7 @@
         </div>
         <button type="button" class="btn px-2" aria-label="Close" onclick={requestClose}><X size={16} /></button>
       </div>
-      <div class="min-h-0 flex-1 overflow-y-auto px-5 pb-5">{@render children()}</div>
+      <div class="min-h-0 flex-1 overflow-y-auto px-5 pb-5 @container">{@render children()}</div>
       {#if footer}
         <div class="shrink-0 border-t border-border bg-surface px-5 py-3">{@render footer(requestClose)}</div>
       {/if}
