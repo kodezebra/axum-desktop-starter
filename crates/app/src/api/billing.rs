@@ -44,6 +44,10 @@ pub fn routes() -> Router<AppState> {
             "/api/v1/settings/consultation-fee",
             get(get_consultation_fee).put(set_consultation_fee),
         )
+        .route(
+            "/api/v1/settings/facility",
+            get(get_facility).put(set_facility),
+        )
 }
 
 async fn get_consultation_fee(
@@ -69,6 +73,32 @@ async fn set_consultation_fee(
     Ok(Json(serde_json::json!({ "consultation_fee_ugx": fee })))
 }
 
+/// Facility identity for printed documents. Readable by any signed-in
+/// role (Billing/Lab print it); writes are admin-only.
+async fn get_facility(
+    State(state): State<AppState>,
+    Extension(_user): Extension<CurrentUser>,
+) -> ApiResult<Json<FacilityProfile>> {
+    Ok(Json(
+        crate::api::blocking(state.clinic.clone(), move |c| c.billing.facility_profile()).await?,
+    ))
+}
+
+async fn set_facility(
+    State(state): State<AppState>,
+    Extension(user): Extension<CurrentUser>,
+    Json(input): Json<FacilityProfile>,
+) -> ApiResult<Json<FacilityProfile>> {
+    require_admin(&user)?;
+    let actor = user.user_id.to_string();
+    Ok(Json(
+        crate::api::blocking(state.clinic.clone(), move |c| {
+            c.billing.set_facility_profile(&input, &actor)
+        })
+        .await?,
+    ))
+}
+
 async fn ensure_invoice(
     State(state): State<AppState>,
     Extension(user): Extension<CurrentUser>,
@@ -89,9 +119,9 @@ async fn list_invoices(
     State(state): State<AppState>,
     Extension(_user): Extension<CurrentUser>,
     Query(q): Query<InvoicesQuery>,
-) -> ApiResult<Json<Vec<Invoice>>> {
+) -> ApiResult<Json<Vec<InvoiceView>>> {
     Ok(Json(
-        crate::api::blocking(state.clinic.clone(), move |c| c.billing.list_invoices(q.status.as_deref())).await?,
+        crate::api::blocking(state.clinic.clone(), move |c| c.billing.list_invoice_views(q.status.as_deref())).await?,
     ))
 }
 

@@ -204,7 +204,8 @@ pub fn list_queue_day(conn: &Connection, date: &str) -> Result<Vec<QueueEntryVie
                 (SELECT tv2.chief_complaint FROM triage_vitals tv2
                  WHERE tv2.queue_id = q.id AND tv2.chief_complaint IS NOT NULL
                    AND trim(tv2.chief_complaint) <> ''
-                 ORDER BY tv2.recorded_at DESC LIMIT 1)
+                 ORDER BY tv2.recorded_at DESC LIMIT 1),
+                 p.allergies
          FROM queue_entries q JOIN patients p ON p.id = q.patient_id
          LEFT JOIN triage_vitals tv ON tv.id = (
              SELECT tv3.id FROM triage_vitals tv3 WHERE tv3.queue_id = q.id
@@ -219,25 +220,26 @@ pub fn list_queue_day(conn: &Connection, date: &str) -> Result<Vec<QueueEntryVie
     let rows = stmt.query_map(params![date], |row| {
         let mut parts: Vec<String> = Vec::new();
         if let Some(t) = row.get::<_, Option<f64>>(12)? {
-            parts.push(format!("{t}°"));
+            parts.push(format!("Temp {t}°"));
         }
         if let Some(s) = row.get::<_, Option<i64>>(13)? {
             let d = row
                 .get::<_, Option<i64>>(14)?
                 .map(|v| v.to_string())
                 .unwrap_or_else(|| "—".to_string());
-            parts.push(format!("{s}/{d}"));
+            parts.push(format!("BP {s}/{d}"));
         }
         if let Some(p) = row.get::<_, Option<i64>>(15)? {
-            parts.push(p.to_string());
+            parts.push(format!("Pulse {p}"));
         }
         if let Some(s) = row.get::<_, Option<i64>>(16)? {
-            parts.push(format!("{s}%"));
+            parts.push(format!("SpO2 {s}%"));
         }
         Ok(QueueEntryView {
             entry: row_to_queue(row)?,
             patient_number: row.get(10)?,
             patient_name: row.get(11)?,
+            allergies: row.get(19)?,
             vitals_summary: if parts.is_empty() {
                 None
             } else {

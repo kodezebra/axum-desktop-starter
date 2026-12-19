@@ -9,6 +9,7 @@
     title,
     description = '',
     placement = 'center',
+    wide = false,
     dirty = false,
     onInteractOutside,
     onEscapeKeydown,
@@ -20,6 +21,8 @@
     description?: string;
     /** 'right' = side drawer anchored to the right edge (master-detail). */
     placement?: 'center' | 'right';
+    /** Wider centered surface (print previews, dense tables). */
+    wide?: boolean;
     /** When true, X / overlay-click / Escape / footer Cancel ask before closing. */
     dirty?: boolean;
     /** Forwarded to bits-ui when not dirty; call event.preventDefault() to keep the dialog open. */
@@ -76,7 +79,9 @@
       onEscapeKeydown={handleEscapeKeydown}
       class={placement === 'right'
         ? 'fixed top-0 right-0 z-50 flex h-full w-[min(92vw,600px)] flex-col border-l border-border bg-surface text-ink shadow-xl'
-        : 'fixed top-1/2 left-1/2 z-50 flex max-h-[88vh] w-[min(92vw,580px)] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-xl border border-border bg-surface text-ink shadow-xl'}
+        : wide
+          ? 'fixed top-1/2 left-1/2 z-50 flex max-h-[92vh] w-[min(96vw,980px)] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-xl border border-border bg-surface text-ink shadow-xl'
+          : 'fixed top-1/2 left-1/2 z-50 flex max-h-[88vh] w-[min(92vw,580px)] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-xl border border-border bg-surface text-ink shadow-xl'}
     >
       <div class="flex shrink-0 items-start gap-3 px-5 pt-5 pb-4">
         <div class="min-w-0 flex-1">

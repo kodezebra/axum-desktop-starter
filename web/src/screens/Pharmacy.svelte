@@ -19,9 +19,14 @@
   import AlertDialog from '../lib/components/ui/AlertDialog.svelte';
   import DatePicker from '../lib/components/ui/DatePicker.svelte';
   import Select from '../lib/components/ui/Select.svelte';
+  import CommandPicker, { type CommandOption } from '../lib/components/CommandPicker.svelte';
   import Badge, { badgeVariant } from '../lib/components/ui/Badge.svelte';
+  import Tabs from '../lib/components/ui/Tabs.svelte';
 
   let medicines = $state<MedicineStock[]>([]);
+  const medicineOptions = $derived<CommandOption[]>(
+    medicines.map((m) => ({ id: m.id, label: m.name, detail: m.code, keywords: [m.name, m.code, m.generic_name ?? '', m.strength ?? ''] })),
+  );
   let pending = $state<PrescriptionView[]>([]);
   let selected = $state<PrescriptionView | null>(null);
   let med = $state({ code: '', name: '', generic_name: '', strength: '', dosage_form: '', unit: '', selling_price: '0' });
@@ -31,6 +36,8 @@
   let showAddMed = $state(false);
   let savingStock = $state(false);
   let dispensing = $state(false);
+  let rxTab = $state('dispense');
+  const allergyPendingCount = $derived(pending.filter((v) => v.allergies).length);
   let dispenseQty = $state<Record<string, string>>({});
   let dispenseConfirmOpen = $state(false);
   let dispenseKey = $state('');
@@ -149,7 +156,80 @@
   }
 </script>
 
-<div class="grid gap-4 xl:grid-cols-2">
+{#snippet dispensePanel()}
+  <div class="grid items-start gap-4 xl:grid-cols-[380px_minmax(0,1fr)]">
+    <section class="card xl:sticky xl:top-4">
+      <div class="mb-1 flex flex-wrap items-baseline gap-x-3">
+        <h3 class="font-semibold">Pending prescriptions</h3>
+        <span class="muted text-xs">{pending.length} pending{#if allergyPendingCount} · <span class="font-semibold text-danger">{allergyPendingCount} allergy flagged</span>{/if}</span>
+      </div>
+    {#each pending as v (v.prescription.id)}
+      <button class="mb-2 block w-full rounded-lg border px-3 py-2 text-left border-border" onclick={() => openRx(v.prescription.id)}>
+        <span class="font-semibold">{v.patient_name}</span>
+        <span class="muted">· {v.prescription.prescription_number}</span>
+        {#if v.allergies}<span class="ml-2 rounded-full border border-danger px-1.5 py-0.5 text-[11px] font-semibold text-danger">Allergy</span>{/if}
+        <span class="sr-only">Patient {v.patient_number}, encounter {v.encounter_number}</span>
+        <Badge variant={badgeVariant(v.prescription.status)}>{v.prescription.status}</Badge>
+      </button>
+    {/each}
+    {#if !pending.length}<p class="muted">Nothing pending.</p>{/if}
+
+    </section>
+
+    <div class="min-w-0">
+      {#if selected}
+        <section class="card">
+          <div class="sticky top-0 z-10 -mx-4 -mt-4 mb-3 flex flex-wrap items-center gap-2 border-b border-border bg-surface px-4 pt-4 pb-3">
+            <h3 class="font-semibold">
+              {selected.patient_name} <span class="muted text-sm font-normal">{selected.prescription.prescription_number} · {selected.patient_number}</span>
+            </h3>
+            <span class="ml-auto"><Badge variant={badgeVariant(selected.prescription.status)}>{selected.prescription.status}</Badge></span>
+          </div>
+        <p class="font-semibold">{selected.patient_name} <span class="muted text-sm font-normal">{selected.prescription.prescription_number} · {selected.patient_number}</span></p>
+        {#if selected.allergies}
+          <p class="mt-1 flex items-center gap-1 text-sm font-semibold text-danger"><TriangleAlert size={14} aria-hidden="true" /> Allergy: {selected.allergies} — check before dispensing</p>
+        {/if}
+        <table class="tbl mt-2">
+          <thead><tr><th>Medicine</th><th>Dose</th><th>Qty</th><th>Dispensed</th><th>Dispense now</th></tr></thead>
+          <tbody>
+            {#each selected.items as it (it.id)}
+              <tr>
+                <td>{medicines.find((m) => m.id === it.medicine_id)?.name ?? 'Unknown medicine'}</td>
+                <td>{it.dose} {it.route} {it.frequency}</td>
+                <td>{it.quantity}</td><td>{it.quantity_dispensed}</td>
+                <td>
+                  <input
+                    class="input w-20"
+                    type="number"
+                    min="0"
+                    max={it.quantity - it.quantity_dispensed}
+                    step="1"
+                    aria-label={`Quantity to dispense for ${medicines.find((m) => m.id === it.medicine_id)?.name ?? 'medicine'}`}
+                    value={dispenseQty[it.id] ?? String(it.quantity - it.quantity_dispensed)}
+                    oninput={(e) => (dispenseQty = { ...dispenseQty, [it.id]: (e.currentTarget as HTMLInputElement).value })}
+                  />
+                </td>
+              </tr>
+            {/each}
+          </tbody>
+        </table>
+        <Button variant="primary" loading={dispensing} onclick={() => (dispenseConfirmOpen = true)} class="mt-3">
+          Dispense selected (FEFO)
+        </Button>
+        <p class="muted mt-1 text-xs">Adjust quantities for partial dispensing (e.g. stock or affordability shortfalls) — the rest stays pending.</p>
+        <p class="muted mt-1 text-xs">Selling prices are snapshotted onto the invoice at dispense time.</p>
+        </section>
+      {:else}
+        <section class="card flex flex-col items-center gap-3 py-10 text-center">
+          <p class="font-semibold">No prescription selected</p>
+          <p class="muted text-sm">Pick a prescription from the queue to check stock, quantities and allergies — then dispense.</p>
+        </section>
+      {/if}
+    </div>
+  </div>
+{/snippet}
+
+{#snippet cataloguePanel()}
   <div class="space-y-4">
     <section class="card">
       <h3 class="mb-3 font-semibold">Medicines & stock</h3>
@@ -185,9 +265,7 @@
           {/each}
           {#if !medicines.length}<tr><td colspan="5" class="muted">No medicines yet.</td></tr>{/if}
         </tbody>
-      </table>
-    </section>
-
+      </table>    </section>
     <section class="card">
       <div class="flex items-center gap-2">
         <h4 class="font-semibold">Add medicine</h4>
@@ -210,14 +288,25 @@
         </datalist>
         <div><Button variant="primary" type="submit"><Plus size={14} aria-hidden="true" /> Add medicine</Button></div>
       </form>
-      {/if}
-    </section>
+      {/if}    </section>
+  </div>
+{/snippet}
 
+{#snippet receivePanel()}
+  <div class="max-w-2xl">
     <section class="card">
       <h4 class="mb-2 font-semibold">Receive stock</h4>
       <form class="grid grid-cols-2 gap-2" onsubmit={submitStock}>
         <Field label="Medicine" required>
-          <Select ariaLabel="Medicine" required allowEmpty bind:value={stock.medicine_id} onchange={(v) => { const m = medicines.find((x) => x.id === v); if (m) stock = { ...stock, selling_price: String(m.selling_price) }; }} options={[{ value: '', label: '— select —' }, ...medicines.map((m) => ({ value: m.id, label: `${m.name} · ${m.code}` }))]} />
+          <CommandPicker
+            options={medicineOptions}
+            bind:value={stock.medicine_id}
+            inputId="ph-medicine"
+            placeholder="Search medicine or code…"
+            ariaLabel="Medicine"
+            emptyText="No medicines match your search."
+            onSelectOption={(o) => { const m = medicines.find((x) => x.id === o.id); if (m) stock = { ...stock, selling_price: String(m.selling_price) }; }}
+          />
         </Field>
         <Field label="Batch" forId="ph-batch" required><input id="ph-batch" class="input" required bind:value={stock.batch_number} /></Field>
         <Field label="Expiry" required><DatePicker bind:value={stock.expiry_date} label="Expiry date" /></Field>
@@ -225,60 +314,19 @@
         <Field label="Purchase UGX" forId="ph-purchase-ugx"><input id="ph-purchase-ugx" class="input" type="number" min="0" bind:value={stock.purchase_price} /></Field>
         <Field label="Selling UGX" forId="ph-selling-ugx" hint="Prefilled from the medicine price — this batch's price is what dispensing charges"><input id="ph-selling-ugx" class="input" type="number" min="0" bind:value={stock.selling_price} /></Field>
         <div><Button type="submit" loading={savingStock}>{savingStock ? 'Receiving…' : 'Receive'}</Button></div>
-      </form>
-    </section>
+      </form>    </section>
   </div>
+{/snippet}
 
-  <section class="card h-fit">
-    <h3 class="mb-3 font-semibold">Pending prescriptions</h3>
-    {#each pending as v (v.prescription.id)}
-      <button class="mb-2 block w-full rounded-lg border px-3 py-2 text-left border-border" onclick={() => openRx(v.prescription.id)}>
-        <span class="font-semibold">{v.prescription.prescription_number}</span>
-        <span class="muted">· {v.patient_number} {v.patient_name} · {v.encounter_number}</span>
-        <Badge variant={badgeVariant(v.prescription.status)}>{v.prescription.status}</Badge>
-      </button>
-    {/each}
-    {#if !pending.length}<p class="muted">Nothing pending.</p>{/if}
-
-    {#if selected}
-      <div class="mt-3 border-t pt-3 border-border">
-        <p class="font-semibold">{selected.prescription.prescription_number} — {selected.patient_number} {selected.patient_name}</p>
-        {#if selected.allergies}
-          <p class="mt-1 flex items-center gap-1 text-sm font-semibold text-danger"><TriangleAlert size={14} aria-hidden="true" /> Allergy: {selected.allergies} — check before dispensing</p>
-        {/if}
-        <table class="tbl mt-2">
-          <thead><tr><th>Medicine</th><th>Dose</th><th>Qty</th><th>Dispensed</th><th>Dispense now</th></tr></thead>
-          <tbody>
-            {#each selected.items as it (it.id)}
-              <tr>
-                <td>{medicines.find((m) => m.id === it.medicine_id)?.name ?? 'Unknown medicine'}</td>
-                <td>{it.dose} {it.route} {it.frequency}</td>
-                <td>{it.quantity}</td><td>{it.quantity_dispensed}</td>
-                <td>
-                  <input
-                    class="input w-20"
-                    type="number"
-                    min="0"
-                    max={it.quantity - it.quantity_dispensed}
-                    step="1"
-                    aria-label={`Quantity to dispense for ${medicines.find((m) => m.id === it.medicine_id)?.name ?? 'medicine'}`}
-                    value={dispenseQty[it.id] ?? String(it.quantity - it.quantity_dispensed)}
-                    oninput={(e) => (dispenseQty = { ...dispenseQty, [it.id]: (e.currentTarget as HTMLInputElement).value })}
-                  />
-                </td>
-              </tr>
-            {/each}
-          </tbody>
-        </table>
-        <Button variant="primary" loading={dispensing} onclick={() => (dispenseConfirmOpen = true)} class="mt-3">
-          Dispense selected (FEFO)
-        </Button>
-        <p class="muted mt-1 text-xs">Adjust quantities for partial dispensing (e.g. stock or affordability shortfalls) — the rest stays pending.</p>
-        <p class="muted mt-1 text-xs">Selling prices are snapshotted onto the invoice at dispense time.</p>
-      </div>
-    {/if}
-  </section>
-</div>
+<Tabs
+  bind:value={rxTab}
+  tabs={[
+    { value: 'dispense', label: 'Dispense queue' },
+    { value: 'catalogue', label: 'Medicines & stock' },
+    { value: 'receive', label: 'Receive stock' },
+  ]}
+  panels={{ dispense: dispensePanel, catalogue: cataloguePanel, receive: receivePanel }}
+/>
 
 {#if selected}
   <AlertDialog

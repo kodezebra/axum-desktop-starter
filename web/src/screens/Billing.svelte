@@ -15,21 +15,27 @@
     type AccountSummary,
     type Invoice,
     type InvoiceDetail,
+    type FacilityProfile,
+    type InvoiceView,
+    type Patient,
   } from '../lib/api';
   import PatientPicker from '../lib/components/PatientPicker.svelte';
+  import CommandPicker, { type CommandOption } from '../lib/components/CommandPicker.svelte';
   import Button from '../lib/components/ui/Button.svelte';
   import Field from '../lib/components/ui/Field.svelte';
   import EncounterPicker from '../lib/components/EncounterPicker.svelte';
   import { selectPatient, showToast, store } from '../lib/store.svelte';
   import { Printer, Wallet } from 'lucide-svelte';
-  import { escapeHtml, letterhead, metaStrip, openPrintWindow } from '../lib/printReport';
+  import { escapeHtml, letterhead, loadFacility, metaStrip } from '../lib/printReport';
+  import PrintPreview from '../lib/components/PrintPreview.svelte';
   import DatePicker from '../lib/components/ui/DatePicker.svelte';
   import Badge, { badgeVariant } from '../lib/components/ui/Badge.svelte';
   import Select from '../lib/components/ui/Select.svelte';
   import AlertDialog from '../lib/components/ui/AlertDialog.svelte';
   import SegmentedControl from '../lib/components/ui/SegmentedControl.svelte';
 
-  let invoices = $state<Invoice[]>([]);
+  let invoices = $state<InvoiceView[]>([]);
+  let detailPatient = $state<Patient | null>(null);
   let detail = $state<InvoiceDetail | null>(null);
   let accounts = $state<AccountSummary[]>([]);
   let statusFilter = $state('');
@@ -49,7 +55,13 @@
     CARD: 'Card transaction reference',
   };
   let dueDate = $state('');
+  let printOpen = $state(false);
+  let printTitle = $state('');
+  let printBody = $state('');
+  let printWatermark = $state('');
+  let printFacility = $state<FacilityProfile | null>(null);
   let assignAccountId = $state('');
+  const accountOptions = $derived<CommandOption[]>(accounts.map((a) => ({ id: a.account.id, label: a.account.name, keywords: [a.account.name] })));
 
   // Live cashier maths: tendered vs balance. Excess cash is change to
   // hand back (the server records only the balance as paid); excess
@@ -84,6 +96,7 @@
   async function openInvoice(id: string) {
     try {
       detail = await getInvoice(id);
+      detailPatient = await getPatient(detail.invoice.patient_id).catch(() => null);
       // Prefill the full balance (the common cashier case) and mint a fresh
       // idempotency key for this payment intent.
       payment = {
@@ -106,7 +119,7 @@
     try {
       const d = await ensureInvoice(store.encounterId, uuid());
       detail = d;
-      showToast(`Invoice ${d.invoice.invoice_number} ready`);
+      showToast(`Invoice ready — ${ugx(d.invoice.total)}`);
       await load();
     } catch (e) {
       showToast(e instanceof Error ? e.message : 'Invoice failed', 'err');
@@ -146,6 +159,7 @@
     if (!detail) return;
     const inv = detail.invoice;
     const patient = await getPatient(inv.patient_id).catch(() => null);
+    const facility = await loadFacility();
     const account = accounts.find((a) => a.account.id === inv.billing_account_id)?.account.name ?? '';
     const itemRows = detail.items
       .map(
@@ -161,9 +175,10 @@
       .join('');
     const stamp =
       inv.status === 'PAID' ? `<span class="stamp">PAID</span>` : '';
+    const docLabel = inv.status === 'PAID' ? 'Receipt' : 'Invoice';
     const body =
-      letterhead(`Invoice ${inv.invoice_number}`) +
-      `<div style="display:flex;align-items:center;gap:16px;"><div class="doc-title" style="margin-bottom:2px;">Invoice</div><span style="margin-left:auto;">${stamp}</span></div>` +
+      letterhead(`${docLabel} ${inv.invoice_number}`, facility) +
+      `<div style="display:flex;align-items:center;gap:16px;"><div class="doc-title" style="margin-bottom:2px;">${docLabel}</div><span style="margin-left:auto;">${stamp}</span></div>` +
       `<p class="doc-sub">${escapeHtml(inv.invoice_number)} · ${escapeHtml(inv.status.replace('_', ' '))}</p>` +
       metaStrip([
         ['Patient', patient ? `${patient.patient_number} — ${patient.first_name} ${patient.last_name}` : ''],
@@ -172,6 +187,7 @@
         ['Issued', fmtDate(inv.created_at)],
         ['Due date', inv.due_date ?? ''],
         ['Billed to', account],
+        ['Tax ID', facility?.tax_id ?? '', true],
       ]) +
       `<h3 class="section">Charges</h3>
        <table class="report"><thead><tr><th>Item</th><th class="num">Qty</th><th class="num">Unit</th><th class="num">Total</th></tr></thead><tbody>${itemRows}</tbody></table>
@@ -188,11 +204,12 @@
         ? `<h3 class="section">Payments</h3>
        <table class="report"><thead><tr><th>Receipt</th><th>Date</th><th>Method</th><th class="num">Amount</th></tr></thead><tbody>${paymentRows}</tbody></table>`
         : '') +
-      `<div class="footer"><span>Thank you.</span><span>Printed ${escapeHtml(new Date().toLocaleString())} · ${escapeHtml(inv.invoice_number)}</span></div>`;
-    const watermark = inv.status === 'PAID' ? undefined : inv.status.replace('_', ' ');
-    if (!openPrintWindow(`Invoice ${inv.invoice_number}`, body, watermark)) {
-      showToast('Popup blocked — allow popups for this site to print', 'err');
-    }
+      `<div class="footer"><span>${escapeHtml(facility?.receipt_footer?.trim() ? facility.receipt_footer : 'Thank you.')}</span><span>Printed ${escapeHtml(new Date().toLocaleString())} · ${escapeHtml(inv.invoice_number)}</span></div>`;
+    printTitle = `${docLabel} ${inv.invoice_number}`;
+    printBody = body;
+    printWatermark = inv.status === 'PAID' ? '' : inv.status.replace('_', ' ');
+    printFacility = facility;
+    printOpen = true;
   }
 
   async function submitDiscount() {
@@ -252,11 +269,14 @@
   <section class="card">
     <h3 class="mb-3 font-semibold">Invoices</h3>
     <table class="tbl">
-      <thead><tr><th>Number</th><th>Status</th><th>Total</th><th>Due</th></tr></thead>
+      <thead><tr><th>Patient</th><th>Status</th><th>Total</th><th>Due</th></tr></thead>
       <tbody>
         {#each invoices as inv (inv.id)}
           <tr class="cursor-pointer" onclick={() => openInvoice(inv.id)}>
-            <td class="font-semibold">{inv.invoice_number}</td>
+            <td>
+              <span class="font-semibold" title={inv.invoice_number}>{inv.patient_name}</span>
+              <span class="muted block font-mono text-xs">{inv.invoice_number}</span>
+            </td>
             <td><Badge variant={badgeVariant(inv.status)}>{inv.status}</Badge></td>
             <td>{ugx(inv.total)}{#if inv.discount}<br /><span class="muted text-xs">incl. −{ugx(inv.discount)} discount</span>{/if}</td>
             <td>{inv.due_date ?? '—'}{#if inv.billing_account_id}<br /><span class="muted text-xs">on account</span>{/if}</td>
@@ -271,7 +291,10 @@
     {#if detail}
       <div class="flex flex-wrap items-start gap-2">
         <div class="min-w-0 flex-1">
-          <h3 class="font-semibold">{detail.invoice.invoice_number}</h3>
+          <h3 class="font-semibold">
+            {detailPatient ? `${detailPatient.first_name} ${detailPatient.last_name} ` : ''}
+            <span class="muted text-sm font-normal">{detail.invoice.invoice_number}</span>
+          </h3>
           <p class="muted text-sm">
             {detail.invoice.status} · Total {ugx(detail.invoice.total)} · Paid {ugx(detail.paid_total)} ·
             <strong>Balance {ugx(detail.balance)}</strong>
@@ -293,7 +316,7 @@
         <p class="label mt-3">Payments</p>
         <ul class="text-sm">
           {#each detail.payments as p (p.id)}
-            <li>{p.receipt_number} · {ugx(p.amount)} · {p.payment_method}{p.reference_number ? ` · ${p.reference_number}` : ''}</li>
+            <li><span class="muted font-mono text-xs">{p.receipt_number}</span> · {ugx(p.amount)} · {p.payment_method}{p.reference_number ? ` · ${p.reference_number}` : ''}</li>
           {/each}
         </ul>
       {/if}
@@ -345,7 +368,16 @@
         {#if showInvSettings}
         <div class="mt-3 grid grid-cols-2 gap-2">
           <Field label="Assign to account" hint="Applies immediately">
-            <Select ariaLabel="Assign to account" allowEmpty bind:value={assignAccountId} onchange={() => void applyAssign()} options={[{ value: '', label: '— patient pays —' }, ...accounts.map((a) => ({ value: a.account.id, label: a.account.name }))]} />
+            <CommandPicker
+              options={accountOptions}
+              bind:value={assignAccountId}
+              allowEmpty
+              inputId="bi-assign-account"
+              placeholder="Search account…"
+              ariaLabel="Assign to account"
+              emptyText="No accounts match your search."
+              onSelectOption={() => void applyAssign()}
+            />
           </Field>
           <div class="flex items-end"><span class="muted text-xs">Applies on change</span></div>
           <Field label="Due date"><DatePicker bind:value={dueDate} label="Due date" /></Field>
@@ -358,6 +390,8 @@
     {/if}
   </section>
 </div>
+
+<PrintPreview bind:open={printOpen} title={printTitle} bodyHtml={printBody} watermark={printWatermark} docKind="invoice" facility={printFacility} />
 
 {#if detail}
   <AlertDialog

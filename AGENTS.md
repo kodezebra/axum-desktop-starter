@@ -63,6 +63,16 @@
   libraries (TanStack Query etc.) until complexity justifies them.
 - Target: Windows 10/11 x64 (MSVC) built on GitHub Actions, developed on
   Linux/Fedora. Modest/older hardware matters; failures must be understandable.
+- Picker standard (`web/src/lib/components/CommandPicker.svelte`, bits-ui
+  `Command`): searchable/dynamic lists (patients, encounters, medicines,
+  lab tests, staff, accounts) use `CommandPicker` — type to filter,
+  arrows+Enter, closes on pick/Escape/focus-out; multi-select renders
+  removable chips. Fixed short option sets (≤10) keep `ui/Select`;
+  2–4-way exclusive choices use `SegmentedControl`; status filters use
+  chips. Never hand-roll a listbox or put a growing catalogue in `Select`.
+  People/records lead with human names (`NameId` popover); long business
+  numbers stay secondary/muted except on printed documents and
+  identity-confirm dialogs.
 
 ## Template / cloning
 

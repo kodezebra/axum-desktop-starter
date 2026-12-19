@@ -4,10 +4,13 @@
     downloadBackup,
     getConsultationFee,
     getDiagnostics,
+    getFacility,
     getLogs,
     listPatients,
     restoreDatabase,
     setConsultationFee,
+    setFacility,
+    type FacilityProfile,
     ugx,
     type Diagnostics,
   } from '../lib/api';
@@ -17,6 +20,7 @@
   import { Contrast, Download, Moon, Sun } from 'lucide-svelte';
   import SegmentedControl from '../lib/components/ui/SegmentedControl.svelte';
   import AlertDialog from '../lib/components/ui/AlertDialog.svelte';
+  import { invalidateFacilityCache } from '../lib/printReport';
 
   let diag = $state<Diagnostics | null>(null);
   let logs = $state('');
@@ -37,6 +41,65 @@
         .catch(() => (feeInput = ''));
     }
   });
+
+  let facility = $state<FacilityProfile>({
+    name: 'DrOryx', phone: '', address: '', email: '', website: '', tax_id: '', receipt_footer: '', invoice_paper: 'a4', lab_paper: 'a4', logo_data_url: null,
+  });
+  let savingFacility = $state(false);
+  let facilityLoaded = false;
+
+  $effect(() => {
+    if (store.user?.role === 'ADMIN' && !facilityLoaded) {
+      facilityLoaded = true;
+      void getFacility().then((r) => (facility = r)).catch(() => undefined);
+    }
+  });
+
+  async function fileToDataUrl(file: File): Promise<string> {
+    if (file.type === 'image/svg+xml') {
+      if (file.size > 200_000) throw new Error('svg too large');
+      const text = await file.text();
+      return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(text)}`;
+    }
+    const bitmap = await createImageBitmap(file);
+    const scale = Math.min(1, 512 / Math.max(bitmap.width, bitmap.height));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+    canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+    const ctx = canvas.getContext('2d');
+    if (!ctx) throw new Error('no canvas');
+    ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    bitmap.close();
+    return canvas.toDataURL('image/png');
+  }
+
+  async function onLogoFile(e: Event) {
+    const input = e.currentTarget as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = '';
+    if (!file) return;
+    if (file.size > 2_000_000) return showToast('Logo must be under 2 MB', 'err');
+    try {
+      facility.logo_data_url = await fileToDataUrl(file);
+    } catch {
+      showToast('Could not read that logo file', 'err');
+    }
+  }
+
+  async function submitFacility(ev: SubmitEvent) {
+    ev.preventDefault();
+    if (savingFacility) return;
+    savingFacility = true;
+    try {
+      facility = await setFacility(facility);
+      invalidateFacilityCache();
+      showToast('Facility details saved — printed documents updated');
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Could not save facility details', 'err');
+    } finally {
+      savingFacility = false;
+    }
+  }
 
   async function submitFee(ev: SubmitEvent) {
     ev.preventDefault();
@@ -265,6 +328,65 @@
             <input id="se-consultation-fee" class="input" type="number" min="0" step="1" required bind:value={feeInput} placeholder="0" />
           </Field>
           <Button variant="primary" type="submit" loading={savingFee}>Save fee</Button>
+        </form>
+      </section>
+    {/if}
+
+    {#if store.user?.role === 'ADMIN'}
+      <section class="card">
+        <h3 class="mb-2 font-semibold">Facility &amp; documents</h3>
+        <p class="muted mb-3 text-sm">
+          Name, contacts and logo printed on invoices, receipts and lab results.
+          Leave a field empty to hide it on documents.
+        </p>
+        <form onsubmit={submitFacility}>
+          <div class="grid grid-cols-2 gap-2">
+            <Field label="Facility name" forId="se-facility-name" class="col-span-2"><input id="se-facility-name" class="input" maxlength="120" bind:value={facility.name} /></Field>
+            <Field label="Phone" forId="se-facility-phone"><input id="se-facility-phone" class="input" maxlength="40" bind:value={facility.phone} /></Field>
+            <Field label="Email" forId="se-facility-email"><input id="se-facility-email" class="input" type="email" maxlength="254" bind:value={facility.email} /></Field>
+            <Field label="Website" forId="se-facility-website"><input id="se-facility-website" class="input" maxlength="200" bind:value={facility.website} placeholder="example.com" /></Field>
+            <Field label="Tax ID" forId="se-facility-tax-id"><input id="se-facility-tax-id" class="input" maxlength="60" bind:value={facility.tax_id} /></Field>
+            <Field label="Address" forId="se-facility-address" class="col-span-2"><textarea id="se-facility-address" class="input" rows="2" maxlength="500" bind:value={facility.address}></textarea></Field>
+            <Field label="Receipt footer" forId="se-facility-footer" class="col-span-2"><input id="se-facility-footer" class="input" maxlength="500" bind:value={facility.receipt_footer} placeholder="Thank you." /></Field>
+            <Field label="Invoice paper" forId="se-facility-invoice-paper">
+              <select id="se-facility-invoice-paper" class="input" bind:value={facility.invoice_paper}>
+                <option value="a4">A4</option><option value="a5">A5</option><option value="thermal80">Thermal 80mm</option><option value="thermal58">Thermal 58mm</option>
+              </select>
+            </Field>
+            <Field label="Lab result paper" forId="se-facility-lab-paper">
+              <select id="se-facility-lab-paper" class="input" bind:value={facility.lab_paper}>
+                <option value="a4">A4</option><option value="a5">A5</option><option value="thermal80">Thermal 80mm</option><option value="thermal58">Thermal 58mm</option>
+              </select>
+            </Field>
+          </div>
+          <div class="mt-3 flex flex-wrap items-center gap-2">
+            <span class="label mb-0">Logo</span>
+            <label class="btn">
+              Upload logo…
+              <input type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" class="hidden" onchange={onLogoFile} />
+            </label>
+            {#if facility.logo_data_url}
+              <img src={facility.logo_data_url} alt="Facility logo preview" class="h-10 w-auto rounded border border-border bg-surface px-1" />
+              <Button type="button" size="sm" variant="ghost" onclick={() => (facility.logo_data_url = null)}>Remove</Button>
+            {/if}
+            <span class="muted text-xs">PNG/JPG/WebP/SVG, under 2 MB; large images are shrunk automatically.</span>
+          </div>
+          <div class="mt-3 rounded-lg border border-border bg-surface p-3" aria-hidden="true">
+            <div class="flex items-center gap-3 border-b-[3px] border-accent pb-2">
+              {#if facility.logo_data_url}
+                <img src={facility.logo_data_url} alt="" class="h-10 w-auto object-contain" />
+              {/if}
+              <div class="min-w-0">
+                <p class="truncate font-extrabold">{facility.name || 'Dr Oryx'}</p>
+                <p class="muted truncate text-[11px]">
+                  {[facility.address, [facility.phone, facility.email, facility.website].filter(Boolean).join(' · ')].filter(Boolean).join(' · ') || 'Clinic · Laboratory · Pharmacy'}
+                </p>
+              </div>
+              <span class="muted ml-auto shrink-0 text-xs">Invoice INV-…</span>
+            </div>
+            <p class="muted mt-1 text-[11px]">Letterhead preview</p>
+          </div>
+          <Button variant="primary" type="submit" class="mt-3" loading={savingFacility}>Save facility details</Button>
         </form>
       </section>
     {/if}

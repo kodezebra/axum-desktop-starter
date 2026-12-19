@@ -84,7 +84,7 @@
         notes: form.notes || null,
         active: true,
       });
-      showToast(`Account ${created.account_number} created`);
+      showToast(`Account created for ${created.name}`);
       form = blankForm();
       initialForm = blankForm();
       dialogOpen = false;
@@ -128,7 +128,7 @@
       <tbody>
         {#each accounts as a (a.account.id)}
           <tr class="cursor-pointer" onclick={() => open(a.account.id)}>
-            <td><span class="font-semibold">{a.account.account_number}</span><br />{a.account.name}</td>
+            <td><span class="font-semibold">{a.account.name}</span><br /><span class="muted font-mono text-xs">{a.account.account_number}</span></td>
             <td>{ugx(a.total_billed)}</td><td>{ugx(a.total_paid)}</td>
             <td>{ugx(a.balance_owed)}</td>
             <td>{#if a.overdue_count}<Badge variant="bad">{a.overdue_count}</Badge>{:else}0{/if}</td>
@@ -142,7 +142,7 @@
 
   <section class="card h-fit">
     {#if selected}
-      <h3 class="font-semibold">{selected.account.account_number} — {selected.account.name}</h3>
+      <h3 class="font-semibold">{selected.account.name} <span class="muted text-sm font-normal">{selected.account.account_number}</span></h3>
       <p class="muted text-sm">
         Billed {ugx(selected.total_billed)} · Paid {ugx(selected.total_paid)} ·
         <strong>Owed {ugx(selected.balance_owed)}</strong> · Unallocated credit {ugx(selected.unallocated_credit)} ·
@@ -153,7 +153,7 @@
           <thead><tr><th>Invoice</th><th>Status</th><th>Total</th><th>Due</th></tr></thead>
           <tbody>
             {#each invoices as inv (inv.id)}
-              <tr><td>{inv.invoice_number}</td><td><Badge variant={badgeVariant(inv.status)}>{inv.status}</Badge></td><td>{ugx(inv.total)}</td><td>{inv.due_date ?? '—'}</td></tr>
+              <tr><td class="font-mono text-xs">{inv.invoice_number}</td><td><Badge variant={badgeVariant(inv.status)}>{inv.status}</Badge></td><td>{ugx(inv.total)}</td><td>{inv.due_date ?? '—'}</td></tr>
             {/each}
           </tbody>
         </table>

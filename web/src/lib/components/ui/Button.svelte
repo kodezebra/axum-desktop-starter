@@ -13,6 +13,8 @@
     class: extra = '',
     label,
     title,
+    pressed = undefined,
+    autofocus = false,
     children,
   }: {
     variant?: 'primary' | 'secondary' | 'danger' | 'ghost';
@@ -26,8 +28,21 @@
     class?: string;
     label?: string;
     title?: string;
+    /** Renders aria-pressed (toggle/seg­ment buttons). */
+    pressed?: boolean;
+    /** Focus the button on mount (e.g. safe choice in an inline confirm). */
+    autofocus?: boolean;
     children: Snippet;
   } = $props();
+
+  function autofocusAction(node: HTMLButtonElement, enabled: boolean) {
+    if (enabled) node.focus();
+    return {
+      update(next: boolean) {
+        if (next) node.focus();
+      },
+    };
+  }
 
   const variantClass = $derived(
     variant === 'primary' ? 'btn-primary' : variant === 'danger' ? 'btn-danger' : variant === 'ghost' ? 'btn-ghost' : '',
@@ -36,11 +51,13 @@
 </script>
 
 <button
+  use:autofocusAction={autofocus}
   class="btn {variantClass} {sizeClass} {extra}"
   {type}
   {form}
   disabled={disabled || loading}
   aria-busy={loading || undefined}
+  aria-pressed={pressed}
   aria-label={label}
   {title}
   {onclick}

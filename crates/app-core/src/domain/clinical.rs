@@ -92,6 +92,9 @@ pub struct QueueEntryView {
     pub entry: QueueEntry,
     pub patient_number: String,
     pub patient_name: String,
+    /// Patient allergies free text, surfaced so the queue can flag them.
+    #[serde(default)]
+    pub allergies: Option<String>,
     /// Latest triage reading for this visit, e.g. "36.8° · 120/80 · 72".
     #[serde(default)]
     pub vitals_summary: Option<String>,

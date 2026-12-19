@@ -1,8 +1,8 @@
 <script module lang="ts">
   export type BadgeVariant = 'ok' | 'warn' | 'bad' | 'neutral';
 
-  const OK = new Set(['PAID', 'DISPENSED', 'VERIFIED', 'SIGNED', 'ACTIVE', 'COMPLETED']);
-  const WARN = new Set(['UNPAID', 'PARTIALLY_PAID', 'PENDING', 'PARTIALLY_DISPENSED', 'IN_PROGRESS', 'ORDERED', 'PRELIMINARY', 'H', 'L', 'A', 'HIGH']);
+  const OK = new Set(['PAID', 'DISPENSED', 'VERIFIED', 'SIGNED', 'ACTIVE', 'COMPLETED', 'TRIAGED']);
+  const WARN = new Set(['UNPAID', 'PARTIALLY_PAID', 'PENDING', 'PARTIALLY_DISPENSED', 'IN_PROGRESS', 'ORDERED', 'PRELIMINARY', 'H', 'L', 'A', 'HIGH', 'CALLED']);
   const BAD = new Set(['OVERDUE', 'HH', 'LL', 'URGENT', 'EMERGENCY', 'CRITICAL_HIGH', 'CRITICAL_LOW']);
 
   /** Central status-string → badge variant map (case-insensitive). */

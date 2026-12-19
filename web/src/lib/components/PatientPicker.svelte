@@ -1,26 +1,30 @@
 <script lang="ts">
   import { listPatients, type Patient } from '../api';
   import Field from './ui/Field.svelte';
+  import CommandPicker, { type CommandOption } from './CommandPicker.svelte';
   import { TriangleAlert, X } from 'lucide-svelte';
 
   let {
     onselect,
     onclear,
     label = 'Patient',
-  }: { onselect: (p: Patient) => void; onclear?: () => void; label?: string } = $props();
+    initial = null,
+    inputId = undefined,
+  }: {
+    onselect: (p: Patient) => void;
+    onclear?: () => void;
+    label?: string;
+    /** Patient picked elsewhere (e.g. Patients screen); shown selected on mount. */
+    initial?: Patient | null;
+    inputId?: string;
+  } = $props();
 
-  let query = $state('');
   let results = $state<Patient[]>([]);
-  let open = $state(false);
-  let highlight = $state(0);
-  let selected = $state<Patient | null>(null);
-  let searchInput = $state<HTMLInputElement | null>(null);
+  let selected = $state<Patient | null>(initial);
 
-  async function search() {
+  async function search(q: string) {
     try {
-      results = await listPatients(query);
-      highlight = 0;
-      open = true;
+      results = await listPatients(q);
     } catch {
       results = [];
     }
@@ -28,46 +32,45 @@
 
   function choose(p: Patient) {
     selected = p;
-    query = '';
     results = [];
-    open = false;
     onselect(p);
   }
 
   function clear() {
     selected = null;
-    query = '';
     results = [];
-    open = false;
     onclear?.();
-    searchInput?.focus();
+    requestAnimationFrame(() => {
+      if (inputId) document.getElementById(inputId)?.focus();
+    });
   }
 
-  function onKeydown(e: KeyboardEvent) {
-    if (e.key === 'ArrowDown' && results.length) {
-      e.preventDefault();
-      highlight = Math.min(highlight + 1, results.length - 1);
-    } else if (e.key === 'ArrowUp' && results.length) {
-      e.preventDefault();
-      highlight = Math.max(highlight - 1, 0);
-    } else if (e.key === 'Enter') {
-      const pick = results[highlight];
-      if (pick) {
-        e.preventDefault();
-        choose(pick);
-      }
-    } else if (e.key === 'Escape') {
-      open = false;
-    }
-  }
+  const options = $derived<CommandOption[]>(
+    results.map((p) => ({
+      id: p.id,
+      label: `${p.first_name} ${p.middle_name ?? ''} ${p.last_name}`,
+      detail: `${p.patient_number} · ${p.sex}${p.date_of_birth ? ` · ${p.date_of_birth}` : ''}`,
+      keywords: [p.patient_number, p.phone ?? ''],
+      patient: p,
+      allergies: p.allergies,
+    })),
+  );
 </script>
+
+{#snippet allergyExtra({ option }: { option: CommandOption })}
+  {#if option.allergies}
+    <span class="ml-auto flex shrink-0 items-center gap-1 rounded-full border border-danger px-1.5 py-0.5 text-[11px] font-semibold text-danger">
+      <TriangleAlert size={11} aria-hidden="true" /> Allergy
+    </span>
+  {/if}
+{/snippet}
 
 <Field {label} class="relative">
   {#if selected}
     <div class="input flex items-center gap-2">
       <span class="min-w-0 truncate">
-        <span class="font-semibold">{selected.patient_number}</span>
-        <span class="muted"> · {selected.first_name} {selected.last_name} · {selected.sex}{#if selected.date_of_birth} · {selected.date_of_birth}{/if}</span>
+        <span class="font-semibold">{selected.first_name} {selected.last_name}</span>
+        <span class="muted"> · {selected.patient_number} · {selected.sex}{#if selected.date_of_birth} · {selected.date_of_birth}{/if}</span>
       </span>
       {#if selected.allergies}
         <span class="flex shrink-0 items-center gap-1 rounded-full border border-danger px-1.5 py-0.5 text-[11px] font-semibold text-danger">
@@ -77,38 +80,17 @@
       <button type="button" class="btn ml-auto shrink-0 px-1.5" aria-label="Clear patient" onclick={clear}><X size={14} /></button>
     </div>
   {:else}
-    <input
-      bind:this={searchInput}
-      class="input"
+    <CommandPicker
+      {options}
+      {inputId}
+      asyncSearch
       placeholder="Search name or patient number…"
-      aria-label={label}
-      autocomplete="off"
-      bind:value={query}
-      oninput={search}
-      onfocus={search}
-      onkeydown={onKeydown}
+      ariaLabel={label}
+      emptyText="No patients match your search."
+      onQueryChange={(q) => void search(q)}
+      onFocusInput={() => void search('')}
+      onSelectOption={(option) => choose(option.patient as Patient)}
+      itemExtra={allergyExtra}
     />
-    {#if open && results.length}
-      <div class="absolute top-full z-20 mt-1 max-h-64 w-full overflow-auto rounded-lg border border-border bg-surface shadow-lg" role="listbox" aria-label="Patient results">
-        {#each results as p, i (p.id)}
-          <button
-            type="button"
-            class="flex w-full items-center gap-2 px-3 py-2 text-left text-sm hover:opacity-90 {i === highlight ? 'bg-accent-soft' : ''}"
-            onmouseenter={() => (highlight = i)}
-            onclick={() => choose(p)}
-          >
-            <span class="min-w-0">
-              <span class="font-semibold">{p.patient_number}</span>
-              <span class="muted"> · {p.first_name} {p.middle_name ?? ''} {p.last_name} · {p.sex}{#if p.date_of_birth} · {p.date_of_birth}{/if}</span>
-            </span>
-            {#if p.allergies}
-              <span class="ml-auto flex shrink-0 items-center gap-1 rounded-full border border-danger px-1.5 py-0.5 text-[11px] font-semibold text-danger">
-                <TriangleAlert size={11} aria-hidden="true" /> Allergy
-              </span>
-            {/if}
-          </button>
-        {/each}
-      </div>
-    {/if}
   {/if}
 </Field>

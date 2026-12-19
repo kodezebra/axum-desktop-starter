@@ -86,6 +86,7 @@ export interface QueueEntry {
 export interface QueueEntryView extends QueueEntry {
   patient_number: string;
   patient_name: string;
+  allergies: string | null;
   vitals_summary: string | null;
   vitals_recorded_at: string | null;
   chief_complaint: string | null;
@@ -769,14 +770,38 @@ export const setConsultationFee = (feeUgx: number) =>
     method: 'PUT',
     body: JSON.stringify({ price_ugx: feeUgx }),
   });
+/** Facility identity printed on invoices and lab results. */
+export interface FacilityProfile {
+  name: string;
+  phone: string;
+  address: string;
+  email: string;
+  website: string;
+  tax_id: string;
+  receipt_footer: string;
+  invoice_paper: string;
+  lab_paper: string;
+  logo_data_url: string | null;
+}
+export const getFacility = () => request<FacilityProfile>(`${V1}/settings/facility`);
+export const setFacility = (profile: FacilityProfile) =>
+  request<FacilityProfile>(`${V1}/settings/facility`, {
+    method: 'PUT',
+    body: JSON.stringify(profile),
+  });
 export const ensureInvoice = (encounterId: string, idempotencyKey?: string) =>
   request<InvoiceDetail>(`${V1}/encounters/${enc(encounterId)}/invoice`, {
     method: 'POST',
     headers: idempotencyKey ? { 'idempotency-key': idempotencyKey } : {},
     body: '{}',
   });
+/** Server flattens `invoice`: fields sit at top level. */
+export interface InvoiceView extends Invoice {
+  patient_number: string;
+  patient_name: string;
+}
 export const listInvoices = (status = '') =>
-  request<Invoice[]>(`${V1}/invoices${status ? `?status=${enc(status)}` : ''}`);
+  request<InvoiceView[]>(`${V1}/invoices${status ? `?status=${enc(status)}` : ''}`);
 export const getInvoice = (id: string) => request<InvoiceDetail>(`${V1}/invoices/${enc(id)}`);
 export const recordInvoicePayment = (
   id: string,
