@@ -688,6 +688,23 @@ export const addVitals = (id: string, input: Record<string, unknown>) =>
     method: 'POST',
     body: JSON.stringify(input),
   });
+export interface NotePhrase {
+  id: string;
+  user_id: string;
+  abbreviation: string;
+  expansion: string;
+  created_at: string;
+  updated_at: string;
+}
+export const listNotePhrases = () => request<NotePhrase[]>(`${V1}/note-phrases`);
+export const createNotePhrase = (abbreviation: string, expansion: string) =>
+  request<NotePhrase>(`${V1}/note-phrases`, {
+    method: 'POST',
+    body: JSON.stringify({ abbreviation, expansion }),
+  });
+export const deleteNotePhrase = (id: string) =>
+  request<{ deleted: boolean }>(`${V1}/note-phrases/${enc(id)}`, { method: 'DELETE' });
+
 export const createClinicalNote = (id: string, input: Record<string, unknown>) =>
   request<ClinicalNote>(`${V1}/encounters/${enc(id)}/notes`, {
     method: 'POST',

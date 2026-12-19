@@ -4,6 +4,7 @@
     addVitals,
     closeEncounter,
     createClinicalNote,
+    listNotePhrases,
     createLabOrder,
     createPrescription,
     encounterDetail,
@@ -17,6 +18,7 @@
     ugx,
     uuid,
     type DiagnosisCatalogueEntry,
+    type NotePhrase,
     type EncounterDetail,
     type LabTest,
     type MedicineStock,
@@ -24,6 +26,7 @@
   import PatientPicker from '../lib/components/PatientPicker.svelte';
   import LabTestPicker from '../lib/components/LabTestPicker.svelte';
   import CommandPicker, { type CommandOption } from '../lib/components/CommandPicker.svelte';
+  import { buildPhraseMap, expandPhraseToken } from '../lib/phrases';
   import NameId from '../lib/components/NameId.svelte';
   import Button from '../lib/components/ui/Button.svelte';
   import Field from '../lib/components/ui/Field.svelte';
@@ -339,6 +342,39 @@
   const PLAN_CHIPS = ['Continue current medication', 'Review in 3 days', 'Return if worsening', 'Rest and fluids'];
   let assessQuery = $state('');
   let assessHits = $state<DiagnosisCatalogueEntry[]>([]);
+
+  // SmartPhrase-lite: ".abbr" + Space/Enter expands in any SOAP field.
+  let personalPhrases = $state<NotePhrase[]>([]);
+  let phrasesLoadedFor = '';
+  $effect(() => {
+    const uid = store.user?.user_id;
+    if (!uid || phrasesLoadedFor === uid) return;
+    phrasesLoadedFor = uid;
+    void listNotePhrases()
+      .then((r) => (personalPhrases = r))
+      .catch(() => (personalPhrases = []));
+  });
+  const phraseMap = $derived(buildPhraseMap(personalPhrases));
+
+  function onNoteKeydown(e: KeyboardEvent, field: 'subjective' | 'objective' | 'assessment' | 'plan') {
+    if (e.key !== ' ' && e.key !== 'Enter') return;
+    const el = e.currentTarget as HTMLTextAreaElement;
+    const pos = el.selectionStart ?? note[field].length;
+    const res = expandPhraseToken(note[field], pos, phraseMap);
+    if (!res) return;
+    e.preventDefault();
+    let text = res.text;
+    let cursor = res.cursor;
+    if (e.key === ' ') {
+      text = text.slice(0, cursor) + ' ' + text.slice(cursor);
+      cursor += 1;
+    }
+    note = { ...note, [field]: text };
+    requestAnimationFrame(() => {
+      el.focus();
+      el.setSelectionRange(cursor, cursor);
+    });
+  }
 
   function appendNote(field: 'subjective' | 'objective' | 'assessment' | 'plan', text: string) {
     const cur = note[field] ?? '';
@@ -840,7 +876,7 @@
         {/if}
         <form class="space-y-2" onsubmit={submitNote}>
           <Field label="Subjective" forId="co-subjective">
-            <textarea id="co-subjective" class="input" rows="2" placeholder="Patient's story — symptoms, duration, what helps or worsens…" bind:value={note.subjective}></textarea>
+            <textarea id="co-subjective" class="input" rows="2" placeholder="Patient's story — symptoms, duration, what helps or worsens…" bind:value={note.subjective} onkeydown={(e) => onNoteKeydown(e, 'subjective')}></textarea>
             <div class="mt-1 flex flex-wrap gap-1">
               {#each SUBJECTIVE_CHIPS as chip (chip)}
                 <button type="button" class="rounded-full border border-border px-2 py-0.5 text-xs hover:bg-surface2" onclick={() => appendNote('subjective', chip)}>{chip}</button>
@@ -848,13 +884,13 @@
             </div>
           </Field>
           <Field label="Objective" forId="co-objective">
-            <textarea id="co-objective" class="input" rows="2" placeholder="Examination findings — vitals are pre-filled where recorded…" bind:value={note.objective}></textarea>
+            <textarea id="co-objective" class="input" rows="2" placeholder="Examination findings — vitals are pre-filled where recorded…" bind:value={note.objective} onkeydown={(e) => onNoteKeydown(e, 'objective')}></textarea>
             <div class="mt-1">
               <button type="button" class="rounded-full border border-border px-2 py-0.5 text-xs hover:bg-surface2 disabled:opacity-50" disabled={!latestVitalsText} onclick={() => appendNote('objective', latestVitalsText)}>Insert latest vitals</button>
             </div>
           </Field>
           <Field label="Assessment" forId="co-assessment">
-            <textarea id="co-assessment" class="input" rows="2" placeholder="Your impression — most likely diagnoses, differentials…" bind:value={note.assessment}></textarea>
+            <textarea id="co-assessment" class="input" rows="2" placeholder="Your impression — most likely diagnoses, differentials…" bind:value={note.assessment} onkeydown={(e) => onNoteKeydown(e, 'assessment')}></textarea>
             <input class="input mt-1" placeholder="Search catalogue to insert…" aria-label="Search diagnosis catalogue to insert into assessment" bind:value={assessQuery} oninput={() => searchAssess(assessQuery)} />
             {#if assessHits.length}
               <div class="mt-1 flex flex-wrap gap-1">
@@ -865,7 +901,7 @@
             {/if}
           </Field>
           <Field label="Plan" forId="co-plan">
-            <textarea id="co-plan" class="input" rows="2" placeholder="Treatment, tests ordered, follow-up and safety-net advice…" bind:value={note.plan}></textarea>
+            <textarea id="co-plan" class="input" rows="2" placeholder="Treatment, tests ordered, follow-up and safety-net advice…" bind:value={note.plan} onkeydown={(e) => onNoteKeydown(e, 'plan')}></textarea>
             <div class="mt-1 flex flex-wrap gap-1">
               {#each PLAN_CHIPS as chip (chip)}
                 <button type="button" class="rounded-full border border-border px-2 py-0.5 text-xs hover:bg-surface2" onclick={() => appendNote('plan', chip)}>{chip}</button>

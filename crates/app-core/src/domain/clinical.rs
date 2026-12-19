@@ -271,6 +271,24 @@ pub struct ClinicalNote {
     pub signed_at: Option<DateTime<Utc>>,
 }
 
+/// A clinician's personal note abbreviation (SmartPhrase-lite): typing
+/// `.<abbreviation>` + Space/Enter in a SOAP field expands to `expansion`.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct NotePhrase {
+    pub id: Uuid,
+    pub user_id: String,
+    pub abbreviation: String,
+    pub expansion: String,
+    pub created_at: DateTime<Utc>,
+    pub updated_at: DateTime<Utc>,
+}
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub struct NotePhraseInput {
+    pub abbreviation: String,
+    pub expansion: String,
+}
+
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct ClinicalNoteInput {
     #[serde(default)]

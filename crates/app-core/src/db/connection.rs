@@ -20,7 +20,7 @@ pub fn open(path: &Path) -> Result<Connection> {
 /// Highest clinic schema this build knows. `PRAGMA user_version` is
 /// stamped after `init_schema` so the backup in `open_ready` runs only
 /// once per upgrade, not on every startup.
-pub const SCHEMA_VERSION: i64 = 15;
+pub const SCHEMA_VERSION: i64 = 16;
 
 pub fn now_ms() -> i64 {
     std::time::SystemTime::now()
@@ -103,6 +103,7 @@ pub fn init_schema(conn: &Connection) -> Result<()> {
     conn.execute_batch(include_str!("migrations/0013_users.sql"))?;
     conn.execute_batch(include_str!("migrations/0014_diagnosis_catalogue.sql"))?;
     conn.execute_batch(include_str!("migrations/0015_triage_vitals.sql"))?;
+    conn.execute_batch(include_str!("migrations/0016_note_phrases.sql"))?;
     add_catalogue_id_column_if_missing(conn)?;
     add_int_column_if_missing(conn, "staff", "monthly_gross_ugx")?;
     rename_column_if_present(conn, "staff", "department", "job_title")?;

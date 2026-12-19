@@ -4,7 +4,10 @@
     downloadBackup,
     getConsultationFee,
     getDiagnostics,
+    createNotePhrase,
+    deleteNotePhrase,
     getFacility,
+    listNotePhrases,
     getLogs,
     listPatients,
     restoreDatabase,
@@ -21,6 +24,7 @@
   import SegmentedControl from '../lib/components/ui/SegmentedControl.svelte';
   import AlertDialog from '../lib/components/ui/AlertDialog.svelte';
   import { invalidateFacilityCache } from '../lib/printReport';
+  import { SYSTEM_PHRASES } from '../lib/phrases';
 
   let diag = $state<Diagnostics | null>(null);
   let logs = $state('');
@@ -98,6 +102,47 @@
       showToast(err instanceof Error ? err.message : 'Could not save facility details', 'err');
     } finally {
       savingFacility = false;
+    }
+  }
+
+  let phrases = $state<import('../lib/api').NotePhrase[]>([]);
+  let phraseForm = $state({ abbreviation: '', expansion: '' });
+  let savingPhrase = $state(false);
+  let phrasesLoaded = false;
+
+  $effect(() => {
+    if (store.user && !phrasesLoaded) {
+      phrasesLoaded = true;
+      void listNotePhrases()
+        .then((r) => (phrases = r))
+        .catch(() => (phrases = []));
+    }
+  });
+
+  async function submitPhrase(ev: SubmitEvent) {
+    ev.preventDefault();
+    if (savingPhrase) return;
+    savingPhrase = true;
+    try {
+      const saved = await createNotePhrase(phraseForm.abbreviation, phraseForm.expansion);
+      phrases = [...phrases.filter((x) => x.abbreviation !== saved.abbreviation), saved].sort((a, b) =>
+        a.abbreviation.localeCompare(b.abbreviation),
+      );
+      phraseForm = { abbreviation: '', expansion: '' };
+      showToast(`Phrase .${saved.abbreviation} saved`);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Could not save phrase', 'err');
+    } finally {
+      savingPhrase = false;
+    }
+  }
+
+  async function removePhrase(id: string) {
+    try {
+      await deleteNotePhrase(id);
+      phrases = phrases.filter((x) => x.id !== id);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Could not delete phrase', 'err');
     }
   }
 
@@ -390,6 +435,38 @@
         </form>
       </section>
     {/if}
+
+    <section class="card">
+      <h3 class="mb-2 font-semibold">Note phrases</h3>
+      <p class="muted mb-3 text-sm">
+        Type <span class="font-mono">.abbreviation</span> followed by Space or Enter in a SOAP note to expand it.
+        Your phrases follow your login; system phrases are available to everyone.
+      </p>
+      {#if phrases.length}
+        <ul class="mb-3 space-y-1 text-sm">
+          {#each phrases as ph (ph.id)}
+            <li class="flex items-center gap-2">
+              <span class="font-mono font-semibold">.{ph.abbreviation}</span>
+              <span class="min-w-0 flex-1 truncate">{ph.expansion}</span>
+              <Button size="sm" variant="ghost" onclick={() => removePhrase(ph.id)}>Delete</Button>
+            </li>
+          {/each}
+        </ul>
+      {:else}
+        <p class="muted mb-3 text-sm">No personal phrases yet.</p>
+      {/if}
+      <form class="grid gap-2 sm:grid-cols-[180px_1fr_auto] sm:items-end" onsubmit={submitPhrase}>
+        <Field label="Abbreviation" forId="se-phrase-abbr"><input id="se-phrase-abbr" class="input font-mono" required maxlength="24" bind:value={phraseForm.abbreviation} placeholder="malaria-plan" /></Field>
+        <Field label="Expansion" forId="se-phrase-expansion"><input id="se-phrase-expansion" class="input" required maxlength="1000" bind:value={phraseForm.expansion} placeholder="Text inserted into the note…" /></Field>
+        <Button variant="primary" type="submit" loading={savingPhrase}>Save phrase</Button>
+      </form>
+      <p class="muted mt-3 text-xs">
+        System phrases:
+        {#each Object.keys(SYSTEM_PHRASES) as abbr (abbr)}
+          <span class="font-mono">.{abbr}</span>{' '}
+        {/each}
+      </p>
+    </section>
 
     <section class="card">
       <h3 class="mb-2 font-semibold">Your data</h3>

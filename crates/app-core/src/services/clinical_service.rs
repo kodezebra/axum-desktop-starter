@@ -3,8 +3,8 @@
 //! Status rules are enforced here on the host.
 
 use crate::db::{
-    diagnosis_catalog_repo, lab_repo, patients_repo, prescriptions_repo, queue_repo, support,
-    visits_repo,
+    diagnosis_catalog_repo, lab_repo, note_phrases_repo, patients_repo, prescriptions_repo,
+    queue_repo, support, visits_repo,
 };
 use crate::domain::clinical::*;
 use crate::domain::diagnosis_catalog::{
@@ -35,6 +35,58 @@ struct CleanedCatalogue {
 impl ClinicalService {
     pub fn new(db: Arc<Mutex<Connection>>) -> Self {
         Self { db }
+    }
+
+    pub fn list_note_phrases(&self, user_id: &str) -> Result<Vec<NotePhrase>> {
+        let db = self.db.lock().expect("db lock poisoned");
+        note_phrases_repo::list_for_user(&db, user_id)
+    }
+
+    pub fn save_note_phrase(
+        &self,
+        user_id: &str,
+        input: NotePhraseInput,
+    ) -> Result<NotePhrase> {
+        let abbreviation = input
+            .abbreviation
+            .trim()
+            .trim_start_matches('.')
+            .to_lowercase();
+        if abbreviation.len() < 2
+            || abbreviation.len() > 24
+            || !abbreviation
+                .chars()
+                .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-')
+        {
+            return Err(AppError::validation(
+                "abbreviation must be 2-24 letters, numbers or dashes (no leading dot needed)",
+            ));
+        }
+        let expansion = input.expansion.trim().to_string();
+        if expansion.is_empty() || expansion.chars().count() > 1000 {
+            return Err(AppError::validation(
+                "expansion must be 1-1000 characters",
+            ));
+        }
+        let now = Utc::now();
+        let phrase = NotePhrase {
+            id: Uuid::new_v4(),
+            user_id: user_id.to_string(),
+            abbreviation,
+            expansion,
+            created_at: now,
+            updated_at: now,
+        };
+        let db = self.db.lock().expect("db lock poisoned");
+        note_phrases_repo::upsert(&db, &phrase)
+    }
+
+    pub fn delete_note_phrase(&self, user_id: &str, id: Uuid) -> Result<()> {
+        let db = self.db.lock().expect("db lock poisoned");
+        if !note_phrases_repo::delete_for_user(&db, id, user_id)? {
+            return Err(AppError::not_found("note phrase not found"));
+        }
+        Ok(())
     }
 
     fn require_open_encounter(conn: &Connection, encounter_id: Uuid) -> Result<Encounter> {

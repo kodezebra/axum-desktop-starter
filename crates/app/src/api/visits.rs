@@ -87,6 +87,11 @@ pub fn routes() -> Router<AppState> {
             "/api/v1/clinical-notes/{id}/sign",
             axum::routing::post(sign_note),
         )
+        .route(
+            "/api/v1/note-phrases",
+            get(list_note_phrases).post(create_note_phrase),
+        )
+        .route("/api/v1/note-phrases/{id}", axum::routing::delete(delete_note_phrase))
         .route("/api/v1/dashboard", get(dashboard))
 }
 
@@ -314,6 +319,43 @@ async fn update_note(
         input,
         &user.user_id.to_string(),
     )).await?))
+}
+
+async fn list_note_phrases(
+    State(state): State<AppState>,
+    Extension(user): Extension<CurrentUser>,
+) -> ApiResult<Json<Vec<NotePhrase>>> {
+    let uid = user.user_id.to_string();
+    Ok(Json(
+        crate::api::blocking(state.clinic.clone(), move |c| c.clinical.list_note_phrases(&uid)).await?,
+    ))
+}
+
+async fn create_note_phrase(
+    State(state): State<AppState>,
+    Extension(user): Extension<CurrentUser>,
+    Json(input): Json<NotePhraseInput>,
+) -> ApiResult<(StatusCode, Json<NotePhrase>)> {
+    let uid = user.user_id.to_string();
+    Ok((
+        StatusCode::CREATED,
+        Json(
+            crate::api::blocking(state.clinic.clone(), move |c| {
+                c.clinical.save_note_phrase(&uid, input)
+            })
+            .await?,
+        ),
+    ))
+}
+
+async fn delete_note_phrase(
+    State(state): State<AppState>,
+    Extension(user): Extension<CurrentUser>,
+    Path(id): Path<Uuid>,
+) -> ApiResult<Json<serde_json::Value>> {
+    let uid = user.user_id.to_string();
+    crate::api::blocking(state.clinic.clone(), move |c| c.clinical.delete_note_phrase(&uid, id)).await?;
+    Ok(Json(serde_json::json!({ "deleted": true })))
 }
 
 async fn sign_note(

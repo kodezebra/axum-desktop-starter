@@ -615,6 +615,68 @@ fn facility_profile_roundtrips_and_validates_logo() {
 }
 
 #[test]
+fn note_phrases_are_per_user_and_normalised() {
+    let (svc, actor, _encounter) = setup_encounter();
+    let c = &svc.clinic;
+
+    let saved = c
+        .clinical
+        .save_note_phrase(
+            &actor,
+            app_core::domain::clinical::NotePhraseInput {
+                abbreviation: ".Fever-Plan".into(),
+                expansion: "Fever plan: fluids, review in 3 days.".into(),
+            },
+        )
+        .unwrap();
+    assert_eq!(saved.abbreviation, "fever-plan");
+
+    // Upsert on the same abbreviation updates in place.
+    let updated = c
+        .clinical
+        .save_note_phrase(
+            &actor,
+            app_core::domain::clinical::NotePhraseInput {
+                abbreviation: "fever-plan".into(),
+                expansion: "Fever plan v2.".into(),
+            },
+        )
+        .unwrap();
+    assert_eq!(updated.expansion, "Fever plan v2.");
+    let list = c.clinical.list_note_phrases(&actor).unwrap();
+    assert_eq!(list.len(), 1);
+
+    // Another user sees none of them.
+    assert!(c.clinical.list_note_phrases("someone-else").unwrap().is_empty());
+
+    // Invalid abbreviations/expansions are refused.
+    assert!(c
+        .clinical
+        .save_note_phrase(
+            &actor,
+            app_core::domain::clinical::NotePhraseInput {
+                abbreviation: "x".into(),
+                expansion: "too short".into(),
+            },
+        )
+        .is_err());
+    assert!(c
+        .clinical
+        .save_note_phrase(
+            &actor,
+            app_core::domain::clinical::NotePhraseInput {
+                abbreviation: "ok-abbr".into(),
+                expansion: "  ".into(),
+            },
+        )
+        .is_err());
+
+    c.clinical.delete_note_phrase(&actor, saved.id).unwrap();
+    assert!(c.clinical.list_note_phrases(&actor).unwrap().is_empty());
+    assert!(c.clinical.delete_note_phrase(&actor, saved.id).is_err());
+}
+
+#[test]
 fn lab_price_applies_to_future_orders_only_and_imaging_is_seeded() {
     let (svc, actor, encounter) = setup_encounter();
     let c = &svc.clinic;
