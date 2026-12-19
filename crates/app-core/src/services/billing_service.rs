@@ -6,8 +6,8 @@
 //! stored overpayment. Electronic methods must match the balance.
 
 use crate::db::{
-    accounts_repo, billing_repo, lab_views_repo, patients_repo, prescriptions_repo, support,
-    visits_repo,
+    accounts_repo, billing_repo, lab_repo, lab_views_repo, patients_repo, prescriptions_repo,
+    support, visits_repo,
 };
 use crate::domain::accounts::compute_due_date;
 use crate::domain::billing::*;
@@ -122,7 +122,11 @@ impl BillingService {
         // Completed laboratory orders on this encounter, priced
         // from their order snapshots (see lab charges on verify
         // for the already-open-invoice path).
+        let mut backfilled_orders: Vec<String> = Vec::new();
         for charge in lab_views_repo::charges_for_encounter(&tx, encounter_id)? {
+            if !backfilled_orders.contains(&charge.reference_id) {
+                backfilled_orders.push(charge.reference_id.clone());
+            }
             billing_repo::insert_item(
                 &tx,
                 &InvoiceItem {
@@ -136,6 +140,11 @@ impl BillingService {
                     total: charge.unit_price,
                 },
             )?;
+        }
+        for order_id in backfilled_orders {
+            if let Ok(oid) = order_id.parse() {
+                billing_repo::mark_lab_order_charged(&tx, oid, &Utc::now().to_rfc3339())?;
+            }
         }
         let items = billing_repo::list_items(&tx, invoice.id)?;
         let subtotal: i64 = items.iter().map(|i| i.total).sum();
@@ -357,6 +366,9 @@ impl BillingService {
             received_by: Some(actor.to_string()),
             created_at: Utc::now(),
             account_payment_id: None,
+            voided_at: None,
+            void_reason: None,
+            voided_by: None,
         };
         billing_repo::insert_payment(&tx, &payment)?;
         let new_paid = paid + payment.amount;
@@ -385,7 +397,193 @@ impl BillingService {
         Ok(payment)
     }
 
-    /// Apply (or replace) a flat UGX discount with an optional
+    fn clean_void_reason(reason: &str) -> Result<String> {
+        let reason = reason.trim();
+        if reason.is_empty() || reason.chars().count() > 200 {
+            return Err(AppError::validation(
+                "a void reason is required (max 200 characters)",
+            ));
+        }
+        Ok(reason.to_string())
+    }
+
+    /// Void a desk payment as a reversal: the original row stays as
+    /// history with void metadata, sums exclude it, and the invoice
+    /// status is recomputed. Company-allocated payments are voided
+    /// at the lump-sum level instead.
+    pub fn void_payment(
+        &self,
+        invoice_id: Uuid,
+        payment_id: Uuid,
+        reason: &str,
+        actor: &str,
+    ) -> Result<Payment> {
+        let reason = Self::clean_void_reason(reason)?;
+        let mut db = self.db.lock().expect("db lock poisoned");
+        let tx = db.transaction()?;
+        let invoice = billing_repo::require_invoice(&tx, invoice_id)?;
+        let payment = billing_repo::get_payment(&tx, payment_id)?
+            .ok_or_else(|| AppError::not_found("payment not found"))?;
+        if payment.invoice_id != invoice_id {
+            return Err(AppError::validation("payment does not belong to this invoice"));
+        }
+        if payment.voided_at.is_some() {
+            return Err(AppError::validation("payment is already voided"));
+        }
+        if payment.account_payment_id.is_some() {
+            return Err(AppError::validation(
+                "company-allocated payment — void the account payment instead",
+            ));
+        }
+        billing_repo::set_payment_voided(&tx, payment_id, &Utc::now().to_rfc3339(), &reason, actor)?;
+        let paid = billing_repo::paid_sum(&tx, invoice_id)?;
+        billing_repo::set_totals(
+            &tx,
+            invoice_id,
+            invoice.subtotal,
+            invoice.total,
+            &status_for(invoice.total, paid),
+        )?;
+        support::audit(
+            &tx,
+            actor,
+            "PAYMENT_VOIDED",
+            "payment",
+            &payment.id.to_string(),
+            Some(format!(
+                "{} {} {} — {}",
+                payment.receipt_number, payment.payment_method, payment.amount, reason
+            )),
+        )?;
+        let updated = billing_repo::get_payment(&tx, payment_id)?
+            .ok_or_else(|| AppError::not_found("payment not found"))?;
+        tx.commit()?;
+        Ok(updated)
+    }
+
+    pub fn list_uncharged(&self) -> Result<Vec<UnchargedCharge>> {
+        let db = self.db.lock().expect("db lock poisoned");
+        let mut out = billing_repo::uncharged_lab_orders(&db)?;
+        out.extend(billing_repo::uncharged_dispensing(&db)?);
+        out.sort_by_key(|c| c.created_at);
+        Ok(out)
+    }
+
+    /// Post a previously uncharged lab/dispensing charge onto its
+    /// encounter invoice (reopening the balance if already PAID).
+    pub fn post_uncharged(
+        &self,
+        kind: &str,
+        ref_id: Uuid,
+        actor: &str,
+    ) -> Result<InvoiceDetail> {
+        let encounter_id = {
+            let db = self.db.lock().expect("db lock poisoned");
+            match kind {
+                "lab_order" => lab_repo::require_order(&db, ref_id)?
+                    .encounter_id
+                    .ok_or_else(|| AppError::validation("order has no encounter to bill")),
+                "dispensing" => {
+                    let record = prescriptions_repo::get_dispensing_record(&db, ref_id)?
+                        .ok_or_else(|| AppError::not_found("dispensing record not found"))?;
+                    let rx = prescriptions_repo::require_prescription(&db, record.prescription_id)?;
+                    Ok(rx.encounter_id)
+                }
+                _ => Err(AppError::validation("kind must be lab_order or dispensing")),
+            }
+        }?;
+        // Backfills everything outstanding (and stamps lab orders);
+        // anything still uncharged belongs to a pre-existing invoice.
+        let ensured = self.ensure_invoice(encounter_id, actor)?;
+        let invoice_id = ensured.invoice.id;
+        let mut db = self.db.lock().expect("db lock poisoned");
+        let tx = db.transaction()?;
+        let invoice = billing_repo::require_invoice(&tx, invoice_id)?;
+        match kind {
+            "lab_order" => {
+                let order = lab_repo::require_order(&tx, ref_id)?;
+                if order.charged_at.is_some() {
+                    return Err(AppError::validation("this lab charge is already posted"));
+                }
+                let charges: Vec<_> = lab_views_repo::charges_for_encounter(&tx, encounter_id)?
+                    .into_iter()
+                    .filter(|c| c.reference_id == ref_id.to_string())
+                    .collect();
+                if charges.is_empty() {
+                    return Err(AppError::validation(
+                        "nothing to post — order may not be completed",
+                    ));
+                }
+                for charge in charges {
+                    billing_repo::insert_item(
+                        &tx,
+                        &InvoiceItem {
+                            id: Uuid::new_v4(),
+                            invoice_id,
+                            description: charge.description,
+                            item_type: "LABORATORY".to_string(),
+                            reference_id: Some(charge.reference_id),
+                            quantity: 1,
+                            unit_price: charge.unit_price,
+                            total: charge.unit_price,
+                        },
+                    )?;
+                }
+                billing_repo::mark_lab_order_charged(&tx, ref_id, &Utc::now().to_rfc3339())?;
+            }
+            _ => {
+                if billing_repo::any_item_referencing(&tx, &ref_id.to_string())? {
+                    return Err(AppError::validation("this dispensing charge is already posted"));
+                }
+                let rows = billing_repo::dispensing_charge_rows(&tx, ref_id)?;
+                if rows.is_empty() {
+                    return Err(AppError::validation("nothing to post for this dispensing"));
+                }
+                for (description, qty, price) in rows {
+                    billing_repo::insert_item(
+                        &tx,
+                        &InvoiceItem {
+                            id: Uuid::new_v4(),
+                            invoice_id,
+                            description,
+                            item_type: "MEDICINE".to_string(),
+                            reference_id: Some(ref_id.to_string()),
+                            quantity: qty,
+                            unit_price: price,
+                            total: qty * price,
+                        },
+                    )?;
+                }
+            }
+        }
+        let items_now = billing_repo::list_items(&tx, invoice_id)?;
+        let subtotal: i64 = items_now.iter().map(|i| i.total).sum();
+        let total = subtotal - invoice.discount;
+        let paid = billing_repo::paid_sum(&tx, invoice_id)?;
+        billing_repo::set_totals(
+            &tx,
+            invoice_id,
+            subtotal,
+            total,
+            &status_for(total, paid),
+        )?;
+        if let Some(account_id) = invoice.billing_account_id {
+            super::accounts_service::apply_unallocated_credit(&tx, account_id, actor)?;
+        }
+        support::audit(
+            &tx,
+            actor,
+            "UNCHARGED_POSTED",
+            "invoice",
+            &invoice_id.to_string(),
+            Some(format!("{kind} {ref_id} -> {}", invoice.invoice_number)),
+        )?;
+        let detail = Self::detail_with(&tx, invoice_id)?;
+        tx.commit()?;
+        Ok(detail)
+    }
+
+    /// Apply (or replace) a flat UGX discount with a required
     /// reason. Blocked on PAID invoices; a discount may complete a
     /// partial payment but never undercut what was already paid.
     pub fn apply_discount(
@@ -395,7 +593,9 @@ impl BillingService {
         actor: &str,
     ) -> Result<InvoiceDetail> {
         let reason = match input.reason.as_deref().map(str::trim) {
-            None | Some("") => None,
+            None | Some("") => {
+                return Err(AppError::validation("a discount reason is required"));
+            }
             Some(text) => {
                 if text.chars().count() > 200 {
                     return Err(AppError::validation(

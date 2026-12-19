@@ -280,7 +280,28 @@ export interface Payment {
   received_by: string | null;
   created_at: string;
   account_payment_id: string | null;
+  voided_at: string | null;
+  void_reason: string | null;
+  voided_by: string | null;
 }
+
+export interface UnchargedCharge {
+  kind: string;
+  ref_id: string;
+  ref_number: string;
+  patient_name: string;
+  encounter_id: string | null;
+  amount: number;
+  created_at: string;
+}
+export const listUncharged = () => request<UnchargedCharge[]>(`${V1}/uncharged-charges`);
+export const postUncharged = (kind: string, refId: string) =>
+  request<InvoiceDetail>(`${V1}/uncharged-charges/${kind}/${enc(refId)}/post`, { method: 'POST', body: '{}' });
+export const voidPayment = (invoiceId: string, paymentId: string, reason: string) =>
+  request<Payment>(`${V1}/invoices/${enc(invoiceId)}/payments/${enc(paymentId)}/void`, {
+    method: 'POST',
+    body: JSON.stringify({ reason }),
+  });
 
 export interface InvoiceDetail {
   invoice: Invoice;

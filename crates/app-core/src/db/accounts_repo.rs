@@ -7,7 +7,7 @@ use uuid::Uuid;
 const ACCOUNT_COLUMNS: &str = "id, account_number, name, account_type, contact_person, \
     phone, payment_terms, terms_days, notes, active, created_at, updated_at";
 const ACCOUNT_PAYMENT_COLUMNS: &str = "id, billing_account_id, receipt_number, amount, \
-    payment_method, reference_number, received_by, created_at";
+    payment_method, reference_number, received_by, created_at, voided_at, void_reason, voided_by";
 
 fn parse_uuid(text: String) -> Uuid {
     Uuid::parse_str(&text).unwrap_or_default()
@@ -40,15 +40,16 @@ fn row_to_account_payment(row: &rusqlite::Row<'_>) -> rusqlite::Result<AccountPa
         reference_number: row.get(5)?,
         received_by: row.get(6)?,
         created_at: parse_time(row.get(7)?),
+        voided_at: row.get::<_, Option<String>>(8)?.map(parse_time),
+        void_reason: row.get(9)?,
+        voided_by: row.get(10)?,
     })
 }
 
 pub fn insert_account(conn: &Connection, account: &BillingAccount) -> Result<()> {
     conn.execute(
-        &format!(
-            "INSERT INTO billing_accounts ({ACCOUNT_COLUMNS}) \
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)"
-        ),
+        "INSERT INTO billing_accounts ({ACCOUNT_COLUMNS}) \
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)",
         params![
             account.id.to_string(),
             account.account_number,
@@ -116,10 +117,8 @@ pub fn update_account(conn: &Connection, account: &BillingAccount) -> Result<boo
 
 pub fn insert_account_payment(conn: &Connection, payment: &AccountPayment) -> Result<()> {
     conn.execute(
-        &format!(
-            "INSERT INTO account_payments ({ACCOUNT_PAYMENT_COLUMNS}) \
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)"
-        ),
+        "INSERT INTO account_payments (id, billing_account_id, receipt_number, amount, payment_method, reference_number, received_by, created_at) \
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
         params![
             payment.id.to_string(),
             payment.billing_account_id.to_string(),
@@ -162,9 +161,24 @@ pub fn list_account_payments_oldest(
 }
 
 /// How much of one lump sum has already been allocated to invoices.
+pub fn set_account_payment_voided(
+    conn: &Connection,
+    payment_id: Uuid,
+    at_rfc: &str,
+    reason: &str,
+    by: &str,
+) -> Result<()> {
+    conn.execute(
+        "UPDATE account_payments SET voided_at = ?1, void_reason = ?2, voided_by = ?3 \
+         WHERE id = ?4 AND voided_at IS NULL",
+        params![at_rfc, reason, by, payment_id.to_string()],
+    )?;
+    Ok(())
+}
+
 pub fn allocated_sum(conn: &Connection, account_payment_id: Uuid) -> Result<i64> {
     let total: i64 = conn.query_row(
-        "SELECT coalesce(SUM(amount), 0) FROM payments WHERE account_payment_id = ?1",
+        "SELECT coalesce(SUM(amount), 0) FROM payments WHERE account_payment_id = ?1 AND voided_at IS NULL",
         params![account_payment_id.to_string()],
         |row| row.get(0),
     )?;
@@ -176,14 +190,14 @@ pub fn allocated_sum(conn: &Connection, account_payment_id: Uuid) -> Result<i64>
 pub fn unallocated_credit(conn: &Connection, account_id: Uuid) -> Result<i64> {
     let received: i64 = conn.query_row(
         "SELECT coalesce(SUM(amount), 0) FROM account_payments \
-         WHERE billing_account_id = ?1",
+         WHERE billing_account_id = ?1 AND voided_at IS NULL",
         params![account_id.to_string()],
         |row| row.get(0),
     )?;
     let allocated: i64 = conn.query_row(
         "SELECT coalesce(SUM(p.amount), 0) FROM payments p \
          JOIN account_payments a ON a.id = p.account_payment_id \
-         WHERE a.billing_account_id = ?1",
+         WHERE a.billing_account_id = ?1 AND p.voided_at IS NULL",
         params![account_id.to_string()],
         |row| row.get(0),
     )?;
@@ -205,13 +219,13 @@ pub fn invoice_totals(
     let paid: i64 = conn.query_row(
         "SELECT coalesce(SUM(p.amount), 0) FROM payments p \
          JOIN invoices i ON i.id = p.invoice_id \
-         WHERE i.billing_account_id = ?1",
+         WHERE i.billing_account_id = ?1 AND p.voided_at IS NULL",
         params![account_id.to_string()],
         |row| row.get(0),
     )?;
     let balance: i64 = conn.query_row(
         "SELECT coalesce(SUM(i.total - (SELECT coalesce(SUM(p.amount), 0) \
-           FROM payments p WHERE p.invoice_id = i.id)), 0) \
+           FROM payments p WHERE p.invoice_id = i.id AND p.voided_at IS NULL)), 0) \
          FROM invoices i WHERE i.billing_account_id = ?1 AND i.status != 'PAID'",
         params![account_id.to_string()],
         |row| row.get(0),

@@ -81,6 +81,12 @@ pub struct AccountPayment {
     pub reference_number: Option<String>,
     pub received_by: Option<String>,
     pub created_at: chrono::DateTime<chrono::Utc>,
+    #[serde(default)]
+    pub voided_at: Option<chrono::DateTime<chrono::Utc>>,
+    #[serde(default)]
+    pub void_reason: Option<String>,
+    #[serde(default)]
+    pub voided_by: Option<String>,
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]

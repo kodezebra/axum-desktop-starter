@@ -29,6 +29,15 @@ pub fn routes() -> Router<AppState> {
             axum::routing::post(record_payment),
         )
         .route(
+            "/api/v1/invoices/{id}/payments/{payment_id}/void",
+            axum::routing::post(void_payment),
+        )
+        .route("/api/v1/uncharged-charges", get(list_uncharged))
+        .route(
+            "/api/v1/uncharged-charges/{kind}/{ref_id}/post",
+            axum::routing::post(post_uncharged),
+        )
+        .route(
             "/api/v1/invoices/{id}/discount",
             axum::routing::post(apply_discount),
         )
@@ -48,6 +57,49 @@ pub fn routes() -> Router<AppState> {
             "/api/v1/settings/facility",
             get(get_facility).put(set_facility),
         )
+}
+
+#[derive(serde::Deserialize)]
+struct VoidInput {
+    reason: String,
+}
+
+async fn void_payment(
+    State(state): State<AppState>,
+    Extension(user): Extension<CurrentUser>,
+    Path((invoice_id, payment_id)): Path<(Uuid, Uuid)>,
+    Json(input): Json<VoidInput>,
+) -> ApiResult<Json<Payment>> {
+    let actor = user.user_id.to_string();
+    Ok(Json(
+        crate::api::blocking(state.clinic.clone(), move |c| {
+            c.billing.void_payment(invoice_id, payment_id, &input.reason, &actor)
+        })
+        .await?,
+    ))
+}
+
+async fn list_uncharged(
+    State(state): State<AppState>,
+    Extension(_user): Extension<CurrentUser>,
+) -> ApiResult<Json<Vec<UnchargedCharge>>> {
+    Ok(Json(
+        crate::api::blocking(state.clinic.clone(), move |c| c.billing.list_uncharged()).await?,
+    ))
+}
+
+async fn post_uncharged(
+    State(state): State<AppState>,
+    Extension(user): Extension<CurrentUser>,
+    Path((kind, ref_id)): Path<(String, Uuid)>,
+) -> ApiResult<Json<InvoiceDetail>> {
+    let actor = user.user_id.to_string();
+    Ok(Json(
+        crate::api::blocking(state.clinic.clone(), move |c| {
+            c.billing.post_uncharged(&kind, ref_id, &actor)
+        })
+        .await?,
+    ))
 }
 
 async fn get_consultation_fee(

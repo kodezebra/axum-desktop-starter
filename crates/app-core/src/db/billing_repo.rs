@@ -10,7 +10,7 @@ const INVOICE_COLUMNS: &str = "id, patient_id, encounter_id, invoice_number, sta
 const ITEM_COLUMNS: &str =
     "id, invoice_id, description, item_type, reference_id, quantity, unit_price, total";
 const PAYMENT_COLUMNS: &str = "id, invoice_id, receipt_number, amount, payment_method, \
-    reference_number, received_by, created_at, account_payment_id";
+    reference_number, received_by, created_at, account_payment_id, voided_at, void_reason, voided_by";
 
 fn parse_uuid(text: String) -> Uuid {
     Uuid::parse_str(&text).unwrap_or_default()
@@ -64,6 +64,9 @@ fn row_to_payment(row: &rusqlite::Row<'_>) -> rusqlite::Result<Payment> {
         received_by: row.get(6)?,
         created_at: parse_time(row.get(7)?),
         account_payment_id: parse_opt_uuid(row.get(8)?),
+        voided_at: row.get::<_, Option<String>>(9)?.map(parse_time),
+        void_reason: row.get(10)?,
+        voided_by: row.get(11)?,
     })
 }
 
@@ -177,9 +180,7 @@ pub fn list_invoices(conn: &Connection, status: Option<&str>) -> Result<Vec<Invo
 
 pub fn insert_item(conn: &Connection, item: &InvoiceItem) -> Result<()> {
     conn.execute(
-        &format!(
-            "INSERT INTO invoice_items ({ITEM_COLUMNS}) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)"
-        ),
+        &format!("INSERT INTO invoice_items ({ITEM_COLUMNS}) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)"),
         params![
             item.id.to_string(),
             item.invoice_id.to_string(),
@@ -222,9 +223,7 @@ pub fn set_totals(
 
 pub fn insert_payment(conn: &Connection, payment: &Payment) -> Result<()> {
     conn.execute(
-        &format!(
-            "INSERT INTO payments ({PAYMENT_COLUMNS}) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)"
-        ),
+        "INSERT INTO payments (id, invoice_id, receipt_number, amount, payment_method, reference_number, received_by, created_at, account_payment_id) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
         params![
             payment.id.to_string(),
             payment.invoice_id.to_string(),
@@ -264,11 +263,136 @@ pub fn list_payments(conn: &Connection, invoice_id: Uuid) -> Result<Vec<Payment>
 
 pub fn paid_sum(conn: &Connection, invoice_id: Uuid) -> Result<i64> {
     let total: i64 = conn.query_row(
-        "SELECT coalesce(SUM(amount), 0) FROM payments WHERE invoice_id = ?1",
+        "SELECT coalesce(SUM(amount), 0) FROM payments WHERE invoice_id = ?1 AND voided_at IS NULL",
         params![invoice_id.to_string()],
         |row| row.get(0),
     )?;
     Ok(total)
+}
+
+pub fn set_payment_voided(
+    conn: &Connection,
+    payment_id: Uuid,
+    at_rfc: &str,
+    reason: &str,
+    by: &str,
+) -> Result<()> {
+    conn.execute(
+        "UPDATE payments SET voided_at = ?1, void_reason = ?2, voided_by = ?3 \
+         WHERE id = ?4 AND voided_at IS NULL",
+        params![at_rfc, reason, by, payment_id.to_string()],
+    )?;
+    Ok(())
+}
+
+pub fn any_item_referencing(conn: &Connection, reference_id: &str) -> Result<bool> {
+    let n: i64 = conn.query_row(
+        "SELECT COUNT(*) FROM invoice_items WHERE reference_id = ?1",
+        params![reference_id],
+        |row| row.get(0),
+    )?;
+    Ok(n > 0)
+}
+
+/// Completed lab orders never charged (charged_at stamped only when a
+/// charge actually posted), with their snapshot total.
+pub fn uncharged_lab_orders(
+    conn: &Connection,
+) -> Result<Vec<crate::domain::billing::UnchargedCharge>> {
+    use crate::domain::billing::UnchargedCharge;
+    let mut stmt = conn.prepare(
+        "SELECT o.id, o.order_number, o.encounter_id, o.created_at, \
+                (p.first_name || ' ' || coalesce(p.middle_name || ' ', '') || p.last_name), \
+                (SELECT coalesce(SUM(price_snapshot), 0) FROM lab_order_items WHERE order_id = o.id) \
+         FROM lab_orders o JOIN patients p ON p.id = o.patient_id \
+         WHERE o.status = 'COMPLETED' AND o.charged_at IS NULL \
+         ORDER BY o.created_at",
+    )?;
+    let rows = stmt.query_map([], |row| {
+        Ok(UnchargedCharge {
+            kind: "lab_order".to_string(),
+            ref_id: parse_uuid(row.get(0)?),
+            ref_number: row.get(1)?,
+            encounter_id: row.get::<_, Option<String>>(2)?.and_then(|s| s.parse().ok()),
+            created_at: parse_time(row.get(3)?),
+            patient_name: row.get(4)?,
+            amount: row.get(5)?,
+        })
+    })?;
+    let mut out = Vec::new();
+    for row in rows {
+        out.push(row?);
+    }
+    Ok(out)
+}
+
+/// Dispensing records whose charges never reached an invoice item.
+pub fn uncharged_dispensing(
+    conn: &Connection,
+) -> Result<Vec<crate::domain::billing::UnchargedCharge>> {
+    use crate::domain::billing::UnchargedCharge;
+    let mut stmt = conn.prepare(
+        "SELECT r.id, rx.prescription_number, rx.encounter_id, r.dispensed_at, \
+                (p.first_name || ' ' || coalesce(p.middle_name || ' ', '') || p.last_name), \
+                (SELECT coalesce(SUM(di.quantity_dispensed * b.selling_price), 0) \
+                 FROM dispensing_items di JOIN stock_batches b ON b.id = di.batch_id \
+                 WHERE di.dispensing_record_id = r.id) \
+         FROM dispensing_records r \
+         JOIN prescriptions rx ON rx.id = r.prescription_id \
+         JOIN encounters e ON e.id = rx.encounter_id \
+         JOIN patients p ON p.id = e.patient_id \
+         WHERE r.status = 'COMPLETED' \
+           AND NOT EXISTS (SELECT 1 FROM invoice_items ii WHERE ii.reference_id = r.id) \
+         ORDER BY r.dispensed_at",
+    )?;
+    let rows = stmt.query_map([], |row| {
+        Ok(UnchargedCharge {
+            kind: "dispensing".to_string(),
+            ref_id: parse_uuid(row.get(0)?),
+            ref_number: row.get(1)?,
+            encounter_id: row.get::<_, Option<String>>(2)?.and_then(|s| s.parse().ok()),
+            created_at: parse_time(row.get(3)?),
+            patient_name: row.get(4)?,
+            amount: row.get(5)?,
+        })
+    })?;
+    let mut out = Vec::new();
+    for row in rows {
+        out.push(row?);
+    }
+    Ok(out)
+}
+
+/// (description, quantity, unit_price) rows for one dispensing record.
+pub fn dispensing_charge_rows(
+    conn: &Connection,
+    record_id: Uuid,
+) -> Result<Vec<(String, i64, i64)>> {
+    let mut stmt = conn.prepare(
+        "SELECT m.name, m.code, di.quantity_dispensed, b.selling_price \
+         FROM dispensing_items di \
+         JOIN stock_batches b ON b.id = di.batch_id \
+         JOIN medicines m ON m.id = b.medicine_id \
+         WHERE di.dispensing_record_id = ?1 ORDER BY di.rowid",
+    )?;
+    let rows = stmt.query_map(params![record_id.to_string()], |row| {
+        let name: String = row.get(0)?;
+        let code: String = row.get(1)?;
+        Ok((format!("{name} ({code})"), row.get(2)?, row.get(3)?))
+    })?;
+    let mut out = Vec::new();
+    for row in rows {
+        out.push(row?);
+    }
+    Ok(out)
+}
+
+pub fn mark_lab_order_charged(conn: &Connection, order_id: Uuid, at_rfc: &str) -> Result<()> {
+    conn.execute(
+        "UPDATE lab_orders SET charged_at = ?1 WHERE id = ?2 AND charged_at IS NULL",
+        params![at_rfc, order_id.to_string()],
+    )?;
+    Ok(())
 }
 
 /// Persist a flat discount (amount + reason) with its recomputed

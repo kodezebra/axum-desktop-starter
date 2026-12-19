@@ -94,6 +94,27 @@ pub struct Payment {
     /// payment (`account_payments.id`); `None` for desk payments.
     #[serde(default)]
     pub account_payment_id: Option<Uuid>,
+    #[serde(default)]
+    pub voided_at: Option<DateTime<Utc>>,
+    #[serde(default)]
+    pub void_reason: Option<String>,
+    #[serde(default)]
+    pub voided_by: Option<String>,
+}
+
+/// A completed charge that never reached an invoice (lab verified or
+/// medicines dispensed after the invoice was paid). Amount is the
+/// charge total waiting to be posted.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct UnchargedCharge {
+    /// "lab_order" | "dispensing"
+    pub kind: String,
+    pub ref_id: Uuid,
+    pub ref_number: String,
+    pub patient_name: String,
+    pub encounter_id: Option<Uuid>,
+    pub amount: i64,
+    pub created_at: DateTime<Utc>,
 }
 
 /// A single editable catalogue price (whole UGX), shared by the

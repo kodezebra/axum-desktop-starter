@@ -357,7 +357,7 @@ impl super::lab_service::LaboratoryService {
             if let Some(encounter_id) = order.encounter_id {
                 if let Some(invoice) = billing_repo::get_by_encounter(&tx, encounter_id)? {
                     if invoice.status != INV_PAID {
-                        for charge in lab_views_repo::charges_for_encounter(&tx, encounter_id)? {
+                        for charge in lab_views_repo::charges_for_order(&tx, order_id)? {
                             billing_repo::insert_item(
                                 &tx,
                                 &InvoiceItem {
