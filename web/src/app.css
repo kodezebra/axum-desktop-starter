@@ -19,6 +19,9 @@
   --color-success: var(--success);
   --color-warning: var(--warning);
   --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  /* Data face: numbers, IDs and lab values only (never prose/headings),
+     so every LAN machine renders digits identically. */
+  --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
 
 /* Plus Jakarta Sans — same bundled subset as the desktop egui app
@@ -39,6 +42,27 @@
 @font-face {
   font-family: 'Plus Jakarta Sans';
   src: url('/fonts/PlusJakartaSans-SemiBold.ttf') format('truetype');
+  font-weight: 600;
+  font-display: swap;
+}
+
+/* IBM Plex Mono — bundled locally like Plus Jakarta (offline LAN).
+   Used for numbers/IDs/lab values on screen and in print popup CSS. */
+@font-face {
+  font-family: 'IBM Plex Mono';
+  src: url('/fonts/IBMPlexMono-Regular.ttf') format('truetype');
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'IBM Plex Mono';
+  src: url('/fonts/IBMPlexMono-Medium.ttf') format('truetype');
+  font-weight: 500;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'IBM Plex Mono';
+  src: url('/fonts/IBMPlexMono-SemiBold.ttf') format('truetype');
   font-weight: 600;
   font-display: swap;
 }
@@ -346,6 +370,29 @@ table.tbl tbody tr[data-selected='true'] {
   text-transform: uppercase;
   color: var(--muted);
 }
+/* Touch devices get 44px targets; mouse-driven desktop keeps dense sizing. */
+@media (pointer: coarse) {
+  .btn,
+  .btn-sm,
+  .bits-tabs-trigger,
+  .input {
+    min-height: 44px;
+  }
+  .btn-sm {
+    padding-top: 10px;
+    padding-bottom: 10px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
 /* Visible keyboard focus everywhere (inputs already have their own ring). */
 :focus-visible {
   outline: 2px solid var(--accent-ink-text);
@@ -410,6 +457,10 @@ table.tbl tbody tr[data-selected='true'] {
 
 /* bits-ui primitive states (headless parts get state via data attrs) */
 .bits-select-item[data-highlighted] {
+  background: var(--accent-soft);
+}
+/* bits-ui Command (lab test typeahead): keyboard/hover active item */
+.bits-command-item[data-selected='true'] {
   background: var(--accent-soft);
 }
 .bits-switch[data-state='checked'] {

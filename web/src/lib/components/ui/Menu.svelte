@@ -8,6 +8,7 @@
     triggerClass = 'btn px-2',
     triggerLabel,
     triggerTitle,
+    triggerDisabled = false,
     contentClass = 'w-56',
     align = 'end',
   }: {
@@ -16,13 +17,14 @@
     triggerClass?: string;
     triggerLabel?: string;
     triggerTitle?: string;
+    triggerDisabled?: boolean;
     contentClass?: string;
     align?: 'start' | 'center' | 'end';
   } = $props();
 </script>
 
 <DropdownMenu.Root>
-  <DropdownMenu.Trigger class={triggerClass} aria-label={triggerLabel || undefined} title={triggerTitle || undefined}>
+  <DropdownMenu.Trigger class={triggerClass} disabled={triggerDisabled} aria-label={triggerLabel || undefined} title={triggerTitle || undefined}>
     {@render trigger()}
   </DropdownMenu.Trigger>
   <DropdownMenu.Portal>

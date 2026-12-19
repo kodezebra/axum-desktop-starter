@@ -36,6 +36,37 @@ pub struct Invoice {
     pub created_at: DateTime<Utc>,
 }
 
+/// Invoice row with the patient identity the billing list shows first.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct InvoiceView {
+    #[serde(flatten)]
+    pub invoice: Invoice,
+    pub patient_number: String,
+    pub patient_name: String,
+}
+
+/// Facility identity printed on invoices/receipts and lab results.
+/// Stored as individual `app_settings` keys; empty fields are hidden.
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub struct FacilityProfile {
+    pub name: String,
+    pub phone: String,
+    pub address: String,
+    pub email: String,
+    pub website: String,
+    pub tax_id: String,
+    pub receipt_footer: String,
+    /// Paper format for printed invoices: a4 | a5 | thermal80 | thermal58.
+    #[serde(default)]
+    pub invoice_paper: String,
+    /// Paper format for printed lab results; same values as above.
+    #[serde(default)]
+    pub lab_paper: String,
+    /// Uploaded logo as a data URL (admin-supplied, size-capped on save).
+    #[serde(default)]
+    pub logo_data_url: Option<String>,
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct InvoiceItem {
     pub id: Uuid,

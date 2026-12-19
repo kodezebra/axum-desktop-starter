@@ -16,6 +16,7 @@
   import Select from '../lib/components/ui/Select.svelte';
   import Button from '../lib/components/ui/Button.svelte';
   import Field from '../lib/components/ui/Field.svelte';
+  import NameId from '../lib/components/NameId.svelte';
 
   let patients = $state<Patient[]>([]);
   let encounters = $state<Encounter[]>([]);
@@ -112,12 +113,12 @@
     try {
       if (editing) {
         const updated = await updatePatient(editing.id, input);
-        showToast(`Patient ${updated.patient_number} updated`);
+        showToast(`Patient ${updated.first_name} ${updated.last_name} updated`);
         editing = null;
       } else {
         const created = await createPatient(input, uuid());
         selectPatient(created);
-        showToast(`Registered ${created.patient_number} — patient selected`);
+        showToast(`Registered ${created.first_name} ${created.last_name} — patient selected`);
       }
       dialogOpen = false;
       await load();
@@ -137,12 +138,22 @@
     </div>
     <div class="max-h-[60vh] overflow-auto">
       <table class="tbl">
-        <thead><tr><th>Number</th><th>Name</th><th>Sex</th><th>DOB</th><th>Phone</th><th>Blood</th><th></th></tr></thead>
+        <thead><tr><th>Name</th><th>Sex</th><th>DOB</th><th>Phone</th><th>Blood</th><th></th></tr></thead>
         <tbody>
           {#each patients as p (p.id)}
             <tr class:font-semibold={store.patient?.id === p.id}>
-              <td>{p.patient_number}</td>
-              <td>{p.first_name} {p.middle_name ?? ''} {p.last_name}</td>
+              <td>
+                <NameId
+                  name={`${p.first_name} ${p.middle_name ?? ''} ${p.last_name}`}
+                  id={p.patient_number}
+                  facts={[
+                    `${p.sex}${p.date_of_birth ? ` · DOB ${p.date_of_birth}` : ''}`,
+                    p.phone ? `Phone ${p.phone}` : null,
+                    p.blood_group ? `Blood group ${p.blood_group}` : null,
+                    p.allergies ? `Allergy: ${p.allergies}` : null,
+                  ]}
+                />
+              </td>
               <td>{p.sex}</td>
               <td>{p.date_of_birth ?? '—'}</td>
               <td>{p.phone ?? '—'}</td>
@@ -152,9 +163,9 @@
                 <Button size="sm" onclick={() => startEdit(p)}><SettingsIcon size={13} aria-hidden="true" /> Edit</Button>
               </td>
             </tr>
-            {#if p.allergies}<tr><td class="text-danger" colspan="7">Allergy: {p.allergies}</td></tr>{/if}
+            {#if p.allergies}<tr><td class="text-danger" colspan="6">Allergy: {p.allergies}</td></tr>{/if}
           {/each}
-          {#if !patients.length}<tr><td colspan="7" class="muted">No patients found.</td></tr>{/if}
+          {#if !patients.length}<tr><td colspan="6" class="muted">No patients found.</td></tr>{/if}
         </tbody>
       </table>
     </div>
@@ -162,7 +173,15 @@
     {#if store.patient}
       <div class="mt-4 border-t pt-3 border-border">
         <h4 class="font-semibold">
-          {store.patient.patient_number} — {store.patient.first_name} {store.patient.last_name}
+          <NameId
+            name={`${store.patient.first_name} ${store.patient.last_name}`}
+            id={store.patient.patient_number}
+            facts={[
+              store.patient.blood_group ? `Blood group ${store.patient.blood_group}` : null,
+              store.patient.allergies ? `Allergy: ${store.patient.allergies}` : null,
+              store.patient.chronic_conditions,
+            ]}
+          />
         </h4>
         <p class="muted text-sm">
           {store.patient.blood_group ?? 'Blood group not recorded'}
@@ -194,7 +213,7 @@
     </div>
   {/snippet}
 
-  <Dialog bind:open={dialogOpen} placement="right" dirty={isDirty} title={editing ? `Edit ${editing.patient_number}` : 'Register patient'} footer={patientFooter}>
+  <Dialog bind:open={dialogOpen} placement="right" dirty={isDirty} title={editing ? `Edit ${editing.first_name} ${editing.last_name}` : 'Register patient'} footer={patientFooter}>
   <form id="patient-form" onsubmit={submit}>
     <div class="space-y-4">
       <section>

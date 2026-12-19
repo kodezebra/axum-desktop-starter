@@ -151,16 +151,16 @@
   </Field>
 {/if}
 <form class="grid grid-cols-3 gap-2 {showComplaint ? 'mt-2' : ''}" onsubmit={submit}>
-  <Field label="Temp °C" forId="{idPrefix}-temp-c"><input id="{idPrefix}-temp-c" class="input" type="number" step="0.1" bind:value={fields.temperature} /></Field>
-  <Field label="Systolic" forId="{idPrefix}-systolic"><input id="{idPrefix}-systolic" class="input" type="number" bind:value={fields.blood_pressure_systolic} /></Field>
-  <Field label="Diastolic" forId="{idPrefix}-diastolic"><input id="{idPrefix}-diastolic" class="input" type="number" bind:value={fields.blood_pressure_diastolic} /></Field>
-  <Field label="Pulse" forId="{idPrefix}-pulse"><input id="{idPrefix}-pulse" class="input" type="number" bind:value={fields.pulse} /></Field>
-  <Field label="Resp rate" forId="{idPrefix}-resp-rate"><input id="{idPrefix}-resp-rate" class="input" type="number" bind:value={fields.respiratory_rate} /></Field>
-  <Field label="SpO₂ %" forId="{idPrefix}-spo"><input id="{idPrefix}-spo" class="input" type="number" bind:value={fields.spo2} /></Field>
-  <Field label="Weight kg" forId="{idPrefix}-weight-kg"><input id="{idPrefix}-weight-kg" class="input" type="number" step="0.1" bind:value={fields.weight} /></Field>
-  <Field label="Height cm" forId="{idPrefix}-height-cm"><input id="{idPrefix}-height-cm" class="input" type="number" step="0.1" bind:value={fields.height} /></Field>
-  <Field label="Glucose" forId="{idPrefix}-glucose"><input id="{idPrefix}-glucose" class="input" type="number" step="0.1" bind:value={fields.blood_glucose} /></Field>
-  <Field label="Pain 0–10" forId="{idPrefix}-pain-0-10"><input id="{idPrefix}-pain-0-10" class="input" type="number" bind:value={fields.pain_score} /></Field>
+  <Field label="Temp °C" forId="{idPrefix}-temp-c"><input id="{idPrefix}-temp-c" class="input font-mono tabular-nums" type="number" step="0.1" bind:value={fields.temperature} /></Field>
+  <Field label="Systolic" forId="{idPrefix}-systolic"><input id="{idPrefix}-systolic" class="input font-mono tabular-nums" type="number" bind:value={fields.blood_pressure_systolic} /></Field>
+  <Field label="Diastolic" forId="{idPrefix}-diastolic"><input id="{idPrefix}-diastolic" class="input font-mono tabular-nums" type="number" bind:value={fields.blood_pressure_diastolic} /></Field>
+  <Field label="Pulse" forId="{idPrefix}-pulse"><input id="{idPrefix}-pulse" class="input font-mono tabular-nums" type="number" bind:value={fields.pulse} /></Field>
+  <Field label="Resp rate" forId="{idPrefix}-resp-rate"><input id="{idPrefix}-resp-rate" class="input font-mono tabular-nums" type="number" bind:value={fields.respiratory_rate} /></Field>
+  <Field label="SpO₂ %" forId="{idPrefix}-spo"><input id="{idPrefix}-spo" class="input font-mono tabular-nums" type="number" bind:value={fields.spo2} /></Field>
+  <Field label="Weight kg" forId="{idPrefix}-weight-kg"><input id="{idPrefix}-weight-kg" class="input font-mono tabular-nums" type="number" step="0.1" bind:value={fields.weight} /></Field>
+  <Field label="Height cm" forId="{idPrefix}-height-cm"><input id="{idPrefix}-height-cm" class="input font-mono tabular-nums" type="number" step="0.1" bind:value={fields.height} /></Field>
+  <Field label="Glucose" forId="{idPrefix}-glucose"><input id="{idPrefix}-glucose" class="input font-mono tabular-nums" type="number" step="0.1" bind:value={fields.blood_glucose} /></Field>
+  <Field label="Pain 0–10" forId="{idPrefix}-pain-0-10"><input id="{idPrefix}-pain-0-10" class="input font-mono tabular-nums" type="number" bind:value={fields.pain_score} /></Field>
   <div class="flex items-end"><Button variant="primary" type="submit" loading={saving}><Activity size={14} aria-hidden="true" /> {saving ? 'Recording…' : submitLabel}</Button></div>
 </form>
 {#if warnings.length}

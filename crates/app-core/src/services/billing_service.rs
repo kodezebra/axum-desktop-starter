@@ -190,9 +190,114 @@ impl BillingService {
         Ok(fee)
     }
 
+    /// Facility identity for printed documents (letterhead/footer).
+    pub fn facility_profile(&self) -> Result<FacilityProfile> {
+        let db = self.db.lock().expect("db lock poisoned");
+        let get = |key: &str| support::get_setting(&db, key).unwrap_or_default().unwrap_or_default();
+        let logo = get("facility_logo");
+        Ok(FacilityProfile {
+            name: {
+                let name = get("facility_name");
+                if name.is_empty() { "DrOryx".to_string() } else { name }
+            },
+            phone: get("facility_phone"),
+            address: get("facility_address"),
+            email: get("facility_email"),
+            website: get("facility_website"),
+            tax_id: get("facility_tax_id"),
+            receipt_footer: get("receipt_footer"),
+            invoice_paper: {
+                let v = get("facility_invoice_paper");
+                if v.is_empty() { "a4".to_string() } else { v }
+            },
+            lab_paper: {
+                let v = get("facility_lab_paper");
+                if v.is_empty() { "a4".to_string() } else { v }
+            },
+            logo_data_url: if logo.is_empty() { None } else { Some(logo) },
+        })
+    }
+
+    pub fn set_facility_profile(
+        &self,
+        profile: &FacilityProfile,
+        actor: &str,
+    ) -> Result<FacilityProfile> {
+        let clean = |label: &str, value: &str, max: usize| -> Result<String> {
+            let value = value.trim();
+            if value.chars().count() > max {
+                return Err(AppError::validation(format!("{label} is too long")));
+            }
+            Ok(value.to_string())
+        };
+        let clean_paper = |label: &str, value: &str| -> Result<String> {
+            let value = value.trim();
+            if value.is_empty() {
+                return Ok("a4".to_string());
+            }
+            if !["a4", "a5", "thermal80", "thermal58"].contains(&value) {
+                return Err(AppError::validation(format!("{label} must be a4, a5, thermal80 or thermal58")));
+            }
+            Ok(value.to_string())
+        };
+        let cleaned = FacilityProfile {
+            name: clean("facility name", &profile.name, 120)?,
+            phone: clean("phone", &profile.phone, 40)?,
+            address: clean("address", &profile.address, 500)?,
+            email: clean("email", &profile.email, 254)?,
+            website: clean("website", &profile.website, 200)?,
+            tax_id: clean("tax ID", &profile.tax_id, 60)?,
+            receipt_footer: clean("receipt footer", &profile.receipt_footer, 500)?,
+            invoice_paper: clean_paper("invoice paper", &profile.invoice_paper)?,
+            lab_paper: clean_paper("lab paper", &profile.lab_paper)?,
+            logo_data_url: match &profile.logo_data_url {
+                Some(logo) if !logo.trim().is_empty() => {
+                    let logo = logo.trim();
+                    if logo.len() > 600_000 || !logo.starts_with("data:image/") {
+                        return Err(AppError::validation("logo must be an image under ~450 KB"));
+                    }
+                    Some(logo.to_string())
+                }
+                _ => None,
+            },
+        };
+        let logo = cleaned.logo_data_url.clone().unwrap_or_default();
+        let mut db = self.db.lock().expect("db lock poisoned");
+        let tx = db.transaction()?;
+        for (key, value) in [
+            ("facility_name", &cleaned.name),
+            ("facility_phone", &cleaned.phone),
+            ("facility_address", &cleaned.address),
+            ("facility_email", &cleaned.email),
+            ("facility_website", &cleaned.website),
+            ("facility_tax_id", &cleaned.tax_id),
+            ("receipt_footer", &cleaned.receipt_footer),
+            ("facility_invoice_paper", &cleaned.invoice_paper),
+            ("facility_lab_paper", &cleaned.lab_paper),
+            ("facility_logo", &logo),
+        ] {
+            support::set_setting(&tx, key, value)?;
+        }
+        support::audit(
+            &tx,
+            actor,
+            "FACILITY_PROFILE_SET",
+            "app_settings",
+            "facility_profile",
+            Some(cleaned.name.clone()),
+        )?;
+        tx.commit()?;
+        Ok(cleaned)
+    }
+
     pub fn list_invoices(&self, status: Option<&str>) -> Result<Vec<Invoice>> {
         let db = self.db.lock().expect("db lock poisoned");
         billing_repo::list_invoices(&db, status)
+    }
+
+    pub fn list_invoice_views(&self, status: Option<&str>) -> Result<Vec<InvoiceView>> {
+        let db = self.db.lock().expect("db lock poisoned");
+        billing_repo::list_invoice_views(&db, status)
     }
 
     pub fn record_payment(

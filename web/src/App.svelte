@@ -388,8 +388,8 @@
             title="Open patient in Consultation"
             onclick={() => go('consultation')}
           >
-            <span class="font-semibold">{store.patient.patient_number}</span>
-            <span class="max-w-40 truncate">{store.patient.first_name} {store.patient.last_name}</span>
+            <span class="max-w-40 truncate font-medium">{store.patient.first_name} {store.patient.last_name}</span>
+            <span class="muted text-xs">{store.patient.patient_number}</span>
             {#if store.patient.allergies}<span class="flex items-center gap-0.5 font-semibold text-danger"><TriangleAlert size={12} aria-hidden="true" /> Allergy</span>{/if}
           </button>
         {/if}

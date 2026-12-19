@@ -13,6 +13,7 @@
   import Field from '../lib/components/ui/Field.svelte';
   import Switch from '../lib/components/ui/Switch.svelte';
   import Select from '../lib/components/ui/Select.svelte';
+  import CommandPicker, { type CommandOption } from '../lib/components/CommandPicker.svelte';
   import Dialog from '../lib/components/ui/Dialog.svelte';
   import { Plus } from 'lucide-svelte';
 
@@ -30,6 +31,9 @@
 
   let users = $state<AppUser[]>([]);
   let staff = $state<StaffMember[]>([]);
+  const staffOptions = $derived<CommandOption[]>(
+    staff.map((s) => ({ id: s.id, label: s.full_name, detail: s.job_title, keywords: [s.full_name, s.job_title] })),
+  );
   const blankForm = () => ({ username: '', credential: '', role: 'NURSE', staff_id: '' });
   let form = $state(blankForm());
   let dialogOpen = $state(false);
@@ -155,9 +159,14 @@
           <span class="muted text-xs">{HINTS[form.role]}</span>
         </Field>
         <Field label="Linked staff member (optional)">
-          <Select ariaLabel="Linked staff member (optional)"
-            options={[{ value: '', label: '— none —' }, ...staff.map((s) => ({ value: s.id, label: `${s.full_name} (${s.job_title})` }))]}
+          <CommandPicker
+            options={staffOptions}
             bind:value={form.staff_id}
+            allowEmpty
+            inputId="us-staff"
+            placeholder="Search staff…"
+            ariaLabel="Linked staff member (optional)"
+            emptyText="No staff match your search."
           />
         </Field>
         <Field label={credentialKind} forId="us-field" required>

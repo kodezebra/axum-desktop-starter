@@ -22,6 +22,9 @@
     type MedicineStock,
   } from '../lib/api';
   import PatientPicker from '../lib/components/PatientPicker.svelte';
+  import LabTestPicker from '../lib/components/LabTestPicker.svelte';
+  import CommandPicker, { type CommandOption } from '../lib/components/CommandPicker.svelte';
+  import NameId from '../lib/components/NameId.svelte';
   import Button from '../lib/components/ui/Button.svelte';
   import Field from '../lib/components/ui/Field.svelte';
   import EncounterPicker from '../lib/components/EncounterPicker.svelte';
@@ -57,53 +60,12 @@
   // which CLINICIAN/ADMIN hold; other consultation roles (NURSE)
   // see the orders already placed but no form.
   let labTests = $state<LabTest[]>([]);
-  let labQuery = $state('');
   let pickedLabTests = $state<string[]>([]);
   let labPriority = $state('ROUTINE');
   let labReason = $state('');
   let savingLabOrder = $state(false);
   let labOrderKey = $state(uuid());
   const canOrderLab = $derived(roleCan(store.user?.role, 'laboratory'));
-  // Catalogue typeahead: picking a result turns it into a removable chip.
-  let labSearchOpen = $state(false);
-  let labHighlight = $state(0);
-  const labMatches = $derived.by(() => {
-    const q = labQuery.trim().toLowerCase();
-    const pool = labTests.filter((t) => !pickedLabTests.includes(t.id));
-    const hits = q
-      ? pool.filter((t) => [t.display_name, t.local_code, t.specimen_type, t.category, t.synonyms ?? ''].join(' ').toLowerCase().includes(q))
-      : pool;
-    return hits.slice(0, 8);
-  });
-
-  function pickLabTest(t: LabTest) {
-    pickedLabTests = [...pickedLabTests, t.id];
-    labQuery = '';
-    labHighlight = 0;
-    labSearchOpen = false;
-    requestAnimationFrame(() => document.getElementById('co-lab-search')?.focus());
-  }
-
-  function onLabSearchKeydown(e: KeyboardEvent) {
-    if (e.key === 'ArrowDown' && labMatches.length) {
-      e.preventDefault();
-      labHighlight = Math.min(labHighlight + 1, labMatches.length - 1);
-    } else if (e.key === 'ArrowUp' && labMatches.length) {
-      e.preventDefault();
-      labHighlight = Math.max(labHighlight - 1, 0);
-    } else if (e.key === 'Enter') {
-      const pick = labMatches[labHighlight];
-      if (pick) {
-        e.preventDefault();
-        pickLabTest(pick);
-      }
-    } else if (e.key === 'Escape') {
-      labSearchOpen = false;
-    }
-  }
-  const labOrderTotal = $derived(
-    pickedLabTests.reduce((s, id) => s + (labTests.find((t) => t.id === id)?.price_ugx ?? 0), 0),
-  );
   let labForEncounter = '';
 
   // Encounter workspace: one section at a time via the navigator.
@@ -144,8 +106,6 @@
       labForEncounter = id;
       sectionManual = false;
       pickedLabTests = [];
-      labQuery = '';
-      labSearchOpen = false;
       labReason = '';
       labPriority = 'ROUTINE';
       labOrderKey = uuid();
@@ -238,10 +198,8 @@
         },
         labOrderKey,
       );
-      showToast(`Lab order ${order.order_number} created`);
+      showToast('Lab order created');
       pickedLabTests = [];
-      labQuery = '';
-      labSearchOpen = false;
       labReason = '';
       labPriority = 'ROUTINE';
       labOrderKey = uuid();
@@ -408,14 +366,14 @@
   });
 
   // --- Medicine typeahead (replaces the long dropdown) ---
-  let medQuery = $state('');
-  let medOpen = $state(false);
-  let medHighlight = $state(0);
-  const filteredMeds = $derived.by(() => {
-    const q = medQuery.trim().toLowerCase();
-    const pool = q ? medicines.filter((m) => m.name.toLowerCase().includes(q) || m.code.toLowerCase().includes(q)) : medicines;
-    return pool.slice(0, 8);
-  });
+  const medOptions = $derived<CommandOption[]>(
+    medicines.map((m) => ({
+      id: m.id,
+      label: m.name,
+      detail: `${m.code}${m.generic_name ? ` · ${m.generic_name}` : ''}${m.strength ? ` · ${m.strength}` : ''} · stock ${m.quantity_remaining}`,
+      keywords: [m.name, m.code, m.generic_name ?? '', m.strength ?? '', m.dosage_form ?? ''],
+    })),
+  );
   const selectedMed = $derived(medicines.find((m) => m.id === rx.medicine_id));
 
   // Friendly single-select chips over the free-text Rx fields: clicking
@@ -438,34 +396,12 @@
     rx = { ...rx, instructions: cur + sep + text };
   }
 
-  function chooseMed(m: MedicineStock) {
-    rx = { ...rx, medicine_id: m.id };
-    medQuery = '';
-    medOpen = false;
-  }
 
   function clearMed() {
     rx = { ...rx, medicine_id: '' };
     requestAnimationFrame(() => document.getElementById('co-medicine')?.focus());
   }
 
-  function onMedKeydown(e: KeyboardEvent) {
-    if (e.key === 'ArrowDown' && filteredMeds.length) {
-      e.preventDefault();
-      medHighlight = Math.min(medHighlight + 1, filteredMeds.length - 1);
-    } else if (e.key === 'ArrowUp' && filteredMeds.length) {
-      e.preventDefault();
-      medHighlight = Math.max(medHighlight - 1, 0);
-    } else if (e.key === 'Enter') {
-      const pick = filteredMeds[medHighlight];
-      if (pick) {
-        e.preventDefault();
-        chooseMed(pick);
-      }
-    } else if (e.key === 'Escape') {
-      medOpen = false;
-    }
-  }
 
   async function submitDiagnosis(ev: SubmitEvent) {
     ev.preventDefault();
@@ -551,7 +487,16 @@
   <div class="card mb-4 flex flex-wrap items-end gap-3">
     <div>
       <p class="text-lg font-semibold">
-        {store.patient.patient_number} — {store.patient.first_name} {store.patient.last_name}
+        <NameId
+          name={`${store.patient.first_name} ${store.patient.last_name}`}
+          id={store.patient.patient_number}
+          facts={[
+            `${store.patient.sex}${store.patient.date_of_birth ? ` · DOB ${store.patient.date_of_birth}` : ''}`,
+            store.patient.blood_group ? `Blood group ${store.patient.blood_group}` : null,
+            store.patient.allergies ? `Allergy: ${store.patient.allergies}` : null,
+            store.patient.chronic_conditions,
+          ]}
+        />
       </p>
       <p class="muted text-sm">
         {store.patient.sex} · {store.patient.date_of_birth ?? 'DOB —'} · {store.patient.blood_group ?? 'Blood group —'}
@@ -560,7 +505,7 @@
       </p>
       {#if detail}
         <p class="muted text-sm">
-          {detail.encounter.encounter_number} · {detail.encounter.status}
+          {detail.encounter.status} · {fmtDate(detail.encounter.started_at)} · <span class="font-mono text-xs" title="Encounter number">{detail.encounter.encounter_number}</span>
           {#if detail.triage_complaint} · Triage: “{detail.triage_complaint}”{/if}
         </p>
       {/if}
@@ -762,7 +707,7 @@
         {#if detail.prescriptions.length}
           <ul class="mb-3 space-y-1 text-sm">
             {#each detail.prescriptions as p (p.id)}
-              <li>{p.prescription_number} — <Badge variant={badgeVariant(p.status)}>{p.status}</Badge></li>
+              <li><span class="font-mono text-xs text-muted">{p.prescription_number}</span> — <Badge variant={badgeVariant(p.status)}>{p.status}</Badge></li>
             {/each}
           </ul>
         {/if}
@@ -775,18 +720,14 @@
                 <button type="button" class="btn ml-auto shrink-0 px-1.5" aria-label="Clear medicine" onclick={clearMed}><X size={14} /></button>
               </div>
             {:else}
-              <input id="co-medicine" class="input" placeholder="Search medicine or code…" autocomplete="off" aria-label="Medicine" bind:value={medQuery}
-                oninput={() => { medOpen = true; medHighlight = 0; }} onfocus={() => (medOpen = true)} onkeydown={onMedKeydown} />
-              {#if medOpen && filteredMeds.length}
-                <div class="absolute top-full z-20 mt-1 max-h-56 w-full overflow-auto rounded-lg border border-border bg-surface shadow-lg" role="listbox" aria-label="Medicines">
-                  {#each filteredMeds as m, i (m.id)}
-                    <button type="button" class="flex w-full items-center gap-2 px-3 py-1.5 text-left text-sm hover:opacity-90 {i === medHighlight ? 'bg-accent-soft' : ''}" onmouseenter={() => (medHighlight = i)} onclick={() => chooseMed(m)}>
-                      <span class="min-w-0 truncate">{m.name} <span class="muted">· {m.code}{#if m.strength} · {m.strength}{/if}</span></span>
-                      <span class="muted ml-auto shrink-0 text-xs">stock {m.quantity_remaining}</span>
-                    </button>
-                  {/each}
-                </div>
-              {/if}
+              <CommandPicker
+                options={medOptions}
+                inputId="co-medicine"
+                placeholder="Search medicine or code…"
+                ariaLabel="Medicine"
+                emptyText="No medicines match your search."
+                onSelectOption={(o) => (rx = { ...rx, medicine_id: o.id })}
+              />
             {/if}
           </Field>
           <div class="grid grid-cols-3 gap-2">
@@ -847,42 +788,15 @@
         {#if detail.lab_orders.length}
           <ul class="mb-3 space-y-1 text-sm">
             {#each detail.lab_orders as lo (lo.id)}
-              <li>{lo.order_number} — <Badge variant={badgeVariant(lo.status)}>{lo.status}</Badge> <span class="muted">· {lo.priority}{#if lo.reason} · {lo.reason}{/if}</span></li>
+              <li><span class="font-mono text-xs text-muted">{lo.order_number}</span> — <Badge variant={badgeVariant(lo.status)}>{lo.status}</Badge> <span class="muted">· {lo.priority}{#if lo.reason} · {lo.reason}{/if}</span></li>
             {/each}
           </ul>
         {/if}
         {#if canOrderLab && detail.encounter.status === 'IN_PROGRESS'}
           <form onsubmit={submitLabOrder} class="space-y-2">
-            <div class="relative">
-              <input id="co-lab-search" class="input" type="text" placeholder="Search catalogue e.g. haemoglobin, malaria, FBC…" autocomplete="off" aria-label="Search lab tests" bind:value={labQuery}
-                oninput={() => { labSearchOpen = true; labHighlight = 0; }} onfocus={() => { labSearchOpen = true; labHighlight = 0; }} onkeydown={onLabSearchKeydown} />
-              {#if labSearchOpen && labMatches.length}
-                <div class="absolute top-full z-20 mt-1 max-h-56 w-full overflow-auto rounded-lg border border-border bg-surface shadow-lg" role="listbox" aria-label="Lab tests">
-                  {#each labMatches as t, i (t.id)}
-                    <button type="button" class="flex w-full items-center gap-2 px-3 py-1.5 text-left text-sm hover:opacity-90 {i === labHighlight ? 'bg-accent-soft' : ''}" onmouseenter={() => (labHighlight = i)} onclick={() => pickLabTest(t)}>
-                      <span class="min-w-0 truncate">{t.display_name} <span class="muted">· {t.local_code} · {t.specimen_type}{t.is_panel ? ' · panel' : ''}</span></span>
-                      <span class="muted ml-auto shrink-0 text-xs">{ugx(t.price_ugx)}</span>
-                    </button>
-                  {/each}
-                </div>
-              {:else if labSearchOpen && labQuery.trim()}
-                <p class="muted mt-1 text-sm">No tests match “{labQuery.trim()}”.</p>
-              {/if}
-            </div>
-            {#if pickedLabTests.length}
-              <div class="flex flex-wrap items-center gap-1">
-                <span class="muted text-xs">Selected:</span>
-                {#each pickedLabTests as id (id)}
-                  {@const t = labTests.find((x) => x.id === id)}
-                  {#if t}
-                    <button type="button" class="flex items-center gap-1 rounded-full border border-border px-2 py-0.5 text-xs hover:bg-surface2" aria-label={`Remove ${t.display_name} from lab order`} onclick={() => (pickedLabTests = pickedLabTests.filter((x) => x !== id))}>
-                      {t.display_name} <X size={11} aria-hidden="true" />
-                    </button>
-                  {/if}
-                {/each}
-                <span class="ml-auto text-sm font-semibold">{ugx(labOrderTotal)}</span>
-              </div>
-            {/if}
+            {#key detail.encounter.id}
+              <LabTestPicker bind:picked={pickedLabTests} tests={labTests} inputId="co-lab-search" />
+            {/key}
             <div>
               <span class="label">Priority</span>
               <SegmentedControl ariaLabel="Lab priority" size="sm" bind:value={labPriority} options={[
@@ -930,7 +844,7 @@
             <strong class="w-28 shrink-0">Prescriptions</strong>
             <span class="min-w-0 flex-1">
               {#if detail.prescriptions.length}
-                {#each detail.prescriptions as p, i (p.id)}{#if i > 0}, {/if}{p.prescription_number} <span class="muted">({p.status})</span>{/each}
+                {#each detail.prescriptions as p, i (p.id)}{#if i > 0}, {/if}<span class="font-mono text-xs text-muted">{p.prescription_number}</span> <span class="muted">({p.status})</span>{/each}
               {:else}None prescribed{/if}
             </span>
             <Button size="sm" variant="ghost" onclick={() => goSection('orders')}>Open</Button>
@@ -939,7 +853,7 @@
             <strong class="w-28 shrink-0">Lab orders</strong>
             <span class="min-w-0 flex-1">
               {#if detail.lab_orders.length}
-                {#each detail.lab_orders as lo, i (lo.id)}{#if i > 0}, {/if}{lo.order_number} <span class="muted">({lo.status})</span>{/each}
+                {#each detail.lab_orders as lo, i (lo.id)}{#if i > 0}, {/if}<span class="font-mono text-xs text-muted">{lo.order_number}</span> <span class="muted">({lo.status})</span>{/each}
               {:else}None ordered{/if}
             </span>
             <Button size="sm" variant="ghost" onclick={() => goSection('orders')}>Open</Button>

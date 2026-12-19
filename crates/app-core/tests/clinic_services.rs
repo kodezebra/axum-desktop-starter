@@ -2,7 +2,7 @@
 //! bootstrap admin -> patient -> queue -> encounter -> prescription ->
 //! FEFO dispense -> invoice -> payment, plus idempotency and lockout.
 
-use app_core::domain::billing::{InvoiceDetail, PaymentInput};
+use app_core::domain::billing::{FacilityProfile, InvoiceDetail, PaymentInput};
 use app_core::domain::clinical::{
     ClinicalNoteInput, DiagnosisInput, Encounter, QueueEntry, QueueInput, TriageVitalsInput,
     VitalsInput, QUEUE_NO_SHOW,
@@ -459,7 +459,9 @@ fn triage_vitals_are_adopted_when_the_clinician_starts_the_encounter() {
     let row = listed.iter().find(|q| q.entry.id == queue.id).unwrap();
     assert_eq!(row.entry.status, "TRIAGED");
     assert_eq!(row.chief_complaint.as_deref(), Some("fever two days"));
-    assert!(row.vitals_summary.as_deref().unwrap().contains("38.5"));
+    assert_eq!(row.allergies.as_deref(), Some("penicillin"));
+    assert!(row.vitals_summary.as_deref().unwrap().contains("Temp 38.5"));
+    assert!(row.vitals_summary.as_deref().unwrap().contains("Pulse 110"));
 
     // Re-triage appends a reading; it does not replace the first.
     c.visits
@@ -549,11 +551,67 @@ fn consultation_fee_applies_to_new_invoices_only() {
     c.billing.set_consultation_fee(5_000, &actor).unwrap();
     let invoice = c.billing.ensure_invoice(encounter.id, &actor).unwrap();
     assert_eq!(invoice.invoice.total, 5_000);
+    // The billing list view joins patient identity onto the invoice.
+    let views = c.billing.list_invoice_views(None).unwrap();
+    let view = views.iter().find(|v| v.invoice.id == invoice.invoice.id).unwrap();
+    assert_eq!(view.patient_name, "Amina Nakato");
+    assert_eq!(view.patient_number, "PT-000001-8");
     // Raising the fee afterwards never rewrites an existing invoice.
     c.billing.set_consultation_fee(7_000, &actor).unwrap();
     let again = c.billing.get_invoice(invoice.invoice.id).unwrap();
     assert_eq!(again.invoice.total, 5_000);
     assert!(c.billing.set_consultation_fee(-1, &actor).is_err());
+}
+
+#[test]
+fn facility_profile_roundtrips_and_validates_logo() {
+    let (svc, actor, _encounter) = setup_encounter();
+    let c = &svc.clinic;
+
+    // Seeded defaults: migration name, everything else empty.
+    let initial = c.billing.facility_profile().unwrap();
+    assert_eq!(initial.name, "DrOryx");
+    assert!(initial.logo_data_url.is_none());
+
+    let saved = c
+        .billing
+        .set_facility_profile(
+            &FacilityProfile {
+                name: " Sunrise Clinic ".into(),
+                phone: "+256 772 000 000".into(),
+                address: "14 Acacia Ave".into(),
+                email: "care@sunrise.example".into(),
+                website: "sunrise.example".into(),
+                tax_id: "1001234567".into(),
+                receipt_footer: "Thank you for visiting.".into(),
+                invoice_paper: "thermal80".into(),
+                lab_paper: "a5".into(),
+                logo_data_url: Some("data:image/png;base64,iVBORw0KGgo=".into()),
+            },
+            &actor,
+        )
+        .unwrap();
+    assert_eq!(saved.name, "Sunrise Clinic");
+    let loaded = c.billing.facility_profile().unwrap();
+    assert_eq!(loaded.tax_id, "1001234567");
+    assert_eq!(loaded.receipt_footer, "Thank you for visiting.");
+    assert_eq!(loaded.invoice_paper, "thermal80");
+    assert_eq!(loaded.lab_paper, "a5");
+    let bad_paper = FacilityProfile { invoice_paper: "letter".into(), ..loaded.clone() };
+    assert!(c.billing.set_facility_profile(&bad_paper, &actor).is_err());
+    assert_eq!(loaded.logo_data_url.as_deref(), Some("data:image/png;base64,iVBORw0KGgo="));
+
+    // Non-image or oversized logos are rejected.
+    let bad = FacilityProfile {
+        logo_data_url: Some("data:text/html;base64,PHNjcmlwdD4=".into()),
+        ..loaded.clone()
+    };
+    assert!(c.billing.set_facility_profile(&bad, &actor).is_err());
+    let huge = FacilityProfile {
+        logo_data_url: Some(format!("data:image/png;base64,{}", "A".repeat(600_001))),
+        ..loaded
+    };
+    assert!(c.billing.set_facility_profile(&huge, &actor).is_err());
 }
 
 #[test]

@@ -1,5 +1,5 @@
 use crate::db::support::parse_time;
-use crate::domain::billing::{Invoice, InvoiceItem, Payment};
+use crate::domain::billing::{Invoice, InvoiceItem, InvoiceView, Payment};
 use crate::error::{AppError, Result};
 use rusqlite::{params, Connection, OptionalExtension};
 use uuid::Uuid;
@@ -111,6 +111,47 @@ pub fn get_by_encounter(conn: &Connection, encounter_id: Uuid) -> Result<Option<
             row_to_invoice,
         )
         .optional()?)
+}
+
+/// Invoice list with patient identity, so the billing screen can lead
+/// with the patient name and keep the invoice number secondary.
+pub fn list_invoice_views(conn: &Connection, status: Option<&str>) -> Result<Vec<InvoiceView>> {
+    // Invoice columns must be qualified: the patients join also has
+    // id/created_at, so unqualified names are ambiguous.
+    const VIEW_COLUMNS: &str = "i.id, i.patient_id, i.encounter_id, i.invoice_number, \
+        i.status, i.subtotal, i.discount, i.total, i.created_by, i.created_at, \
+        i.discount_reason, i.billing_account_id, i.due_date";
+    let sql = match status {
+        Some(_) => format!(
+            "SELECT {VIEW_COLUMNS}, p.patient_number, \
+                    (p.first_name || ' ' || coalesce(p.middle_name || ' ', '') || p.last_name) \
+             FROM invoices i JOIN patients p ON p.id = i.patient_id \
+             WHERE i.status = ?1 ORDER BY i.created_at DESC LIMIT 200"
+        ),
+        None => format!(
+            "SELECT {VIEW_COLUMNS}, p.patient_number, \
+                    (p.first_name || ' ' || coalesce(p.middle_name || ' ', '') || p.last_name) \
+             FROM invoices i JOIN patients p ON p.id = i.patient_id \
+             ORDER BY i.created_at DESC LIMIT 200"
+        ),
+    };
+    fn row_to_view(row: &rusqlite::Row<'_>) -> rusqlite::Result<InvoiceView> {
+        Ok(InvoiceView {
+            invoice: row_to_invoice(row)?,
+            patient_number: row.get(13)?,
+            patient_name: row.get(14)?,
+        })
+    }
+    let mut stmt = conn.prepare(&sql)?;
+    let rows = match status {
+        Some(s) => stmt.query_map(params![s], row_to_view)?,
+        None => stmt.query_map([], row_to_view)?,
+    };
+    let mut out = Vec::new();
+    for row in rows {
+        out.push(row?);
+    }
+    Ok(out)
 }
 
 pub fn list_invoices(conn: &Connection, status: Option<&str>) -> Result<Vec<Invoice>> {
