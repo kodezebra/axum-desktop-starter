@@ -1,0 +1,225 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Dr Oryx — Laboratory & Pharmacy Guide</title>
+<style>
+  @font-face { font-family: 'Plus Jakarta Sans'; src: url('../web/public/fonts/PlusJakartaSans-Regular.ttf') format('truetype'); font-weight: 400; }
+  @font-face { font-family: 'Plus Jakarta Sans'; src: url('../web/public/fonts/PlusJakartaSans-Medium.ttf') format('truetype'); font-weight: 500; }
+  @font-face { font-family: 'Plus Jakarta Sans'; src: url('../web/public/fonts/PlusJakartaSans-SemiBold.ttf') format('truetype'); font-weight: 600; }
+  @font-face { font-family: 'IBM Plex Mono'; src: url('../web/public/fonts/IBMPlexMono-Regular.ttf') format('truetype'); font-weight: 400; }
+  @font-face { font-family: 'IBM Plex Mono'; src: url('../web/public/fonts/IBMPlexMono-Medium.ttf') format('truetype'); font-weight: 500; }
+
+  @page { size: A4; margin: 16mm 15mm 18mm 15mm;
+    @bottom-center { content: "Dr Oryx Clinic Guide — page " counter(page) " of " counter(pages); font-family: 'IBM Plex Mono', monospace; font-size: 8pt; color: #8a8f98; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: 'Plus Jakarta Sans', Arial, sans-serif; color: #23252b; font-size: 10.5pt; line-height: 1.55; }
+  h1, h2, h3 { color: #171a21; line-height: 1.2; }
+  h2 { font-size: 20pt; margin: 0 0 4pt; border-bottom: 3px solid #c75109; padding-bottom: 6pt; }
+  h3 { font-size: 12.5pt; margin: 16pt 0 4pt; }
+  p { margin: 4pt 0 8pt; }
+  ul, ol { margin: 4pt 0 10pt; padding-left: 16pt; }
+  li { margin-bottom: 3pt; }
+  .mono, code { font-family: 'IBM Plex Mono', ui-monospace, monospace; }
+  .muted { color: #5b6068; }
+  .small { font-size: 9pt; }
+  section { page-break-before: always; }
+  section.cover { page-break-before: avoid; }
+  table { width: 100%; border-collapse: collapse; margin: 8pt 0 14pt; font-size: 9.5pt; }
+  th { text-align: left; background: #f2ede6; border: 1px solid #ddd5c7; padding: 5pt 7pt; font-size: 8.5pt; text-transform: uppercase; letter-spacing: .04em; }
+  td { border: 1px solid #ddd5c7; padding: 5pt 7pt; vertical-align: top; }
+  .tip, .warn, .note { border-radius: 6pt; padding: 8pt 11pt; margin: 10pt 0; font-size: 9.5pt; }
+  .tip { background: #eef6ef; border: 1px solid #bcd8c0; }
+  .warn { background: #fdf3e7; border: 1px solid #f0d3ac; }
+  .note { background: #eef1f8; border: 1px solid #c3cfe6; }
+  .tip b, .warn b, .note b { display: block; margin-bottom: 2pt; }
+  .role { display: inline-block; font-family: 'IBM Plex Mono', monospace; font-size: 7.5pt; font-weight: 600; border: 1px solid #c75109; color: #a94508; border-radius: 99pt; padding: 1pt 6pt; margin-right: 3pt; vertical-align: middle; }
+  .step-num { display: inline-block; width: 18pt; height: 18pt; line-height: 18pt; text-align: center; border-radius: 99pt; background: #c75109; color: #fff; font-weight: 700; font-size: 9pt; margin-right: 5pt; }
+  .cover { background: linear-gradient(150deg, #22304f, #0b1220); color: #fff; border-radius: 10pt; padding: 44pt 36pt 38pt; margin-top: 8pt; }
+  .cover h1 { color: #fff; font-size: 30pt; margin: 14pt 0 4pt; }
+  .cover h1 .accent { color: #ff8a3d; }
+  .cover .sub { color: #c9d2e4; font-size: 12pt; margin: 0; }
+  .cover .for { margin-top: 26pt; color: #e8edf7; font-size: 10.5pt; }
+  .cover .for span { display: inline-block; border: 1px solid #5b6b8c; border-radius: 99pt; padding: 3pt 10pt; margin: 2pt 3pt 2pt 0; font-size: 9pt; }
+  .toc td:first-child { font-family: 'IBM Plex Mono', monospace; font-weight: 600; width: 28pt; color: #a94508; }
+  .flow td:first-child { font-family: 'IBM Plex Mono', monospace; font-size: 8.5pt; white-space: nowrap; color: #a94508; font-weight: 600; }
+  .phrase td:first-child { font-family: 'IBM Plex Mono', monospace; font-weight: 600; white-space: nowrap; width: 30%; }
+</style>
+</head>
+<body>
+<section class="cover">
+  <svg width="64" height="64" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+    <defs><linearGradient id="lg2" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#2b3d63"/><stop offset="1" stop-color="#16233e"/></linearGradient></defs>
+    <rect width="64" height="64" rx="15" fill="url(#lg2)"/>
+    <path fill-rule="evenodd" clip-rule="evenodd" d="M20 13h11c10 0 17 8 17 19s-7 19-17 19H20V13Zm7 7v24h4c6 0 10-5 10-12s-4-12-10-12h-4Z" fill="#ffffff"/>
+    <polyline points="5,32 19,32 24,21 30,43 35,32 59,32" stroke="#ff8a3d" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+  </svg>
+  <h1>Dr <span class="accent">Oryx</span></h1>
+  <p class="sub">Laboratory &amp; Pharmacy Guide</p>
+  <p class="sub" style="font-size:10.5pt; margin-top:10pt;">Adding tests and medicines, pricing, samples, results verification, stock and dispensing — the complete bench-to-counter handbook.</p>
+  <div class="for"><span>Lab: samples &amp; results</span><span>Lab: prices &amp; catalogue</span><span>Pharmacy: medicines &amp; stock</span><span>Pharmacy: dispensing</span></div>
+  <p style="color:#93a2bd; font-size:9.5pt; margin-top:28pt;">Companion to the Clinic Guide and the Reception-to-Payment Tutorial. Amounts in UGX.</p>
+</section>
+
+<section>
+  <h2>Contents</h2>
+  <table class="toc">
+    <tr><td>L1</td><td>Laboratory: adding tests and setting prices</td></tr>
+    <tr><td>L2</td><td>Laboratory: the daily result flow (sample → results → verify)</td></tr>
+    <tr><td>L3</td><td>Laboratory: amending, rejected samples and problems</td></tr>
+    <tr><td>P1</td><td>Pharmacy: adding medicines and setting prices</td></tr>
+    <tr><td>P2</td><td>Pharmacy: receiving stock (batches &amp; expiry)</td></tr>
+    <tr><td>P3</td><td>Pharmacy: dispensing safely, step by step</td></tr>
+    <tr><td>P4</td><td>Pharmacy: stock health — low stock, expiry, counts</td></tr>
+    <tr><td>—</td><td>Words to know · Daily checklists</td></tr>
+  </table>
+  <div class="note"><b>One rule runs through both departments</b>Money is charged at the moment of the clinical act — verifying a result, dispensing a medicine — using the price in force at that moment. Later price changes never rewrite old bills. If a charge misses its invoice, it waits in Billing's <b>Uncharged items</b> list until someone posts it. Nothing vanishes.</div>
+</section>
+
+<section>
+  <h2>L1 &nbsp; Laboratory: adding tests &amp; prices</h2>
+  <p>Open <b>Laboratory &amp; Imaging → Catalogue &amp; prices</b>. The catalogue (test list) is what doctors can order; prices are what patients are charged.</p>
+  <h3>Add a custom test</h3>
+  <ol>
+    <li>Click <b>Show form</b> under <b>Custom test</b>.</li>
+    <li>Fill in: <b>Display name</b> (“Random Blood Glucose”), <b>Category</b> (Chemistry…), <b>Specimen</b> (Serum/Whole blood…), <b>Unit</b> (mg/dL), <b>Tube</b> type if applicable, <b>Price</b>, and <b>Ref low / Ref high</b> (the normal range shown to doctors and used for flags).</li>
+    <li><b>Value type</b> decides how results are typed later: <i>Numeric</i> (degrees, counts), <i>Coded</i> (fixed choices like Positive/Negative — the allowed values come from the test setup), or free <i>Text</i>. Panels (e.g. a full blood count bundle) are built by the administrator from component tests.</li>
+    <li>Click <b>+ Add test</b>. It appears in the price list below and in doctors' order search immediately.</li>
+  </ol>
+  <h3>Set or change prices (bulk, the fast way)</h3>
+  <ol>
+    <li>In <b>Lab &amp; imaging prices</b>, use the search box to filter by test name/code.</li>
+    <li>Change any price in its <b>New price</b> box. The row highlights with an <b>amber dot</b> = unsaved; an invalid entry (negative, letters) shows a <b>red dot</b> and blocks saving.</li>
+    <li>Press <b>Enter</b> in a price box to save that row and jump to the next test — or edit several, then use <b>Save all prices</b> in the sticky bar at the bottom (“N unsaved changes”).</li>
+  </ol>
+  <div class="warn"><b>Prices are snapshots</b>A price change applies to <i>future</i> orders only. Orders already verified keep the price they were charged at — patients are never re-billed retroactively, and old invoices never change.</div>
+  <h3>Panels costed at 0</h3>
+  <p>A panel test priced <b>UGX 0</b> charges the sum of its components instead. Use this for bundles (e.g. “Executive Check-Up”) so component prices stay the single source of truth — change a component price, the panel follows.</p>
+</section>
+
+<section>
+  <h2>L2 &nbsp; Laboratory: sample → results → verify</h2>
+  <p><span class="step-num">1</span><b>Worklist:</b> filter chips on top (Ordered · In progress · Completed · Cancelled, with counts). Click an order — the detail opens full-width below.</p>
+  <p><span class="step-num">2</span><b>Samples tab — record the sample first.</b> Specimen type, tube, condition (Acceptable/Rejected), <b>Record sample</b>. You get an accession number (<span class="mono">SPC-…</span>) — put it on the tube label. <i>Results entry stays locked until an acceptable sample exists.</i> For imaging, this same step records the study as performed.</p>
+  <p><span class="step-num">3</span><b>Results tab:</b> one row per test with its reference range. Type values (Enter = save row + move to next unentered test):</p>
+  <ul>
+    <li><b>Amber dot</b> = outside normal range — glance at it before saving.</li>
+    <li><b>Red dot</b> = critical (e.g. SpO₂-style extremes, HH/LL flags) — act on it, don't just save it.</li>
+    <li>The sticky bar counts “x of y entered” — a finished order shows all rows entered. Blank rows are skipped on save, never silently invented.</li>
+  </ul>
+  <p><span class="step-num">4</span><b>Summary &amp; verify tab:</b> check items and the total, add a comment if needed. If any result is critical, record <b>who was notified</b> (required). Click <b>Verify order &amp; charge</b> and confirm.</p>
+  <ul>
+    <li>Order completes, results become final, and charges post to the encounter invoice <i>at the prices snapshotted on the order</i>.</li>
+    <li>Invoice already PAID before verify? Verification still succeeds (results reach the doctor), the charge waits in Billing's <b>Uncharged items</b> — post it there; the balance reopens honestly.</li>
+  </ul>
+  <p><span class="step-num">5</span><b>Print</b> (detail header): preview the branded result sheet (preliminary watermark until verified), pick paper (A4/A5/thermal), Print.</p>
+</section>
+
+<section>
+  <h2>L3 &nbsp; Laboratory: corrections &amp; problems</h2>
+  <table>
+    <tr><th style="width:32%">Situation</th><th>Do this</th></tr>
+    <tr><td>Wrong value, not yet verified</td><td>Just retype it in the Result cell and save again — the entry updates.</td></tr>
+    <tr><td>Wrong value after verifying</td><td><b>Amend</b> on that row → reason required → <b>Save amendment</b>. A corrected verified row is created; the original is kept, marked amended. The doctor sees the correction, not a silent overwrite.</td></tr>
+    <tr><td>Sample rejected / haemolysed / clotted</td><td>Record a <b>new sample</b> (condition Rejected on the old one stays as history). Results stay locked until an acceptable sample exists.</td></tr>
+    <tr><td>Result entered, sample found wrong</td><td>Record the correct sample, then re-enter/amend the affected results against it.</td></tr>
+    <tr><td>Order cancelled</td><td>Everything locks; the cancelled banner explains why. No charges post from cancelled orders.</td></tr>
+    <tr><td>Charge missing from invoice</td><td>If the invoice was paid before verifying, the charge waits in Billing → <b>Uncharged items</b>. Post it there — don't re-verify or duplicate the order.</td></tr>
+    <tr><td>A test is missing from the catalogue</td><td>Add it under Catalogue &amp; prices → Custom test (L1), set price + range, it's orderable immediately.</td></tr>
+  </table>
+  <div class="tip"><b>Bench habit that prevents most errors</b>Read the flag column before you press Enter on each row. Ten seconds of “amber — is that right for this patient?” beats any amendment later.</div>
+</section>
+
+<section>
+  <h2>P1 &nbsp; Pharmacy: adding medicines &amp; prices</h2>
+  <p>Open <b>Pharmacy → Medicines &amp; stock</b>.</p>
+  <h3>Add a medicine</h3>
+  <ol>
+    <li>Click <b>Show form</b> under <b>Add medicine</b>.</li>
+    <li>Fill in: <b>Code</b> (short shelf code, e.g. <span class="mono">AMX250</span>), <b>Name</b> (as doctors will search it, e.g. “Amoxicillin”), <b>Generic</b> (optional — helps allergy checks and search), <b>Strength</b> (250mg), <b>Dosage form</b> (Tablet/Capsule/Syrup/Injection/Cream/Drops), <b>Unit</b> (tablet, capsule, bottle…), <b>Selling price</b> (default for new stock).</li>
+    <li><b>+ Add medicine</b>. It appears in the stock table and in doctors' prescription search immediately. (Stock is still zero until you Receive stock — P2.)</li>
+  </ol>
+  <h3>Change prices (bulk, the fast way)</h3>
+  <ol>
+    <li>In the medicines table, edit any <b>Price (UGX)</b> box. Changed rows highlight with an <b>amber dot</b>; invalid entries (negative) show a <b>red dot</b> and block saving.</li>
+    <li><b>Enter</b> saves that row and moves to the next medicine — or use <b>Save all prices</b> in the sticky bottom bar after editing several.</li>
+  </ol>
+  <div class="warn"><b>Master price vs batch price</b>The price in this table is the <i>default for new deliveries</i>. Stock already received keeps the selling price it was received at — dispensing charges that batch price. Changing the master price never rewrites past bills.</div>
+</section>
+
+<section>
+  <h2>P2 &nbsp; Pharmacy: receiving stock</h2>
+  <p>Open <b>Pharmacy → Receive stock</b>. One form per delivery line (the medicine stays selected between lines, so a multi-item delivery note is quick):</p>
+  <ol>
+    <li><b>Medicine:</b> search by name or code, pick it.</li>
+    <li><b>Batch number:</b> copy exactly from the manufacturer's pack.</li>
+    <li><b>Expiry:</b> pick the date — this drives FEFO (earliest expiry dispensed first) and expiry warnings.</li>
+    <li><b>Quantity</b> received, <b>Purchase UGX</b> (what you paid — for your margin awareness), <b>Selling UGX</b> (prefilled from the master price; adjust if this batch must sell at a different price).</li>
+    <li><b>Receive</b>. The batch joins stock instantly; the form clears batch/expiry/quantity for the next line and keeps medicine + prices filled.</li>
+  </ol>
+  <div class="note"><b>Read the stock table like a shelf</b><b>Stock</b> counts show red at 10 or below — reorder before they hit zero. <b>Nearest expiry</b> warns what's about to die on the shelf; dispense those batches first (FEFO does this automatically) or return/convert per your supplier agreement.</div>
+</section>
+
+<section>
+  <h2>P3 &nbsp; Pharmacy: dispensing safely</h2>
+  <p>Open <b>Pharmacy → Dispense queue</b>. This is your home screen — start here every shift.</p>
+  <ol>
+    <li>Click a prescription in the queue strip. Allergy-flagged patients are marked in the list — open, read the red allergy banner at the top of the detail, and check every item against it before touching stock.</li>
+    <li>Quantities are pre-filled to the full remaining amount. Adjust only for genuine partials (stock shortage, affordability agreed with the patient/doctor).</li>
+    <li>Typing more than remains, a negative, or a fraction highlights <b>red</b> and disables the button — fix the quantity; the system won't let a bad dispense through.</li>
+    <li><b>Enter</b> in a quantity moves to the next item. The sticky bar counts total items to dispense.</li>
+    <li>Click <b>Dispense selected (FEFO)</b> and confirm: stock deducts batch-by-batch (earliest expiry first), the prescription completes, and charges post to the invoice at each batch's selling price.</li>
+  </ol>
+  <table>
+    <tr><th style="width:32%">Situation</th><th>Do this</th></tr>
+    <tr><td>Not enough stock for full quantity</td><td>Dispense what's available now (type the smaller quantity) — the rest stays <b>PENDING</b> and comes back automatically once you receive stock. Tell reception so the patient knows the balance.</td></tr>
+    <tr><td>Wrong quantity typed</td><td>Fix it before confirming — the red highlight guards you. Wrong <i>after</i> dispensing: tell Billing/admin; stock movements are corrected by new movements, never by editing history.</td></tr>
+    <tr><td>Allergy clash suspected</td><td>Stop. Don't dispense that item — contact the prescriber. The pending remainder stays on the queue for the corrected prescription.</td></tr>
+    <tr><td>Expired batch in FEFO path</td><td>Expired batches are excluded from dispensing quantities automatically. Quarantine physical stock and record the loss per clinic policy.</td></tr>
+    <tr><td>Charge missing from invoice</td><td>Dispensing after the invoice was PAID leaves the charge in Billing → <b>Uncharged items</b>. Post it there — the balance reopens honestly.</td></tr>
+  </table>
+</section>
+
+<section>
+  <h2>P4 &nbsp; Pharmacy: keeping stock healthy</h2>
+  <ul>
+    <li><b>Weekly:</b> scan the Medicines &amp; stock table — red stock counts = reorder now; nearest expiries inside 30 days = push usage or return.</li>
+    <li><b>On every delivery:</b> check batch numbers and expiries against the delivery note <i>before</i> receiving; a typo here corrupts FEFO for that batch's whole life.</li>
+    <li><b>Count regularly:</b> physical shelf count vs system quantity. Discrepancies are almost always unrecorded breakages/returns — follow clinic policy for stock adjustments rather than letting numbers drift.</li>
+    <li><b>Prices:</b> review master prices when supplier prices move; remember existing batches keep their received selling price until sold through.</li>
+  </ul>
+  <div class="tip"><b>The two questions before every dispense</b>1) Does this match the allergy banner? &nbsp; 2) Is the quantity sane against what's prescribed? If both are yes, dispense confidently.</div>
+</section>
+
+<section>
+  <h2>Words to know (lab &amp; pharmacy)</h2>
+  <table>
+    <tr><th style="width:28%">Word</th><th>Plain-English meaning</th></tr>
+    <tr><td><b>Accession number</b></td><td>The sample's identity in the lab (<span class="mono">SPC-…</span>) — written on the tube, used on every result.</td></tr>
+    <tr><td><b>Specimen / sample</b></td><td>Blood/urine/etc. taken from the patient for a test. Must exist before results can be entered.</td></tr>
+    <tr><td><b>Reference range</b></td><td>The normal range printed next to a result; outside it = flagged.</td></tr>
+    <tr><td><b>Preliminary</b></td><td>Result entered, not yet verified — prints carry a PRELIMINARY mark.</td></tr>
+    <tr><td><b>Verified</b></td><td>Checked and final. Verification posts the lab charge to the invoice.</td></tr>
+    <tr><td><b>Amend</b></td><td>Correcting a verified result with a reason; creates a new row, keeps the old.</td></tr>
+    <tr><td><b>Panel</b></td><td>A bundled test (e.g. full blood count). Priced 0 = charged as the sum of its components.</td></tr>
+    <tr><td><b>FEFO</b></td><td>First-expiry, first-out: earliest-expiring batch is dispensed first.</td></tr>
+    <tr><td><b>Batch</b></td><td>One delivery lot of a medicine, with its own expiry and selling price.</td></tr>
+    <tr><td><b>Master price</b></td><td>The default selling price that prefills new deliveries.</td></tr>
+    <tr><td><b>Partial dispensing</b></td><td>Giving part now; the remainder stays pending until stock arrives.</td></tr>
+    <tr><td><b>Uncharged item</b></td><td>A verified lab/dispensed medicine that never reached an invoice (usually because it was paid) — post it from Billing.</td></tr>
+  </table>
+
+  <h3>Daily checklists</h3>
+  <table>
+    <tr><th style="width:22%">When</th><th>Lab</th><th>Pharmacy</th></tr>
+    <tr><td><b>Shift start</b></td><td>Worklist: Ordered count, any criticals flagged?</td><td>Dispense queue count + allergy flags; low-stock reds</td></tr>
+    <tr><td><b>During shift</b></td><td>Sample → results → verify, one order at a time; Enter advances rows</td><td>Check allergy banner aloud before every dispense</td></tr>
+    <tr><td><b>Shift end</b></td><td>No order left “entered but unverified” without a note</td><td>No pending item left unexplained (stock or prescriber query)</td></tr>
+    <tr><td><b>Weekly</b></td><td>Review rejected samples + amendments for patterns</td><td>Nearest-expiry scan; reorder list from red counts</td></tr>
+  </table>
+  <p class="muted small" style="margin-top:14pt;">Companions: Clinic Guide (all screens &amp; roles) and Tutorial: Reception to Payment (one patient end-to-end). Prices, ranges and thresholds referenced here can be adjusted in Settings (vitals) and in each department's catalogue screens.</p>
+</section>
+
+</body>
+</html>

@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Dr Oryx Tutorial — Reception to Payment</title>
+<style>
+  @font-face { font-family: 'Plus Jakarta Sans'; src: url('../web/public/fonts/PlusJakartaSans-Regular.ttf') format('truetype'); font-weight: 400; }
+  @font-face { font-family: 'Plus Jakarta Sans'; src: url('../web/public/fonts/PlusJakartaSans-Medium.ttf') format('truetype'); font-weight: 500; }
+  @font-face { font-family: 'Plus Jakarta Sans'; src: url('../web/public/fonts/PlusJakartaSans-SemiBold.ttf') format('truetype'); font-weight: 600; }
+  @font-face { font-family: 'IBM Plex Mono'; src: url('../web/public/fonts/IBMPlexMono-Regular.ttf') format('truetype'); font-weight: 400; }
+  @font-face { font-family: 'IBM Plex Mono'; src: url('../web/public/fonts/IBMPlexMono-Medium.ttf') format('truetype'); font-weight: 500; }
+
+  @page { size: A4; margin: 16mm 15mm 18mm 15mm;
+    @bottom-center { content: "Dr Oryx Clinic Guide — page " counter(page) " of " counter(pages); font-family: 'IBM Plex Mono', monospace; font-size: 8pt; color: #8a8f98; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: 'Plus Jakarta Sans', Arial, sans-serif; color: #23252b; font-size: 10.5pt; line-height: 1.55; }
+  h1, h2, h3 { color: #171a21; line-height: 1.2; }
+  h2 { font-size: 20pt; margin: 0 0 4pt; border-bottom: 3px solid #c75109; padding-bottom: 6pt; }
+  h3 { font-size: 12.5pt; margin: 16pt 0 4pt; }
+  p { margin: 4pt 0 8pt; }
+  ul, ol { margin: 4pt 0 10pt; padding-left: 16pt; }
+  li { margin-bottom: 3pt; }
+  .mono, code { font-family: 'IBM Plex Mono', ui-monospace, monospace; }
+  .muted { color: #5b6068; }
+  .small { font-size: 9pt; }
+  section { page-break-before: always; }
+  section.cover { page-break-before: avoid; }
+  table { width: 100%; border-collapse: collapse; margin: 8pt 0 14pt; font-size: 9.5pt; }
+  th { text-align: left; background: #f2ede6; border: 1px solid #ddd5c7; padding: 5pt 7pt; font-size: 8.5pt; text-transform: uppercase; letter-spacing: .04em; }
+  td { border: 1px solid #ddd5c7; padding: 5pt 7pt; vertical-align: top; }
+  .tip, .warn, .note { border-radius: 6pt; padding: 8pt 11pt; margin: 10pt 0; font-size: 9.5pt; }
+  .tip { background: #eef6ef; border: 1px solid #bcd8c0; }
+  .warn { background: #fdf3e7; border: 1px solid #f0d3ac; }
+  .note { background: #eef1f8; border: 1px solid #c3cfe6; }
+  .tip b, .warn b, .note b { display: block; margin-bottom: 2pt; }
+  .role { display: inline-block; font-family: 'IBM Plex Mono', monospace; font-size: 7.5pt; font-weight: 600; border: 1px solid #c75109; color: #a94508; border-radius: 99pt; padding: 1pt 6pt; margin-right: 3pt; vertical-align: middle; }
+  .step-num { display: inline-block; width: 18pt; height: 18pt; line-height: 18pt; text-align: center; border-radius: 99pt; background: #c75109; color: #fff; font-weight: 700; font-size: 9pt; margin-right: 5pt; }
+  .cover { background: linear-gradient(150deg, #22304f, #0b1220); color: #fff; border-radius: 10pt; padding: 44pt 36pt 38pt; margin-top: 8pt; }
+  .cover h1 { color: #fff; font-size: 30pt; margin: 14pt 0 4pt; }
+  .cover h1 .accent { color: #ff8a3d; }
+  .cover .sub { color: #c9d2e4; font-size: 12pt; margin: 0; }
+  .cover .for { margin-top: 26pt; color: #e8edf7; font-size: 10.5pt; }
+  .cover .for span { display: inline-block; border: 1px solid #5b6b8c; border-radius: 99pt; padding: 3pt 10pt; margin: 2pt 3pt 2pt 0; font-size: 9pt; }
+  .toc td:first-child { font-family: 'IBM Plex Mono', monospace; font-weight: 600; width: 28pt; color: #a94508; }
+  .flow td:first-child { font-family: 'IBM Plex Mono', monospace; font-size: 8.5pt; white-space: nowrap; color: #a94508; font-weight: 600; }
+  .phrase td:first-child { font-family: 'IBM Plex Mono', monospace; font-weight: 600; white-space: nowrap; width: 30%; }
+</style>
+</head>
+<body>
+<section class="cover">
+  <svg width="64" height="64" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+    <defs><linearGradient id="lg" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#2b3d63"/><stop offset="1" stop-color="#16233e"/></linearGradient></defs>
+    <rect width="64" height="64" rx="15" fill="url(#lg)"/>
+    <path fill-rule="evenodd" clip-rule="evenodd" d="M20 13h11c10 0 17 8 17 19s-7 19-17 19H20V13Zm7 7v24h4c6 0 10-5 10-12s-4-12-10-12h-4Z" fill="#ffffff"/>
+    <polyline points="5,32 19,32 24,21 30,43 35,32 59,32" stroke="#ff8a3d" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+  </svg>
+  <h1>Dr <span class="accent">Oryx</span></h1>
+  <p class="sub">Tutorial: one patient, reception to payment</p>
+  <p class="sub" style="font-size:10.5pt; margin-top:10pt;">Follow Grace Wanjiru's fever visit step by step — the exact screens, buttons and values at every stage. Keep this open while you practice on a test patient.</p>
+  <div class="for"><span>Reception</span><span>Triage</span><span>Doctor</span><span>Lab</span><span>Pharmacy</span><span>Billing</span></div>
+  <p style="color:#93a2bd; font-size:9.5pt; margin-top:28pt;">Amounts use Uganda shillings (UGX). Your clinic's prices will differ — the clicks and order of work are the same.</p>
+</section>
+
+<section>
+  <h2>Before you start</h2>
+  <p>You need accounts with these roles (ask your administrator if you don't have test logins): Reception, Nurse, Clinician (doctor), Laboratory, Pharmacy, Billing. For practice, use a pretend patient — never practice on a real record.</p>
+  <div class="note"><b>How to use this tutorial</b>Each step says where to click, what to type, and what you should see. Actual button names are <b>bold</b>. If your screen differs, check the role in the margin — most mismatches are being logged in with the wrong role.</div>
+  <table>
+    <tr><th style="width:24%">Stage</th><th style="width:22%">Done by</th><th>Finished when</th></tr>
+    <tr><td>1. Register + queue</td><td>Reception</td><td>Grace is on Today's queue</td></tr>
+    <tr><td>2. Triage vitals</td><td>Reception / Nurse</td><td>Status shows TRIAGED with vitals summary</td></tr>
+    <tr><td>3. Consultation</td><td>Doctor</td><td>Note signed, diagnosis added, lab + prescription ordered, encounter closed</td></tr>
+    <tr><td>4. Laboratory</td><td>Lab technologist</td><td>Sample recorded, results entered, order verified &amp; charged</td></tr>
+    <tr><td>5. Pharmacy</td><td>Dispenser</td><td>Medicines dispensed, charges posted</td></tr>
+    <tr><td>6. Payment</td><td>Reception / Billing</td><td>Invoice PAID, receipt printed</td></tr>
+  </table>
+</section>
+
+<section>
+  <h2>Stage 1 — Reception: find or register the patient</h2>
+  <p><span class="step-num">1</span>Sign in as <b>Reception</b>. Open <b>Patients</b>.</p>
+  <p><span class="step-num">2</span>Search <i>Wanjiru</i> first — always search before registering, to avoid duplicates. Say Grace is new: click <b>+ New patient</b> and fill in:</p>
+  <table>
+    <tr><th style="width:30%">Field</th><th>Type</th></tr>
+    <tr><td>First / Middle / Last name</td><td>Grace · Achieng · Wanjiru</td></tr>
+    <tr><td>Sex / Date of birth</td><td>F · 12 May 1991</td></tr>
+    <tr><td>Phone</td><td>0772 555 010</td></tr>
+    <tr><td>Allergies</td><td><b>Penicillin</b> — this now warns every later screen</td></tr>
+    <tr><td>Complaint/how she arrived</td><td>Walk-in, brought by sister</td></tr>
+  </table>
+  <p><span class="step-num">3</span>Click <b>Register</b>. Grace gets her permanent number, e.g. <span class="mono">PT-000124-8</span>. She is now the selected patient.</p>
+  <p><span class="step-num">4</span>Go to <b>Queue</b>. She is already picked (banner at the top shows her name). Under <b>Add walk-in</b>: Department <i>General</i>, Priority <b>Urgent</b> (fever + chills — honest priority matters; emergencies sort first). Click <b>+ Add to queue</b>.</p>
+  <p class="muted small">✓ Grace appears at the top of Today's queue (urgent sorts to the top). Nothing is charged yet.</p>
+</section>
+
+<section>
+  <h2>Stage 2 — Triage: complaint + vitals</h2>
+  <p><span class="step-num">1</span>On Grace's queue row click <b>Triage</b>. The triage panel opens on the right.</p>
+  <p><span class="step-num">2</span>Chief complaint: type <i>“Fever and chills for two days, body weakness, no appetite.”</i></p>
+  <p><span class="step-num">3</span>Fill the vitals table (use <b>Enter</b> to move row to row — it remembers your place if interrupted):</p>
+  <table>
+    <tr><th>Vital</th><th>Type</th><th>Reference shown</th><th>What you'll see</th></tr>
+    <tr><td>Temp</td><td class="mono">38.6</td><td>36.5–37.5 °C</td><td><b>Amber dot</b> — fever</td></tr>
+    <tr><td>Systolic / Diastolic</td><td class="mono">118 / 76</td><td>90–120 / 60–80</td><td>—</td></tr>
+    <tr><td>Pulse</td><td class="mono">104</td><td>60–100</td><td>— (borderline, no dot)</td></tr>
+    <tr><td>Resp rate</td><td class="mono">20</td><td>12–20</td><td>—</td></tr>
+    <tr><td>SpO₂</td><td class="mono">98</td><td>94–100 %</td><td>—</td></tr>
+    <tr><td>Weight / Height</td><td class="mono">62.5 / 165</td><td>—</td><td>Needed later for dosing checks</td></tr>
+    <tr><td>Glucose</td><td class="mono">86</td><td>70–140 mg/dL</td><td>—</td></tr>
+    <tr><td>Pain</td><td class="mono">4</td><td>0–10</td><td>—</td></tr>
+  </table>
+  <p><span class="step-num">4</span>The sticky bar shows the count entered and a <b>Check:</b> warning summary (it will say <i>Fever</i>). Click <b>Save triage vitals</b>.</p>
+  <p class="muted small">✓ Grace's status becomes <b>TRIAGED</b>; the queue row now shows “Temp 38.6° · BP 118/76 …”. The doctor inherits all of this — nobody re-asks her these questions.</p>
+  <div class="tip"><b>Try it</b>Interrupt yourself: close the panel mid-entry and reopen it — your draft is restored. Triage is optional if the queue is slammed; Start still works without vitals.</div>
+</section>
+
+<section>
+  <h2>Stage 3 — Doctor: consultation, diagnosis, orders</h2>
+  <p>Sign in as <b>Clinician</b> (or Nurse for support work). Open <b>Consultation</b>.</p>
+  <p><span class="step-num">1</span>Pick Grace in the Patient box. Her open encounter is auto-selected (triage complaint shows under her name).</p>
+  <p><span class="step-num">2</span><b>Vitals tab:</b> readings carried over are listed. Retake anything you doubt with <b>Record vitals</b> — it appends a fresh, timestamped set.</p>
+  <p><span class="step-num">3</span><b>Note tab:</b> Subjective is pre-filled with her complaint; Objective with the vitals line. Edit into your own words, add examination findings, Assessment and Plan. Shortcuts: type <span class="mono">.exam-normal</span> + Space to insert the normal-exam sentence. <b>Sign</b> the note when done.</p>
+  <p><span class="step-num">4</span><b>Diagnoses tab:</b> type <i>malaria</i>, pick <b>Malaria</b> from the list (code B54 fills itself — wording stays yours to edit). Type: <b>Provisional</b>. Click <b>+ Add diagnosis</b>.</p>
+  <p><span class="step-num">5</span><b>Orders tab:</b> a <i>Suggested for Malaria</i> strip appears. Tap <b>Malaria Parasite</b>, <b>Haemoglobin</b>, <b>White Cell Count</b> to add them to the lab order, set Priority <i>Routine</i>, reason <i>Fever workup</i>, submit with <b>Order lab tests</b>.</p>
+  <p><span class="step-num">6</span>Prescription: type <i>artemether</i> in Medicine, pick <b>Artemether-Lumefantrine</b>. Dose/route arrive pre-filled from the drug (edit if needed). Tap <b>Twice daily</b>, duration <i>3 days</i> — quantity suggestion chip offers <b>6</b> — tap it. Instructions: <i>With food</i>. Submit <b>Prescribe</b>.</p>
+  <p><span class="step-num">7</span>Check allergies were considered (penicillin — not relevant here), then <b>Close encounter</b>.</p>
+  <p class="muted small">✓ The orders are now in the lab and pharmacy queues. Grace waits in the waiting area — she does not repeat her story.</p>
+</section>
+
+<section>
+  <h2>Stage 4 — Laboratory: sample, results, verify</h2>
+  <p>Sign in as <b>Laboratory</b>. Open <b>Laboratory &amp; Imaging → Worklist</b>.</p>
+  <p><span class="step-num">1</span>Click Grace's order (status <b>Ordered</b>). Open the <b>Samples</b> tab: Specimen <i>Serum/Whole blood</i> as applicable, Tube type, Condition <i>Acceptable</i> → <b>Record sample</b>. It gets an accession number like <span class="mono">SPC-20261219-0001</span> — write that on the tube label.</p>
+  <p class="warn"><b>Why first?</b>Results cannot be entered before a sample exists. The system enforces it — on purpose.</p>
+  <p><span class="step-num">2</span><b>Results tab</b> (one row per test). Type the analyser values:</p>
+  <table>
+    <tr><th>Test</th><th>Ref range</th><th>Type</th><th>Flag as you type</th></tr>
+    <tr><td>Malaria Parasite</td><td>— (coded)</td><td>Positive 2+</td><td>—</td></tr>
+    <tr><td>Haemoglobin</td><td>12.0–15.5 g/dL</td><td class="mono">10.8</td><td>Amber Low</td></tr>
+    <tr><td>White Cell Count</td><td>4.0–11.0</td><td class="mono">13.6</td><td>Amber High</td></tr>
+  </table>
+  <p>Press <b>Enter</b> after each value — it saves that row and jumps to the next test. The sticky bar counts entered tests; blank rows are skipped, so a missed test stays visibly “Not entered”.</p>
+  <p><span class="step-num">3</span><b>Summary &amp; verify tab:</b> confirm items/prices, add a comment if needed, click <b>Verify order &amp; charge</b> and confirm. The step-bar at the top now reads completed, and the lab charge posts to Grace's invoice.</p>
+  <p><span class="step-num">4</span><b>Print</b> (top right) shows the branded result sheet — check the preview, choose paper (A4/A5), Print.</p>
+  <p class="muted small">✓ Order COMPLETED. If a value was mistyped after verifying, use <b>Amend</b> on that row with a reason — the original stays in history.</p>
+</section>
+
+<section>
+  <h2>Stage 5 — Pharmacy: dispense</h2>
+  <p>Sign in as <b>Pharmacy</b>. Open <b>Pharmacy → Dispense queue</b>.</p>
+  <p><span class="step-num">1</span>Grace's prescription is waiting (allergy-flagged items are marked in the queue strip). Click it.</p>
+  <p><span class="step-num">2</span>Top of the detail: patient, prescription number, and Grace's <b>penicillin allergy banner</b> in red — glance at it before touching stock. Artemether-Lumefantrine doesn't clash; proceed.</p>
+  <p><span class="step-num">3</span>Quantities are pre-filled (6 tablets). Too many (> remaining) highlights red and blocks the button — that's the system protecting you. Leave as is.</p>
+  <p><span class="step-num">4</span>Click <b>Dispense selected (FEFO)</b> and confirm. FEFO = earliest-expiry batches picked first. Stock deducts, and <b>UGX 7,200</b> posts to the invoice.</p>
+  <p class="muted small">✓ Prescription DISPENSED. Short stock? Adjust the quantity for a partial dispense — the remainder stays pending honestly.</p>
+</section>
+
+<section>
+  <h2>Stage 6 — Payment: close the visit</h2>
+  <p>Sign in as <b>Billing</b> (or Reception). Open <b>Billing &amp; Finance</b>.</p>
+  <p><span class="step-num">1</span>Open Grace's invoice. Lines so far:</p>
+  <table>
+    <tr><th>Item</th><th>Amount</th></tr>
+    <tr><td>Consultation</td><td class="mono">UGX 5,000</td></tr>
+    <tr><td>Malaria Parasite test</td><td class="mono">UGX 5,000</td></tr>
+    <tr><td>Haemoglobin</td><td class="mono">UGX 6,000</td></tr>
+    <tr><td>White Cell Count</td><td class="mono">UGX 5,000</td></tr>
+    <tr><td>Artemether-Lumefantrine × 6</td><td class="mono">UGX 7,200</td></tr>
+    <tr><td><b>Total</b></td><td class="mono"><b>UGX 28,200</b></td></tr>
+  </table>
+  <p><span class="step-num">2</span>Grace hands over <b>UGX 30,000 cash</b>. Amount field pre-fills the balance — type <span class="mono">30000</span>, Method <b>Cash</b>, Record payment. The system records only 28,200 and the bar tells you change is <b>UGX 1,800</b> — hand it back.</p>
+  <p><span class="step-num">3</span>Status flips to <b>PAID</b> with receipt <span class="mono">RCP-2026-00042</span>. Click <b>Print</b>, check the preview (your logo, contacts, item lines, PAID stamp), choose A5 or thermal paper if that's your printer, <b>Print</b>. Give Grace the receipt.</p>
+  <p><span class="step-num">4</span>If she'd paid by MoMo instead: Method <b>MTN MoMo</b>, exact amount <span class="mono">28200</span> (electronic overpayment is blocked — it's usually a typo), paste the transaction reference. For insurance/company patients, assign the invoice to their Account instead of taking payment at the desk.</p>
+  <div class="tip"><b>Mistake?</b>Wrong amount or method: open the invoice, click <b>Void</b> on that payment, give a short reason (“wrong amount — patient paid by MoMo instead”), then record the correct payment. The voided row stays visible with its reason — nothing is silently erased.</div>
+  <p class="muted small">✓ Visit complete: identity, vitals, note, diagnosis, labs, medicines and money all tell the same story, in order, under one patient number.</p>
+</section>
+
+<section>
+  <h2>Practice checklist</h2>
+  <p>Run this once with a pretend patient before going live. Tick each stage only when you can do it without help:</p>
+  <table>
+    <tr><th style="width:6%">☐</th><th>Stage</th><th>Prove it by</th></tr>
+    <tr><td>☐</td><td>Register + queue a walk-in</td><td>Patient number issued once, no duplicate created</td></tr>
+    <tr><td>☐</td><td>Triage a full vitals set</td><td>One out-of-range value flags amber/red live</td></tr>
+    <tr><td>☐</td><td>Doctor: note + diagnosis + orders</td><td>Note signed; diagnosis provisional→confirmed as appropriate</td></tr>
+    <tr><td>☐</td><td>Lab: sample → results → verify</td><td>Entry locked before sample; charge appears on invoice after verify</td></tr>
+    <tr><td>☐</td><td>Pharmacy: partial dispense</td><td>Quantity reduced, remainder stays pending, charge matches dispensed qty</td></tr>
+    <tr><td>☐</td><td>Payment + mistake correction</td><td>Cash change correct; a test payment voided with reason, invoice reopens</td></tr>
+    <tr><td>☐</td><td>Print both documents</td><td>Invoice/receipt and lab result preview correctly with clinic logo/contacts</td></tr>
+  </table>
+  <div class="warn"><b>Never practice on a real patient record.</b>Create a clearly pretend patient (e.g. “Test Grace”) and delete nothing — corrections exist for a reason. Ask your administrator to remove practice data when training is done.</div>
+  <p class="muted small" style="margin-top:16pt;">Companion documents: Clinic Guide (screens, roles, glossary, best practice) and the Laboratory &amp; Pharmacy Guide (adding tests/medicines, prices, stock, samples and dispensing in depth).</p>
+</section>
+
+</body>
+</html>
