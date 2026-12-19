@@ -8,6 +8,9 @@
     getPatient,
     listAccounts,
     listInvoices,
+    listUncharged,
+    postUncharged,
+    voidPayment,
     recordInvoicePayment,
     setInvoiceDueDate,
     ugx,
@@ -17,6 +20,7 @@
     type InvoiceDetail,
     type FacilityProfile,
     type InvoiceView,
+    type UnchargedCharge,
     type Patient,
   } from '../lib/api';
   import PatientPicker from '../lib/components/PatientPicker.svelte';
@@ -25,7 +29,7 @@
   import Field from '../lib/components/ui/Field.svelte';
   import EncounterPicker from '../lib/components/EncounterPicker.svelte';
   import { selectPatient, showToast, store } from '../lib/store.svelte';
-  import { Printer, Wallet } from 'lucide-svelte';
+  import { Printer, TriangleAlert, Wallet } from 'lucide-svelte';
   import { escapeHtml, letterhead, loadFacility, metaStrip } from '../lib/printReport';
   import PrintPreview from '../lib/components/PrintPreview.svelte';
   import DatePicker from '../lib/components/ui/DatePicker.svelte';
@@ -60,6 +64,10 @@
   let printBody = $state('');
   let printWatermark = $state('');
   let printFacility = $state<FacilityProfile | null>(null);
+  let uncharged = $state<UnchargedCharge[]>([]);
+  let voidingId = $state('');
+  let voidReason = $state('');
+  let postingRef = $state('');
   let assignAccountId = $state('');
   const accountOptions = $derived<CommandOption[]>(accounts.map((a) => ({ id: a.account.id, label: a.account.name, keywords: [a.account.name] })));
 
@@ -75,6 +83,7 @@
   async function load() {
     try {
       [invoices, accounts] = await Promise.all([listInvoices(statusFilter), listAccounts()]);
+      uncharged = await listUncharged().catch(() => []);
     } catch (e) {
       showToast(e instanceof Error ? e.message : 'Load failed', 'err');
     }
@@ -167,7 +176,7 @@
           `<tr><td><strong>${escapeHtml(it.description)}</strong> <span class="muted">· ${escapeHtml(it.item_type)}</span></td><td class="num">${it.quantity}</td><td class="num">${escapeHtml(ugx(it.unit_price))}</td><td class="num">${escapeHtml(ugx(it.total))}</td></tr>`,
       )
       .join('');
-    const paymentRows = detail.payments
+    const paymentRows = detail.payments.filter((p) => !p.voided_at)
       .map(
         (p) =>
           `<tr><td>${escapeHtml(p.receipt_number)}</td><td>${escapeHtml(fmtDate(p.created_at))}</td><td>${escapeHtml(p.payment_method)}${p.reference_number ? ` · ${escapeHtml(p.reference_number)}` : ''}</td><td class="num">${escapeHtml(ugx(p.amount))}</td></tr>`,
@@ -200,7 +209,7 @@
          <div class="row"><span>Paid</span><span>${escapeHtml(ugx(detail.paid_total))}</span></div>
          <div class="row" style="font-weight:800;"><span>Balance due</span><span>${escapeHtml(ugx(detail.balance))}</span></div>
        </div>` +
-      (detail.payments.length
+      (detail.payments.some((p) => !p.voided_at)
         ? `<h3 class="section">Payments</h3>
        <table class="report"><thead><tr><th>Receipt</th><th>Date</th><th>Method</th><th class="num">Amount</th></tr></thead><tbody>${paymentRows}</tbody></table>`
         : '') +
@@ -210,6 +219,36 @@
     printWatermark = inv.status === 'PAID' ? '' : inv.status.replace('_', ' ');
     printFacility = facility;
     printOpen = true;
+  }
+
+  async function confirmVoidPayment() {
+    if (!detail || !voidingId || !voidReason.trim()) return;
+    try {
+      await voidPayment(detail.invoice.id, voidingId, voidReason.trim());
+      showToast('Payment voided — invoice reopened by that amount');
+      voidingId = '';
+      voidReason = '';
+      await openInvoice(detail.invoice.id);
+      await load();
+    } catch (e) {
+      showToast(e instanceof Error ? e.message : 'Could not void payment', 'err');
+    }
+  }
+
+  async function postUnchargedCharge(item: UnchargedCharge) {
+    const key = `${item.kind}:${item.ref_id}`;
+    if (postingRef) return;
+    postingRef = key;
+    try {
+      const posted = await postUncharged(item.kind, item.ref_id);
+      showToast(`Posted ${item.ref_number} to ${posted.invoice.invoice_number}`);
+      await load();
+      if (detail && posted.invoice.id === detail.invoice.id) await openInvoice(posted.invoice.id);
+    } catch (e) {
+      showToast(e instanceof Error ? e.message : 'Could not post charge', 'err');
+    } finally {
+      postingRef = '';
+    }
   }
 
   async function submitDiscount() {
@@ -267,6 +306,26 @@
 
 <div class="grid gap-4 xl:grid-cols-2">
   <section class="card">
+    {#if uncharged.length}
+      <section class="card mb-4 border-warning">
+        <h3 class="mb-1 flex items-center gap-1.5 font-semibold">
+          <TriangleAlert size={15} class="text-warning" aria-hidden="true" /> Uncharged items ({uncharged.length})
+        </h3>
+        <p class="muted mb-2 text-sm">Verified labs / dispensed medicines never reached an invoice (usually because it was already paid). Post each to reopen its balance.</p>
+        <ul class="space-y-1.5 text-sm">
+          {#each uncharged as u (u.kind + u.ref_id)}
+            <li class="flex flex-wrap items-center gap-2">
+              <span class="font-medium">{u.kind === 'lab_order' ? 'Lab order' : 'Dispensing'} {u.ref_number}</span>
+              <span class="muted">{u.patient_name}</span>
+              <span class="font-mono">{ugx(u.amount)}</span>
+              <Button size="sm" class="ml-auto" loading={postingRef === `${u.kind}:${u.ref_id}`} disabled={!!postingRef} onclick={() => postUnchargedCharge(u)}>
+                Post charge
+              </Button>
+            </li>
+          {/each}
+        </ul>
+      </section>
+    {/if}
     <h3 class="mb-3 font-semibold">Invoices</h3>
     <table class="tbl">
       <thead><tr><th>Patient</th><th>Status</th><th>Total</th><th>Due</th></tr></thead>
@@ -314,9 +373,25 @@
 
       {#if detail.payments.length}
         <p class="label mt-3">Payments</p>
-        <ul class="text-sm">
+        <ul class="space-y-1 text-sm">
           {#each detail.payments as p (p.id)}
-            <li><span class="muted font-mono text-xs">{p.receipt_number}</span> · {ugx(p.amount)} · {p.payment_method}{p.reference_number ? ` · ${p.reference_number}` : ''}</li>
+            <li class="flex flex-wrap items-center gap-2">
+              <span class={`font-mono text-xs ${p.voided_at ? 'text-danger line-through' : 'muted'}`}>{p.receipt_number}</span>
+              <span class={p.voided_at ? 'text-danger' : ''}>{ugx(p.amount)}</span>
+              <span class="muted">{p.payment_method}{p.reference_number ? ` · ${p.reference_number}` : ''}</span>
+              {#if p.voided_at}
+                <span class="text-danger">Voided{p.void_reason ? ` · ${p.void_reason}` : ''}</span>
+              {:else}
+                <Button size="sm" variant="ghost" class="ml-auto" onclick={() => { voidingId = voidingId === p.id ? '' : p.id; voidReason = ''; }}>Void</Button>
+              {/if}
+            </li>
+            {#if voidingId === p.id}
+              <li class="flex flex-wrap items-center gap-2 rounded-lg border border-danger/50 bg-accent-soft p-2">
+                <input class="input min-w-48 flex-1" placeholder="Reason for voiding (required)" aria-label="Void reason" bind:value={voidReason} />
+                <Button size="sm" variant="danger" disabled={!voidReason.trim()} onclick={() => confirmVoidPayment()}>Confirm void</Button>
+                <Button size="sm" variant="ghost" onclick={() => (voidingId = '')}>Cancel</Button>
+              </li>
+            {/if}
           {/each}
         </ul>
       {/if}

@@ -3,8 +3,8 @@
 //! Status rules are enforced here on the host.
 
 use crate::db::{
-    diagnosis_catalog_repo, lab_repo, patients_repo, prescriptions_repo, queue_repo, support,
-    visits_repo,
+    diagnosis_catalog_repo, lab_repo, note_phrases_repo, patients_repo, prescriptions_repo,
+    queue_repo, support, visits_repo,
 };
 use crate::domain::clinical::*;
 use crate::domain::diagnosis_catalog::{
@@ -35,6 +35,139 @@ struct CleanedCatalogue {
 impl ClinicalService {
     pub fn new(db: Arc<Mutex<Connection>>) -> Self {
         Self { db }
+    }
+
+    pub fn list_note_phrases(&self, user_id: &str) -> Result<Vec<NotePhrase>> {
+        let db = self.db.lock().expect("db lock poisoned");
+        note_phrases_repo::list_for_user(&db, user_id)
+    }
+
+    pub fn save_note_phrase(
+        &self,
+        user_id: &str,
+        input: NotePhraseInput,
+    ) -> Result<NotePhrase> {
+        let abbreviation = input
+            .abbreviation
+            .trim()
+            .trim_start_matches('.')
+            .to_lowercase();
+        if abbreviation.len() < 2
+            || abbreviation.len() > 24
+            || !abbreviation
+                .chars()
+                .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-')
+        {
+            return Err(AppError::validation(
+                "abbreviation must be 2-24 letters, numbers or dashes (no leading dot needed)",
+            ));
+        }
+        let expansion = input.expansion.trim().to_string();
+        if expansion.is_empty() || expansion.chars().count() > 1000 {
+            return Err(AppError::validation(
+                "expansion must be 1-1000 characters",
+            ));
+        }
+        let now = Utc::now();
+        let phrase = NotePhrase {
+            id: Uuid::new_v4(),
+            user_id: user_id.to_string(),
+            abbreviation,
+            expansion,
+            created_at: now,
+            updated_at: now,
+        };
+        let db = self.db.lock().expect("db lock poisoned");
+        note_phrases_repo::upsert(&db, &phrase)
+    }
+
+    pub fn delete_note_phrase(&self, user_id: &str, id: Uuid) -> Result<()> {
+        let db = self.db.lock().expect("db lock poisoned");
+        if !note_phrases_repo::delete_for_user(&db, id, user_id)? {
+            return Err(AppError::not_found("note phrase not found"));
+        }
+        Ok(())
+    }
+
+    pub fn vitals_defaults(&self) -> Result<VitalsDefaults> {
+        let db = self.db.lock().expect("db lock poisoned");
+        let defaults = VitalsDefaults::default();
+        let get = |key: &str, fallback: f64| -> f64 {
+            support::get_setting(&db, key)
+                .ok()
+                .flatten()
+                .and_then(|v| v.trim().parse().ok())
+                .unwrap_or(fallback)
+        };
+        Ok(VitalsDefaults {
+            temp_low: get("vitals_temp_low", defaults.temp_low),
+            temp_high: get("vitals_temp_high", defaults.temp_high),
+            systolic_low: get("vitals_systolic_low", defaults.systolic_low),
+            systolic_high: get("vitals_systolic_high", defaults.systolic_high),
+            diastolic_low: get("vitals_diastolic_low", defaults.diastolic_low),
+            diastolic_high: get("vitals_diastolic_high", defaults.diastolic_high),
+            pulse_low: get("vitals_pulse_low", defaults.pulse_low),
+            pulse_high: get("vitals_pulse_high", defaults.pulse_high),
+            resp_low: get("vitals_resp_low", defaults.resp_low),
+            resp_high: get("vitals_resp_high", defaults.resp_high),
+            spo2_low: get("vitals_spo2_low", defaults.spo2_low),
+            spo2_high: get("vitals_spo2_high", defaults.spo2_high),
+            glucose_low: get("vitals_glucose_low", defaults.glucose_low),
+            glucose_high: get("vitals_glucose_high", defaults.glucose_high),
+            pain_high: get("vitals_pain_high", defaults.pain_high),
+        })
+    }
+
+    pub fn set_vitals_defaults(&self, input: &VitalsDefaults, actor: &str) -> Result<VitalsDefaults> {
+        // Validate each range explicitly (low < high, finite, >= 0).
+        let ranges: [(&str, f64, f64); 8] = [
+            ("temperature", input.temp_low, input.temp_high),
+            ("systolic", input.systolic_low, input.systolic_high),
+            ("diastolic", input.diastolic_low, input.diastolic_high),
+            ("pulse", input.pulse_low, input.pulse_high),
+            ("resp rate", input.resp_low, input.resp_high),
+            ("SpO₂", input.spo2_low, input.spo2_high),
+            ("glucose", input.glucose_low, input.glucose_high),
+            ("pain flag", 0.0, input.pain_high),
+        ];
+        for (label, low, high) in ranges {
+            if !low.is_finite() || !high.is_finite() || low < 0.0 || low >= high {
+                return Err(AppError::validation(format!(
+                    "{label} range must have low < high (both 0 or more)"
+                )));
+            }
+        }
+        let mut db = self.db.lock().expect("db lock poisoned");
+        let tx = db.transaction()?;
+        for (key, value) in [
+            ("vitals_temp_low", input.temp_low),
+            ("vitals_temp_high", input.temp_high),
+            ("vitals_systolic_low", input.systolic_low),
+            ("vitals_systolic_high", input.systolic_high),
+            ("vitals_diastolic_low", input.diastolic_low),
+            ("vitals_diastolic_high", input.diastolic_high),
+            ("vitals_pulse_low", input.pulse_low),
+            ("vitals_pulse_high", input.pulse_high),
+            ("vitals_resp_low", input.resp_low),
+            ("vitals_resp_high", input.resp_high),
+            ("vitals_spo2_low", input.spo2_low),
+            ("vitals_spo2_high", input.spo2_high),
+            ("vitals_glucose_low", input.glucose_low),
+            ("vitals_glucose_high", input.glucose_high),
+            ("vitals_pain_high", input.pain_high),
+        ] {
+            support::set_setting(&tx, key, &value.to_string())?;
+        }
+        support::audit(
+            &tx,
+            actor,
+            "VITALS_DEFAULTS_SET",
+            "app_settings",
+            "vitals_defaults",
+            None,
+        )?;
+        tx.commit()?;
+        Ok(input.clone())
     }
 
     fn require_open_encounter(conn: &Connection, encounter_id: Uuid) -> Result<Encounter> {

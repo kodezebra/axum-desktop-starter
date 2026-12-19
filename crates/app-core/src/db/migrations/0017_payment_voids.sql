@@ -1,0 +1,3 @@
+-- Payment voids: originals stay as immutable history; void columns
+-- record the reversal. Added via add_column_if_missing helpers in
+-- connection.rs so existing databases upgrade in place.

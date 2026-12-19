@@ -57,6 +57,9 @@ pub(crate) fn apply_unallocated_credit(
                 received_by: Some(actor.to_string()),
                 created_at: Utc::now(),
                 account_payment_id: Some(lump.id),
+            voided_at: None,
+            void_reason: None,
+            voided_by: None,
             };
             billing_repo::insert_payment(conn, &payment)?;
             billing_repo::set_totals(
@@ -259,6 +262,67 @@ impl AccountsService {
 
     /// Record one lump sum from the company, then allocate it (plus
     /// any earlier unallocated credit) to the oldest open invoices.
+    /// Void a company lump sum and every allocation it made; each
+    /// affected invoice reopens by the voided amounts.
+    pub fn void_account_payment(
+        &self,
+        account_id: Uuid,
+        payment_id: Uuid,
+        reason: &str,
+        actor: &str,
+    ) -> Result<()> {
+        let reason = reason.trim();
+        if reason.is_empty() || reason.chars().count() > 200 {
+            return Err(AppError::validation(
+                "a void reason is required (max 200 characters)",
+            ));
+        }
+        let mut db = self.db.lock().expect("db lock poisoned");
+        let tx = db.transaction()?;
+        let lump = accounts_repo::get_account_payment(&tx, payment_id)?
+            .ok_or_else(|| AppError::not_found("account payment not found"))?;
+        if lump.billing_account_id != account_id {
+            return Err(AppError::validation("payment does not belong to this account"));
+        }
+        if lump.voided_at.is_some() {
+            return Err(AppError::validation("payment is already voided"));
+        }
+        let now = Utc::now().to_rfc3339();
+        let linked = billing_repo::list_by_account_payment(&tx, payment_id)?;
+        let mut affected: Vec<Uuid> = Vec::new();
+        for p in &linked {
+            billing_repo::set_payment_voided(&tx, p.id, &now, reason, actor)?;
+            if !affected.contains(&p.invoice_id) {
+                affected.push(p.invoice_id);
+            }
+        }
+        accounts_repo::set_account_payment_voided(&tx, payment_id, &now, reason, actor)?;
+        for inv_id in affected {
+            let invoice = billing_repo::require_invoice(&tx, inv_id)?;
+            let paid = billing_repo::paid_sum(&tx, inv_id)?;
+            billing_repo::set_totals(
+                &tx,
+                inv_id,
+                invoice.subtotal,
+                invoice.total,
+                &crate::domain::billing::status_for(invoice.total, paid),
+            )?;
+        }
+        support::audit(
+            &tx,
+            actor,
+            "ACCOUNT_PAYMENT_VOIDED",
+            "account_payment",
+            &payment_id.to_string(),
+            Some(format!(
+                "{} {} {} -> {} — {}",
+                lump.receipt_number, lump.payment_method, lump.amount, account_id, reason
+            )),
+        )?;
+        tx.commit()?;
+        Ok(())
+    }
+
     pub fn record_account_payment(
         &self,
         account_id: Uuid,
@@ -308,6 +372,9 @@ impl AccountsService {
                 .filter(|r| !r.is_empty()),
             received_by: Some(actor.to_string()),
             created_at: Utc::now(),
+            voided_at: None,
+            void_reason: None,
+            voided_by: None,
         };
         accounts_repo::insert_account_payment(&tx, &payment)?;
         let allocations = apply_unallocated_credit(&tx, account_id, actor)?;

@@ -4,13 +4,19 @@
     downloadBackup,
     getConsultationFee,
     getDiagnostics,
+    createNotePhrase,
+    deleteNotePhrase,
     getFacility,
+    getVitalsDefaults,
+    listNotePhrases,
     getLogs,
     listPatients,
     restoreDatabase,
     setConsultationFee,
+    setVitalsDefaults,
     setFacility,
     type FacilityProfile,
+    type VitalsDefaults,
     ugx,
     type Diagnostics,
   } from '../lib/api';
@@ -20,7 +26,10 @@
   import { Contrast, Download, Moon, Sun } from 'lucide-svelte';
   import SegmentedControl from '../lib/components/ui/SegmentedControl.svelte';
   import AlertDialog from '../lib/components/ui/AlertDialog.svelte';
-  import { invalidateFacilityCache } from '../lib/printReport';
+  import { escapeHtml, invalidateFacilityCache, letterhead, loadFacility } from '../lib/printReport';
+  import PrintPreview from '../lib/components/PrintPreview.svelte';
+  import { SYSTEM_PHRASES } from '../lib/phrases';
+  import { DEFAULT_VITALS } from '../lib/vitalsDefaults';
 
   let diag = $state<Diagnostics | null>(null);
   let logs = $state('');
@@ -98,6 +107,115 @@
       showToast(err instanceof Error ? err.message : 'Could not save facility details', 'err');
     } finally {
       savingFacility = false;
+    }
+  }
+
+  let phrases = $state<import('../lib/api').NotePhrase[]>([]);
+  let phraseForm = $state({ abbreviation: '', expansion: '' });
+  let savingPhrase = $state(false);
+  let phrasesLoaded = false;
+
+  $effect(() => {
+    if (store.user && !phrasesLoaded) {
+      phrasesLoaded = true;
+      void listNotePhrases()
+        .then((r) => (phrases = r))
+        .catch(() => (phrases = []));
+    }
+  });
+
+  let printOpen = $state(false);
+  let printTitle = $state('');
+  let printBody = $state('');
+  let printFacility = $state<FacilityProfile | null>(null);
+
+  async function printPhraseReference() {
+    const fac = await loadFacility().catch(() => null);
+    printFacility = fac;
+    const merged = new Map<string, { expansion: string; source: string }>();
+    for (const [abbr, expansion] of Object.entries(SYSTEM_PHRASES)) {
+      merged.set(abbr, { expansion, source: 'System' });
+    }
+    for (const ph of phrases) merged.set(ph.abbreviation.toLowerCase(), { expansion: ph.expansion, source: 'Yours' });
+    const rows = [...merged.entries()]
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(
+        ([abbr, info]) =>
+          `<tr><td class="mono">.${escapeHtml(abbr)}</td><td>${escapeHtml(info.expansion)}</td><td>${escapeHtml(info.source)}</td></tr>`,
+      )
+      .join('');
+    printTitle = 'Note phrase reference';
+    printBody =
+      letterhead('Note phrases', fac) +
+      `<div class="doc-title">Note phrase reference</div>` +
+      `<p class="doc-sub">Type the trigger followed by Space or Enter in a SOAP note field.</p>` +
+      `<table class="report"><thead><tr><th>Trigger</th><th>Expands to</th><th>Source</th></tr></thead><tbody>${rows}</tbody></table>` +
+      `<div class="footer"><span>Keep this by the workstation — your phrases are also listed in Settings.</span><span>Printed ${escapeHtml(new Date().toLocaleString())}</span></div>`;
+    printOpen = true;
+  }
+
+  let vitalsForm = $state<VitalsDefaults>({ ...DEFAULT_VITALS });
+  const VITAL_RANGES: { label: string; low: keyof VitalsDefaults; high: keyof VitalsDefaults }[] = [
+    { label: 'Temp °C', low: 'temp_low', high: 'temp_high' },
+    { label: 'Systolic mmHg', low: 'systolic_low', high: 'systolic_high' },
+    { label: 'Diastolic mmHg', low: 'diastolic_low', high: 'diastolic_high' },
+    { label: 'Pulse /min', low: 'pulse_low', high: 'pulse_high' },
+    { label: 'Resp rate /min', low: 'resp_low', high: 'resp_high' },
+    { label: 'SpO₂ %', low: 'spo2_low', high: 'spo2_high' },
+    { label: 'Glucose mg/dL', low: 'glucose_low', high: 'glucose_high' },
+  ];
+  let savingVitalsDefaults = $state(false);
+  let vitalsLoaded = false;
+
+  $effect(() => {
+    if (store.user?.role === 'ADMIN' && !vitalsLoaded) {
+      vitalsLoaded = true;
+      void getVitalsDefaults()
+        .then((r) => (vitalsForm = r))
+        .catch(() => undefined);
+    }
+  });
+
+  async function submitVitalsDefaults(ev: SubmitEvent) {
+    ev.preventDefault();
+    if (savingVitalsDefaults) return;
+    savingVitalsDefaults = true;
+    try {
+      vitalsForm = await setVitalsDefaults(vitalsForm);
+      showToast('Vitals reference ranges saved');
+      const { invalidateVitalsCache } = await import('../lib/vitalsDefaults');
+      invalidateVitalsCache();
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Could not save ranges', 'err');
+    } finally {
+      savingVitalsDefaults = false;
+    }
+  }
+
+  async function submitPhrase(ev: SubmitEvent) {
+    ev.preventDefault();
+    if (savingPhrase) return;
+    savingPhrase = true;
+    try {
+      const saved = await createNotePhrase(phraseForm.abbreviation, phraseForm.expansion);
+      phrases = [...phrases.filter((x) => x.abbreviation !== saved.abbreviation), saved].sort((a, b) =>
+        a.abbreviation.localeCompare(b.abbreviation),
+      );
+      phraseForm = { abbreviation: '', expansion: '' };
+      showToast(`Phrase .${saved.abbreviation} saved`);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Could not save phrase', 'err');
+    } finally {
+      savingPhrase = false;
+    }
+  }
+
+  async function removePhrase(id: string) {
+    try {
+      await deleteNotePhrase(id);
+      phrases = phrases.filter((x) => x.id !== id);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Could not delete phrase', 'err');
     }
   }
 
@@ -391,6 +509,71 @@
       </section>
     {/if}
 
+    {#if store.user?.role === 'ADMIN'}
+      <section class="card">
+        <h3 class="mb-2 font-semibold">Vitals reference ranges</h3>
+        <p class="muted mb-3 text-sm">
+          Normal ranges shown beside vitals entry; values outside flag amber (SpO₂ far below flags red).
+          Changes apply to new entries everywhere.
+        </p>
+        <form onsubmit={submitVitalsDefaults}>
+          <div class="grid grid-cols-2 gap-2 lg:grid-cols-3">
+            {#each VITAL_RANGES as range (range.label)}
+              {@const label = range.label}
+              {@const lowKey = range.low}
+              {@const highKey = range.high}
+              <Field label={label}>
+                <span class="flex items-center gap-1">
+                  <input class="input font-mono" type="number" step="any" min="0" aria-label={`${label} low`} bind:value={vitalsForm[lowKey]} />
+                  <span class="muted" aria-hidden="true">–</span>
+                  <input class="input font-mono" type="number" step="any" min="0" aria-label={`${label} high`} bind:value={vitalsForm[highKey]} />
+                </span>
+              </Field>
+            {/each}
+            <Field label="Pain flag at or above">
+              <input class="input font-mono" type="number" step="any" min="1" max="10" aria-label="Pain flag threshold" bind:value={vitalsForm.pain_high} />
+            </Field>
+          </div>
+          <Button variant="primary" type="submit" class="mt-3" loading={savingVitalsDefaults}>Save ranges</Button>
+        </form>
+      </section>
+    {/if}
+
+    <section class="card">
+      <div class="mb-2 flex items-center gap-2">
+        <h3 class="font-semibold">Note phrases</h3>
+        <Button size="sm" variant="ghost" class="ml-auto" onclick={() => void printPhraseReference()}>Print reference</Button>
+      </div>
+      <p class="muted mb-3 text-sm">
+        Type <span class="font-mono">.abbreviation</span> followed by Space or Enter in a SOAP note to expand it.
+        Your phrases follow your login; system phrases are available to everyone.
+      </p>
+      {#if phrases.length}
+        <ul class="mb-3 space-y-1 text-sm">
+          {#each phrases as ph (ph.id)}
+            <li class="flex items-center gap-2">
+              <span class="font-mono font-semibold">.{ph.abbreviation}</span>
+              <span class="min-w-0 flex-1 truncate">{ph.expansion}</span>
+              <Button size="sm" variant="ghost" onclick={() => removePhrase(ph.id)}>Delete</Button>
+            </li>
+          {/each}
+        </ul>
+      {:else}
+        <p class="muted mb-3 text-sm">No personal phrases yet.</p>
+      {/if}
+      <form class="grid gap-2 sm:grid-cols-[180px_1fr_auto] sm:items-end" onsubmit={submitPhrase}>
+        <Field label="Abbreviation" forId="se-phrase-abbr"><input id="se-phrase-abbr" class="input font-mono" required maxlength="24" bind:value={phraseForm.abbreviation} placeholder="malaria-plan" /></Field>
+        <Field label="Expansion" forId="se-phrase-expansion"><input id="se-phrase-expansion" class="input" required maxlength="1000" bind:value={phraseForm.expansion} placeholder="Text inserted into the note…" /></Field>
+        <Button variant="primary" type="submit" loading={savingPhrase}>Save phrase</Button>
+      </form>
+      <p class="muted mt-3 text-xs">
+        System phrases:
+        {#each Object.keys(SYSTEM_PHRASES) as abbr (abbr)}
+          <span class="font-mono">.{abbr}</span>{' '}
+        {/each}
+      </p>
+    </section>
+
     <section class="card">
       <h3 class="mb-2 font-semibold">Your data</h3>
       <p class="muted mb-3 text-sm">
@@ -426,6 +609,8 @@
     <pre class="max-h-[480px] overflow-auto rounded-lg border p-3 text-xs border-border bg-surface-2">{logs || 'Select Refresh to load diagnostics and logs (administrator sign-in required).'}</pre>
   </section>
 </div>
+
+<PrintPreview bind:open={printOpen} title={printTitle} bodyHtml={printBody} docKind="lab" facility={printFacility} />
 
 <AlertDialog
   bind:open={restoreOpen}

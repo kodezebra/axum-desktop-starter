@@ -271,6 +271,69 @@ pub struct ClinicalNote {
     pub signed_at: Option<DateTime<Utc>>,
 }
 
+/// A clinician's personal note abbreviation (SmartPhrase-lite): typing
+/// `.<abbreviation>` + Space/Enter in a SOAP field expands to `expansion`.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct NotePhrase {
+    pub id: Uuid,
+    pub user_id: String,
+    pub abbreviation: String,
+    pub expansion: String,
+    pub created_at: DateTime<Utc>,
+    pub updated_at: DateTime<Utc>,
+}
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub struct NotePhraseInput {
+    pub abbreviation: String,
+    pub expansion: String,
+}
+
+/// Clinic-configurable normal ranges for vitals. A value outside its
+/// range flags amber on entry (SpO₂ far below range flags red).
+/// Stored as `vitals_<name>_low/_high` app_settings keys.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct VitalsDefaults {
+    pub temp_low: f64,
+    pub temp_high: f64,
+    pub systolic_low: f64,
+    pub systolic_high: f64,
+    pub diastolic_low: f64,
+    pub diastolic_high: f64,
+    pub pulse_low: f64,
+    pub pulse_high: f64,
+    pub resp_low: f64,
+    pub resp_high: f64,
+    pub spo2_low: f64,
+    pub spo2_high: f64,
+    pub glucose_low: f64,
+    pub glucose_high: f64,
+    /// Pain scale is 0-10; flag at or above this score.
+    pub pain_high: f64,
+}
+
+impl Default for VitalsDefaults {
+    fn default() -> Self {
+        Self {
+            temp_low: 36.5,
+            temp_high: 37.5,
+            systolic_low: 90.0,
+            systolic_high: 120.0,
+            diastolic_low: 60.0,
+            diastolic_high: 80.0,
+            pulse_low: 60.0,
+            pulse_high: 100.0,
+            resp_low: 12.0,
+            resp_high: 20.0,
+            spo2_low: 94.0,
+            spo2_high: 100.0,
+            glucose_low: 70.0,
+            glucose_high: 140.0,
+            pain_high: 7.0,
+        }
+    }
+}
+
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct ClinicalNoteInput {
     #[serde(default)]

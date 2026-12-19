@@ -615,6 +615,262 @@ fn facility_profile_roundtrips_and_validates_logo() {
 }
 
 #[test]
+fn note_phrases_are_per_user_and_normalised() {
+    let (svc, actor, _encounter) = setup_encounter();
+    let c = &svc.clinic;
+
+    let saved = c
+        .clinical
+        .save_note_phrase(
+            &actor,
+            app_core::domain::clinical::NotePhraseInput {
+                abbreviation: ".Fever-Plan".into(),
+                expansion: "Fever plan: fluids, review in 3 days.".into(),
+            },
+        )
+        .unwrap();
+    assert_eq!(saved.abbreviation, "fever-plan");
+
+    // Upsert on the same abbreviation updates in place.
+    let updated = c
+        .clinical
+        .save_note_phrase(
+            &actor,
+            app_core::domain::clinical::NotePhraseInput {
+                abbreviation: "fever-plan".into(),
+                expansion: "Fever plan v2.".into(),
+            },
+        )
+        .unwrap();
+    assert_eq!(updated.expansion, "Fever plan v2.");
+    let list = c.clinical.list_note_phrases(&actor).unwrap();
+    assert_eq!(list.len(), 1);
+
+    // Another user sees none of them.
+    assert!(c.clinical.list_note_phrases("someone-else").unwrap().is_empty());
+
+    // Invalid abbreviations/expansions are refused.
+    assert!(c
+        .clinical
+        .save_note_phrase(
+            &actor,
+            app_core::domain::clinical::NotePhraseInput {
+                abbreviation: "x".into(),
+                expansion: "too short".into(),
+            },
+        )
+        .is_err());
+    assert!(c
+        .clinical
+        .save_note_phrase(
+            &actor,
+            app_core::domain::clinical::NotePhraseInput {
+                abbreviation: "ok-abbr".into(),
+                expansion: "  ".into(),
+            },
+        )
+        .is_err());
+
+    c.clinical.delete_note_phrase(&actor, saved.id).unwrap();
+    assert!(c.clinical.list_note_phrases(&actor).unwrap().is_empty());
+    assert!(c.clinical.delete_note_phrase(&actor, saved.id).is_err());
+}
+
+#[test]
+fn vitals_defaults_roundtrip_and_validate_ranges() {
+    let (svc, actor, _encounter) = setup_encounter();
+    let c = &svc.clinic;
+
+    let initial = c.clinical.vitals_defaults().unwrap();
+    assert_eq!(initial.temp_high, 37.5);
+    assert_eq!(initial.spo2_low, 94.0);
+    assert_eq!(initial.pain_high, 7.0);
+
+    let saved = c
+        .clinical
+        .set_vitals_defaults(
+            &app_core::domain::clinical::VitalsDefaults {
+                temp_high: 38.2,
+                spo2_low: 92.0,
+                ..initial.clone()
+            },
+            &actor,
+        )
+        .unwrap();
+    assert_eq!(saved.temp_high, 38.2);
+    assert_eq!(c.clinical.vitals_defaults().unwrap().spo2_low, 92.0);
+
+    let bad = app_core::domain::clinical::VitalsDefaults {
+        pulse_low: 100.0,
+        pulse_high: 60.0,
+        ..saved
+    };
+    assert!(c.clinical.set_vitals_defaults(&bad, &actor).is_err());
+}
+
+#[test]
+fn payment_void_reopens_invoice_and_discount_requires_reason() {
+    let (svc, actor, invoice) = setup_invoice();
+    let c = &svc.clinic;
+    let inv = &invoice.invoice;
+    assert!(inv.total > 0);
+
+    // Discounts must carry a reason.
+    assert!(c
+        .billing
+        .apply_discount(
+            inv.id,
+            app_core::domain::billing::DiscountInput { amount: 100, reason: None },
+            &actor,
+        )
+        .is_err());
+
+    let payment = c
+        .billing
+        .record_payment(
+            inv.id,
+            PaymentInput {
+                amount: inv.total,
+                payment_method: "CASH".into(),
+                reference_number: None,
+            },
+            &actor,
+            Some("void-test-pay"),
+        )
+        .unwrap();
+    assert_eq!(c.billing.get_invoice(inv.id).unwrap().invoice.status, "PAID");
+
+    // Voiding reverses the payment; history stays, sums exclude it.
+    let voided = c
+        .billing
+        .void_payment(inv.id, payment.id, "wrong amount recorded", &actor)
+        .unwrap();
+    assert!(voided.voided_at.is_some());
+    assert_eq!(voided.void_reason.as_deref(), Some("wrong amount recorded"));
+    let after = c.billing.get_invoice(inv.id).unwrap();
+    assert_eq!(after.invoice.status, "UNPAID");
+    assert_eq!(after.paid_total, 0);
+    assert!(c.billing.void_payment(inv.id, payment.id, "again", &actor).is_err());
+    assert!(c.billing.void_payment(inv.id,payment.id, "", &actor).is_err());
+}
+
+#[test]
+fn uncharged_lab_charge_posts_after_payment_without_double_billing() {
+    let (svc, actor, encounter) = setup_encounter();
+    let c = &svc.clinic;
+    let hb = c
+        .laboratory
+        .list_tests(true, None, Some("Haemoglobin"))
+        .unwrap()
+        .into_iter()
+        .find(|t| t.local_code == "LAB-HB")
+        .unwrap();
+    c.laboratory.set_test_price(hb.id, 4_000, &actor).unwrap();
+
+    let make_order = |actor: &str| {
+        let order = c
+            .laboratory
+            .create_order(
+                CreateLabOrderInput {
+                    patient_id: encounter.patient_id,
+                    encounter_id: Some(encounter.id),
+                    test_ids: vec![hb.id],
+                    priority: None,
+                    reason: None,
+                },
+                actor,
+                None,
+            )
+            .unwrap();
+        c.laboratory
+            .record_sample(
+                order.id,
+                SampleInput {
+                    specimen_type: Some("Blood".into()),
+                    tube_type: None,
+                    collected_at: None,
+                    received_at: None,
+                    condition: Some("ACCEPTABLE".into()),
+                },
+                actor,
+            )
+            .unwrap();
+        c.laboratory
+            .enter_result(
+                order.id,
+                ResultInput {
+                    component_test_id: hb.id,
+                    sample_id: None,
+                    value_numeric: Some(13.0),
+                    value_text: None,
+                    value_code: None,
+                },
+                actor,
+            )
+            .unwrap();
+        order
+    };
+
+    // Two orders verified while the invoice is open: charges post once each.
+    let first = make_order(&actor);
+    c.billing.ensure_invoice(encounter.id, &actor).unwrap();
+    c.laboratory
+        .verify_order(
+            first.id,
+            VerifyLabOrderInput { comment: None, critical_notified_to: None },
+            &actor,
+            Some("v1"),
+        )
+        .unwrap();
+    let second = make_order(&actor);
+    c.laboratory
+        .verify_order(
+            second.id,
+            VerifyLabOrderInput { comment: None, critical_notified_to: None },
+            &actor,
+            Some("v2"),
+        )
+        .unwrap();
+    let detail = c.billing.ensure_invoice(encounter.id, &actor).unwrap();
+    let lab_items = detail.items.iter().filter(|i| i.item_type == "LABORATORY").count();
+    assert_eq!(lab_items, 2, "each order charged exactly once: {:?}", detail.items);
+    assert_eq!(detail.invoice.total, 8_000);
+
+    // Pay in full, then a third order verifies: charge is blocked by the
+    // PAID invoice but surfaces as uncharged, and posting reopens the balance.
+    let third = make_order(&actor);
+    c.billing
+        .record_payment(
+            detail.invoice.id,
+            PaymentInput {
+                amount: detail.invoice.total,
+                payment_method: "CASH".into(),
+                reference_number: None,
+            },
+            &actor,
+            Some("pay-full-then-lab"),
+        )
+        .unwrap();
+    assert_eq!(c.billing.get_invoice(detail.invoice.id).unwrap().invoice.status, "PAID");
+    c.laboratory
+        .verify_order(
+            third.id,
+            VerifyLabOrderInput { comment: None, critical_notified_to: None },
+            &actor,
+            Some("v3"),
+        )
+        .unwrap();
+    let uncharged = c.billing.list_uncharged().unwrap();
+    assert!(uncharged.iter().any(|u| u.kind == "lab_order" && u.ref_id == third.id && u.amount == 4_000));
+
+    let after = c.billing.post_uncharged("lab_order", third.id, &actor).unwrap();
+    assert_eq!(after.invoice.total, 12_000);
+    assert_eq!(after.invoice.status, "PARTIALLY_PAID");
+    assert!(c.billing.list_uncharged().unwrap().iter().all(|u| u.ref_id != third.id));
+    assert!(c.billing.post_uncharged("lab_order", third.id, &actor).is_err());
+}
+
+#[test]
 fn lab_price_applies_to_future_orders_only_and_imaging_is_seeded() {
     let (svc, actor, encounter) = setup_encounter();
     let c = &svc.clinic;

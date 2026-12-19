@@ -34,9 +34,36 @@ pub fn charges_for_encounter(conn: &Connection, encounter_id: Uuid) -> Result<Ve
                 o.order_number, o.id \
          FROM lab_order_items i \
          JOIN lab_orders o ON o.id = i.order_id \
-         WHERE o.encounter_id = ?1 AND o.status = 'COMPLETED' ORDER BY i.rowid",
+         WHERE o.encounter_id = ?1 AND o.status = 'COMPLETED' AND o.charged_at IS NULL ORDER BY i.rowid",
     )?;
     let rows = stmt.query_map(params![encounter_id.to_string()], |row| {
+        let name: String = row.get(0)?;
+        let code: String = row.get(1)?;
+        let order_number: String = row.get(3)?;
+        Ok(LabCharge {
+            description: format!("{name} ({code}) — {order_number}"),
+            unit_price: row.get(2)?,
+            reference_id: row.get(4)?,
+        })
+    })?;
+    let mut out = Vec::new();
+    for row in rows {
+        out.push(row?);
+    }
+    Ok(out)
+}
+
+/// Charges for one completed order (verify path stamps charged_at
+/// before posting, so this intentionally ignores charged_at).
+pub fn charges_for_order(conn: &Connection, order_id: Uuid) -> Result<Vec<LabCharge>> {
+    let mut stmt = conn.prepare(
+        "SELECT i.display_name_snapshot, i.local_code_snapshot, i.price_snapshot, \
+                o.order_number, o.id \
+         FROM lab_order_items i \
+         JOIN lab_orders o ON o.id = i.order_id \
+         WHERE o.id = ?1 AND o.status = 'COMPLETED' ORDER BY i.rowid",
+    )?;
+    let rows = stmt.query_map(params![order_id.to_string()], |row| {
         let name: String = row.get(0)?;
         let code: String = row.get(1)?;
         let order_number: String = row.get(3)?;

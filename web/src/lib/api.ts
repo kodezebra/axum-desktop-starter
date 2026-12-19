@@ -280,7 +280,28 @@ export interface Payment {
   received_by: string | null;
   created_at: string;
   account_payment_id: string | null;
+  voided_at: string | null;
+  void_reason: string | null;
+  voided_by: string | null;
 }
+
+export interface UnchargedCharge {
+  kind: string;
+  ref_id: string;
+  ref_number: string;
+  patient_name: string;
+  encounter_id: string | null;
+  amount: number;
+  created_at: string;
+}
+export const listUncharged = () => request<UnchargedCharge[]>(`${V1}/uncharged-charges`);
+export const postUncharged = (kind: string, refId: string) =>
+  request<InvoiceDetail>(`${V1}/uncharged-charges/${kind}/${enc(refId)}/post`, { method: 'POST', body: '{}' });
+export const voidPayment = (invoiceId: string, paymentId: string, reason: string) =>
+  request<Payment>(`${V1}/invoices/${enc(invoiceId)}/payments/${enc(paymentId)}/void`, {
+    method: 'POST',
+    body: JSON.stringify({ reason }),
+  });
 
 export interface InvoiceDetail {
   invoice: Invoice;
@@ -688,6 +709,47 @@ export const addVitals = (id: string, input: Record<string, unknown>) =>
     method: 'POST',
     body: JSON.stringify(input),
   });
+export interface NotePhrase {
+  id: string;
+  user_id: string;
+  abbreviation: string;
+  expansion: string;
+  created_at: string;
+  updated_at: string;
+}
+export interface VitalsDefaults {
+  temp_low: number;
+  temp_high: number;
+  systolic_low: number;
+  systolic_high: number;
+  diastolic_low: number;
+  diastolic_high: number;
+  pulse_low: number;
+  pulse_high: number;
+  resp_low: number;
+  resp_high: number;
+  spo2_low: number;
+  spo2_high: number;
+  glucose_low: number;
+  glucose_high: number;
+  pain_high: number;
+}
+export const getVitalsDefaults = () => request<VitalsDefaults>(`${V1}/settings/vitals-defaults`);
+export const setVitalsDefaults = (defaults: VitalsDefaults) =>
+  request<VitalsDefaults>(`${V1}/settings/vitals-defaults`, {
+    method: 'PUT',
+    body: JSON.stringify(defaults),
+  });
+
+export const listNotePhrases = () => request<NotePhrase[]>(`${V1}/note-phrases`);
+export const createNotePhrase = (abbreviation: string, expansion: string) =>
+  request<NotePhrase>(`${V1}/note-phrases`, {
+    method: 'POST',
+    body: JSON.stringify({ abbreviation, expansion }),
+  });
+export const deleteNotePhrase = (id: string) =>
+  request<{ deleted: boolean }>(`${V1}/note-phrases/${enc(id)}`, { method: 'DELETE' });
+
 export const createClinicalNote = (id: string, input: Record<string, unknown>) =>
   request<ClinicalNote>(`${V1}/encounters/${enc(id)}/notes`, {
     method: 'POST',

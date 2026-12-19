@@ -210,6 +210,9 @@ fn areas_for_path(path: &str, method: &axum::http::Method) -> Option<&'static [&
     if path.contains("/lab-results") {
         return Some(&["laboratory"]);
     }
+    if path.contains("uncharged-charges") {
+        return Some(&["billing"]);
+    }
     if path.ends_with("/invoice") {
         return Some(&["billing"]);
     }

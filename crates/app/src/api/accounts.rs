@@ -21,6 +21,10 @@ pub fn routes() -> Router<AppState> {
     Router::new()
         .route("/api/v1/accounts", get(list_accounts).post(create_account))
         .route(
+            "/api/v1/accounts/{id}/payments/{payment_id}/void",
+            axum::routing::post(void_account_payment),
+        )
+        .route(
             "/api/v1/accounts/{id}",
             get(get_account).put(update_account),
         )
@@ -96,6 +100,25 @@ async fn list_invoices(
         q.from.as_deref(),
         q.to.as_deref(),
     )).await?))
+}
+
+#[derive(serde::Deserialize)]
+struct VoidInput {
+    reason: String,
+}
+
+async fn void_account_payment(
+    State(state): State<AppState>,
+    Extension(user): Extension<CurrentUser>,
+    Path((account_id, payment_id)): Path<(Uuid, Uuid)>,
+    Json(input): Json<VoidInput>,
+) -> ApiResult<Json<serde_json::Value>> {
+    let actor = user.user_id.to_string();
+    crate::api::blocking(state.clinic.clone(), move |c| {
+        c.accounts.void_account_payment(account_id, payment_id, &input.reason, &actor)
+    })
+    .await?;
+    Ok(Json(serde_json::json!({ "voided": true })))
 }
 
 async fn record_payment(
