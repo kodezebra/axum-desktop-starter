@@ -59,8 +59,11 @@
   desktop `--offline-local` sidecar remains staging-only via reviewed import.
 - Keep it simple: minimal, well-maintained crates only; no new dependency
   without a concrete need; no repository/controller/manager abstraction layers;
-  no Docker/Redis/PostgreSQL/microservices/message brokers; no client state
-  libraries (TanStack Query etc.) until complexity justifies them.
+  no Docker/Redis/PostgreSQL/microservices/message brokers; client server
+  state is TanStack Query (`@tanstack/svelte-query`, `web/src/lib/queryClient.ts`)
+  — queries own fetching/caching, SSE events invalidate by entity
+  (`invalidateForEntities`), screens keep only local drafts/UI state. No
+  other client state libraries.
 - Target: Windows 10/11 x64 (MSVC) built on GitHub Actions, developed on
   Linux/Fedora. Modest/older hardware matters; failures must be understandable.
 - Picker standard (`web/src/lib/components/CommandPicker.svelte`):

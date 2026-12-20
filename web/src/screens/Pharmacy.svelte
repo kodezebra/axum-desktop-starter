@@ -10,9 +10,8 @@
     ugx,
     uuid,
     type MedicineStock,
-    type PrescriptionView,
   } from '../lib/api';
-  import { showToast, store } from '../lib/store.svelte';
+  import { showToast } from '../lib/store.svelte';
   import Button from '../lib/components/ui/Button.svelte';
   import Field from '../lib/components/ui/Field.svelte';
   import { ArrowLeft, Plus, TriangleAlert } from 'lucide-svelte';
@@ -20,10 +19,10 @@
   import DatePicker from '../lib/components/ui/DatePicker.svelte';
   import Select from '../lib/components/ui/Select.svelte';
   import CommandPicker, { type CommandOption } from '../lib/components/CommandPicker.svelte';
-  import { createAsyncSearch } from '../lib/asyncSearch.svelte';
+  import { createPickerSearch } from '../lib/pickerSearch.svelte';
   import Badge, { badgeVariant } from '../lib/components/ui/Badge.svelte';
   import Tabs from '../lib/components/ui/Tabs.svelte';
-  import { createQuery, useQueryClient } from '@tanstack/svelte-query';
+  import { createQuery, createMutation, useQueryClient } from '@tanstack/svelte-query';
 
   const qc = useQueryClient();
   const medicinesQuery = createQuery(() => ({
@@ -34,7 +33,7 @@
   const medicines = $derived(medicinesQuery.data ?? []);
   // Receive-stock picker: server-side search (50/page, debounced) — rendering
   // every medicine as a picker item froze typing on large catalogues.
-  const receiveSearch = createAsyncSearch<MedicineStock>((q) => listMedicines(false, q, 50));
+  const receiveSearch = createPickerSearch<MedicineStock>('medicines-search-admin', (q) => listMedicines(false, q, 50));
   const receiveResults = $derived(receiveSearch.results);
   const receiveLoading = $derived(receiveSearch.loading);
   const receiveError = $derived(receiveSearch.error);
@@ -47,14 +46,33 @@
     queryFn: () => listPendingPrescriptions(),
   }));
   const pending = $derived(pendingQuery.data ?? []);
-  let selected = $state<PrescriptionView | null>(null);
+  let selectedId = $state('');
+  const selectedQuery = createQuery(() => ({
+    queryKey: ['prescription-detail', selectedId],
+    queryFn: () => getPrescription(selectedId),
+    enabled: !!selectedId,
+  }));
+  const selected = $derived(selectedQuery.data ?? null);
   let med = $state({ code: '', name: '', generic_name: '', strength: '', dosage_form: '', unit: '', selling_price: '0' });
   let priceDrafts = $state<Record<string, string>>({});
-  let savingPriceId = $state<string | null>(null);
+  const priceMutation = createMutation(() => ({
+    mutationFn: (v: { id: string; price: number }) => setMedicinePrice(v.id, v.price),
+  }));
+  const savingPriceId = $derived(priceMutation.isPending ? (priceMutation.variables?.id ?? null) : null);
   let stock = $state({ medicine_id: '', batch_number: '', expiry_date: '', purchase_price: '0', selling_price: '0', quantity: '1' });
   let showAddMed = $state(false);
-  let savingStock = $state(false);
-  let dispensing = $state(false);
+  const stockMutation = createMutation(() => ({
+    mutationFn: (v: Parameters<typeof receiveStock>[0]) => receiveStock(v),
+  }));
+  const savingStock = $derived(stockMutation.isPending);
+  const dispenseMutation = createMutation(() => ({
+    mutationFn: (v: { id: string; items: { prescription_item_id: string; quantity: number }[]; key: string }) =>
+      dispensePrescription(v.id, { items: v.items }, v.key),
+  }));
+  const dispensing = $derived(dispenseMutation.isPending);
+  const medicineMutation = createMutation(() => ({
+    mutationFn: (v: Parameters<typeof createMedicine>[0]) => createMedicine(v),
+  }));
   let detailEl = $state<HTMLElement | null>(null);
   let listEl = $state<HTMLElement | null>(null);
 
@@ -79,7 +97,7 @@
   async function submitMedicine(ev: SubmitEvent) {
     ev.preventDefault();
     try {
-      await createMedicine({
+      await medicineMutation.mutateAsync({
         code: med.code,
         name: med.name,
         generic_name: med.generic_name || null,
@@ -115,9 +133,8 @@
       showToast('Price must be 0 or more', 'err');
       return false;
     }
-    savingPriceId = m.id;
     try {
-      await setMedicinePrice(m.id, price);
+      await priceMutation.mutateAsync({ id: m.id, price });
       const next = { ...priceDrafts };
       delete next[m.id];
       priceDrafts = next;
@@ -127,8 +144,6 @@
     } catch (e) {
       showToast(e instanceof Error ? e.message : 'Could not save price', 'err');
       return false;
-    } finally {
-      savingPriceId = null;
     }
   }
 
@@ -195,9 +210,8 @@
   async function submitStock(ev: SubmitEvent) {
     ev.preventDefault();
     if (savingStock) return;
-    savingStock = true;
     try {
-      await receiveStock({
+      await stockMutation.mutateAsync({
         medicine_id: stock.medicine_id,
         batch_number: stock.batch_number,
         expiry_date: stock.expiry_date,
@@ -213,26 +227,30 @@
       document.getElementById('ph-batch')?.focus();
     } catch (e) {
       showToast(e instanceof Error ? e.message : 'Receive failed', 'err');
-    } finally {
-      savingStock = false;
     }
   }
 
-  async function openRx(id: string) {
-    try {
-      selected = await getPrescription(id);
-      dispenseQty = Object.fromEntries(
-        selected.items.map((it) => [it.id, String(it.quantity - it.quantity_dispensed)]),
-      );
-      dispenseKey = uuid();
-      requestAnimationFrame(() => {
-        const stacked = !detailEl || !listEl || detailEl.getBoundingClientRect().top > listEl.getBoundingClientRect().bottom - 8;
-        if (stacked) detailEl?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      });
-    } catch (e) {
-      showToast(e instanceof Error ? e.message : 'Load failed', 'err');
-    }
+  function openRx(id: string) {
+    selectedId = id;
   }
+
+  // Seed dispense quantities + idempotency key once per prescription
+  // opened (SSE refetches of the same prescription must not reset
+  // quantities the pharmacist is typing).
+  let rxSeededFor = '';
+  $effect(() => {
+    const rx = selected;
+    if (!rx || rxSeededFor === rx.prescription.id) return;
+    rxSeededFor = rx.prescription.id;
+    dispenseQty = Object.fromEntries(
+      rx.items.map((it) => [it.id, String(it.quantity - it.quantity_dispensed)]),
+    );
+    dispenseKey = uuid();
+    requestAnimationFrame(() => {
+      const stacked = !detailEl || !listEl || detailEl.getBoundingClientRect().top > listEl.getBoundingClientRect().bottom - 8;
+      if (stacked) detailEl?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+  });
 
   async function dispense(id: string) {
     if (dispensing || !selected) return;
@@ -246,16 +264,14 @@
       if (qty > 0) items.push({ prescription_item_id: it.id, quantity: qty });
     }
     if (!items.length) return showToast('Enter a quantity to dispense', 'err');
-    dispensing = true;
     try {
-      await dispensePrescription(id, { items }, dispenseKey);
+      await dispenseMutation.mutateAsync({ id, items, key: dispenseKey });
       showToast('Dispensed — stock deducted, invoice charge added');
-      selected = null;
+      selectedId = '';
+      rxSeededFor = '';
       await load();
     } catch (e) {
       showToast(e instanceof Error ? e.message : 'Dispense failed', 'err');
-    } finally {
-      dispensing = false;
     }
   }
 </script>

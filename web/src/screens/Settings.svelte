@@ -18,7 +18,6 @@
     type FacilityProfile,
     type VitalsDefaults,
     ugx,
-    type Diagnostics,
   } from '../lib/api';
   import { applyTheme, showToast, store, type Palette } from '../lib/store.svelte';
   import Button from '../lib/components/ui/Button.svelte';
@@ -30,9 +29,24 @@
   import PrintPreview from '../lib/components/PrintPreview.svelte';
   import { SYSTEM_PHRASES } from '../lib/phrases';
   import { DEFAULT_VITALS } from '../lib/vitalsDefaults';
+  import { createQuery, useQueryClient } from '@tanstack/svelte-query';
 
-  let diag = $state<Diagnostics | null>(null);
-  let logs = $state('');
+  const qc = useQueryClient();
+  // Diagnostics (incl. integrity_check) hold the DB lock while
+  // scanning, so they stay manual: queries stay disabled until the
+  // Refresh button refetches them. Never auto-load on realtime ticks.
+  const diagQuery = createQuery(() => ({
+    queryKey: ['diagnostics'],
+    queryFn: () => getDiagnostics(),
+    enabled: false,
+  }));
+  const diag = $derived(diagQuery.data ?? null);
+  const logsQuery = createQuery(() => ({
+    queryKey: ['logs'],
+    queryFn: () => getLogs(120),
+    enabled: false,
+  }));
+  const logs = $derived(logsQuery.data ?? '');
   let busy = $state(false);
   let restoreFile = $state<File | null>(null);
   let restoreOpen = $state(false);
@@ -40,14 +54,20 @@
   let importOpen = $state(false);
   let feeInput = $state('');
   let savingFee = $state(false);
-  let feeLoaded = false;
 
+  // Admin settings are query-owned; the form fields are local drafts
+  // seeded once from the query (same pattern as vitals defaults).
+  const feeQuery = createQuery(() => ({
+    queryKey: ['consultation-fee'],
+    queryFn: () => getConsultationFee(),
+    enabled: store.user?.role === 'ADMIN',
+    staleTime: 120_000,
+  }));
+  let feeSynced = false;
   $effect(() => {
-    if (store.user?.role === 'ADMIN' && !feeLoaded) {
-      feeLoaded = true;
-      void getConsultationFee()
-        .then((r) => (feeInput = String(r.consultation_fee_ugx)))
-        .catch(() => (feeInput = ''));
+    if (!feeSynced && feeQuery.data) {
+      feeSynced = true;
+      feeInput = String(feeQuery.data.consultation_fee_ugx);
     }
   });
 
@@ -55,12 +75,17 @@
     name: 'DrOryx', phone: '', address: '', email: '', website: '', tax_id: '', receipt_footer: '', invoice_paper: 'a4', lab_paper: 'a4', logo_data_url: null,
   });
   let savingFacility = $state(false);
-  let facilityLoaded = false;
-
+  const facilityQuery = createQuery(() => ({
+    queryKey: ['facility'],
+    queryFn: () => getFacility(),
+    enabled: store.user?.role === 'ADMIN',
+    staleTime: 120_000,
+  }));
+  let facilitySynced = false;
   $effect(() => {
-    if (store.user?.role === 'ADMIN' && !facilityLoaded) {
-      facilityLoaded = true;
-      void getFacility().then((r) => (facility = r)).catch(() => undefined);
+    if (!facilitySynced && facilityQuery.data) {
+      facilitySynced = true;
+      facility = facilityQuery.data;
     }
   });
 
@@ -102,6 +127,7 @@
     try {
       facility = await setFacility(facility);
       invalidateFacilityCache();
+      void qc.invalidateQueries({ queryKey: ['facility'] });
       showToast('Facility details saved — printed documents updated');
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Could not save facility details', 'err');
@@ -110,19 +136,15 @@
     }
   }
 
-  let phrases = $state<import('../lib/api').NotePhrase[]>([]);
+  const phrasesQuery = createQuery(() => ({
+    queryKey: ['note-phrases', store.user?.user_id ?? ''],
+    queryFn: () => listNotePhrases(),
+    enabled: !!store.user?.user_id,
+    staleTime: 120_000,
+  }));
+  const phrases = $derived(phrasesQuery.data ?? []);
   let phraseForm = $state({ abbreviation: '', expansion: '' });
   let savingPhrase = $state(false);
-  let phrasesLoaded = false;
-
-  $effect(() => {
-    if (store.user && !phrasesLoaded) {
-      phrasesLoaded = true;
-      void listNotePhrases()
-        .then((r) => (phrases = r))
-        .catch(() => (phrases = []));
-    }
-  });
 
   let printOpen = $state(false);
   let printTitle = $state('');
@@ -171,14 +193,17 @@
     { label: 'Glucose mg/dL', low: 'glucose_low', high: 'glucose_high' },
   ];
   let savingVitalsDefaults = $state(false);
-  let vitalsLoaded = false;
-
+  const vitalsDefaultsQuery = createQuery(() => ({
+    queryKey: ['vitals-defaults'],
+    queryFn: () => getVitalsDefaults(),
+    enabled: store.user?.role === 'ADMIN',
+    staleTime: 120_000,
+  }));
+  let vitalsSynced = false;
   $effect(() => {
-    if (store.user?.role === 'ADMIN' && !vitalsLoaded) {
-      vitalsLoaded = true;
-      void getVitalsDefaults()
-        .then((r) => (vitalsForm = vitalsAsText(r)))
-        .catch(() => undefined);
+    if (!vitalsSynced && vitalsDefaultsQuery.data) {
+      vitalsSynced = true;
+      vitalsForm = vitalsAsText(vitalsDefaultsQuery.data);
     }
   });
 
@@ -188,6 +213,7 @@
     savingVitalsDefaults = true;
     try {
       vitalsForm = vitalsAsText(await setVitalsDefaults(vitalsAsNumbers(vitalsForm)));
+      void qc.invalidateQueries({ queryKey: ['vitals-defaults'] });
       showToast('Vitals reference ranges saved');
       const { invalidateVitalsCache } = await import('../lib/vitalsDefaults');
       invalidateVitalsCache();
@@ -204,9 +230,7 @@
     savingPhrase = true;
     try {
       const saved = await createNotePhrase(phraseForm.abbreviation, phraseForm.expansion);
-      phrases = [...phrases.filter((x) => x.abbreviation !== saved.abbreviation), saved].sort((a, b) =>
-        a.abbreviation.localeCompare(b.abbreviation),
-      );
+      void qc.invalidateQueries({ queryKey: ['note-phrases'] });
       phraseForm = { abbreviation: '', expansion: '' };
       showToast(`Phrase .${saved.abbreviation} saved`);
     } catch (err) {
@@ -219,7 +243,7 @@
   async function removePhrase(id: string) {
     try {
       await deleteNotePhrase(id);
-      phrases = phrases.filter((x) => x.id !== id);
+      void qc.invalidateQueries({ queryKey: ['note-phrases'] });
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Could not delete phrase', 'err');
     }
@@ -232,6 +256,7 @@
     try {
       const r = await setConsultationFee(Number(feeInput));
       feeInput = String(r.consultation_fee_ugx);
+      void qc.invalidateQueries({ queryKey: ['consultation-fee'] });
       showToast(`Consultation fee set to ${ugx(r.consultation_fee_ugx)} — applies to invoices generated from now on`);
     } catch (e) {
       showToast(e instanceof Error ? e.message : 'Could not save fee', 'err');
@@ -241,20 +266,8 @@
   }
 
   async function loadDiag() {
-    try {
-      diag = await getDiagnostics();
-    } catch {
-      diag = null;
-    }
-    try {
-      logs = await getLogs(120);
-    } catch {
-      logs = '';
-    }
+    await Promise.all([diagQuery.refetch(), logsQuery.refetch()]);
   }
-  // Diagnostics (incl. integrity_check) run only on Refresh: the check
-  // holds the DB lock while scanning, so auto-loading it on every realtime
-  // tick made the whole app hang whenever Settings was open.
 
 
   const PALETTES: { id: Palette; label: string; swatch: string }[] = [

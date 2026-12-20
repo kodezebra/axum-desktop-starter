@@ -28,7 +28,7 @@
   import PatientPicker from '../lib/components/PatientPicker.svelte';
   import LabTestPicker from '../lib/components/LabTestPicker.svelte';
   import CommandPicker, { type CommandOption } from '../lib/components/CommandPicker.svelte';
-  import { createAsyncSearch } from '../lib/asyncSearch.svelte';
+  import { createPickerSearch } from '../lib/pickerSearch.svelte';
   import { buildPhraseMap, expandPhraseToken } from '../lib/phrases';
   import NameId from '../lib/components/NameId.svelte';
   import Button from '../lib/components/ui/Button.svelte';
@@ -61,7 +61,22 @@
     staleTime: 120_000,
   }));
   const medicines = $derived(medicinesQuery.data ?? []);
-  let catalogueHits = $state<DiagnosisCatalogueEntry[]>([]);
+  // Diagnosis catalogue typeaheads (diagnosis field + assessment
+  // insert): shared debounced query search, inert below 2 chars.
+  const catalogueSearch = createPickerSearch<DiagnosisCatalogueEntry>(
+    'diagnosis-catalogue-search',
+    (q) => listDiagnosisCatalogue(q),
+    150,
+    { minLength: 2 },
+  );
+  const catalogueHits = $derived(catalogueSearch.results);
+  const assessSearch = createPickerSearch<DiagnosisCatalogueEntry>(
+    'diagnosis-catalogue-search',
+    (q) => listDiagnosisCatalogue(q),
+    150,
+    { minLength: 2 },
+  );
+  const assessHits = $derived(assessSearch.results);
   let error = $state('');
 
   const blankNote = () => ({ subjective: '', objective: '', assessment: '', plan: '' });
@@ -99,7 +114,11 @@
   let pickedLabTests = $state<string[]>([]);
   let labPriority = $state('ROUTINE');
   let labReason = $state('');
-  let savingLabOrder = $state(false);
+  const labOrderMutation = createMutation(() => ({
+    mutationFn: (v: { input: Parameters<typeof createLabOrder>[0]; key: string }) =>
+      createLabOrder(v.input, v.key),
+  }));
+  const savingLabOrder = $derived(labOrderMutation.isPending);
   let labOrderKey = $state(uuid());
   const canOrderLab = $derived(roleCan(store.user?.role, 'laboratory'));
   let labForEncounter = '';
@@ -203,18 +222,17 @@
     ev.preventDefault();
     if (!detail || savingLabOrder) return;
     if (!pickedLabTests.length) return showToast('Search and add at least one lab test', 'err');
-    savingLabOrder = true;
     try {
-      const order = await createLabOrder(
-        {
+      const order = await labOrderMutation.mutateAsync({
+        input: {
           patient_id: detail.patient.id,
           encounter_id: detail.encounter.id,
           test_ids: pickedLabTests,
           priority: labPriority,
           reason: labReason.trim() || null,
         },
-        labOrderKey,
-      );
+        key: labOrderKey,
+      });
       showToast('Lab order created');
       pickedLabTests = [];
       labReason = '';
@@ -223,8 +241,6 @@
       await loadDetail(detail.encounter.id);
     } catch (e) {
       showToast(e instanceof Error ? e.message : 'Lab order failed', 'err');
-    } finally {
-      savingLabOrder = false;
     }
   }
 
@@ -314,35 +330,25 @@
   let diagHighlight = $state(0);
   let lastPickedText = $state('');
 
-  let catalogueTimer: ReturnType<typeof setTimeout> | undefined;
-  let catalogueSeq = 0;
   function searchCatalogue(q: string) {
-    clearTimeout(catalogueTimer);
-    if (q.trim().length < 2) {
-      catalogueSeq++;
-      catalogueHits = [];
-      return;
-    }
-    const seq = ++catalogueSeq;
-    catalogueTimer = setTimeout(async () => {
-      try {
-        const r = await listDiagnosisCatalogue(q);
-        if (seq === catalogueSeq) {
-          catalogueHits = r;
-          diagHighlight = 0;
-        }
-      } catch {
-        if (seq === catalogueSeq) catalogueHits = [];
-      }
-    }, 150);
+    catalogueSearch.search(q);
   }
+
+  // Arrow-key highlight restarts at the first hit of each new result set.
+  let lastCatalogueHits: DiagnosisCatalogueEntry[] | null = null;
+  $effect(() => {
+    if (catalogueHits !== lastCatalogueHits) {
+      lastCatalogueHits = catalogueHits;
+      diagHighlight = 0;
+    }
+  });
 
   function pickCatalogue(h: DiagnosisCatalogueEntry) {
     diagnosis.description = h.description;
     diagnosis.icd10_code = h.icd10_code ?? '';
     diagnosis.catalogue_id = h.id;
     lastPickedText = h.description;
-    catalogueHits = [];
+    catalogueSearch.invalidate();
   }
 
   function onDiagKeydown(e: KeyboardEvent) {
@@ -357,7 +363,7 @@
       e.preventDefault();
       pickCatalogue(hits[diagHighlight]);
     } else if (e.key === 'Escape') {
-      catalogueHits = [];
+      catalogueSearch.invalidate();
     }
   }
 
@@ -365,19 +371,15 @@
   const SUBJECTIVE_CHIPS = ['Fever', 'Headache', 'Cough', 'Body weakness', 'Vomiting', 'Abdominal pain', 'No appetite'];
   const PLAN_CHIPS = ['Continue current medication', 'Review in 3 days', 'Return if worsening', 'Rest and fluids'];
   let assessQuery = $state('');
-  let assessHits = $state<DiagnosisCatalogueEntry[]>([]);
 
   // SmartPhrase-lite: ".abbr" + Space/Enter expands in any SOAP field.
-  let personalPhrases = $state<NotePhrase[]>([]);
-  let phrasesLoadedFor = '';
-  $effect(() => {
-    const uid = store.user?.user_id;
-    if (!uid || phrasesLoadedFor === uid) return;
-    phrasesLoadedFor = uid;
-    void listNotePhrases()
-      .then((r) => (personalPhrases = r))
-      .catch(() => (personalPhrases = []));
-  });
+  const phrasesQuery = createQuery(() => ({
+    queryKey: ['note-phrases', store.user?.user_id ?? ''],
+    queryFn: () => listNotePhrases(),
+    enabled: !!store.user?.user_id,
+    staleTime: 120_000,
+  }));
+  const personalPhrases = $derived(phrasesQuery.data ?? []);
   const phraseMap = $derived(buildPhraseMap(personalPhrases));
 
   function onNoteKeydown(e: KeyboardEvent, field: 'subjective' | 'objective' | 'assessment' | 'plan') {
@@ -417,30 +419,14 @@
     });
   }
 
-  let assessTimer: ReturnType<typeof setTimeout> | undefined;
-  let assessSeq = 0;
   function searchAssess(q: string) {
-    clearTimeout(assessTimer);
-    if (q.trim().length < 2) {
-      assessSeq++;
-      assessHits = [];
-      return;
-    }
-    const seq = ++assessSeq;
-    assessTimer = setTimeout(async () => {
-      try {
-        const r = await listDiagnosisCatalogue(q);
-        if (seq === assessSeq) assessHits = r;
-      } catch {
-        if (seq === assessSeq) assessHits = [];
-      }
-    }, 150);
+    assessSearch.search(q);
   }
 
   function insertAssessment(h: DiagnosisCatalogueEntry) {
     appendNote('assessment', h.icd10_code ? `${h.description} (${h.icd10_code})` : h.description);
     assessQuery = '';
-    assessHits = [];
+    assessSearch.invalidate();
   }
 
   const signedNote = $derived(detail?.notes.some((n) => n.status === 'SIGNED') ?? false);
@@ -466,7 +452,7 @@
   // picker item froze typing on large catalogues. `medicines` (full
   // list, lazy-loaded for suggestion rules) and `medResults` back the
   // selectedMed/stock displays.
-  const medSearch = createAsyncSearch<MedicineStock>((q) => listMedicines(true, q, 50));
+  const medSearch = createPickerSearch<MedicineStock>('medicines-search', (q) => listMedicines(true, q, 50));
   const medResults = $derived(medSearch.results);
   const medLoading = $derived(medSearch.loading);
   const medError = $derived(medSearch.error);
@@ -746,7 +732,7 @@
       });
       showToast('Diagnosis added');
       diagnosis = { icd10_code: '', description: '', diagnosis_type: 'PROVISIONAL', catalogue_id: '' };
-      catalogueHits = [];
+      catalogueSearch.invalidate();
       await loadDetail(store.encounterId);
     } catch (e) {
       showToast(e instanceof Error ? e.message : 'Diagnosis failed', 'err');

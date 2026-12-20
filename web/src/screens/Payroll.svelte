@@ -10,11 +10,12 @@
     type PayrollRun,
     type PayrollRunDetail,
   } from '../lib/api';
-  import { showToast, store } from '../lib/store.svelte';
+  import { showToast } from '../lib/store.svelte';
   import Button from '../lib/components/ui/Button.svelte';
   import Field from '../lib/components/ui/Field.svelte';
   import AlertDialog from '../lib/components/ui/AlertDialog.svelte';
   import NativeSelect from '../lib/components/ui/NativeSelect.svelte';
+  import { createQuery, useQueryClient } from '@tanstack/svelte-query';
 
   const MONTH_OPTS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'].map(
     (label, i) => ({ value: String(i + 1).padStart(2, '0'), label }),
@@ -27,20 +28,23 @@
   let periodYear = $state(String(new Date().getFullYear()));
   const period = $derived(`${periodYear}-${periodMonth}`);
   let preview = $state<PayrollPreview | null>(null);
-  let runs = $state<PayrollRun[]>([]);
-  let detail = $state<PayrollRunDetail | null>(null);
+  const qc = useQueryClient();
+  let detailId = $state('');
+  const detailQuery = createQuery(() => ({
+    queryKey: ['payroll-run-detail', detailId],
+    queryFn: () => getPayrollRun(detailId),
+    enabled: !!detailId,
+  }));
+  const detail = $derived(detailQuery.data ?? null);
 
+  const runsQuery = createQuery(() => ({
+    queryKey: ['payroll-runs'],
+    queryFn: () => listPayrollRuns(),
+  }));
+  const runs = $derived(runsQuery.data ?? []);
   async function loadRuns() {
-    try {
-      runs = await listPayrollRuns();
-    } catch (e) {
-      showToast(e instanceof Error ? e.message : 'Load failed', 'err');
-    }
+    await qc.invalidateQueries({ queryKey: ['payroll-runs'] });
   }
-  $effect(() => {
-    void store.refreshTick;
-    void loadRuns();
-  });
 
   let previewPeriod = $state('');
 
@@ -60,7 +64,9 @@
       return showToast(`Preview ${period} before finalizing`, 'err');
     }
     try {
-      detail = await finalizePayroll(period, uuid());
+      const finalized = await finalizePayroll(period, uuid());
+      qc.setQueryData<PayrollRunDetail>(['payroll-run-detail', finalized.run.id], finalized);
+      detailId = finalized.run.id;
       showToast(`Payroll ${period} finalized`);
       await loadRuns();
     } catch (e) {
@@ -68,12 +74,8 @@
     }
   }
 
-  async function openRun(id: string) {
-    try {
-      detail = await getPayrollRun(id);
-    } catch (e) {
-      showToast(e instanceof Error ? e.message : 'Load failed', 'err');
-    }
+  function openRun(id: string) {
+    detailId = id;
   }
 </script>
 

@@ -149,10 +149,10 @@
 
   $effect(() => {
     if (!store.user) return;
-    // Coalesce bursts of change events into one refetch round instead of
-    // queueing a reload per event behind the single DB lock. Entities
-    // seen in the burst are collected so record screens can skip
-    // refetches for unrelated changes.
+    // Coalesce bursts of change events into one invalidation round
+    // instead of queueing a reload per event behind the single DB
+    // lock. TanStack Query owns refetching: the central entity →
+    // query-key mapping invalidates only affected screens' queries.
     let timer: number | undefined;
     const pendingEntities = new Set<string>();
     const stop = onChange(
@@ -160,11 +160,8 @@
         pendingEntities.add(ev.entity || '*');
         window.clearTimeout(timer);
         timer = window.setTimeout(() => {
-          store.lastEntity = [...pendingEntities].join(',');
           invalidateForEntities([...pendingEntities]);
           pendingEntities.clear();
-          store.changeSeq += 1;
-          store.refreshTick += 1;
         }, 250);
       },
       (online) => {

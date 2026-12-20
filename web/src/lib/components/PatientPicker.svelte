@@ -2,7 +2,7 @@
   import { listPatients, type Patient } from '../api';
   import Field from './ui/Field.svelte';
   import CommandPicker, { type CommandOption } from './CommandPicker.svelte';
-  import { createAsyncSearch } from '../asyncSearch.svelte';
+  import { createPickerSearch } from '../pickerSearch.svelte';
   import { TriangleAlert, X } from 'lucide-svelte';
 
   let {
@@ -24,7 +24,7 @@
 
   // Debounced + sequence-guarded shared search (keeps previous results on
   // failure and surfaces an error with Retry instead of a false empty list).
-  const patientSearch = createAsyncSearch<Patient>((q) => listPatients(q));
+  const patientSearch = createPickerSearch<Patient>('patients-search', (q) => listPatients(q));
   const results = $derived(patientSearch.results);
   const loading = $derived(patientSearch.loading);
   const error = $derived(patientSearch.error);

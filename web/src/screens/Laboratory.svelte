@@ -18,7 +18,6 @@
     fmtDate,
     type LabOrderSummary,
     type LabOrderView,
-    type LabResult,
     type FacilityProfile,
     type LabTest,
   } from '../lib/api';
@@ -38,7 +37,7 @@
   import SegmentedControl from '../lib/components/ui/SegmentedControl.svelte';
   import Tabs from '../lib/components/ui/Tabs.svelte';
   import Select from '../lib/components/ui/Select.svelte';
-  import { createQuery, useQueryClient } from '@tanstack/svelte-query';
+  import { createQuery, createMutation, useQueryClient } from '@tanstack/svelte-query';
 
   const qc = useQueryClient();
   const testsQuery = createQuery(() => ({
@@ -52,7 +51,15 @@
     queryFn: () => listLabOrders(''),
   }));
   const orders = $derived(ordersQuery.data ?? []);
-  let view = $state<LabOrderView | null>(null);
+  // Order detail is query-owned; entry buffers below are seeded from
+  // it once per opened order (effect near openOrder).
+  let viewId = $state('');
+  const viewQuery = createQuery(() => ({
+    queryKey: ['lab-order-detail', viewId],
+    queryFn: () => getLabOrder(viewId),
+    enabled: !!viewId,
+  }));
+  const view = $derived(viewQuery.data ?? null);
   let statusFilter = $state('');
   let labTab = $state('worklist');
   let detailTab = $state('results');
@@ -79,7 +86,10 @@
   let pickedTests = $state<string[]>([]);
   let orderPriority = $state('ROUTINE');
   let orderReason = $state('');
-  let savingOrder = $state(false);
+  const orderMutation = createMutation(() => ({
+    mutationFn: (v: { input: Parameters<typeof createLabOrder>[0]; key: string }) => createLabOrder(v.input, v.key),
+  }));
+  const savingOrder = $derived(orderMutation.isPending);
   let newOrderOpen = $state(false);
   let detailEl = $state<HTMLElement | null>(null);
   let ordersEl = $state<HTMLElement | null>(null);
@@ -89,12 +99,21 @@
   let newTestOtherTube = $state('');
   let sample = $state({ specimen_type: '', tube_type: '', condition: 'ACCEPTABLE' });
   let sampleOtherTube = $state('');
-  let savingSample = $state(false);
+  const sampleMutation = createMutation(() => ({
+    mutationFn: (v: { orderId: string; input: Parameters<typeof recordLabSample>[1] }) => recordLabSample(v.orderId, v.input),
+  }));
+  const savingSample = $derived(sampleMutation.isPending);
   // Batch result entry: one value per component test id, typed by value_type.
   let resultValues = $state<Record<string, string>>({});
-  let savingResults = $state(false);
+  const resultMutation = createMutation(() => ({
+    mutationFn: (v: { orderId: string; input: Parameters<typeof enterLabResult>[1] }) => enterLabResult(v.orderId, v.input),
+  }));
+  const savingResults = $derived(resultMutation.isPending);
   let verify = $state({ comment: '', critical_notified_to: '' });
-  let savingVerify = $state(false);
+  const verifyMutation = createMutation(() => ({
+    mutationFn: (v: { orderId: string; input: Parameters<typeof verifyLabOrder>[1]; key: string }) => verifyLabOrder(v.orderId, v.input, v.key),
+  }));
+  const savingVerify = $derived(verifyMutation.isPending);
   let verifyConfirmOpen = $state(false);
   let verifyKey = $state('');
   let amend = $state({ result_id: '', reason: '', value_numeric: '', value_text: '' });
@@ -150,25 +169,25 @@
     if (!view || savingResults) return;
     const raw = String(resultValues[t.id] ?? '').trim();
     if (!raw) return;
-    savingResults = true;
     try {
-      await enterLabResult(view.order.id, {
-        component_test_id: t.id,
-        sample_id: activeSample?.id ?? null,
-        value_numeric: t.value_type === 'NUMERIC' ? Number(raw) : null,
-        value_text: t.value_type === 'TEXT' ? raw : null,
-        value_code: t.value_type === 'CODED' ? raw : null,
+      await resultMutation.mutateAsync({
+        orderId: view.order.id,
+        input: {
+          component_test_id: t.id,
+          sample_id: activeSample?.id ?? null,
+          value_numeric: t.value_type === 'NUMERIC' ? Number(raw) : null,
+          value_text: t.value_type === 'TEXT' ? raw : null,
+          value_code: t.value_type === 'CODED' ? raw : null,
+        },
       });
       const next = { ...resultValues };
       delete next[t.id];
       resultValues = next;
-      view = await getLabOrder(view.order.id);
+      await reloadView(view.order.id);
       showToast(`${t.display_name} result saved`);
       focusNextUnentered();
     } catch (e) {
       showToast(e instanceof Error ? e.message : 'Result failed', 'err');
-    } finally {
-      savingResults = false;
     }
   }
 
@@ -210,7 +229,10 @@
   // falling back to the catalogue price until edited.
   let priceQuery = $state('');
   let priceDrafts = $state<Record<string, string>>({});
-  let savingPriceId = $state<string | null>(null);
+  const testPriceMutation = createMutation(() => ({
+    mutationFn: (v: { id: string; price: number }) => setLabTestPrice(v.id, v.price),
+  }));
+  const savingPriceId = $derived(testPriceMutation.isPending ? (testPriceMutation.variables?.id ?? null) : null);
   const priceMatches = $derived.by(() => {
     const q = priceQuery.trim().toLowerCase();
     return q
@@ -237,9 +259,8 @@
       showToast('Price must be 0 or more', 'err');
       return false;
     }
-    savingPriceId = t.id;
     try {
-      await setLabTestPrice(t.id, price);
+      await testPriceMutation.mutateAsync({ id: t.id, price });
       const next = { ...priceDrafts };
       delete next[t.id];
       priceDrafts = next;
@@ -249,8 +270,6 @@
     } catch (e) {
       showToast(e instanceof Error ? e.message : 'Could not save price', 'err');
       return false;
-    } finally {
-      savingPriceId = null;
     }
   }
 
@@ -300,12 +319,22 @@
       else localStorage.removeItem(key);
     }
   });
-  let patientResults = $state<LabResult[]>([]);
+  const patientResultsQuery = createQuery(() => ({
+    queryKey: ['patient-lab-results', store.patient?.id ?? ''],
+    queryFn: () => patientLabResults(store.patient!.id, false),
+    enabled: !!store.patient?.id,
+  }));
+  const patientResults = $derived(patientResultsQuery.data ?? []);
   let trendTestId = $state('');
   const trendOptions = $derived<CommandOption[]>(
     tests.map((t) => ({ id: t.id, label: t.display_name, detail: `${t.local_code} · ${t.specimen_type}`, keywords: [t.display_name, t.local_code], group: t.is_panel ? 'Panels' : t.category || undefined })),
   );
-  let trend = $state<LabResult[]>([]);
+  const trendQuery = createQuery(() => ({
+    queryKey: ['patient-lab-trend', store.patient?.id ?? '', trendTestId],
+    queryFn: () => patientLabTrend(store.patient!.id, trendTestId),
+    enabled: !!store.patient?.id && !!trendTestId,
+  }));
+  const trend = $derived(trendQuery.data ?? []);
 
   // Refresh = invalidate the two queries (SSE also invalidates
   // these keys centrally); kept as `load()` for existing call sites.
@@ -316,43 +345,59 @@
     ]);
   }
 
-  async function openOrder(id: string) {
-    try {
-      view = await getLabOrder(id);
-      detailTab = 'results';
-      const tubeSel = tubeSelection(view.items[0]?.tube_type_snapshot ?? view.tests[0]?.tube_type);
-      sample = { specimen_type: view.tests[0]?.specimen_type ?? '', tube_type: tubeSel.tube_type, condition: 'ACCEPTABLE' };
-      sampleOtherTube = tubeSel.other;
-      verify = { comment: '', critical_notified_to: '' };
-      amend = { result_id: '', reason: '', value_numeric: '', value_text: '' };
-      amendOpenFor = null;
-      let restored: Record<string, string> = {};
-      try {
-        const raw = localStorage.getItem(resultDraftKey(id));
-        if (raw) restored = JSON.parse(raw) as Record<string, string>;
-      } catch {
-        // ignore corrupt draft
-      }
-      // Every test needs an entry: binding `resultValues[t.id]` (undefined
-      // for untouched tests) into Select's $bindable('') throws
-      // props_invalid_value on CODED rows.
-      for (const t of view.tests) restored[t.id] ??= '';
-      resultValues = restored;
-      // Stacked layout: bring the detail to the reader instead of
-      // leaving it far below the worklist. (Side-by-side panes on
-      // desktop already show it; no jump needed there.)
-      {
-        requestAnimationFrame(() => {
-          const stacked = !detailEl || !ordersEl || detailEl.getBoundingClientRect().top > ordersEl.getBoundingClientRect().bottom - 8;
-          if (stacked) detailEl?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-          flashDetail = true;
-          window.setTimeout(() => (flashDetail = false), 1500);
-        });
-      }
-    } catch (e) {
-      showToast(e instanceof Error ? e.message : 'Load failed', 'err');
-    }
+  function openOrder(id: string) {
+    viewId = id;
   }
+
+  async function reloadView(id: string) {
+    await qc.invalidateQueries({ queryKey: ['lab-order-detail', id] });
+  }
+
+  // Seed the entry buffers once per opened order (the old openOrder
+  // did this right after its fetch; SSE/mutation refetches of the
+  // same order must not reset drafts being typed).
+  let viewSeededFor = '';
+  $effect(() => {
+    const v = view;
+    if (!v || viewSeededFor === v.order.id) return;
+    viewSeededFor = v.order.id;
+    detailTab = 'results';
+    const tubeSel = tubeSelection(v.items[0]?.tube_type_snapshot ?? v.tests[0]?.tube_type);
+    sample = { specimen_type: v.tests[0]?.specimen_type ?? '', tube_type: tubeSel.tube_type, condition: 'ACCEPTABLE' };
+    sampleOtherTube = tubeSel.other;
+    verify = { comment: '', critical_notified_to: '' };
+    amend = { result_id: '', reason: '', value_numeric: '', value_text: '' };
+    amendOpenFor = null;
+    let restored: Record<string, string> = {};
+    try {
+      const raw = localStorage.getItem(resultDraftKey(v.order.id));
+      if (raw) restored = JSON.parse(raw) as Record<string, string>;
+    } catch {
+      // ignore corrupt draft
+    }
+    // Every test needs an entry: binding `resultValues[t.id]` (undefined
+    // for untouched tests) into Select's $bindable('') throws
+    // props_invalid_value on CODED rows.
+    for (const t of v.tests) restored[t.id] ??= '';
+    resultValues = restored;
+    // Stacked layout: bring the detail to the reader instead of
+    // leaving it far below the worklist. (Side-by-side panes on
+    // desktop already show it; no jump needed there.)
+    requestAnimationFrame(() => {
+      const stacked = !detailEl || !ordersEl || detailEl.getBoundingClientRect().top > ordersEl.getBoundingClientRect().bottom - 8;
+      if (stacked) detailEl?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      flashDetail = true;
+      window.setTimeout(() => (flashDetail = false), 1500);
+    });
+  });
+
+  let viewErrorFor = '';
+  $effect(() => {
+    if (viewQuery.isError && viewId && viewErrorFor !== viewId) {
+      viewErrorFor = viewId;
+      showToast(viewQuery.error instanceof Error ? viewQuery.error.message : 'Load failed', 'err');
+    }
+  });
 
   async function submitTest(ev: SubmitEvent) {
     ev.preventDefault();
@@ -384,47 +429,47 @@
     if (savingOrder) return;
     if (!store.patient) return showToast('Pick a patient first', 'err');
     if (!pickedTests.length) return showToast('Search and add at least one test', 'err');
-    savingOrder = true;
     try {
-      const order = await createLabOrder({
-        patient_id: store.patient.id,
-        encounter_id: store.encounterId || null,
-        test_ids: pickedTests,
-        priority: orderPriority,
-        reason: orderReason.trim() || null,
-      }, uuid());
+      const order = await orderMutation.mutateAsync({
+        input: {
+          patient_id: store.patient.id,
+          encounter_id: store.encounterId || null,
+          test_ids: pickedTests,
+          priority: orderPriority,
+          reason: orderReason.trim() || null,
+        },
+        key: uuid(),
+      });
       showToast('Lab order created');
       pickedTests = [];
       orderPriority = 'ROUTINE';
       orderReason = '';
       newOrderOpen = false;
       await load();
-      await openOrder(order.id);
+      openOrder(order.id);
     } catch (e) {
       showToast(e instanceof Error ? e.message : 'Order failed', 'err');
-    } finally {
-      savingOrder = false;
     }
   }
 
   async function submitSample(ev: SubmitEvent) {
     ev.preventDefault();
     if (!view || savingSample) return;
-    savingSample = true;
     try {
-      await recordLabSample(view.order.id, {
-        specimen_type: sample.specimen_type || null,
-        tube_type: resolveTube(sample.tube_type, sampleOtherTube),
-        condition: sample.condition || null,
-        collected_at: null,
-        received_at: null,
+      await sampleMutation.mutateAsync({
+        orderId: view.order.id,
+        input: {
+          specimen_type: sample.specimen_type || null,
+          tube_type: resolveTube(sample.tube_type, sampleOtherTube),
+          condition: sample.condition || null,
+          collected_at: null,
+          received_at: null,
+        },
       });
       showToast('Sample recorded');
-      view = await getLabOrder(view.order.id);
+      await reloadView(view.order.id);
     } catch (e) {
       showToast(e instanceof Error ? e.message : 'Sample failed', 'err');
-    } finally {
-      savingSample = false;
     }
   }
 
@@ -434,19 +479,21 @@
     const sampleId = activeSample?.id ?? null;
     const entries = view.tests.filter((t) => String(resultValues[t.id] ?? '').trim() !== '');
     if (!entries.length) return showToast('Enter at least one result', 'err');
-    savingResults = true;
     let ok = 0;
     let failed = 0;
     try {
       for (const t of entries) {
         const raw = String(resultValues[t.id] ?? '').trim();
         try {
-          await enterLabResult(orderId, {
-            component_test_id: t.id,
-            sample_id: sampleId,
-            value_numeric: t.value_type === 'NUMERIC' ? Number(raw) : null,
-            value_text: t.value_type === 'TEXT' ? raw : null,
-            value_code: t.value_type === 'CODED' ? raw : null,
+          await resultMutation.mutateAsync({
+            orderId,
+            input: {
+              component_test_id: t.id,
+              sample_id: sampleId,
+              value_numeric: t.value_type === 'NUMERIC' ? Number(raw) : null,
+              value_text: t.value_type === 'TEXT' ? raw : null,
+              value_code: t.value_type === 'CODED' ? raw : null,
+            },
           });
           ok += 1;
           const next = { ...resultValues };
@@ -460,11 +507,9 @@
         failed ? `Entered ${ok}, ${failed} failed — values kept for retry` : `Entered ${ok} result${ok === 1 ? '' : 's'}`,
         failed && !ok ? 'err' : 'ok',
       );
-      view = await getLabOrder(orderId);
+      await reloadView(orderId);
     } catch (e) {
       showToast(e instanceof Error ? e.message : 'Result failed', 'err');
-    } finally {
-      savingResults = false;
     }
   }
 
@@ -482,20 +527,22 @@
 
   async function submitVerify() {
     if (!view || savingVerify) return;
-    savingVerify = true;
     try {
-      view = await verifyLabOrder(view.order.id, {
-        comment: verify.comment || null,
-        critical_notified_to: verify.critical_notified_to || null,
-      }, verifyKey);
+      const verified = await verifyMutation.mutateAsync({
+        orderId: view.order.id,
+        input: {
+          comment: verify.comment || null,
+          critical_notified_to: verify.critical_notified_to || null,
+        },
+        key: verifyKey,
+      });
+      qc.setQueryData<LabOrderView>(['lab-order-detail', verified.order.id], verified);
       showToast('Order verified and charged to invoice');
-      localStorage.removeItem(resultDraftKey(view.order.id));
+      localStorage.removeItem(resultDraftKey(verified.order.id));
       resultValues = {};
       await load();
     } catch (e) {
       showToast(e instanceof Error ? e.message : 'Verify failed', 'err');
-    } finally {
-      savingVerify = false;
     }
   }
 
@@ -514,27 +561,17 @@
       showToast('Amendment saved as a new result row');
       amend = { result_id: '', reason: '', value_numeric: '', value_text: '' };
       amendOpenFor = null;
-      if (view) view = await getLabOrder(view.order.id);
+      if (view) await reloadView(view.order.id);
     } catch (e) {
       showToast(e instanceof Error ? e.message : 'Amend failed', 'err');
     }
   }
 
-  async function loadPatientResults() {
-    if (!store.patient) return;
-    try {
-      patientResults = await patientLabResults(store.patient.id, false);
-    } catch (e) {
-      showToast(e instanceof Error ? e.message : 'Load failed', 'err');
-    }
+  function loadPatientResults() {
+    void patientResultsQuery.refetch();
   }
-  async function loadTrend() {
-    if (!store.patient || !trendTestId) return;
-    try {
-      trend = await patientLabTrend(store.patient.id, trendTestId);
-    } catch (e) {
-      showToast(e instanceof Error ? e.message : 'Load failed', 'err');
-    }
+  function loadTrend() {
+    void trendQuery.refetch();
   }
 
   /** Printable A4 result report for the selected order. */

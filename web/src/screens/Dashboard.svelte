@@ -1,23 +1,21 @@
 <script lang="ts">
-  import { dashboard, ugx, type DashboardSummary } from '../lib/api';
-  import { go, store } from '../lib/store.svelte';
+  import { dashboard, ugx } from '../lib/api';
+  import { createQuery } from '@tanstack/svelte-query';
+  import { go } from '../lib/store.svelte';
   import { Activity, Clock, FlaskConical, Package, Receipt, TriangleAlert } from 'lucide-svelte';
 
-  let summary = $state<DashboardSummary | null>(null);
-  let error = $state('');
-
-  async function load() {
-    try {
-      summary = await dashboard();
-      error = '';
-    } catch (e) {
-      error = e instanceof Error ? e.message : 'Could not load dashboard';
-    }
-  }
-  $effect(() => {
-    void store.refreshTick;
-    void load();
-  });
+  const summaryQuery = createQuery(() => ({
+    queryKey: ['dashboard'],
+    queryFn: () => dashboard(),
+  }));
+  const summary = $derived(summaryQuery.data ?? null);
+  const error = $derived(
+    summaryQuery.isError
+      ? summaryQuery.error instanceof Error
+        ? summaryQuery.error.message
+        : 'Could not load dashboard'
+      : '',
+  );
 
   const cards = $derived(
     summary

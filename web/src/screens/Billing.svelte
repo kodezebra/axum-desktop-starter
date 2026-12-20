@@ -21,7 +21,6 @@
     type FacilityProfile,
     type InvoiceView,
     type UnchargedCharge,
-    type Patient,
   } from '../lib/api';
   import PatientPicker from '../lib/components/PatientPicker.svelte';
   import CommandPicker, { type CommandOption } from '../lib/components/CommandPicker.svelte';
@@ -37,11 +36,31 @@
   import Select from '../lib/components/ui/Select.svelte';
   import AlertDialog from '../lib/components/ui/AlertDialog.svelte';
   import SegmentedControl from '../lib/components/ui/SegmentedControl.svelte';
+  import { createQuery, useQueryClient } from '@tanstack/svelte-query';
 
-  let invoices = $state<InvoiceView[]>([]);
-  let detailPatient = $state<Patient | null>(null);
-  let detail = $state<InvoiceDetail | null>(null);
-  let accounts = $state<AccountSummary[]>([]);
+  const qc = useQueryClient();
+  const accountsQuery = createQuery(() => ({
+    queryKey: ['accounts'],
+    queryFn: () => listAccounts(),
+    staleTime: 30_000,
+  }));
+  const accounts = $derived(accountsQuery.data ?? []);
+  // Invoice detail is query-owned; the payment/due-date/account
+  // fields below are local drafts seeded from it (effects further
+  // down), exactly like the encounter detail in Consultation.
+  let detailId = $state('');
+  const detailQuery = createQuery(() => ({
+    queryKey: ['invoice-detail', detailId],
+    queryFn: () => getInvoice(detailId),
+    enabled: !!detailId,
+  }));
+  const detail = $derived(detailQuery.data ?? null);
+  const detailPatientQuery = createQuery(() => ({
+    queryKey: ['patient-detail', detail?.invoice.patient_id ?? ''],
+    queryFn: () => getPatient(detail!.invoice.patient_id),
+    enabled: !!detail?.invoice.patient_id,
+  }));
+  const detailPatient = $derived(detailPatientQuery.data ?? null);
   let statusFilter = $state('');
   let payment = $state({ amount: '', payment_method: 'CASH', reference_number: '' });
   let savingPayment = $state(false);
@@ -64,7 +83,11 @@
   let printBody = $state('');
   let printWatermark = $state('');
   let printFacility = $state<FacilityProfile | null>(null);
-  let uncharged = $state<UnchargedCharge[]>([]);
+  const unchargedQuery = createQuery(() => ({
+    queryKey: ['uncharged-charges'],
+    queryFn: () => listUncharged().catch(() => [] as UnchargedCharge[]),
+  }));
+  const uncharged = $derived(unchargedQuery.data ?? []);
   let voidingId = $state('');
   let voidReason = $state('');
   let postingRef = $state('');
@@ -80,54 +103,78 @@
   const balanceAfter = $derived(Math.max(0, balanceDue - tendered));
   const overpaidElectronic = $derived(changeDue > 0 && payment.payment_method !== 'CASH');
 
+  const invoicesQuery = createQuery(() => ({
+    queryKey: ['invoices', statusFilter],
+    queryFn: () => listInvoices(statusFilter),
+  }));
+  const invoices = $derived(invoicesQuery.data ?? []);
   async function load() {
-    try {
-      [invoices, accounts] = await Promise.all([listInvoices(statusFilter), listAccounts()]);
-      uncharged = await listUncharged().catch(() => []);
-    } catch (e) {
-      showToast(e instanceof Error ? e.message : 'Load failed', 'err');
-    }
+    await Promise.all([
+      qc.invalidateQueries({ queryKey: ['invoices'] }),
+      qc.invalidateQueries({ queryKey: ['accounts'] }),
+      qc.invalidateQueries({ queryKey: ['uncharged-charges'] }),
+    ]);
   }
-  $effect(() => {
-    void store.refreshTick;
-    void load();
-  });
-  $effect(() => {
-    void statusFilter;
-    void load();
-  });
 
   $effect(() => {
     const id = store.billingInvoiceId;
-    if (id) void openInvoice(id);
+    if (id && id !== detailId) detailId = id;
   });
 
-  async function openInvoice(id: string) {
-    try {
-      detail = await getInvoice(id);
-      detailPatient = await getPatient(detail.invoice.patient_id).catch(() => null);
-      // Prefill the full balance (the common cashier case) and mint a fresh
-      // idempotency key for this payment intent.
-      payment = {
-        amount: detail.balance > 0 ? String(detail.balance) : '',
-        payment_method: 'CASH',
-        reference_number: '',
-      };
+  function openInvoice(id: string) {
+    detailId = id;
+    store.billingInvoiceId = id;
+  }
+
+  // Seed the cashier drafts when an invoice opens, and re-seed the
+  // payment when its balance changes (after a payment, discount or
+  // void the old code refetched via openInvoice, which reset the
+  // amount to the new balance and minted a fresh idempotency key).
+  // If the cashier has typed a different amount since seeding, keep
+  // it (an SSE refetch must not overwrite a dirty draft) but still
+  // mint a fresh idempotency key for the changed balance.
+  let paymentSeededFor = '';
+  let paymentSeededAmount = '';
+  let settingsSeededFor = '';
+  $effect(() => {
+    const d = detail;
+    if (!d) return;
+    const payKey = `${d.invoice.id}:${d.balance}`;
+    if (paymentSeededFor !== payKey) {
+      paymentSeededFor = payKey;
+      if (payment.amount === paymentSeededAmount) {
+        payment = {
+          amount: d.balance > 0 ? String(d.balance) : '',
+          payment_method: 'CASH',
+          reference_number: '',
+        };
+      }
+      paymentSeededAmount = payment.amount;
       paymentKey = uuid();
-      dueDate = detail.invoice.due_date ?? '';
-      assignAccountId = detail.invoice.billing_account_id ?? '';
+    }
+    if (settingsSeededFor !== d.invoice.id) {
+      settingsSeededFor = d.invoice.id;
+      dueDate = d.invoice.due_date ?? '';
+      assignAccountId = d.invoice.billing_account_id ?? '';
       showDiscount = false;
       showInvSettings = false;
-    } catch (e) {
-      showToast(e instanceof Error ? e.message : 'Load failed', 'err');
     }
-  }
+  });
+
+  let detailErrorFor = '';
+  $effect(() => {
+    if (detailQuery.isError && detailId && detailErrorFor !== detailId) {
+      detailErrorFor = detailId;
+      showToast(detailQuery.error instanceof Error ? detailQuery.error.message : 'Load failed', 'err');
+    }
+  });
 
   async function generate() {
     if (!store.encounterId) return showToast('Pick an encounter first', 'err');
     try {
       const d = await ensureInvoice(store.encounterId, uuid());
-      detail = d;
+      qc.setQueryData<InvoiceDetail>(['invoice-detail', d.invoice.id], d);
+      openInvoice(d.invoice.id);
       showToast(`Invoice ready — ${ugx(d.invoice.total)}`);
       await load();
     } catch (e) {
@@ -154,7 +201,7 @@
         reference_number: payment.reference_number || null,
       }, paymentKey);
       showToast(change > 0 ? `Payment recorded — give change ${ugx(change)}` : 'Payment recorded');
-      await openInvoice(invoiceId);
+      await qc.invalidateQueries({ queryKey: ['invoice-detail', invoiceId] });
       await load();
     } catch (e) {
       showToast(e instanceof Error ? e.message : 'Payment failed', 'err');
@@ -228,7 +275,7 @@
       showToast('Payment voided — invoice reopened by that amount');
       voidingId = '';
       voidReason = '';
-      await openInvoice(detail.invoice.id);
+      await qc.invalidateQueries({ queryKey: ['invoice-detail', detail.invoice.id] });
       await load();
     } catch (e) {
       showToast(e instanceof Error ? e.message : 'Could not void payment', 'err');
@@ -243,7 +290,9 @@
       const posted = await postUncharged(item.kind, item.ref_id);
       showToast(`Posted ${item.ref_number} to ${posted.invoice.invoice_number}`);
       await load();
-      if (detail && posted.invoice.id === detail.invoice.id) await openInvoice(posted.invoice.id);
+      if (detail && posted.invoice.id === detail.invoice.id) {
+        await qc.invalidateQueries({ queryKey: ['invoice-detail', posted.invoice.id] });
+      }
     } catch (e) {
       showToast(e instanceof Error ? e.message : 'Could not post charge', 'err');
     } finally {
@@ -259,11 +308,10 @@
         amount: Number(discount.amount),
         reason: discount.reason,
       });
-      detail = updated;
+      qc.setQueryData<InvoiceDetail>(['invoice-detail', updated.invoice.id], updated);
       showToast('Discount applied');
       discount = { amount: '', reason: '' };
       showDiscount = false;
-      await openInvoice(updated.invoice.id);
       await load();
     } catch (e) {
       showToast(e instanceof Error ? e.message : 'Discount failed', 'err');
@@ -275,7 +323,8 @@
   async function applyAssign() {
     if (!detail) return;
     try {
-      detail = await assignInvoiceAccount(detail.invoice.id, assignAccountId || null);
+      const updated = await assignInvoiceAccount(detail.invoice.id, assignAccountId || null);
+      qc.setQueryData<InvoiceDetail>(['invoice-detail', updated.invoice.id], updated);
       showToast('Invoice assigned to account');
       await load();
     } catch (e) {
@@ -286,7 +335,8 @@
   async function applyDueDate() {
     if (!detail) return;
     try {
-      detail = await setInvoiceDueDate(detail.invoice.id, dueDate || null);
+      const updated = await setInvoiceDueDate(detail.invoice.id, dueDate || null);
+      qc.setQueryData<InvoiceDetail>(['invoice-detail', updated.invoice.id], updated);
       showToast('Due date saved');
       await load();
     } catch (e) {
