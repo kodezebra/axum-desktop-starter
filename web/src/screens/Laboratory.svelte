@@ -16,6 +16,7 @@
     uuid,
     verifyLabOrder,
     fmtDate,
+    type LabOrderSummary,
     type LabOrderView,
     type LabResult,
     type FacilityProfile,
@@ -39,7 +40,7 @@
   import Select from '../lib/components/ui/Select.svelte';
 
   let tests = $state<LabTest[]>([]);
-  let orders = $state<LabOrderView[]>([]);
+  let orders = $state<LabOrderSummary[]>([]);
   let view = $state<LabOrderView | null>(null);
   let statusFilter = $state('');
   let labTab = $state('worklist');

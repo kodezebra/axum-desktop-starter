@@ -441,6 +441,17 @@ export interface LabOrderItem {
   sort_order: number;
 }
 
+/** Lite worklist row (list endpoint); full detail is LabOrderView. */
+export interface LabOrderSummary {
+  order: LabOrder;
+  patient_number: string;
+  patient_name: string;
+  encounter_number: string | null;
+  item_count: number;
+  sample_count: number;
+  result_count: number;
+}
+
 export interface LabOrderView {
   order: LabOrder;
   patient_number: string;
@@ -961,7 +972,7 @@ export const listLabOrders = (status = '', patientId = '') => {
   if (status) params.set('status', status);
   if (patientId) params.set('patient_id', patientId);
   const qs = params.toString();
-  return request<LabOrderView[]>(`${V1}/lab-orders${qs ? `?${qs}` : ''}`);
+  return request<LabOrderSummary[]>(`${V1}/lab-orders${qs ? `?${qs}` : ''}`);
 };
 export const createLabOrder = (input: Record<string, unknown>, idempotencyKey?: string) =>
   request<LabOrder>(`${V1}/lab-orders`, {

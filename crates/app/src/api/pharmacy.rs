@@ -49,10 +49,7 @@ async fn create_medicine(
     Ok((
         StatusCode::CREATED,
         Json(
-            state
-                .clinic
-                .pharmacy
-                .create_medicine(input, &user.user_id.to_string())?,
+            crate::api::blocking(state.clinic.clone(), move |c| c.pharmacy.create_medicine(input, &user.user_id.to_string())).await?,
         ),
     ))
 }
@@ -88,10 +85,7 @@ async fn receive_stock(
     Ok((
         StatusCode::CREATED,
         Json(
-            state
-                .clinic
-                .pharmacy
-                .receive_stock(input, &user.user_id.to_string())?,
+            crate::api::blocking(state.clinic.clone(), move |c| c.pharmacy.receive_stock(input, &user.user_id.to_string())).await?,
         ),
     ))
 }
@@ -105,10 +99,7 @@ async fn create_prescription(
     Ok((
         StatusCode::CREATED,
         Json(
-            state
-                .clinic
-                .pharmacy
-                .create_prescription(id, input, &user.user_id.to_string())?,
+            crate::api::blocking(state.clinic.clone(), move |c| c.pharmacy.create_prescription(id, input, &user.user_id.to_string())).await?,
         ),
     ))
 }

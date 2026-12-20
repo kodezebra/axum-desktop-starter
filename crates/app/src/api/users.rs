@@ -66,10 +66,7 @@ async fn login(
     State(state): State<AppState>,
     Json(input): Json<LoginInput>,
 ) -> ApiResult<(HeaderMap, Json<LoginResult>)> {
-    let result = state
-        .clinic
-        .users
-        .login(&input.username, &input.credential)?;
+    let result = crate::api::blocking(state.clinic.clone(), move |c| c.users.login(&input.username, &input.credential)).await?;
     let mut headers = HeaderMap::new();
     headers.insert(
         axum::http::header::SET_COOKIE,
@@ -136,10 +133,7 @@ async fn create_user(
     Extension(user): Extension<CurrentUser>,
     Json(input): Json<CreateUserInput>,
 ) -> ApiResult<(StatusCode, Json<AppUser>)> {
-    let created = state
-        .clinic
-        .users
-        .create_user(&user.user_id.to_string().to_string(), input)?;
+    let created = crate::api::blocking(state.clinic.clone(), move |c| c.users.create_user(&user.user_id.to_string().to_string(), input)).await?;
     Ok((StatusCode::CREATED, Json(created)))
 }
 
@@ -164,9 +158,6 @@ async fn set_active(
     Json(input): Json<ActiveInput>,
 ) -> ApiResult<Json<AppUser>> {
     let updated =
-        state
-            .clinic
-            .users
-            .set_active(&user.user_id.to_string().to_string(), id, input.active)?;
+        crate::api::blocking(state.clinic.clone(), move |c| c.users.set_active(&user.user_id.to_string().to_string(), id, input.active)).await?;
     Ok(Json(updated))
 }

@@ -165,7 +165,7 @@ async fn list_lab_orders(
     State(state): State<AppState>,
     Extension(_user): Extension<CurrentUser>,
     Query(q): Query<LabOrdersQuery>,
-) -> ApiResult<Json<Vec<LabOrderView>>> {
+) -> ApiResult<Json<Vec<LabOrderSummary>>> {
     Ok(Json(
         crate::api::blocking(state.clinic.clone(), move |c| {
             c.laboratory.list_orders(q.status.as_deref(), q.patient_id)

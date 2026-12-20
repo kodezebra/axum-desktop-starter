@@ -75,7 +75,7 @@
 
   async function load() {
     try {
-      [medicines, pending] = await Promise.all([listMedicines(false), listPendingPrescriptions()]);
+      [medicines, pending] = await Promise.all([listMedicines(false, '', 500), listPendingPrescriptions()]);
     } catch (e) {
       showToast(e instanceof Error ? e.message : 'Load failed', 'err');
     }

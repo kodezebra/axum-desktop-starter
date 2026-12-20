@@ -159,10 +159,7 @@ async fn ensure_invoice(
     Ok((
         StatusCode::CREATED,
         Json(
-            state
-                .clinic
-                .billing
-                .ensure_invoice(id, &user.user_id.to_string())?,
+            crate::api::blocking(state.clinic.clone(), move |c| c.billing.ensure_invoice(id, &user.user_id.to_string())).await?,
         ),
     ))
 }
