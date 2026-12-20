@@ -1,6 +1,7 @@
 <script lang="ts">
   import { listLabTests, type LabTest } from '../api';
   import CommandPicker, { type CommandOption } from './CommandPicker.svelte';
+  import { createAsyncSearch } from '../asyncSearch.svelte';
 
   /**
    * Lab catalogue picker: thin wrapper over CommandPicker (multi mode).
@@ -18,29 +19,11 @@
     placeholder?: string;
   } = $props();
 
-  let results = $state<LabTest[]>([]);
-  let searchTimer: ReturnType<typeof setTimeout> | undefined;
-  let searchSeq = 0;
-  let loading = $state(false);
-  function search(q: string) {
-    clearTimeout(searchTimer);
-    const seq = ++searchSeq;
-    loading = true;
-    searchTimer = setTimeout(async () => {
-      try {
-        const r = await listLabTests(q, '', 50);
-        if (seq === searchSeq) {
-          results = r;
-          loading = false;
-        }
-      } catch {
-        if (seq === searchSeq) {
-          results = [];
-          loading = false;
-        }
-      }
-    }, 150);
-  }
+  const labSearch = createAsyncSearch<LabTest>((q) => listLabTests(q, '', 50));
+  const results = $derived(labSearch.results);
+  const loading = $derived(labSearch.loading);
+  const error = $derived(labSearch.error);
+  const search = (q: string) => labSearch.search(q);
 
   const options = $derived<CommandOption[]>(
     results.map((t) => ({
@@ -55,6 +38,7 @@
         ...(t.synonyms ? t.synonyms.split(',').map((s) => s.trim()) : []),
       ],
       price: t.price_ugx,
+      group: t.is_panel ? 'Panels' : t.category || undefined,
     })),
   );
 </script>
@@ -67,6 +51,8 @@
   {placeholder}
   asyncSearch
   {loading}
+  {error}
+  onRetry={() => labSearch.retry()}
   ariaLabel="Search lab tests"
   emptyText="No tests match your search."
   onQueryChange={(q) => search(q)}
