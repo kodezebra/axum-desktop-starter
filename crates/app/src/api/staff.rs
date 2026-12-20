@@ -36,10 +36,7 @@ async fn create(
     Json(input): Json<StaffInput>,
 ) -> ApiResult<(StatusCode, Json<StaffMember>)> {
     let key = idempotency_key(&headers);
-    let member = state
-        .clinic
-        .staff
-        .create(input, &user.user_id.to_string(), key.as_deref())?;
+    let member = crate::api::blocking(state.clinic.clone(), move |c| c.staff.create(input, &user.user_id.to_string(), key.as_deref())).await?;
     Ok((StatusCode::CREATED, Json(member)))
 }
 

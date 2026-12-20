@@ -167,14 +167,16 @@
       detail = null;
     }
   }
+  // Full catalogues load lazily, only when suggestion rules match a
+  // diagnosis (see effect on activeRules below) — most encounters
+  // never need them; pickers search the server directly.
   async function loadMedicines() {
     try {
-      medicines = await listMedicines(true);
+      medicines = await listMedicines(true, '', 500);
     } catch {
       medicines = [];
     }
   }
-  void loadMedicines();
 
   async function loadLabTests() {
     try {
@@ -183,7 +185,6 @@
       labTests = [];
     }
   }
-  void loadLabTests();
 
   async function submitLabOrder(ev: SubmitEvent) {
     ev.preventDefault();
@@ -449,8 +450,9 @@
 
   // --- Medicine typeahead (replaces the long dropdown) ---
   // Server-side search (50/page, debounced): rendering every medicine as a
-  // picker item froze typing on large catalogues. `medicines` (full list,
-  // loaded above) still backs selectedMed/stock displays.
+  // picker item froze typing on large catalogues. `medicines` (full
+  // list, lazy-loaded for suggestion rules) and `medResults` back the
+  // selectedMed/stock displays.
   let medResults = $state<MedicineStock[]>([]);
   let medSearchTimer: ReturnType<typeof setTimeout> | undefined;
   let medSearchSeq = 0;
@@ -482,7 +484,7 @@
       keywords: [m.name, m.code, m.generic_name ?? '', m.strength ?? '', m.dosage_form ?? ''],
     })),
   );
-  const selectedMed = $derived(medicines.find((m) => m.id === rx.medicine_id));
+  const selectedMed = $derived(medicines.find((m) => m.id === rx.medicine_id) ?? medResults.find((m) => m.id === rx.medicine_id));
 
   // Bahmni-style form defaults: route/dose prefilled from the drug form,
   // always editable afterwards.
@@ -495,7 +497,7 @@
     return null;
   }
   function chooseMedWithDefaults(option: { id: string }) {
-    const med = medicines.find((m) => m.id === option.id);
+    const med = medResults.find((m) => m.id === option.id) ?? medicines.find((m) => m.id === option.id);
     if (!med) {
       rx = { ...rx, medicine_id: option.id };
       return;
@@ -623,6 +625,15 @@
       if (rule && !out.some((o) => o.rule.label === rule.label)) out.push({ rule, diagnosis: d.description });
     }
     return out;
+  });
+
+  let cataloguesLoaded = $state(false);
+  $effect(() => {
+    if (activeRules.length && !cataloguesLoaded) {
+      cataloguesLoaded = true;
+      void loadMedicines();
+      void loadLabTests();
+    }
   });
 
   let dismissedRules = $state<string[]>([]);

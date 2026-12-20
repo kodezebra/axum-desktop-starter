@@ -2,7 +2,7 @@ use crate::db::lab_repo::{
     get_test, list_order_items, list_panel_components, list_samples_for_order,
 };
 use crate::db::support::parse_time;
-use crate::domain::laboratory::{LabOrder, LabOrderView, LabTest};
+use crate::domain::laboratory::{LabOrder, LabOrderSummary, LabOrderView, LabTest};
 use crate::error::Result;
 use chrono::{DateTime, Utc};
 use rusqlite::{params, Connection, OptionalExtension};
@@ -197,6 +197,83 @@ pub fn list_order_views(
         if let Some(view) = get_view(conn, id)? {
             out.push(view);
         }
+    }
+    Ok(out)
+}
+
+/// Lite worklist rows in ONE join query (counts via subqueries) —
+/// the list endpoint must not expand every order's items/samples/
+/// results like `list_order_views` does via per-id `get_view`.
+pub fn list_order_summaries(
+    conn: &Connection,
+    status: Option<&str>,
+    patient_id: Option<Uuid>,
+) -> Result<Vec<LabOrderSummary>> {
+    let status = status.map(str::trim).filter(|s| !s.is_empty());
+    let mut sql = String::from(
+        "SELECT o.id, o.order_number, o.patient_id, o.encounter_id, o.ordered_by, \
+                o.reason, o.priority, o.status, o.comment, o.critical_notified_to, \
+                o.critical_notified_at, o.verified_by, o.verified_at, o.charged_at, \
+                o.created_at, p.patient_number, \
+                (p.first_name || ' ' || coalesce(p.middle_name || ' ', '') || p.last_name), \
+                e.encounter_number, \
+                (SELECT COUNT(*) FROM lab_order_items i WHERE i.order_id = o.id), \
+                (SELECT COUNT(*) FROM lab_samples s WHERE s.order_id = o.id), \
+                (SELECT COUNT(*) FROM lab_results r WHERE r.order_id = o.id) \
+         FROM lab_orders o \
+         JOIN patients p ON p.id = o.patient_id \
+         LEFT JOIN encounters e ON e.id = o.encounter_id \
+         WHERE 1 = 1",
+    );
+    let mut params_vec: Vec<String> = Vec::new();
+    match status {
+        Some("PENDING") => sql.push_str(" AND o.status IN ('ORDERED', 'IN_PROGRESS')"),
+        Some(s) => {
+            params_vec.push(s.to_string());
+            sql.push_str(&format!(" AND o.status = ?{}", params_vec.len()));
+        }
+        None => {}
+    }
+    if let Some(pid) = patient_id {
+        params_vec.push(pid.to_string());
+        sql.push_str(&format!(" AND o.patient_id = ?{}", params_vec.len()));
+    }
+    sql.push_str(" ORDER BY o.created_at DESC LIMIT 200");
+    let mut stmt = conn.prepare(&sql)?;
+    let refs: Vec<&dyn rusqlite::ToSql> = params_vec
+        .iter()
+        .map(|p| p as &dyn rusqlite::ToSql)
+        .collect();
+    let rows = stmt.query_map(rusqlite::params_from_iter(refs), |row| {
+        Ok(LabOrderSummary {
+            order: LabOrder {
+                id: parse_uuid(row.get(0)?),
+                order_number: row.get(1)?,
+                patient_id: parse_uuid(row.get(2)?),
+                encounter_id: parse_opt_uuid(row.get(3)?),
+                ordered_by: row.get(4)?,
+                reason: row.get(5)?,
+                priority: row.get(6)?,
+                status: row.get(7)?,
+                comment: row.get(8)?,
+                critical_notified_to: row.get(9)?,
+                critical_notified_at: parse_time_opt(row.get(10)?),
+                verified_by: row.get(11)?,
+                verified_at: parse_time_opt(row.get(12)?),
+                charged_at: parse_time_opt(row.get(13)?),
+                created_at: parse_time(row.get(14)?),
+            },
+            patient_number: row.get(15)?,
+            patient_name: row.get(16)?,
+            encounter_number: row.get(17)?,
+            item_count: row.get(18)?,
+            sample_count: row.get(19)?,
+            result_count: row.get(20)?,
+        })
+    })?;
+    let mut out = Vec::new();
+    for row in rows {
+        out.push(row?);
     }
     Ok(out)
 }

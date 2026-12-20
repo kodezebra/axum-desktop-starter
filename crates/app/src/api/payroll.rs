@@ -40,10 +40,7 @@ async fn finalize(
     Extension(user): Extension<CurrentUser>,
     Json(input): Json<RunInput>,
 ) -> ApiResult<(StatusCode, Json<PayrollRunDetail>)> {
-    let detail = state
-        .clinic
-        .payroll
-        .finalize(&input.period, &user.user_id.to_string())?;
+    let detail = crate::api::blocking(state.clinic.clone(), move |c| c.payroll.finalize(&input.period, &user.user_id.to_string())).await?;
     Ok((StatusCode::CREATED, Json(detail)))
 }
 

@@ -35,7 +35,7 @@ use axum::{
 use serde::Serialize;
 use tokio::sync::{broadcast, watch};
 use tokio_stream::wrappers::ReceiverStream;
-use tracing::warn;
+use tracing::{debug, warn};
 
 /// One realtime change notification. Clients treat events as hints and
 /// refetch state; `seq` lets them detect gaps after a dropped connection.
@@ -296,7 +296,20 @@ async fn request_id(request: Request, next: Next) -> Response {
         .and_then(|v| v.to_str().ok())
         .map(str::to_string)
         .unwrap_or_else(|| uuid::Uuid::new_v4().to_string());
+    let method = request.method().clone();
+    let path = request.uri().path().to_string();
+    let started = std::time::Instant::now();
     let mut response = next.run(request).await;
+    // Timing log: slow API calls are the first signal of DB-mutex
+    // contention (backup, heavy list, lock queue). Warn past 250ms.
+    let elapsed_ms = started.elapsed().as_millis() as u64;
+    if path.starts_with("/api/") {
+        if elapsed_ms > 250 {
+            warn!(method = %method, path = %path, status = %response.status(), ms = elapsed_ms, request_id = %id, "slow request");
+        } else {
+            debug!(method = %method, path = %path, status = %response.status(), ms = elapsed_ms, "request");
+        }
+    }
     if let Ok(value) = id.parse() {
         response.headers_mut().insert("x-request-id", value);
     }

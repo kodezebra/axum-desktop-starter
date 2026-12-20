@@ -107,10 +107,7 @@ async fn create_appointment(
     Ok((
         StatusCode::CREATED,
         Json(
-            state
-                .clinic
-                .visits
-                .create_appointment(input, &user.user_id.to_string())?,
+            crate::api::blocking(state.clinic.clone(), move |c| c.visits.create_appointment(input, &user.user_id.to_string())).await?,
         ),
     ))
 }
@@ -121,10 +118,7 @@ async fn list_appointments(
     Query(q): Query<AppointmentsQuery>,
 ) -> ApiResult<Json<Vec<AppointmentView>>> {
     Ok(Json(
-        state
-            .clinic
-            .visits
-            .list_appointments(q.date.as_deref(), q.patient_id)?,
+        crate::api::blocking(state.clinic.clone(), move |c| c.visits.list_appointments(q.date.as_deref(), q.patient_id)).await?,
     ))
 }
 
@@ -134,10 +128,7 @@ async fn cancel_appointment(
     Path(id): Path<Uuid>,
 ) -> ApiResult<Json<Appointment>> {
     Ok(Json(
-        state
-            .clinic
-            .visits
-            .cancel_appointment(id, &user.user_id.to_string())?,
+        crate::api::blocking(state.clinic.clone(), move |c| c.visits.cancel_appointment(id, &user.user_id.to_string())).await?,
     ))
 }
 
@@ -149,10 +140,7 @@ async fn check_in(
     Ok((
         StatusCode::CREATED,
         Json(
-            state
-                .clinic
-                .visits
-                .check_in_appointment(id, &user.user_id.to_string())?,
+            crate::api::blocking(state.clinic.clone(), move |c| c.visits.check_in_appointment(id, &user.user_id.to_string())).await?,
         ),
     ))
 }
@@ -165,10 +153,7 @@ async fn create_queue(
     Ok((
         StatusCode::CREATED,
         Json(
-            state
-                .clinic
-                .visits
-                .create_queue_entry(input, &user.user_id.to_string())?,
+            crate::api::blocking(state.clinic.clone(), move |c| c.visits.create_queue_entry(input, &user.user_id.to_string())).await?,
         ),
     ))
 }
@@ -193,10 +178,7 @@ async fn record_triage_vitals(
     Ok((
         StatusCode::CREATED,
         Json(
-            state
-                .clinic
-                .visits
-                .record_triage_vitals(id, input, &user.user_id.to_string())?,
+            crate::api::blocking(state.clinic.clone(), move |c| c.visits.record_triage_vitals(id, input, &user.user_id.to_string())).await?,
         ),
     ))
 }
@@ -207,10 +189,7 @@ async fn call_queue(
     Path(id): Path<Uuid>,
 ) -> ApiResult<Json<QueueEntry>> {
     Ok(Json(
-        state
-            .clinic
-            .visits
-            .call_queue(id, &user.user_id.to_string())?,
+        crate::api::blocking(state.clinic.clone(), move |c| c.visits.call_queue(id, &user.user_id.to_string())).await?,
     ))
 }
 
@@ -222,10 +201,7 @@ async fn start_queue(
     Ok((
         StatusCode::CREATED,
         Json(
-            state
-                .clinic
-                .visits
-                .start_queue(id, &user.user_id.to_string())?,
+            crate::api::blocking(state.clinic.clone(), move |c| c.visits.start_queue(id, &user.user_id.to_string())).await?,
         ),
     ))
 }
@@ -287,10 +263,7 @@ async fn add_vitals(
     Ok((
         StatusCode::CREATED,
         Json(
-            state
-                .clinic
-                .clinical
-                .add_vitals(id, input, &user.user_id.to_string())?,
+            crate::api::blocking(state.clinic.clone(), move |c| c.clinical.add_vitals(id, input, &user.user_id.to_string())).await?,
         ),
     ))
 }
@@ -304,10 +277,7 @@ async fn create_note(
     Ok((
         StatusCode::CREATED,
         Json(
-            state
-                .clinic
-                .clinical
-                .create_note(id, input, &user.user_id.to_string())?,
+            crate::api::blocking(state.clinic.clone(), move |c| c.clinical.create_note(id, input, &user.user_id.to_string())).await?,
         ),
     ))
 }
@@ -368,10 +338,7 @@ async fn sign_note(
     Path(id): Path<Uuid>,
 ) -> ApiResult<Json<ClinicalNote>> {
     Ok(Json(
-        state
-            .clinic
-            .clinical
-            .sign_note(id, &user.user_id.to_string())?,
+        crate::api::blocking(state.clinic.clone(), move |c| c.clinical.sign_note(id, &user.user_id.to_string())).await?,
     ))
 }
 
@@ -415,10 +382,7 @@ async fn add_diagnosis(
     Ok((
         StatusCode::CREATED,
         Json(
-            state
-                .clinic
-                .clinical
-                .add_diagnosis(id, input, &user.user_id.to_string())?,
+            crate::api::blocking(state.clinic.clone(), move |c| c.clinical.add_diagnosis(id, input, &user.user_id.to_string())).await?,
         ),
     ))
 }
@@ -455,10 +419,7 @@ async fn create_diagnosis_catalogue(
     Ok((
         StatusCode::CREATED,
         Json(
-            state
-                .clinic
-                .clinical
-                .create_diagnosis_catalogue(input, &user.user_id.to_string())?,
+            crate::api::blocking(state.clinic.clone(), move |c| c.clinical.create_diagnosis_catalogue(input, &user.user_id.to_string())).await?,
         ),
     ))
 }
@@ -469,10 +430,7 @@ async fn close_encounter(
     Path(id): Path<Uuid>,
 ) -> ApiResult<Json<Encounter>> {
     Ok(Json(
-        state
-            .clinic
-            .clinical
-            .close_encounter(id, &user.user_id.to_string())?,
+        crate::api::blocking(state.clinic.clone(), move |c| c.clinical.close_encounter(id, &user.user_id.to_string())).await?,
     ))
 }
 

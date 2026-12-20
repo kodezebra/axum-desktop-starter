@@ -13,6 +13,13 @@ pub fn open(path: &Path) -> Result<Connection> {
     let conn = Connection::open(path)?;
     conn.pragma_update(None, "journal_mode", "WAL")?;
     conn.pragma_update(None, "busy_timeout", 5000)?;
+    // WAL + NORMAL sync: commits avoid an fsync per transaction
+    // (still atomic; power loss can lose the last commit, never
+    // corrupt) — a large win on modest/old disks. Bigger page cache
+    // keeps hot indexes/pages in RAM instead of re-reading the file.
+    conn.pragma_update(None, "synchronous", "NORMAL")?;
+    conn.pragma_update(None, "cache_size", -64000)?;
+    conn.pragma_update(None, "temp_store", "MEMORY")?;
     conn.pragma_update(None, "foreign_keys", "ON")?;
     Ok(conn)
 }

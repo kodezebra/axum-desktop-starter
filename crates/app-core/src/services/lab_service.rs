@@ -366,13 +366,14 @@ impl LaboratoryService {
         Ok(order)
     }
 
+    /// Lite worklist rows (single query, no per-order expansion).
     pub fn list_orders(
         &self,
         status: Option<&str>,
         patient_id: Option<Uuid>,
-    ) -> Result<Vec<LabOrderView>> {
+    ) -> Result<Vec<LabOrderSummary>> {
         let db = self.db.lock().expect("db lock poisoned");
-        lab_views_repo::list_order_views(&db, status, patient_id)
+        lab_views_repo::list_order_summaries(&db, status, patient_id)
     }
 
     pub fn get_view(&self, id: Uuid) -> Result<LabOrderView> {

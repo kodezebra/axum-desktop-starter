@@ -330,6 +330,21 @@ pub struct LabOrderView {
     pub results: Vec<LabResult>,
 }
 
+/// Lite worklist row: order + patient labels + counts, without the
+/// expanded items/samples/tests/results of the full bench view.
+/// List endpoints return this; [`LabOrderView`] stays for single orders.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct LabOrderSummary {
+    pub order: LabOrder,
+    pub patient_number: String,
+    pub patient_name: String,
+    #[serde(default)]
+    pub encounter_number: Option<String>,
+    pub item_count: i64,
+    pub sample_count: i64,
+    pub result_count: i64,
+}
+
 pub use crate::domain::laboratory_rules::{
     compute_flag, is_critical, validate_lab_order, validate_lab_test,
 };

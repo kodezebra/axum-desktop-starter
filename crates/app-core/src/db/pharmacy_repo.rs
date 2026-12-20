@@ -109,9 +109,8 @@ pub fn list_medicines(
         params_vec.push(pat);
     }
     sql.push_str(" ORDER BY m.name");
-    if let Some(l) = limit {
-        sql.push_str(&format!(" LIMIT {}", l.clamp(1, 500)));
-    }
+    // Always bounded: callers wanting the full catalogue pass 500.
+    sql.push_str(&format!(" LIMIT {}", limit.unwrap_or(200).clamp(1, 500)));
     let refs: Vec<&dyn rusqlite::ToSql> = params_vec
         .iter()
         .map(|p| p as &dyn rusqlite::ToSql)
