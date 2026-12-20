@@ -21,15 +21,23 @@
   let results = $state<LabTest[]>([]);
   let searchTimer: ReturnType<typeof setTimeout> | undefined;
   let searchSeq = 0;
+  let loading = $state(false);
   function search(q: string) {
     clearTimeout(searchTimer);
     const seq = ++searchSeq;
+    loading = true;
     searchTimer = setTimeout(async () => {
       try {
         const r = await listLabTests(q, '', 50);
-        if (seq === searchSeq) results = r;
+        if (seq === searchSeq) {
+          results = r;
+          loading = false;
+        }
       } catch {
-        if (seq === searchSeq) results = [];
+        if (seq === searchSeq) {
+          results = [];
+          loading = false;
+        }
       }
     }, 150);
   }
@@ -58,6 +66,7 @@
   {inputId}
   {placeholder}
   asyncSearch
+  {loading}
   ariaLabel="Search lab tests"
   emptyText="No tests match your search."
   onQueryChange={(q) => search(q)}

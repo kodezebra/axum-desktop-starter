@@ -18,6 +18,24 @@
   import Field from '../lib/components/ui/Field.svelte';
   import NameId from '../lib/components/NameId.svelte';
 
+  // Common allergens for the allergies typeahead (free text still allowed;
+  // comma-separate multiples, e.g. "Penicillin, Septrin").
+  const ALLERGENS = [
+    'Penicillin', 'Amoxicillin', 'Ampicillin', 'Benzylpenicillin', 'Cloxacillin', 'Flucloxacillin',
+    'Ceftriaxone', 'Cefotaxime', 'Cephalexin', 'Co-trimoxazole (Septrin)', 'Sulphonamides',
+    'Metronidazole', 'Ibuprofen', 'Diclofenac', 'Aspirin', 'Naproxen', 'Paracetamol', 'Quinine',
+    'Chloroquine', 'Doxycycline', 'Tetracycline', 'Erythromycin', 'Azithromycin', 'Gentamicin',
+    'Ciprofloxacin', 'Lignocaine', 'Insulin', 'Contrast dye', 'Latex', 'Peanuts', 'Eggs', 'Milk',
+    'Fish', 'Shellfish', 'Soy', 'Wheat', 'Sesame',
+  ];
+
+  // Common chronic conditions for the typeahead (free text still allowed).
+  const CHRONIC_CONDITIONS = [
+    'Hypertension', 'Diabetes mellitus', 'Asthma', 'HIV/AIDS', 'Tuberculosis', 'Epilepsy',
+    'Arthritis', 'Heart failure', 'Chronic kidney disease', 'Peptic ulcer', 'Sickle cell disease',
+    'Mental illness', 'Thyroid disorder', 'Cancer', 'Stroke (previous)',
+  ];
+
   let patients = $state<Patient[]>([]);
   let encounters = $state<Encounter[]>([]);
   let query = $state('');
@@ -236,10 +254,16 @@
       <section>
         <h4 class="mb-2 font-semibold">Clinical safety</h4>
         <div class="space-y-2">
-          <Field label="Allergies" forId="pf-allergies" hint="Shown in red on the patient banner everywhere"><input id="pf-allergies" class="input" bind:value={form.allergies} placeholder="e.g. penicillin" /></Field>
+          <Field label="Allergies" forId="pf-allergies" hint="Shown in red on the patient banner everywhere"><input id="pf-allergies" class="input" list="pf-allergies-list" bind:value={form.allergies} placeholder="e.g. penicillin" /></Field>
+          <datalist id="pf-allergies-list">
+            {#each ALLERGENS as a (a)}<option value={a}></option>{/each}
+          </datalist>
           <div class="grid grid-cols-1 @sm:grid-cols-2 gap-2">
             <Field label="Blood group"><Select allowEmpty ariaLabel="Blood group" bind:value={form.blood_group} options={[{ value: '', label: '—' }, ...['O+', 'O-', 'A+', 'A-', 'B+', 'B-', 'AB+', 'AB-'].map((v) => ({ value: v, label: v }))]} /></Field>
-            <Field label="Chronic conditions" forId="pf-chronic"><input id="pf-chronic" class="input" bind:value={form.chronic_conditions} /></Field>
+            <Field label="Chronic conditions" forId="pf-chronic"><input id="pf-chronic" class="input" list="pf-chronic-list" bind:value={form.chronic_conditions} /></Field>
+            <datalist id="pf-chronic-list">
+              {#each CHRONIC_CONDITIONS as c (c)}<option value={c}></option>{/each}
+            </datalist>
           </div>
         </div>
       </section>
