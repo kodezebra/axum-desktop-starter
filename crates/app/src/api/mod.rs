@@ -126,6 +126,16 @@ fn join_err(e: tokio::task::JoinError) -> ApiError {
 /// whenever the database is busy (backup, integrity check, slow query),
 /// starving timers, shutdown and new connections. Queueing on the blocking
 /// pool keeps the runtime responsive while requests wait for the lock.
+/// Admission bound for `blocking()` work: past this many concurrent
+/// service calls, requests fail fast (429 after a short wait) instead
+/// of queueing unboundedly on the DB mutex — a queued pile-up only
+/// makes every request slower, including the ones that would have
+/// been quick. The permit is held for the whole blocking call.
+fn blocking_semaphore() -> &'static tokio::sync::Semaphore {
+    static SEMAPHORE: std::sync::OnceLock<tokio::sync::Semaphore> = std::sync::OnceLock::new();
+    SEMAPHORE.get_or_init(|| tokio::sync::Semaphore::new(64))
+}
+
 pub async fn blocking<T>(
     clinic: ClinicServices,
     f: impl FnOnce(ClinicServices) -> Result<T, AppError> + Send + 'static,
@@ -133,6 +143,10 @@ pub async fn blocking<T>(
 where
     T: Send + 'static,
 {
+    let _permit = tokio::time::timeout(std::time::Duration::from_secs(2), blocking_semaphore().acquire())
+        .await
+        .map_err(|_| ApiError(AppError::too_many_requests("server busy — please retry in a moment")))?
+        .map_err(|_| ApiError(AppError::too_many_requests("server busy — please retry in a moment")))?;
     Ok(tokio::task::spawn_blocking(move || f(clinic))
         .await
         .map_err(join_err)??)
