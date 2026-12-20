@@ -41,10 +41,26 @@
   import { FlaskConical, Pill, Plus, Settings as SettingsIcon, X, TriangleAlert } from 'lucide-svelte';
   import AlertDialog from '../lib/components/ui/AlertDialog.svelte';
   import Badge, { badgeVariant } from '../lib/components/ui/Badge.svelte';
-  import { untrack } from 'svelte';
+  import { createQuery, createMutation, useQueryClient } from '@tanstack/svelte-query';
 
-  let detail = $state<EncounterDetail | null>(null);
-  let medicines = $state<MedicineStock[]>([]);
+  const qc = useQueryClient();
+  // Encounter detail is server-state: the query owns fetching,
+  // caching and refetch-on-invalidation (mutations + SSE). Screens
+  // read `detail` exactly as before.
+  const detailQuery = createQuery(() => ({
+    queryKey: ['encounter-detail', store.encounterId],
+    queryFn: () => encounterDetail(store.encounterId),
+    enabled: !!store.encounterId,
+  }));
+  const detail = $derived(detailQuery.data ?? null);
+  // Shared reference lists: cached across screens (Pharmacy and
+  // Laboratory read the same keys) instead of refetched per mount.
+  const medicinesQuery = createQuery(() => ({
+    queryKey: ['medicines-all'],
+    queryFn: () => listMedicines(true, '', 500),
+    staleTime: 120_000,
+  }));
+  const medicines = $derived(medicinesQuery.data ?? []);
   let catalogueHits = $state<DiagnosisCatalogueEntry[]>([]);
   let error = $state('');
 
@@ -58,7 +74,15 @@
   const noteDirty = $derived(Boolean(note.subjective || note.objective || note.assessment || note.plan));
   let diagnosis = $state({ icd10_code: '', description: '', diagnosis_type: 'PROVISIONAL', catalogue_id: '' });
   let rx = $state(blankRx());
-  let savingRx = $state(false);
+  const rxMutation = createMutation(() => ({
+    mutationFn: (input: Parameters<typeof createPrescription>[1]) =>
+      createPrescription(store.encounterId, input),
+  }));
+  const savingRx = $derived(rxMutation.isPending);
+  const diagnosisMutation = createMutation(() => ({
+    mutationFn: (input: Parameters<typeof addDiagnosis>[1]) =>
+      addDiagnosis(store.encounterId, input),
+  }));
   let rxSavedAt = $state('');
   const rxDirty = $derived(Boolean(rx.medicine_id || rx.dose || rx.frequency || rx.duration || rx.instructions));
 
@@ -66,7 +90,12 @@
   // Ordering itself is gated server-side by the laboratory area,
   // which CLINICIAN/ADMIN hold; other consultation roles (NURSE)
   // see the orders already placed but no form.
-  let labTests = $state<LabTest[]>([]);
+  const labTestsQuery = createQuery(() => ({
+    queryKey: ['lab-tests-all'],
+    queryFn: () => listLabTests(''),
+    staleTime: 120_000,
+  }));
+  const labTests = $derived(labTestsQuery.data ?? []);
   let pickedLabTests = $state<string[]>([]);
   let labPriority = $state('ROUTINE');
   let labReason = $state('');
@@ -116,6 +145,7 @@
       labReason = '';
       labPriority = 'ROUTINE';
       labOrderKey = uuid();
+      loadDraft(id);
     }
   });
   let closeConfirmOpen = $state(false);
@@ -123,24 +153,17 @@
   // Autosave effects must not clear drafts for an encounter loadDraft hasn't run for yet.
   let draftsLoadedFor = $state('');
 
-  // Entities whose change can affect the open encounter detail.
-  // Unrelated resyncs (billing, staff, catalogue prices…) must not
-  // refetch the whole detail — that fan-out queued requests behind
-  // the DB mutex and made pickers feel hung.
-  const DETAIL_ENTITIES = ['encounter', 'prescription', 'lab_order', 'lab_result', 'patient', '*'];
+  // Detail refetch on SSE/mutation is handled centrally:
+  // App.svelte invalidates ['encounter-detail'] by entity, and the
+  // query above refetches. This effect only mirrors query status
+  // into the screen-level error banner / patient selection.
   $effect(() => {
-    void store.changeSeq;
-    void store.refreshTick;
-    const id = store.encounterId;
-    if (!id) {
-      detail = null;
-      return;
+    if (detailQuery.isError) {
+      error = detailQuery.error instanceof Error ? detailQuery.error.message : 'Could not load encounter';
+    } else if (detailQuery.isSuccess) {
+      error = '';
+      if (!store.patient && detail) selectPatient(detail.patient);
     }
-    const alreadyLoaded = untrack(() => detail?.encounter.id === id);
-    const relevant = store.lastEntity.split(',').some((e) => DETAIL_ENTITIES.includes(e));
-    if (alreadyLoaded && store.changeSeq > 0 && !relevant) return;
-    void loadDetail(id);
-    loadDraft(id);
   });
   $effect(() => {
     // Autosave the in-progress SOAP draft per encounter.
@@ -170,48 +193,10 @@
     }
   });
 
-  // Coalesce overlapping loads for the same encounter: bursts of
-  // resyncs collapse into one in-flight request + one trailing reload.
-  let detailLoadingFor = '';
-  let detailRefreshQueued = false;
+  // Post-mutation refresh: invalidate the detail query (the query
+  // refetches; overlapping invalidations dedupe in the client).
   async function loadDetail(id: string) {
-    if (detailLoadingFor === id) {
-      detailRefreshQueued = true;
-      return;
-    }
-    detailLoadingFor = id;
-    try {
-      detail = await encounterDetail(id);
-      error = '';
-      if (!store.patient && detail) selectPatient(detail.patient);
-    } catch (e) {
-      error = e instanceof Error ? e.message : 'Could not load encounter';
-      detail = null;
-    } finally {
-      detailLoadingFor = '';
-      if (detailRefreshQueued) {
-        detailRefreshQueued = false;
-        void loadDetail(id);
-      }
-    }
-  }
-  // Full catalogues load lazily, only when suggestion rules match a
-  // diagnosis (see effect on activeRules below) — most encounters
-  // never need them; pickers search the server directly.
-  async function loadMedicines() {
-    try {
-      medicines = await listMedicines(true, '', 500);
-    } catch {
-      medicines = [];
-    }
-  }
-
-  async function loadLabTests() {
-    try {
-      labTests = await listLabTests('');
-    } catch {
-      labTests = [];
-    }
+    await qc.invalidateQueries({ queryKey: ['encounter-detail', id] });
   }
 
   async function submitLabOrder(ev: SubmitEvent) {
@@ -637,15 +622,6 @@
     return out;
   });
 
-  let cataloguesLoaded = $state(false);
-  $effect(() => {
-    if (activeRules.length && !cataloguesLoaded) {
-      cataloguesLoaded = true;
-      void loadMedicines();
-      void loadLabTests();
-    }
-  });
-
   let dismissedRules = $state<string[]>([]);
   $effect(() => {
     void store.encounterId;
@@ -707,37 +683,27 @@
     if (now.getDate() < d.getDate()) m -= 1;
     return m >= 0 ? m : null;
   });
-  let drugSuggestion = $state<DoseSuggestion | null>(null);
-  let drugSuggestionKey = $state('');
-  const suggestionKey = $derived(
-    rx.medicine_id
-      ? `${rx.medicine_id}|${latestWeight}|${ageMonths}|${(detail?.diagnoses ?? []).map((d) => d.icd10_code ?? d.description).join(',')}`
-      : '',
-  );
-  $effect(() => {
-    const key = suggestionKey;
-    const medId = rx.medicine_id;
-    if (!medId || !key) {
-      if (drugSuggestionKey !== '') {
-        drugSuggestionKey = '';
-        drugSuggestion = null;
-      }
-      return;
-    }
-    if (key === drugSuggestionKey) return;
-    drugSuggestionKey = key;
-    const wt = latestWeight;
-    const age = ageMonths;
-    const codes = (detail?.diagnoses ?? []).map((d) => d.icd10_code ?? '').filter(Boolean);
-    void (async () => {
-      try {
-        const s = await suggestDose({ medicineId: medId, weightKg: wt, ageMonths: age, icd10: codes });
-        if (drugSuggestionKey === key) drugSuggestion = s;
-      } catch {
-        if (drugSuggestionKey === key) drugSuggestion = null;
-      }
-    })();
-  });
+  // Dose guide as a query: inputs are the key, the library owns
+  // fetching/cancellation/caching — no hand-rolled fetch effect.
+  const doseQuery = createQuery(() => ({
+    queryKey: [
+      'dose-guide',
+      rx.medicine_id,
+      latestWeight,
+      ageMonths,
+      (detail?.diagnoses ?? []).map((d) => d.icd10_code ?? '').join(','),
+    ],
+    queryFn: () =>
+      suggestDose({
+        medicineId: rx.medicine_id,
+        weightKg: latestWeight,
+        ageMonths,
+        icd10: (detail?.diagnoses ?? []).map((d) => d.icd10_code ?? '').filter(Boolean),
+      }),
+    enabled: !!rx.medicine_id,
+    staleTime: 30_000,
+  }));
+  const drugSuggestion = $derived(doseQuery.data ?? null);
   function applyDrugSuggestion() {
     const s = drugSuggestion;
     if (!s) return;
@@ -770,7 +736,7 @@
     ev.preventDefault();
     if (!store.encounterId) return;
     try {
-      await addDiagnosis(store.encounterId, {
+      await diagnosisMutation.mutateAsync({
         icd10_code: diagnosis.icd10_code.trim() || null,
         description: diagnosis.description,
         diagnosis_type: diagnosis.diagnosis_type || null,
@@ -791,9 +757,8 @@
     ev.preventDefault();
     if (!store.encounterId || savingRx) return;
     if (!rx.medicine_id) return showToast('Pick a medicine', 'err');
-    savingRx = true;
     try {
-      await createPrescription(store.encounterId, {
+      await rxMutation.mutateAsync({
         items: [{
           medicine_id: rx.medicine_id,
           dose: rx.dose,
@@ -809,8 +774,6 @@
       await loadDetail(store.encounterId);
     } catch (e) {
       showToast(e instanceof Error ? e.message : 'Prescription failed', 'err');
-    } finally {
-      savingRx = false;
     }
   }
 

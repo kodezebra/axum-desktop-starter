@@ -12,6 +12,10 @@
   import Button from './lib/components/ui/Button.svelte';
   import Field from './lib/components/ui/Field.svelte';
   import { onChange } from './lib/realtime';
+  import { setQueryClientContext } from '@tanstack/svelte-query';
+  import { queryClient, invalidateForEntities } from './lib/queryClient';
+
+  setQueryClientContext(queryClient);
   import { applyTheme, dismissToast, go, roleCan, roleLabel, showToast, store, type Screen } from './lib/store.svelte';
   import Menu from './lib/components/ui/Menu.svelte';
   import Logo from './lib/components/Logo.svelte';
@@ -157,6 +161,7 @@
         window.clearTimeout(timer);
         timer = window.setTimeout(() => {
           store.lastEntity = [...pendingEntities].join(',');
+          invalidateForEntities([...pendingEntities]);
           pendingEntities.clear();
           store.changeSeq += 1;
           store.refreshTick += 1;

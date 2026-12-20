@@ -38,9 +38,20 @@
   import SegmentedControl from '../lib/components/ui/SegmentedControl.svelte';
   import Tabs from '../lib/components/ui/Tabs.svelte';
   import Select from '../lib/components/ui/Select.svelte';
+  import { createQuery, useQueryClient } from '@tanstack/svelte-query';
 
-  let tests = $state<LabTest[]>([]);
-  let orders = $state<LabOrderSummary[]>([]);
+  const qc = useQueryClient();
+  const testsQuery = createQuery(() => ({
+    queryKey: ['lab-tests-all'],
+    queryFn: () => listLabTests(''),
+    staleTime: 120_000,
+  }));
+  const tests = $derived(testsQuery.data ?? []);
+  const ordersQuery = createQuery(() => ({
+    queryKey: ['lab-orders'],
+    queryFn: () => listLabOrders(''),
+  }));
+  const orders = $derived(ordersQuery.data ?? []);
   let view = $state<LabOrderView | null>(null);
   let statusFilter = $state('');
   let labTab = $state('worklist');
@@ -296,17 +307,14 @@
   );
   let trend = $state<LabResult[]>([]);
 
+  // Refresh = invalidate the two queries (SSE also invalidates
+  // these keys centrally); kept as `load()` for existing call sites.
   async function load() {
-    try {
-      [tests, orders] = await Promise.all([listLabTests(''), listLabOrders('')]);
-    } catch (e) {
-      showToast(e instanceof Error ? e.message : 'Load failed', 'err');
-    }
+    await Promise.all([
+      qc.invalidateQueries({ queryKey: ['lab-tests-all'] }),
+      qc.invalidateQueries({ queryKey: ['lab-orders'] }),
+    ]);
   }
-  $effect(() => {
-    void store.refreshTick;
-    void load();
-  });
 
   async function openOrder(id: string) {
     try {
