@@ -25,12 +25,22 @@
   import NativeSelect from '../lib/components/ui/NativeSelect.svelte';
   import VitalsForm from '../lib/components/VitalsForm.svelte';
   import { selectPatient, showToast, store } from '../lib/store.svelte';
+  import { createQuery, useQueryClient } from '@tanstack/svelte-query';
   import { Plus, TriangleAlert } from 'lucide-svelte';
 
   let tab = $state('queue');
-  let appointments = $state<AppointmentView[]>([]);
-  let queue = $state<QueueEntryView[]>([]);
-  let loaded = $state(false);
+  const qc = useQueryClient();
+  const appointmentsQuery = createQuery(() => ({
+    queryKey: ['appointments'],
+    queryFn: () => listAppointments(),
+  }));
+  const appointments = $derived(appointmentsQuery.data ?? []);
+  const queueQuery = createQuery(() => ({
+    queryKey: ['queue'],
+    queryFn: () => listQueue(),
+  }));
+  const queue = $derived(queueQuery.data ?? []);
+  const loaded = $derived(!queueQuery.isPending && !appointmentsQuery.isPending);
   let pickedPatientId = $state('');
   // Bumped to remount pickers when the banner above changes the patient.
   let pickerEpoch = $state(0);
@@ -106,19 +116,11 @@
   let confirmApptId = $state('');
 
   async function load() {
-    try {
-      appointments = await listAppointments();
-      queue = await listQueue();
-    } catch (e) {
-      showToast(e instanceof Error ? e.message : 'Load failed', 'err');
-    } finally {
-      loaded = true;
-    }
+    await Promise.all([
+      qc.invalidateQueries({ queryKey: ['appointments'] }),
+      qc.invalidateQueries({ queryKey: ['queue'] }),
+    ]);
   }
-  $effect(() => {
-    void store.refreshTick;
-    void load();
-  });
 
   async function run(fn: () => Promise<unknown>, ok: string, key = '') {
     if (pendingKey) return;

@@ -12,6 +12,7 @@
     type Patient,
   } from '../lib/api';
   import { go, selectPatient, showToast, store } from '../lib/store.svelte';
+  import { createQuery, keepPreviousData, useQueryClient } from '@tanstack/svelte-query';
   import Dialog from '../lib/components/ui/Dialog.svelte';
   import { Plus, Settings as SettingsIcon } from 'lucide-svelte';
   import DatePicker from '../lib/components/ui/DatePicker.svelte';
@@ -40,8 +41,7 @@
     'Mental illness', 'Thyroid disorder', 'Cancer', 'Stroke (previous)',
   ];
 
-  let patients = $state<Patient[]>([]);
-  let encounters = $state<Encounter[]>([]);
+  const qc = useQueryClient();
   let query = $state('');
   let editing = $state<Patient | null>(null);
   let dialogOpen = $state(false);
@@ -111,25 +111,28 @@
 
   const opt = (v: string) => (v.trim() ? v.trim() : null);
 
+  const patientsQuery = createQuery(() => ({
+    queryKey: ['patients', query, showArchived],
+    queryFn: () => listPatients(query, showArchived),
+    staleTime: 10_000,
+    placeholderData: keepPreviousData,
+  }));
+  const patients = $derived(patientsQuery.data ?? []);
   async function load() {
-    try {
-      patients = await listPatients(query, showArchived);
-    } catch (e) {
-      showToast(e instanceof Error ? e.message : 'Load failed', 'err');
-    }
+    await qc.invalidateQueries({ queryKey: ['patients'] });
   }
-  $effect(() => {
-    void store.refreshTick;
-    void load();
-  });
 
-  async function loadEncounters(p: Patient) {
+  // Past encounters of the selected patient (shared cache key with
+  // EncounterPicker); selecting a patient drives the fetch.
+  const encountersQuery = createQuery(() => ({
+    queryKey: ['patient-encounters', store.patient?.id ?? ''],
+    queryFn: () => patientEncounters(store.patient!.id),
+    enabled: !!store.patient?.id,
+  }));
+  const encounters = $derived(encountersQuery.data ?? []);
+
+  function loadEncounters(p: Patient) {
     selectPatient(p);
-    try {
-      encounters = await patientEncounters(p.id);
-    } catch {
-      encounters = [];
-    }
   }
 
   function startNew() {
@@ -212,7 +215,6 @@
       showToast(`Patient ${target.first_name} ${target.last_name} archived — record kept, hidden from lists`);
       if (store.patient?.id === target.id) {
         selectPatient(null);
-        encounters = [];
       }
       archiveFor = null;
       await load();
@@ -237,8 +239,8 @@
 <div>
   <div class="card">
     <div class="mb-3 flex items-center gap-2">
-      <input class="input" placeholder="Search name or patient number (e.g. PT-000124)…" bind:value={query} oninput={load} />
-      <label class="flex shrink-0 items-center gap-1.5 text-sm"><input type="checkbox" bind:checked={showArchived} onchange={() => void load()} /> Show archived</label>
+      <input class="input" placeholder="Search name or patient number (e.g. PT-000124)…" bind:value={query} />
+      <label class="flex shrink-0 items-center gap-1.5 text-sm"><input type="checkbox" bind:checked={showArchived} /> Show archived</label>
       <Button onclick={startNew}><Plus size={14} aria-hidden="true" /> New patient</Button>
     </div>
     <div class="table-wrap table-wrap-sticky max-h-[60vh] overflow-auto">

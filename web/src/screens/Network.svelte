@@ -1,39 +1,43 @@
 <script lang="ts">
-  import { getDiagnostics, getHealth, quitServer, restartServer, type Diagnostics } from '../lib/api';
+  import { getDiagnostics, getHealth, quitServer, restartServer } from '../lib/api';
   import Button from '../lib/components/ui/Button.svelte';
-  import { showToast, store } from '../lib/store.svelte';
+  import { showToast } from '../lib/store.svelte';
   import { Power, RotateCcw } from 'lucide-svelte';
   import AlertDialog from '../lib/components/ui/AlertDialog.svelte';
   import { onMount } from 'svelte';
+  import { createQuery } from '@tanstack/svelte-query';
 
-  let diag = $state<Diagnostics | null>(null);
-  let health = $state<{ appName: string; version: string; mode?: string } | null>(null);
-  let error = $state('');
+  const healthQuery = createQuery(() => ({
+    queryKey: ['health'],
+    queryFn: () => getHealth(),
+    retry: false,
+  }));
+  const health = $derived(healthQuery.data ?? null);
+  // Diagnostics (incl. integrity_check) hold the DB lock: disabled
+  // query, refetched on open / manual Refresh only.
+  const diagQuery = createQuery(() => ({
+    queryKey: ['diagnostics'],
+    queryFn: () => getDiagnostics(),
+    enabled: false,
+    retry: false,
+  }));
+  const diag = $derived(diagQuery.data ?? null);
+  const error = $derived(
+    diagQuery.isError
+      ? diagQuery.error instanceof Error
+        ? diagQuery.error.message
+        : 'Diagnostics unavailable'
+      : '',
+  );
 
   async function load() {
-    try {
-      health = await getHealth();
-    } catch {
-      health = null;
-    }
-    try {
-      diag = await getDiagnostics();
-      error = '';
-    } catch (e) {
-      diag = null;
-      error = e instanceof Error ? e.message : 'Diagnostics unavailable';
-    }
+    void healthQuery.refetch();
+    void diagQuery.refetch();
   }
-  // Diagnostics (integrity_check) hold the DB lock — like Settings, load them
-  // on open / manual Refresh only, never on every realtime tick. Health is cheap.
+  // Diagnostics (integrity_check) hold the DB lock — load on open /
+  // manual Refresh only, never on realtime ticks. Health is a query.
   onMount(() => {
     void load();
-  });
-  $effect(() => {
-    void store.refreshTick;
-    getHealth()
-      .then((h) => (health = h))
-      .catch(() => (health = null));
   });
 
   let pending = $state<'restart' | 'quit' | null>(null);

@@ -6,7 +6,7 @@
     ugx,
     type StaffMember,
   } from '../lib/api';
-  import { showToast, store } from '../lib/store.svelte';
+  import { showToast } from '../lib/store.svelte';
   import { Plus, Settings as SettingsIcon } from 'lucide-svelte';
   import DatePicker from '../lib/components/ui/DatePicker.svelte';
   import Select from '../lib/components/ui/Select.svelte';
@@ -14,8 +14,9 @@
   import Field from '../lib/components/ui/Field.svelte';
   import Badge, { badgeVariant } from '../lib/components/ui/Badge.svelte';
   import Dialog from '../lib/components/ui/Dialog.svelte';
+  import { createQuery, keepPreviousData, useQueryClient } from '@tanstack/svelte-query';
 
-  let staff = $state<StaffMember[]>([]);
+  const qc = useQueryClient();
   let query = $state('');
   let editing = $state<StaffMember | null>(null);
   let saving = $state(false);
@@ -25,17 +26,16 @@
   let initialForm = $state(blankForm());
   const isDirty = $derived(JSON.stringify(form) !== JSON.stringify(initialForm));
 
+  const staffQuery = createQuery(() => ({
+    queryKey: ['staff', query],
+    queryFn: () => listStaff(query),
+    staleTime: 10_000,
+    placeholderData: keepPreviousData,
+  }));
+  const staff = $derived(staffQuery.data ?? []);
   async function load() {
-    try {
-      staff = await listStaff(query);
-    } catch (e) {
-      showToast(e instanceof Error ? e.message : 'Load failed', 'err');
-    }
+    await qc.invalidateQueries({ queryKey: ['staff'] });
   }
-  $effect(() => {
-    void store.refreshTick;
-    void load();
-  });
 
   function startNew() {
     editing = null;
@@ -90,7 +90,7 @@
 <div>
   <section class="card">
     <div class="mb-3 flex gap-2">
-      <input class="input" placeholder="Search staff…" bind:value={query} oninput={load} />
+      <input class="input" placeholder="Search staff…" bind:value={query} />
       <Button onclick={startNew}><Plus size={14} aria-hidden="true" /> New</Button>
     </div>
     <div class="table-wrap">

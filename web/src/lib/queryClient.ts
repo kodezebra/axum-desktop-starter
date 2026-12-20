@@ -25,21 +25,29 @@ export const queryClient = new QueryClient({
   },
 });
 
-/** SSE entity → query-key prefixes to invalidate (central mapping,
- * replacing per-screen refreshTick relevance decisions for migrated
- * screens; unmigrated screens still listen to changeSeq). */
+/** SSE entity → query-key prefixes to invalidate (central mapping;
+ * server entities come from `entity_for_path` in
+ * crates/app/src/api/mod.rs — note stock batches publish as
+ * "stock", not "stock_batch"). */
 const ENTITY_KEYS: Record<string, string[]> = {
-  encounter: ['encounter-detail', 'queue', 'dashboard', 'patients'],
-  prescription: ['encounter-detail', 'pending-prescriptions', 'medicines-all', 'medicines-admin', 'dashboard'],
-  medicine: ['medicines-all', 'medicines-admin', 'pending-prescriptions', 'dashboard'],
-  stock_batch: ['medicines-all', 'medicines-admin', 'dashboard'],
-  lab_order: ['encounter-detail', 'lab-orders', 'dashboard'],
-  lab_result: ['encounter-detail', 'lab-orders', 'dashboard'],
-  lab_test: ['lab-tests-all', 'lab-orders'],
-  patient: ['patients', 'queue', 'encounter-detail', 'dashboard'],
-  diagnosis: ['encounter-detail'],
-  invoice: ['dashboard'],
-  payment: ['dashboard'],
+  encounter: ['encounter-detail', 'queue', 'dashboard', 'patients', 'patient-encounters', 'lab-order-detail'],
+  prescription: ['encounter-detail', 'pending-prescriptions', 'prescription-detail', 'medicines-all', 'medicines-admin', 'dashboard'],
+  medicine: ['medicines-all', 'medicines-admin', 'medicines-search', 'pending-prescriptions', 'dashboard'],
+  stock: ['medicines-all', 'medicines-admin', 'medicines-search', 'medicines-search-admin', 'dashboard'],
+  stock_batch: ['medicines-all', 'medicines-admin', 'medicines-search', 'medicines-search-admin', 'dashboard'],
+  lab_order: ['encounter-detail', 'lab-orders', 'lab-order-detail', 'dashboard'],
+  lab_result: ['encounter-detail', 'lab-orders', 'lab-order-detail', 'patient-lab-results', 'patient-lab-trend', 'dashboard'],
+  lab_test: ['lab-tests-all', 'lab-tests-search', 'lab-orders'],
+  patient: ['patients', 'patients-search', 'patient-encounters', 'patient-detail', 'queue', 'encounter-detail', 'dashboard'],
+  diagnosis: ['encounter-detail', 'diagnosis-catalogue-search'],
+  invoice: ['invoices', 'invoice-detail', 'accounts', 'account-detail', 'account-invoices', 'uncharged-charges', 'dashboard'],
+  payment: ['invoices', 'invoice-detail', 'accounts', 'account-detail', 'account-invoices', 'uncharged-charges', 'dashboard'],
+  account: ['accounts', 'account-detail', 'account-invoices', 'invoices', 'invoice-detail', 'dashboard'],
+  appointment: ['appointments', 'queue'],
+  queue: ['queue', 'appointments', 'dashboard'],
+  staff: ['staff', 'app-users', 'payroll-runs'],
+  payroll: ['payroll-runs', 'payroll-run-detail', 'dashboard'],
+  user: ['app-users'],
 };
 
 export function invalidateForEntities(entities: Iterable<string>) {

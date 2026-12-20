@@ -3,28 +3,29 @@
   import Field from './ui/Field.svelte';
   import CommandPicker, { type CommandOption } from './CommandPicker.svelte';
   import { store } from '../store.svelte';
+  import { createQuery } from '@tanstack/svelte-query';
 
   let { onchange }: { onchange?: (id: string) => void } = $props();
 
-  let encounters = $state<Encounter[]>([]);
-  let lastPid = '';
+  const pid = $derived(store.patient?.id ?? '');
+  const encountersQuery = createQuery(() => ({
+    queryKey: ['patient-encounters', pid],
+    queryFn: () => patientEncounters(pid),
+    enabled: !!pid,
+  }));
+  const encounters = $derived(encountersQuery.data ?? []);
 
+  // Auto-select the open (or newest) encounter once per patient, when
+  // arriving with no encounter chosen. SSE refetches of the same
+  // patient's list must not override a later manual/cleared choice.
+  let seededFor = '';
   $effect(() => {
-    const pid = store.patient?.id;
-    if (!pid) {
-      encounters = [];
-      return;
+    const list = encountersQuery.data;
+    if (!list || !pid || seededFor === pid) return;
+    seededFor = pid;
+    if (!store.encounterId && list.length) {
+      store.encounterId = list.find((e) => e.status === 'IN_PROGRESS')?.id ?? list[0].id;
     }
-    void store.refreshTick;
-    if (pid !== lastPid) lastPid = pid;
-    patientEncounters(pid)
-      .then((list) => {
-        encounters = list;
-        if (!store.encounterId && list.length) {
-          store.encounterId = list.find((e) => e.status === 'IN_PROGRESS')?.id ?? list[0].id;
-        }
-      })
-      .catch(() => (encounters = []));
   });
 
   // In-progress first, then newest — the one you almost always want is on top.

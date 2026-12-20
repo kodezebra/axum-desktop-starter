@@ -8,7 +8,7 @@
     type AppUser,
     type StaffMember,
   } from '../lib/api';
-  import { roleLabel, showToast, store } from '../lib/store.svelte';
+  import { roleLabel, showToast } from '../lib/store.svelte';
   import Button from '../lib/components/ui/Button.svelte';
   import Field from '../lib/components/ui/Field.svelte';
   import Switch from '../lib/components/ui/Switch.svelte';
@@ -16,6 +16,7 @@
   import CommandPicker, { type CommandOption } from '../lib/components/CommandPicker.svelte';
   import Dialog from '../lib/components/ui/Dialog.svelte';
   import { Plus } from 'lucide-svelte';
+  import { createQuery, useQueryClient } from '@tanstack/svelte-query';
 
   const ROLES = ['ADMIN', 'RECEPTION', 'CLINICIAN', 'NURSE', 'PHARMACY', 'BILLING', 'LABORATORY', 'NONE'];
   const HINTS: Record<string, string> = {
@@ -29,8 +30,18 @@
     NONE: 'Payroll/staff only, no workspace access.',
   };
 
-  let users = $state<AppUser[]>([]);
-  let staff = $state<StaffMember[]>([]);
+  const qc = useQueryClient();
+  const usersQuery = createQuery(() => ({
+    queryKey: ['app-users'],
+    queryFn: () => listAppUsers(),
+  }));
+  const users = $derived(usersQuery.data ?? []);
+  const staffQuery = createQuery(() => ({
+    queryKey: ['staff', ''],
+    queryFn: () => listStaff(''),
+    staleTime: 10_000,
+  }));
+  const staff = $derived(staffQuery.data ?? []);
   const staffOptions = $derived<CommandOption[]>(
     staff.map((s) => ({ id: s.id, label: s.full_name, detail: s.job_title, keywords: [s.full_name, s.job_title] })),
   );
@@ -45,16 +56,11 @@
   let resetGeneratedPin = $state('');
 
   async function load() {
-    try {
-      [users, staff] = await Promise.all([listAppUsers(), listStaff('')]);
-    } catch (e) {
-      showToast(e instanceof Error ? e.message : 'Load failed', 'err');
-    }
+    await Promise.all([
+      qc.invalidateQueries({ queryKey: ['app-users'] }),
+      qc.invalidateQueries({ queryKey: ['staff'] }),
+    ]);
   }
-  $effect(() => {
-    void store.refreshTick;
-    void load();
-  });
 
   const credentialKind = $derived(form.role === 'ADMIN' || form.role === 'BILLING' ? 'Password' : 'PIN');
 

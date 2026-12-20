@@ -8,9 +8,8 @@
     ugx,
     uuid,
     type AccountSummary,
-    type Invoice,
   } from '../lib/api';
-  import { showToast, store } from '../lib/store.svelte';
+  import { showToast } from '../lib/store.svelte';
   import Button from '../lib/components/ui/Button.svelte';
   import Field from '../lib/components/ui/Field.svelte';
   import { Plus, Wallet } from 'lucide-svelte';
@@ -18,10 +17,28 @@
   import Select from '../lib/components/ui/Select.svelte';
   import Dialog from '../lib/components/ui/Dialog.svelte';
   import SegmentedControl from '../lib/components/ui/SegmentedControl.svelte';
+  import { createQuery, useQueryClient } from '@tanstack/svelte-query';
 
-  let accounts = $state<AccountSummary[]>([]);
-  let selected = $state<AccountSummary | null>(null);
-  let invoices = $state<Invoice[]>([]);
+  const qc = useQueryClient();
+  const accountsQuery = createQuery(() => ({
+    queryKey: ['accounts'],
+    queryFn: () => listAccounts(),
+    staleTime: 30_000,
+  }));
+  const accounts = $derived(accountsQuery.data ?? []);
+  let selectedId = $state('');
+  const selectedQuery = createQuery(() => ({
+    queryKey: ['account-detail', selectedId],
+    queryFn: () => accountSummary(selectedId),
+    enabled: !!selectedId,
+  }));
+  const selected = $derived(selectedQuery.data ?? null);
+  const invoicesQuery = createQuery(() => ({
+    queryKey: ['account-invoices', selectedId],
+    queryFn: () => accountInvoices(selectedId),
+    enabled: !!selectedId,
+  }));
+  const invoices = $derived(invoicesQuery.data ?? []);
   const blankForm = () => ({ name: '', account_type: 'COMPANY', contact_person: '', phone: '', payment_terms: 'MONTH_END', terms_days: '', notes: '' });
   let form = $state(blankForm());
   let dialogOpen = $state(false);
@@ -45,31 +62,36 @@
   }
 
   async function load() {
-    try {
-      accounts = await listAccounts();
-    } catch (e) {
-      showToast(e instanceof Error ? e.message : 'Load failed', 'err');
-    }
+    await qc.invalidateQueries({ queryKey: ['accounts'] });
   }
-  $effect(() => {
-    void store.refreshTick;
-    void load();
-  });
 
-  async function open(id: string) {
-    try {
-      selected = await accountSummary(id);
-      invoices = await accountInvoices(id);
+  function open(id: string) {
+    selectedId = id;
+  }
+
+  // Seed the payment draft when an account opens, and re-seed it
+  // when the balance changes (after a payment the old code refetched
+  // via open(), resetting the amount + idempotency key). A typed
+  // amount is preserved across SSE refetches (dirty-draft rule);
+  // the idempotency key still rotates with the balance.
+  let paymentSeededFor = '';
+  let paymentSeededAmount = '';
+  $effect(() => {
+    const s = selected;
+    if (!s) return;
+    const key = `${s.account.id}:${s.balance_owed}`;
+    if (paymentSeededFor === key) return;
+    paymentSeededFor = key;
+    if (payment.amount === paymentSeededAmount) {
       payment = {
-        amount: selected.balance_owed > 0 ? String(Math.round(selected.balance_owed)) : '',
+        amount: s.balance_owed > 0 ? String(Math.round(s.balance_owed)) : '',
         payment_method: 'BANK',
         reference_number: '',
       };
-      paymentKey = uuid();
-    } catch (e) {
-      showToast(e instanceof Error ? e.message : 'Load failed', 'err');
     }
-  }
+    paymentSeededAmount = payment.amount;
+    paymentKey = uuid();
+  });
 
   async function submit(ev: SubmitEvent) {
     ev.preventDefault();
@@ -89,7 +111,7 @@
       initialForm = blankForm();
       dialogOpen = false;
       await load();
-      await open(created.id);
+      open(created.id);
     } catch (e) {
       showToast(e instanceof Error ? e.message : 'Save failed', 'err');
     }
@@ -107,7 +129,10 @@
         reference_number: payment.reference_number || null,
       }, paymentKey);
       showToast('Account payment recorded');
-      await open(accountId);
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: ['account-detail', accountId] }),
+        qc.invalidateQueries({ queryKey: ['account-invoices', accountId] }),
+      ]);
       await load();
     } catch (e) {
       showToast(e instanceof Error ? e.message : 'Payment failed', 'err');

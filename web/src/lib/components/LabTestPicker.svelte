@@ -1,12 +1,12 @@
 <script lang="ts">
   import { listLabTests, type LabTest } from '../api';
   import CommandPicker, { type CommandOption } from './CommandPicker.svelte';
-  import { createAsyncSearch } from '../asyncSearch.svelte';
+  import { createPickerSearch } from '../pickerSearch.svelte';
 
   /**
    * Lab catalogue picker: thin wrapper over CommandPicker (multi mode).
    * Picking a test turns it into a removable chip with a running total.
-   * Server-side search (asyncSearch, 50/page, debounced): rendering the
+   * Server-side search (pickerSearch, 50/page, debounced): rendering the
    * whole catalogue as picker items froze typing on large catalogues.
    */
   let {
@@ -19,7 +19,7 @@
     placeholder?: string;
   } = $props();
 
-  const labSearch = createAsyncSearch<LabTest>((q) => listLabTests(q, '', 50));
+  const labSearch = createPickerSearch<LabTest>('lab-tests-search', (q) => listLabTests(q, '', 50));
   const results = $derived(labSearch.results);
   const loading = $derived(labSearch.loading);
   const error = $derived(labSearch.error);
