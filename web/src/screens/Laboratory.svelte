@@ -325,6 +325,10 @@
       } catch {
         // ignore corrupt draft
       }
+      // Every test needs an entry: binding `resultValues[t.id]` (undefined
+      // for untouched tests) into Select's $bindable('') throws
+      // props_invalid_value on CODED rows.
+      for (const t of view.tests) restored[t.id] ??= '';
       resultValues = restored;
       // Stacked layout: bring the detail to the reader instead of
       // leaving it far below the worklist. (Side-by-side panes on

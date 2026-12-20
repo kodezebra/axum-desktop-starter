@@ -40,7 +40,9 @@
   let {
     options,
     mode = 'single',
-    value = $bindable(''),
+    // No fallback: tolerate callers binding a possibly-undefined source
+    // (a $bindable('') fallback makes Svelte throw props_invalid_value).
+    value = $bindable(),
     picked = $bindable<string[]>([]),
     placeholder = 'Search…',
     ariaLabel = 'Search',
@@ -174,7 +176,7 @@
   }
 
   // --- inline combobox (single) mode ----------------------------------------
-  let lastEmitted = value;
+  let lastEmitted = value ?? '';
   let reverting = false;
 
   /** Restore the input text to the committed label without notifying the parent's search. */
@@ -198,6 +200,7 @@
   });
 
   function handleComboValueChange(v: string) {
+    value = v;
     const opt = v ? findOption(v) : undefined;
     if (opt) pickedOptions = { ...pickedOptions, [opt.id]: opt };
     query = '';
@@ -285,7 +288,7 @@
 {#if mode === 'single'}
   <Combobox.Root
     type="single"
-    bind:value
+    value={value ?? ''}
     bind:open
     items={visibleOptions.map((o) => ({ value: o.id, label: o.label }))}
     loop
