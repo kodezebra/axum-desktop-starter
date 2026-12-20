@@ -23,8 +23,15 @@
   import { createAsyncSearch } from '../lib/asyncSearch.svelte';
   import Badge, { badgeVariant } from '../lib/components/ui/Badge.svelte';
   import Tabs from '../lib/components/ui/Tabs.svelte';
+  import { createQuery, useQueryClient } from '@tanstack/svelte-query';
 
-  let medicines = $state<MedicineStock[]>([]);
+  const qc = useQueryClient();
+  const medicinesQuery = createQuery(() => ({
+    queryKey: ['medicines-admin'],
+    queryFn: () => listMedicines(false, '', 500),
+    staleTime: 30_000,
+  }));
+  const medicines = $derived(medicinesQuery.data ?? []);
   // Receive-stock picker: server-side search (50/page, debounced) — rendering
   // every medicine as a picker item froze typing on large catalogues.
   const receiveSearch = createAsyncSearch<MedicineStock>((q) => listMedicines(false, q, 50));
@@ -35,7 +42,11 @@
   const medicineOptions = $derived<CommandOption[]>(
     receiveResults.map((m) => ({ id: m.id, label: m.name, detail: m.code, keywords: [m.name, m.code, m.generic_name ?? '', m.strength ?? ''] })),
   );
-  let pending = $state<PrescriptionView[]>([]);
+  const pendingQuery = createQuery(() => ({
+    queryKey: ['pending-prescriptions'],
+    queryFn: () => listPendingPrescriptions(),
+  }));
+  const pending = $derived(pendingQuery.data ?? []);
   let selected = $state<PrescriptionView | null>(null);
   let med = $state({ code: '', name: '', generic_name: '', strength: '', dosage_form: '', unit: '', selling_price: '0' });
   let priceDrafts = $state<Record<string, string>>({});
@@ -56,17 +67,14 @@
   let dispenseConfirmOpen = $state(false);
   let dispenseKey = $state('');
 
+  // Refresh = invalidate the two queries (SSE also invalidates
+  // these keys centrally); kept as `load()` for existing call sites.
   async function load() {
-    try {
-      [medicines, pending] = await Promise.all([listMedicines(false, '', 500), listPendingPrescriptions()]);
-    } catch (e) {
-      showToast(e instanceof Error ? e.message : 'Load failed', 'err');
-    }
+    await Promise.all([
+      qc.invalidateQueries({ queryKey: ['medicines-admin'] }),
+      qc.invalidateQueries({ queryKey: ['pending-prescriptions'] }),
+    ]);
   }
-  $effect(() => {
-    void store.refreshTick;
-    void load();
-  });
 
   async function submitMedicine(ev: SubmitEvent) {
     ev.preventDefault();
