@@ -10,7 +10,10 @@
 
   let {
     options,
-    value = $bindable(''),
+    // No fallback on purpose: callers may bind possibly-undefined sources
+    // (e.g. resultValues[t.id] for untouched lab tests); a $bindable('')
+    // fallback makes Svelte throw props_invalid_value for those.
+    value = $bindable(),
     placeholder = '— select —',
     onchange,
     required = false,
@@ -36,7 +39,8 @@
   const fromBits = (v: string) => (allowEmpty && v === EMPTY ? '' : v);
   // Render the label ourselves: bits' Select.Value falls back to the raw
   // sentinel value while the portal items are unmounted, leaking "__empty__".
-  const currentLabel = $derived(options.find((o) => o.value === value)?.label ?? placeholder);
+  const resolved = $derived(value ?? '');
+  const currentLabel = $derived(options.find((o) => o.value === resolved)?.label ?? placeholder);
   // Prefer opening below; flip above only when <160px remains below
   // (default flip compared against natural height and flipped too eagerly).
   let triggerEl = $state<HTMLButtonElement | null>(null);
@@ -45,12 +49,13 @@
 
 <Select.Root
   type="single"
-  value={toBits(value)}
+  value={toBits(resolved)}
   {required}
   {disabled}
   onValueChange={(v) => {
-    value = fromBits(v);
-    onchange?.(value);
+    const next = fromBits(v);
+    value = next;
+    onchange?.(next);
   }}
   onOpenChange={(o) => {
     if (o) popSide = preferredSide(triggerEl);
