@@ -48,6 +48,7 @@ export interface Patient {
   blood_group: string | null;
   chronic_conditions: string | null;
   billing_account_id: string | null;
+  archived_at: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -649,8 +650,17 @@ export const setUserActive = (id: string, active: boolean) =>
   });
 
 // ---- patients ----
-export const listPatients = (q = '') =>
-  request<Patient[]>(`${V1}/patients${q.trim() ? `?q=${enc(q.trim())}` : ''}`);
+export const listPatients = (q = '', includeArchived = false) => {
+  const params = new URLSearchParams();
+  if (q.trim()) params.set('q', q.trim());
+  if (includeArchived) params.set('include_archived', 'true');
+  const qs = params.toString();
+  return request<Patient[]>(`${V1}/patients${qs ? `?${qs}` : ''}`);
+};
+export const archivePatient = (id: string) =>
+  request<Patient>(`${V1}/patients/${enc(id)}/archive`, { method: 'POST', body: JSON.stringify({}) });
+export const restorePatient = (id: string) =>
+  request<Patient>(`${V1}/patients/${enc(id)}/restore`, { method: 'POST', body: JSON.stringify({}) });
 export const getPatient = (id: string) => request<Patient>(`${V1}/patients/${enc(id)}`);
 export const createPatient = (input: Record<string, unknown>, idempotencyKey?: string) =>
   request<Patient>(`${V1}/patients`, {

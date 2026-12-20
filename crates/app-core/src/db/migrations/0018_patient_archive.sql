@@ -1,0 +1,3 @@
+-- Patient archiving (soft hide, never hard delete): the column is
+-- added in Rust via add_column_if_missing in connection.rs because
+-- a bare ALTER is not idempotent on re-runs. NULL = active patient.

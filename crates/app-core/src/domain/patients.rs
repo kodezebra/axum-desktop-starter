@@ -28,6 +28,10 @@ pub struct Patient {
     /// if the patient belongs to one (staff dependants, school…).
     #[serde(default)]
     pub billing_account_id: Option<Uuid>,
+    /// Archived (soft-hidden from lists/pickers) patients are never
+    /// hard-deleted: history and references stay intact for audit.
+    #[serde(default)]
+    pub archived_at: Option<DateTime<Utc>>,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
 }

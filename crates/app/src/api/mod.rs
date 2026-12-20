@@ -507,7 +507,7 @@ async fn diagnostics(
     let services = state.services.clone();
     let (patient_count, integrity) = tokio::task::spawn_blocking(move || {
         Ok::<_, AppError>((
-            services.clinic.patients.list(None)?.len(),
+            services.clinic.patients.list(None, false)?.len(),
             services.integrity_check()?,
         ))
     })
