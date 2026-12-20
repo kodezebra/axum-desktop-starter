@@ -29,15 +29,23 @@
   let receiveResults = $state<MedicineStock[]>([]);
   let receiveTimer: ReturnType<typeof setTimeout> | undefined;
   let receiveSeq = 0;
+  let receiveLoading = $state(false);
   function searchReceiveMedicines(q: string) {
     clearTimeout(receiveTimer);
     const seq = ++receiveSeq;
+    receiveLoading = true;
     receiveTimer = setTimeout(async () => {
       try {
         const r = await listMedicines(false, q, 50);
-        if (seq === receiveSeq) receiveResults = r;
+        if (seq === receiveSeq) {
+          receiveResults = r;
+          receiveLoading = false;
+        }
       } catch {
-        if (seq === receiveSeq) receiveResults = [];
+        if (seq === receiveSeq) {
+          receiveResults = [];
+          receiveLoading = false;
+        }
       }
     }, 150);
   }
@@ -457,6 +465,7 @@
             placeholder="Search medicine or code…"
             ariaLabel="Medicine"
             asyncSearch
+            loading={receiveLoading}
             emptyText="No medicines match your search."
             onQueryChange={(q) => searchReceiveMedicines(q)}
             onFocusInput={() => searchReceiveMedicines('')}

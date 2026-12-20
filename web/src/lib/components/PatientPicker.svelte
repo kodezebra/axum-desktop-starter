@@ -26,15 +26,23 @@
   // keystroke, and a slow earlier response must not overwrite a newer one.
   let searchTimer: ReturnType<typeof setTimeout> | undefined;
   let searchSeq = 0;
+  let loading = $state(false);
   function search(q: string) {
     clearTimeout(searchTimer);
     const seq = ++searchSeq;
+    loading = true;
     searchTimer = setTimeout(async () => {
       try {
         const r = await listPatients(q);
-        if (seq === searchSeq) results = r;
+        if (seq === searchSeq) {
+          results = r;
+          loading = false;
+        }
       } catch {
-        if (seq === searchSeq) results = [];
+        if (seq === searchSeq) {
+          results = [];
+          loading = false;
+        }
       }
     }, 150);
   }
@@ -95,6 +103,7 @@
       {options}
       {inputId}
       asyncSearch
+      {loading}
       placeholder="Search name or patient number…"
       ariaLabel={label}
       emptyText="No patients match your search."

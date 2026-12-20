@@ -42,6 +42,14 @@
     void loadVitalsDefaults().then((d) => (vitalsDefaults = d));
   });
   let complaint = $state('');
+  // Common presenting complaints for the triage typeahead (free text
+  // still allowed; mirrors the SOAP subjective chips in Consultation).
+  const COMPLAINTS = [
+    'Fever', 'Headache', 'Cough', 'Abdominal pain', 'Vomiting', 'Diarrhoea', 'Body weakness',
+    'Chest pain', 'Shortness of breath', 'Back pain', 'Joint pain', 'Rash', 'Bleeding',
+    'Dizziness', 'Loss of appetite', 'Pain', 'Swelling', 'Discharge', 'Toothache', 'Ear pain',
+    'Sore throat', 'Difficulty passing urine', 'Missed period', 'Pregnancy test', 'Wound',
+  ];
   let draftSavedAt = $state('');
 
   // Restore a local draft for this encounter / queue entry, if any.
@@ -222,7 +230,10 @@
 {/if}
 {#if showComplaint}
   <Field label="Chief complaint (optional)" forId="{idPrefix}-complaint">
-    <input id="{idPrefix}-complaint" class="input" bind:value={complaint} placeholder="e.g. fever two days, abdominal pain…" />
+    <input id="{idPrefix}-complaint" class="input" list="{idPrefix}-complaint-list" bind:value={complaint} placeholder="e.g. fever two days, abdominal pain…" />
+    <datalist id="{idPrefix}-complaint-list">
+      {#each COMPLAINTS as c (c)}<option value={c}></option>{/each}
+    </datalist>
   </Field>
 {/if}
 <form class="{showComplaint ? 'mt-2' : ''}" onsubmit={submit}>

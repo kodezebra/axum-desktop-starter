@@ -85,13 +85,14 @@ async fn create_lab_test(
     Extension(user): Extension<CurrentUser>,
     Json(input): Json<LabTestInput>,
 ) -> ApiResult<(StatusCode, Json<LabTestDetail>)> {
+    let actor = user.user_id.to_string();
     Ok((
         StatusCode::CREATED,
         Json(
-            state
-                .clinic
-                .laboratory
-                .create_test(input, &user.user_id.to_string())?,
+            crate::api::blocking(state.clinic.clone(), move |c| {
+                c.laboratory.create_test(input, &actor)
+            })
+            .await?,
         ),
     ))
 }
@@ -166,10 +167,10 @@ async fn list_lab_orders(
     Query(q): Query<LabOrdersQuery>,
 ) -> ApiResult<Json<Vec<LabOrderView>>> {
     Ok(Json(
-        state
-            .clinic
-            .laboratory
-            .list_orders(q.status.as_deref(), q.patient_id)?,
+        crate::api::blocking(state.clinic.clone(), move |c| {
+            c.laboratory.list_orders(q.status.as_deref(), q.patient_id)
+        })
+        .await?,
     ))
 }
 
@@ -187,13 +188,14 @@ async fn record_sample(
     Path(id): Path<Uuid>,
     Json(input): Json<SampleInput>,
 ) -> ApiResult<(StatusCode, Json<LabSample>)> {
+    let actor = user.user_id.to_string();
     Ok((
         StatusCode::CREATED,
         Json(
-            state
-                .clinic
-                .laboratory
-                .record_sample(id, input, &user.user_id.to_string())?,
+            crate::api::blocking(state.clinic.clone(), move |c| {
+                c.laboratory.record_sample(id, input, &actor)
+            })
+            .await?,
         ),
     ))
 }
@@ -204,13 +206,14 @@ async fn enter_result(
     Path(id): Path<Uuid>,
     Json(input): Json<ResultInput>,
 ) -> ApiResult<(StatusCode, Json<LabResult>)> {
+    let actor = user.user_id.to_string();
     Ok((
         StatusCode::CREATED,
         Json(
-            state
-                .clinic
-                .laboratory
-                .enter_result(id, input, &user.user_id.to_string())?,
+            crate::api::blocking(state.clinic.clone(), move |c| {
+                c.laboratory.enter_result(id, input, &actor)
+            })
+            .await?,
         ),
     ))
 }
