@@ -126,6 +126,9 @@ fn full_clinic_workflow_and_idempotency() {
                 dosage_form: None,
                 unit: None,
                 selling_price: 300,
+                drug_product_id: None,
+                strength_mg: None,
+                aliases: None,
             },
             &actor,
         )
@@ -259,6 +262,9 @@ fn setup_invoice() -> (Services, String, InvoiceDetail) {
                 dosage_form: None,
                 unit: None,
                 selling_price: 300,
+                drug_product_id: None,
+                strength_mg: None,
+                aliases: None,
             },
             &actor,
         )
@@ -936,6 +942,9 @@ fn medicine_master_price_defaults_and_updates() {
                 dosage_form: None,
                 unit: None,
                 selling_price: 250,
+                drug_product_id: None,
+                strength_mg: None,
+                aliases: None,
             },
             &actor,
         )
@@ -966,6 +975,9 @@ fn medicine_master_price_defaults_and_updates() {
                 dosage_form: None,
                 unit: None,
                 selling_price: -1,
+                drug_product_id: None,
+                strength_mg: None,
+                aliases: None,
             },
             &actor,
         )
@@ -987,6 +999,9 @@ fn expired_batches_are_never_dispensed_and_zero_selling_price_is_rejected() {
                 dosage_form: None,
                 unit: None,
                 selling_price: 300,
+                drug_product_id: None,
+                strength_mg: None,
+                aliases: None,
             },
             &actor,
         )

@@ -34,6 +34,15 @@ pub struct Medicine {
     pub selling_price: i64,
     pub is_active: bool,
     pub created_at: DateTime<Utc>,
+    /// Optional link into the common-drug reference (`drug_products`).
+    #[serde(default)]
+    pub drug_product_id: Option<Uuid>,
+    /// Numeric strength per unit in mg (tablets/capsules), when known.
+    #[serde(default)]
+    pub strength_mg: Option<f64>,
+    /// Extra search terms (brands/aliases), `;`-separated like lab synonyms.
+    #[serde(default)]
+    pub aliases: Option<String>,
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
@@ -50,6 +59,12 @@ pub struct MedicineInput {
     pub unit: Option<String>,
     #[serde(default)]
     pub selling_price: i64,
+    #[serde(default)]
+    pub drug_product_id: Option<Uuid>,
+    #[serde(default)]
+    pub strength_mg: Option<f64>,
+    #[serde(default)]
+    pub aliases: Option<String>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -217,6 +232,9 @@ pub fn validate_medicine(input: &MedicineInput) -> Result<MedicineInput> {
             30,
         )?),
         selling_price: input.selling_price,
+        drug_product_id: input.drug_product_id,
+        strength_mg: input.strength_mg.filter(|v| *v > 0.0),
+        aliases: optional(&input.aliases),
     })
 }
 

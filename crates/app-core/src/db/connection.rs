@@ -27,7 +27,7 @@ pub fn open(path: &Path) -> Result<Connection> {
 /// Highest clinic schema this build knows. `PRAGMA user_version` is
 /// stamped after `init_schema` so the backup in `open_ready` runs only
 /// once per upgrade, not on every startup.
-pub const SCHEMA_VERSION: i64 = 18;
+pub const SCHEMA_VERSION: i64 = 19;
 
 pub fn now_ms() -> i64 {
     std::time::SystemTime::now()
@@ -113,6 +113,7 @@ pub fn init_schema(conn: &Connection) -> Result<()> {
     conn.execute_batch(include_str!("migrations/0016_note_phrases.sql"))?;
     conn.execute_batch(include_str!("migrations/0017_payment_voids.sql"))?;
     conn.execute_batch(include_str!("migrations/0018_patient_archive.sql"))?;
+    conn.execute_batch(include_str!("migrations/0019_drug_reference.sql"))?;
     add_column_if_missing(conn, "payments", "voided_at")?;
     add_column_if_missing(conn, "payments", "void_reason")?;
     add_column_if_missing(conn, "payments", "voided_by")?;
@@ -132,6 +133,10 @@ pub fn init_schema(conn: &Connection) -> Result<()> {
     // so add each only when PRAGMA shows it missing. Table/column
     // names here are compile-time constants, never user input.
     add_int_column_if_missing(conn, "medicines", "selling_price")?;
+    add_column_if_missing(conn, "medicines", "drug_product_id")?;
+    add_column_if_missing(conn, "medicines", "aliases")?;
+    add_real_column_if_missing(conn, "medicines", "strength_mg")?;
+    crate::db::drug_seed::seed_drugs(conn)?;
     add_column_if_missing(conn, "patients", "billing_account_id")?;
     add_column_if_missing(conn, "patients", "archived_at")?;
     add_column_if_missing(conn, "invoices", "discount_reason")?;
@@ -201,6 +206,21 @@ fn add_catalogue_id_column_if_missing(conn: &Connection) -> Result<()> {
         "CREATE INDEX IF NOT EXISTS idx_diagnoses_catalogue \
          ON diagnoses (catalogue_id);",
     )?;
+    Ok(())
+}
+
+/// REAL variant (medicines.strength_mg).
+fn add_real_column_if_missing(conn: &Connection, table: &str, column: &str) -> Result<()> {
+    let mut stmt = conn.prepare(&format!("PRAGMA table_info({table})"))?;
+    let names: Vec<String> = stmt
+        .query_map([], |row| row.get::<_, String>(1))?
+        .collect::<std::result::Result<_, _>>()?;
+    if !names.iter().any(|n| n == column) {
+        conn.execute(
+            &format!("ALTER TABLE {table} ADD COLUMN {column} REAL"),
+            [],
+        )?;
+    }
     Ok(())
 }
 
