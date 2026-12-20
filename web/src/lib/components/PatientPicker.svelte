@@ -2,6 +2,7 @@
   import { listPatients, type Patient } from '../api';
   import Field from './ui/Field.svelte';
   import CommandPicker, { type CommandOption } from './CommandPicker.svelte';
+  import { createAsyncSearch } from '../asyncSearch.svelte';
   import { TriangleAlert, X } from 'lucide-svelte';
 
   let {
@@ -19,45 +20,25 @@
     inputId?: string;
   } = $props();
 
-  let results = $state<Patient[]>([]);
   let selected = $state<Patient | null>(initial);
 
-  // Debounced + sequence-guarded: typing must not fire a request per
-  // keystroke, and a slow earlier response must not overwrite a newer one.
-  let searchTimer: ReturnType<typeof setTimeout> | undefined;
-  let searchSeq = 0;
-  let loading = $state(false);
-  function search(q: string) {
-    clearTimeout(searchTimer);
-    const seq = ++searchSeq;
-    loading = true;
-    searchTimer = setTimeout(async () => {
-      try {
-        const r = await listPatients(q);
-        if (seq === searchSeq) {
-          results = r;
-          loading = false;
-        }
-      } catch {
-        if (seq === searchSeq) {
-          results = [];
-          loading = false;
-        }
-      }
-    }, 150);
-  }
+  // Debounced + sequence-guarded shared search (keeps previous results on
+  // failure and surfaces an error with Retry instead of a false empty list).
+  const patientSearch = createAsyncSearch<Patient>((q) => listPatients(q));
+  const results = $derived(patientSearch.results);
+  const loading = $derived(patientSearch.loading);
+  const error = $derived(patientSearch.error);
+  const search = (q: string) => patientSearch.search(q);
 
   function choose(p: Patient) {
-    searchSeq++;
+    patientSearch.invalidate();
     selected = p;
-    results = [];
     onselect(p);
   }
 
   function clear() {
-    searchSeq++;
+    patientSearch.invalidate();
     selected = null;
-    results = [];
     onclear?.();
     requestAnimationFrame(() => {
       if (inputId) document.getElementById(inputId)?.focus();
@@ -104,10 +85,12 @@
       {inputId}
       asyncSearch
       {loading}
+      {error}
+      onRetry={() => patientSearch.retry()}
       placeholder="Search name or patient number…"
       ariaLabel={label}
       emptyText="No patients match your search."
-      onQueryChange={(q) => void search(q)}
+      onQueryChange={(q) => search(q)}
       onFocusInput={() => void search('')}
       onSelectOption={(option) => choose(option.patient as Patient)}
       itemExtra={allergyExtra}

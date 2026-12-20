@@ -20,35 +20,18 @@
   import DatePicker from '../lib/components/ui/DatePicker.svelte';
   import Select from '../lib/components/ui/Select.svelte';
   import CommandPicker, { type CommandOption } from '../lib/components/CommandPicker.svelte';
+  import { createAsyncSearch } from '../lib/asyncSearch.svelte';
   import Badge, { badgeVariant } from '../lib/components/ui/Badge.svelte';
   import Tabs from '../lib/components/ui/Tabs.svelte';
 
   let medicines = $state<MedicineStock[]>([]);
   // Receive-stock picker: server-side search (50/page, debounced) — rendering
   // every medicine as a picker item froze typing on large catalogues.
-  let receiveResults = $state<MedicineStock[]>([]);
-  let receiveTimer: ReturnType<typeof setTimeout> | undefined;
-  let receiveSeq = 0;
-  let receiveLoading = $state(false);
-  function searchReceiveMedicines(q: string) {
-    clearTimeout(receiveTimer);
-    const seq = ++receiveSeq;
-    receiveLoading = true;
-    receiveTimer = setTimeout(async () => {
-      try {
-        const r = await listMedicines(false, q, 50);
-        if (seq === receiveSeq) {
-          receiveResults = r;
-          receiveLoading = false;
-        }
-      } catch {
-        if (seq === receiveSeq) {
-          receiveResults = [];
-          receiveLoading = false;
-        }
-      }
-    }, 150);
-  }
+  const receiveSearch = createAsyncSearch<MedicineStock>((q) => listMedicines(false, q, 50));
+  const receiveResults = $derived(receiveSearch.results);
+  const receiveLoading = $derived(receiveSearch.loading);
+  const receiveError = $derived(receiveSearch.error);
+  const searchReceiveMedicines = (q: string) => receiveSearch.search(q);
   const medicineOptions = $derived<CommandOption[]>(
     receiveResults.map((m) => ({ id: m.id, label: m.name, detail: m.code, keywords: [m.name, m.code, m.generic_name ?? '', m.strength ?? ''] })),
   );
@@ -466,6 +449,8 @@
             ariaLabel="Medicine"
             asyncSearch
             loading={receiveLoading}
+            error={receiveError}
+            onRetry={() => receiveSearch.retry()}
             emptyText="No medicines match your search."
             onQueryChange={(q) => searchReceiveMedicines(q)}
             onFocusInput={() => searchReceiveMedicines('')}

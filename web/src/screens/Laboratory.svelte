@@ -292,7 +292,7 @@
   let patientResults = $state<LabResult[]>([]);
   let trendTestId = $state('');
   const trendOptions = $derived<CommandOption[]>(
-    tests.map((t) => ({ id: t.id, label: t.display_name, detail: `${t.local_code} · ${t.specimen_type}`, keywords: [t.display_name, t.local_code] })),
+    tests.map((t) => ({ id: t.id, label: t.display_name, detail: `${t.local_code} · ${t.specimen_type}`, keywords: [t.display_name, t.local_code], group: t.is_panel ? 'Panels' : t.category || undefined })),
   );
   let trend = $state<LabResult[]>([]);
 

@@ -3,6 +3,7 @@
   import { CalendarDate, getLocalTimeZone, parseDate, today, type DateValue } from '@internationalized/date';
   import { CalendarDays, ChevronDown, ChevronLeft, ChevronRight, X } from 'lucide-svelte';
   import NativeSelect from './NativeSelect.svelte';
+  import { preferredSide } from '../../pickerUtils';
 
   let {
     value = $bindable(''),
@@ -20,6 +21,9 @@
   } = $props();
 
   let open = $state(false);
+  // Prefer opening below; flip above only when <160px remains below.
+  let triggerEl = $state<HTMLButtonElement | null>(null);
+  let popSide = $state<'bottom' | 'top'>('bottom');
   const ISO = /^\d{4}-\d{2}-\d{2}$/;
   const calValue = $derived<DateValue | undefined>(value && ISO.test(value) ? parseDate(value) : undefined);
   const maxDate = $derived<DateValue | undefined>(maxValue && ISO.test(maxValue) ? parseDate(maxValue) : undefined);
@@ -62,7 +66,7 @@
 
 <Popover.Root bind:open>
   <div class="input flex items-center gap-1 pr-1">
-    <Popover.Trigger class="flex min-w-0 flex-1 items-center justify-between gap-2 text-left" aria-label={label}>
+    <Popover.Trigger bind:ref={triggerEl} class="flex min-w-0 flex-1 items-center justify-between gap-2 text-left" aria-label={label} onclick={() => (popSide = preferredSide(triggerEl))}>
       <span class="truncate" class:muted={!value}>{display}</span>
       <span class="flex shrink-0 items-center gap-1">
         <CalendarDays size={15} class="muted" aria-hidden="true" />
@@ -74,7 +78,7 @@
     {/if}
   </div>
   <Popover.Portal>
-    <Popover.Content class="menu-content max-h-(--bits-floating-available-height) w-auto overflow-y-auto p-3" align="start" side="bottom" sideOffset={6} collisionPadding={{ top: 12, bottom: 12, left: 12, right: 12 }}>
+    <Popover.Content class="menu-content max-h-[min(22rem,var(--bits-floating-available-height,22rem))] w-auto overflow-y-auto p-3" align="start" side={popSide} avoidCollisions={false} sideOffset={6} collisionPadding={{ top: 12, bottom: 12, left: 12, right: 12 }}>
       <div class="mb-2 flex gap-2">
         <NativeSelect ariaLabel="Jump to month" options={MONTHS} value={String(placeholderDate.month).padStart(2, '0')} onchange={(v) => jump(placeholderDate.year, Number(v))} />
         <NativeSelect ariaLabel="Jump to year" options={years} value={String(placeholderDate.year)} onchange={(v) => jump(Number(v), placeholderDate.month)} />

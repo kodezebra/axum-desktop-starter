@@ -43,6 +43,7 @@
       label: encLabel(e),
       detail: `${shortStatus(e.status)} · ${e.encounter_type}`,
       keywords: [e.encounter_number, fmtDate(e.started_at), e.status, e.encounter_type],
+      group: e.status === 'IN_PROGRESS' ? 'Open encounters' : 'Closed encounters',
       status: e.status,
     })),
   );

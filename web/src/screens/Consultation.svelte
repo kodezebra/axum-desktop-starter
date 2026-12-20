@@ -26,6 +26,7 @@
   import PatientPicker from '../lib/components/PatientPicker.svelte';
   import LabTestPicker from '../lib/components/LabTestPicker.svelte';
   import CommandPicker, { type CommandOption } from '../lib/components/CommandPicker.svelte';
+  import { createAsyncSearch } from '../lib/asyncSearch.svelte';
   import { buildPhraseMap, expandPhraseToken } from '../lib/phrases';
   import NameId from '../lib/components/NameId.svelte';
   import Button from '../lib/components/ui/Button.svelte';
@@ -478,29 +479,11 @@
   // picker item froze typing on large catalogues. `medicines` (full
   // list, lazy-loaded for suggestion rules) and `medResults` back the
   // selectedMed/stock displays.
-  let medResults = $state<MedicineStock[]>([]);
-  let medSearchTimer: ReturnType<typeof setTimeout> | undefined;
-  let medSearchSeq = 0;
-  let medLoading = $state(false);
-  function searchMedicines(q: string) {
-    clearTimeout(medSearchTimer);
-    const seq = ++medSearchSeq;
-    medLoading = true;
-    medSearchTimer = setTimeout(async () => {
-      try {
-        const r = await listMedicines(true, q, 50);
-        if (seq === medSearchSeq) {
-          medResults = r;
-          medLoading = false;
-        }
-      } catch {
-        if (seq === medSearchSeq) {
-          medResults = [];
-          medLoading = false;
-        }
-      }
-    }, 150);
-  }
+  const medSearch = createAsyncSearch<MedicineStock>((q) => listMedicines(true, q, 50));
+  const medResults = $derived(medSearch.results);
+  const medLoading = $derived(medSearch.loading);
+  const medError = $derived(medSearch.error);
+  const searchMedicines = (q: string) => medSearch.search(q);
   const medOptions = $derived<CommandOption[]>(
     medResults.map((m) => ({
       id: m.id,
@@ -1094,6 +1077,8 @@
                 ariaLabel="Medicine"
                 asyncSearch
                 loading={medLoading}
+                error={medError}
+                onRetry={() => medSearch.retry()}
                 emptyText="No medicines match your search."
                 onQueryChange={(q) => searchMedicines(q)}
                 onFocusInput={() => searchMedicines('')}
