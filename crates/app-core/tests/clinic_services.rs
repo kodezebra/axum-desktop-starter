@@ -1205,3 +1205,64 @@ fn login_lockout_after_repeated_failures() {
     // Locked: even the correct PIN is refused now.
     assert!(c.users.login("nurse1", "1234").is_err());
 }
+
+#[test]
+fn archived_patient_is_hidden_not_deleted_and_cannot_queue() {
+    let svc = Services::in_memory();
+    let c = &svc.clinic;
+    let admin = c
+        .users
+        .bootstrap_admin(CreateUserInput {
+            staff_id: None,
+            username: "admin".into(),
+            credential: "adminpass1".into(),
+            role: "ADMIN".into(),
+        })
+        .unwrap();
+    let actor = admin.id.to_string();
+
+    let patient = c.patients.create(patient_input(), &actor, None).unwrap();
+    assert!(patient.archived_at.is_none());
+    assert_eq!(c.patients.list(None, false).unwrap().len(), 1);
+
+    // Archive: hidden from default lists, still fetchable by id.
+    let archived = c.patients.archive(patient.id, &actor).unwrap();
+    assert!(archived.archived_at.is_some());
+    assert!(c.patients.list(None, false).unwrap().is_empty());
+    assert_eq!(c.patients.list(None, true).unwrap().len(), 1);
+    assert!(c.patients.get(patient.id).unwrap().archived_at.is_some());
+
+    // Double-archive is an error, and queueing is refused while archived.
+    assert!(c.patients.archive(patient.id, &actor).is_err());
+    assert!(c
+        .visits
+        .create_queue_entry(
+            QueueInput {
+                patient_id: patient.id,
+                appointment_id: None,
+                department: None,
+                priority: None,
+            },
+            &actor,
+        )
+        .is_err());
+
+    // Restore brings the patient back to lists and queueing.
+    let restored = c.patients.restore(patient.id, &actor).unwrap();
+    assert!(restored.archived_at.is_none());
+    assert_eq!(c.patients.list(None, false).unwrap().len(), 1);
+    assert!(c.patients.restore(patient.id, &actor).is_err());
+    let queue = c
+        .visits
+        .create_queue_entry(
+            QueueInput {
+                patient_id: patient.id,
+                appointment_id: None,
+                department: None,
+                priority: None,
+            },
+            &actor,
+        )
+        .unwrap();
+    assert_eq!(queue.patient_id, patient.id);
+}

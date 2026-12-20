@@ -68,6 +68,7 @@ impl PatientsService {
             blood_group: cleaned.blood_group,
             chronic_conditions: cleaned.chronic_conditions,
             billing_account_id: cleaned.billing_account_id,
+            archived_at: None,
             created_at: now,
             updated_at: now,
         };
@@ -87,9 +88,9 @@ impl PatientsService {
         Ok(patient)
     }
 
-    pub fn list(&self, search: Option<&str>) -> Result<Vec<Patient>> {
+    pub fn list(&self, search: Option<&str>, include_archived: bool) -> Result<Vec<Patient>> {
         let db = self.db.lock().expect("db lock poisoned");
-        patients_repo::list(&db, search)
+        patients_repo::list(&db, search, include_archived)
     }
 
     pub fn get(&self, id: Uuid) -> Result<Patient> {
@@ -128,5 +129,52 @@ impl PatientsService {
         )?;
         tx.commit()?;
         Ok(patient)
+    }
+
+    /// Archive a patient (standard EMR practice: hide, never delete).
+    /// The record, history, and references stay intact for audit;
+    /// archived patients vanish from lists/pickers and cannot be
+    /// queued for visits until restored.
+    pub fn archive(&self, id: Uuid, actor: &str) -> Result<Patient> {
+        let mut db = self.db.lock().expect("db lock poisoned");
+        let tx = db.transaction()?;
+        let patient = patients_repo::require(&tx, id)?;
+        if patient.archived_at.is_some() {
+            return Err(AppError::validation("patient is already archived"));
+        }
+        patients_repo::set_archived_at(&tx, id, Some(Utc::now()))?;
+        support::audit(
+            &tx,
+            actor,
+            "PATIENT_ARCHIVED",
+            "patient",
+            &patient.id.to_string(),
+            Some(patient.patient_number.clone()),
+        )?;
+        let updated = patients_repo::require(&tx, id)?;
+        tx.commit()?;
+        Ok(updated)
+    }
+
+    /// Undo an archive (mistaken archive / returning patient).
+    pub fn restore(&self, id: Uuid, actor: &str) -> Result<Patient> {
+        let mut db = self.db.lock().expect("db lock poisoned");
+        let tx = db.transaction()?;
+        let patient = patients_repo::require(&tx, id)?;
+        if patient.archived_at.is_none() {
+            return Err(AppError::validation("patient is not archived"));
+        }
+        patients_repo::set_archived_at(&tx, id, None)?;
+        support::audit(
+            &tx,
+            actor,
+            "PATIENT_RESTORED",
+            "patient",
+            &patient.id.to_string(),
+            Some(patient.patient_number.clone()),
+        )?;
+        let updated = patients_repo::require(&tx, id)?;
+        tx.commit()?;
+        Ok(updated)
     }
 }

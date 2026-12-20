@@ -1,9 +1,11 @@
 <script lang="ts">
   import {
+    archivePatient,
     createPatient,
     fmtDate,
     listPatients,
     patientEncounters,
+    restorePatient,
     updatePatient,
     uuid,
     type Encounter,
@@ -14,6 +16,7 @@
   import { Plus, Settings as SettingsIcon } from 'lucide-svelte';
   import DatePicker from '../lib/components/ui/DatePicker.svelte';
   import Select from '../lib/components/ui/Select.svelte';
+  import AlertDialog from '../lib/components/ui/AlertDialog.svelte';
   import Button from '../lib/components/ui/Button.svelte';
   import Field from '../lib/components/ui/Field.svelte';
   import NameId from '../lib/components/NameId.svelte';
@@ -42,6 +45,10 @@
   let editing = $state<Patient | null>(null);
   let dialogOpen = $state(false);
   let saving = $state(false);
+  let showArchived = $state(false);
+  let archiveFor = $state<Patient | null>(null);
+  let archiveOpen = $state(false);
+  let archiving = $state(false);
   const blankForm = () => ({
     first_name: '',
     middle_name: '',
@@ -64,7 +71,7 @@
 
   async function load() {
     try {
-      patients = await listPatients(query);
+      patients = await listPatients(query, showArchived);
     } catch (e) {
       showToast(e instanceof Error ? e.message : 'Load failed', 'err');
     }
@@ -146,12 +153,46 @@
       saving = false;
     }
   }
+
+  // Archive = soft-hide (standard EMR practice): the record and its
+  // history stay intact; the patient leaves lists/pickers and cannot
+  // be queued until restored. Records are never hard-deleted.
+  async function submitArchive() {
+    if (!archiveFor || archiving) return;
+    const target = archiveFor;
+    archiving = true;
+    try {
+      await archivePatient(target.id);
+      showToast(`Patient ${target.first_name} ${target.last_name} archived — record kept, hidden from lists`);
+      if (store.patient?.id === target.id) {
+        selectPatient(null);
+        encounters = [];
+      }
+      archiveFor = null;
+      await load();
+    } catch (e) {
+      showToast(e instanceof Error ? e.message : 'Archive failed', 'err');
+    } finally {
+      archiving = false;
+    }
+  }
+
+  async function submitRestore(p: Patient) {
+    try {
+      await restorePatient(p.id);
+      showToast(`Patient ${p.first_name} ${p.last_name} restored`);
+      await load();
+    } catch (e) {
+      showToast(e instanceof Error ? e.message : 'Restore failed', 'err');
+    }
+  }
 </script>
 
 <div>
   <div class="card">
     <div class="mb-3 flex items-center gap-2">
       <input class="input" placeholder="Search name or patient number (e.g. PT-000124)…" bind:value={query} oninput={load} />
+      <label class="flex shrink-0 items-center gap-1.5 text-sm"><input type="checkbox" bind:checked={showArchived} onchange={() => void load()} /> Show archived</label>
       <Button onclick={startNew}><Plus size={14} aria-hidden="true" /> New patient</Button>
     </div>
     <div class="table-wrap table-wrap-sticky max-h-[60vh] overflow-auto">
@@ -159,7 +200,7 @@
         <thead><tr><th>Name</th><th>Sex</th><th>DOB</th><th>Phone</th><th>Blood</th><th></th></tr></thead>
         <tbody>
           {#each patients as p (p.id)}
-            <tr class:font-semibold={store.patient?.id === p.id}>
+            <tr class:font-semibold={store.patient?.id === p.id} class:opacity-60={Boolean(p.archived_at)}>
               <td>
                 <NameId
                   name={`${p.first_name} ${p.middle_name ?? ''} ${p.last_name}`}
@@ -177,8 +218,14 @@
               <td>{p.phone ?? '—'}</td>
               <td>{p.blood_group ?? '—'}</td>
               <td class="whitespace-nowrap">
-                <Button onclick={() => loadEncounters(p)}>Open</Button>
-                <Button size="sm" onclick={() => startEdit(p)}><SettingsIcon size={13} aria-hidden="true" /> Edit</Button>
+                {#if p.archived_at}
+                  <span class="muted mr-1 text-xs font-semibold">Archived</span>
+                  <Button size="sm" onclick={() => void submitRestore(p)}>Restore</Button>
+                {:else}
+                  <Button onclick={() => loadEncounters(p)}>Open</Button>
+                  <Button size="sm" onclick={() => startEdit(p)}><SettingsIcon size={13} aria-hidden="true" /> Edit</Button>
+                  <Button size="sm" variant="ghost" onclick={() => { archiveFor = p; archiveOpen = true; }}>Archive</Button>
+                {/if}
               </td>
             </tr>
             {#if p.allergies}<tr><td class="text-danger" colspan="6">Allergy: {p.allergies}</td></tr>{/if}
@@ -280,4 +327,15 @@
     </div>
   </form>
   </Dialog>
+
+  {#if archiveFor}
+    <AlertDialog
+      bind:open={archiveOpen}
+      title="Archive this patient?"
+      description={`${archiveFor.first_name} ${archiveFor.last_name} (${archiveFor.patient_number}) will be hidden from patient lists and pickers and cannot be queued for visits. The record and its history are kept intact and the patient can be restored later — records are never deleted.`}
+      confirmLabel={archiving ? 'Archiving…' : 'Archive patient'}
+      danger
+      onConfirm={() => void submitArchive()}
+    />
+  {/if}
 </div>

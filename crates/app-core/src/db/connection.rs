@@ -20,7 +20,7 @@ pub fn open(path: &Path) -> Result<Connection> {
 /// Highest clinic schema this build knows. `PRAGMA user_version` is
 /// stamped after `init_schema` so the backup in `open_ready` runs only
 /// once per upgrade, not on every startup.
-pub const SCHEMA_VERSION: i64 = 17;
+pub const SCHEMA_VERSION: i64 = 18;
 
 pub fn now_ms() -> i64 {
     std::time::SystemTime::now()
@@ -105,6 +105,7 @@ pub fn init_schema(conn: &Connection) -> Result<()> {
     conn.execute_batch(include_str!("migrations/0015_triage_vitals.sql"))?;
     conn.execute_batch(include_str!("migrations/0016_note_phrases.sql"))?;
     conn.execute_batch(include_str!("migrations/0017_payment_voids.sql"))?;
+    conn.execute_batch(include_str!("migrations/0018_patient_archive.sql"))?;
     add_column_if_missing(conn, "payments", "voided_at")?;
     add_column_if_missing(conn, "payments", "void_reason")?;
     add_column_if_missing(conn, "payments", "voided_by")?;
@@ -125,6 +126,7 @@ pub fn init_schema(conn: &Connection) -> Result<()> {
     // names here are compile-time constants, never user input.
     add_int_column_if_missing(conn, "medicines", "selling_price")?;
     add_column_if_missing(conn, "patients", "billing_account_id")?;
+    add_column_if_missing(conn, "patients", "archived_at")?;
     add_column_if_missing(conn, "invoices", "discount_reason")?;
     add_column_if_missing(conn, "invoices", "billing_account_id")?;
     add_column_if_missing(conn, "invoices", "due_date")?;

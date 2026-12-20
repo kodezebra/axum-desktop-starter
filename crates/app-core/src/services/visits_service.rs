@@ -41,7 +41,10 @@ impl VisitsService {
         };
         let mut db = self.db.lock().expect("db lock poisoned");
         let tx = db.transaction()?;
-        patients_repo::require(&tx, input.patient_id)?;
+        let patient = patients_repo::require(&tx, input.patient_id)?;
+        if patient.archived_at.is_some() {
+            return Err(AppError::validation("patient is archived"));
+        }
         let appt = Appointment {
             id: Uuid::new_v4(),
             patient_id: input.patient_id,
@@ -172,7 +175,10 @@ impl VisitsService {
             .unwrap_or_else(|| "Outpatient".to_string());
         let mut db = self.db.lock().expect("db lock poisoned");
         let tx = db.transaction()?;
-        patients_repo::require(&tx, input.patient_id)?;
+        let patient = patients_repo::require(&tx, input.patient_id)?;
+        if patient.archived_at.is_some() {
+            return Err(AppError::validation("patient is archived — restore the patient before queueing a visit"));
+        }
         // Duplicate guard: an active entry for today is returned
         // as-is (double-clicks/retries/second stations cannot create
         // a second waiting visit). Completed/cancelled/no-show

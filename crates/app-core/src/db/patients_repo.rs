@@ -6,7 +6,7 @@ use uuid::Uuid;
 
 const COLUMNS: &str = "id, patient_number, first_name, middle_name, last_name, sex, \
     date_of_birth, phone, address, next_of_kin, next_of_kin_phone, allergies, \
-    blood_group, chronic_conditions, created_at, updated_at, billing_account_id";
+    blood_group, chronic_conditions, created_at, updated_at, billing_account_id, archived_at";
 
 fn row_to_patient(row: &rusqlite::Row<'_>) -> rusqlite::Result<Patient> {
     Ok(Patient {
@@ -29,12 +29,13 @@ fn row_to_patient(row: &rusqlite::Row<'_>) -> rusqlite::Result<Patient> {
         billing_account_id: row
             .get::<_, Option<String>>(16)?
             .and_then(|s| Uuid::parse_str(&s).ok()),
+        archived_at: row.get::<_, Option<String>>(17)?.map(parse_time),
     })
 }
 
 pub fn insert(conn: &Connection, patient: &Patient) -> Result<()> {
     conn.execute(
-        &format!("INSERT INTO patients ({COLUMNS}) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17)"),
+        &format!("INSERT INTO patients ({COLUMNS}) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18)"),
         params![
             patient.id.to_string(),
             patient.patient_number,
@@ -53,6 +54,7 @@ pub fn insert(conn: &Connection, patient: &Patient) -> Result<()> {
             patient.created_at.to_rfc3339(),
             patient.updated_at.to_rfc3339(),
             patient.billing_account_id.map(|u| u.to_string()),
+            patient.archived_at.map(|t| t.to_rfc3339()),
         ],
     )?;
     Ok(())
@@ -73,25 +75,27 @@ pub fn require(conn: &Connection, id: Uuid) -> Result<Patient> {
     get(conn, id)?.ok_or_else(|| AppError::not_found("patient not found"))
 }
 
-/// Fast lookup by number, name (either order), or phone.
-pub fn list(conn: &Connection, search: Option<&str>) -> Result<Vec<Patient>> {
+/// Fast lookup by number, name (either order), or phone. Archived
+/// patients are hidden unless `include_archived` is set (admin views).
+pub fn list(conn: &Connection, search: Option<&str>, include_archived: bool) -> Result<Vec<Patient>> {
+    let archive_filter = if include_archived { "" } else { " AND archived_at IS NULL" };
     let (sql, pattern) = match search {
         Some(query) if !query.trim().is_empty() => {
             let pattern = like_pattern(query);
             let sql = format!(
                 "SELECT {COLUMNS} FROM patients
-                 WHERE patient_number LIKE ?1 ESCAPE '\\'
+                 WHERE (patient_number LIKE ?1 ESCAPE '\\'
                     OR first_name LIKE ?1 ESCAPE '\\'
                     OR last_name LIKE ?1 ESCAPE '\\'
                     OR (first_name || ' ' || last_name) LIKE ?1 ESCAPE '\\'
                     OR (last_name || ' ' || first_name) LIKE ?1 ESCAPE '\\'
-                    OR phone LIKE ?1 ESCAPE '\\'
+                    OR phone LIKE ?1 ESCAPE '\\'){archive_filter}
                  ORDER BY last_name, first_name LIMIT 200"
             );
             (sql, Some(pattern))
         }
         _ => (
-            format!("SELECT {COLUMNS} FROM patients ORDER BY last_name, first_name LIMIT 200"),
+            format!("SELECT {COLUMNS} FROM patients WHERE 1 = 1{archive_filter} ORDER BY last_name, first_name LIMIT 200"),
             None,
         ),
     };
@@ -105,6 +109,20 @@ pub fn list(conn: &Connection, search: Option<&str>) -> Result<Vec<Patient>> {
         out.push(row?);
     }
     Ok(out)
+}
+
+/// Stamp (or clear, with `None`) the archive marker. Records are
+/// never deleted; archiving only hides the patient from lists.
+pub fn set_archived_at(conn: &Connection, id: Uuid, archived_at: Option<chrono::DateTime<chrono::Utc>>) -> Result<bool> {
+    let changed = conn.execute(
+        "UPDATE patients SET archived_at = ?2, updated_at = ?3 WHERE id = ?1",
+        params![
+            id.to_string(),
+            archived_at.map(|t| t.to_rfc3339()),
+            chrono::Utc::now().to_rfc3339()
+        ],
+    )?;
+    Ok(changed > 0)
 }
 
 pub fn update(conn: &Connection, patient: &Patient) -> Result<bool> {

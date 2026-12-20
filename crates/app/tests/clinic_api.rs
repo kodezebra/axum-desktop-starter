@@ -239,4 +239,50 @@ async fn bootstrap_login_workflow_and_role_gate() {
     )
     .await;
     assert_eq!(status, StatusCode::OK, "queue body: {body}");
+
+    // Archive (admin session; NURSE has no patients workspace):
+    // hidden from lists, still fetchable;
+    // restore brings the patient back. Records are never deleted.
+    let patient_id = patient["id"].as_str().unwrap();
+    let (status, body) = body_json(
+        router
+            .clone()
+            .oneshot(req(
+                "POST",
+                &format!("/api/v1/patients/{patient_id}/archive"),
+                Some(&cookie_pair),
+                Some(serde_json::json!({})),
+            ))
+            .await
+            .unwrap(),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "archive body: {body}");
+    assert!(!body["archived_at"].is_null(), "archived_at: {body}");
+
+    let (status, body) = body_json(
+        router
+            .clone()
+            .oneshot(req("GET", "/api/v1/patients", Some(&cookie_pair), None))
+            .await
+            .unwrap(),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(body.as_array().unwrap().len(), 0, "archived hidden: {body}");
+
+    let (status, _) = body_json(
+        router
+            .clone()
+            .oneshot(req(
+                "POST",
+                &format!("/api/v1/patients/{patient_id}/restore"),
+                Some(&cookie_pair),
+                Some(serde_json::json!({})),
+            ))
+            .await
+            .unwrap(),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
 }
