@@ -17,6 +17,7 @@
   import DatePicker from '../lib/components/ui/DatePicker.svelte';
   import Select from '../lib/components/ui/Select.svelte';
   import AlertDialog from '../lib/components/ui/AlertDialog.svelte';
+  import CommandPicker, { type CommandOption } from '../lib/components/CommandPicker.svelte';
   import Button from '../lib/components/ui/Button.svelte';
   import Field from '../lib/components/ui/Field.svelte';
   import NameId from '../lib/components/NameId.svelte';
@@ -67,6 +68,47 @@
   let initialForm = $state(blankForm());
   const isDirty = $derived(JSON.stringify(form) !== JSON.stringify(initialForm));
 
+  // Allergies/chronic conditions: CommandPicker multi-select (same
+  // pattern as the medicine/lab pickers) over the known lists, with
+  // a dynamic "Add …" entry for free-text customs. Storage stays a
+  // comma-separated string; chips below the picker remove entries.
+  const parseList = (s: string | null | undefined) =>
+    (s ?? '').split(',').map((t) => t.trim()).filter(Boolean);
+  let allergyPicked = $state<string[]>([]);
+  let chronicPicked = $state<string[]>([]);
+  let allergyQuery = $state('');
+  let chronicQuery = $state('');
+  function listOptions(known: string[], picked: string[], query: string): CommandOption[] {
+    const seen = new Set<string>();
+    const out: CommandOption[] = [];
+    for (const name of [...known, ...picked]) {
+      const key = name.toLowerCase();
+      if (!seen.has(key)) {
+        seen.add(key);
+        out.push({ id: name, label: name });
+      }
+    }
+    const q = query.trim();
+    if (q && !seen.has(q.toLowerCase())) {
+      out.push({ id: `__add__:${q}`, label: `Add "${q}"` });
+    }
+    return out;
+  }
+  const allergyOptions = $derived(listOptions(ALLERGENS, allergyPicked, allergyQuery));
+  const chronicOptions = $derived(listOptions(CHRONIC_CONDITIONS, chronicPicked, chronicQuery));
+  function onListSelect(pickedRef: () => string[], setPicked: (v: string[]) => void, option: CommandOption) {
+    if (option.id.startsWith('__add__:')) {
+      const q = option.id.slice('__add__:'.length);
+      setPicked([...pickedRef().filter((x) => !x.startsWith('__add__:')), q]);
+    }
+  }
+  $effect(() => {
+    form.allergies = allergyPicked.join(', ');
+  });
+  $effect(() => {
+    form.chronic_conditions = chronicPicked.join(', ');
+  });
+
   const opt = (v: string) => (v.trim() ? v.trim() : null);
 
   async function load() {
@@ -94,6 +136,8 @@
     editing = null;
     form = blankForm();
     initialForm = blankForm();
+    allergyPicked = [];
+    chronicPicked = [];
     dialogOpen = true;
   }
 
@@ -113,7 +157,9 @@
       blood_group: p.blood_group ?? '',
       chronic_conditions: p.chronic_conditions ?? '',
     };
-    initialForm = { ...form };
+    allergyPicked = parseList(p.allergies);
+    chronicPicked = parseList(p.chronic_conditions);
+    initialForm = { ...form, allergies: allergyPicked.join(', '), chronic_conditions: chronicPicked.join(', ') };
     dialogOpen = true;
   }
 
@@ -301,16 +347,34 @@
       <section>
         <h4 class="mb-2 font-semibold">Clinical safety</h4>
         <div class="space-y-2">
-          <Field label="Allergies" forId="pf-allergies" hint="Shown in red on the patient banner everywhere"><input id="pf-allergies" class="input" list="pf-allergies-list" bind:value={form.allergies} placeholder="e.g. penicillin" /></Field>
-          <datalist id="pf-allergies-list">
-            {#each ALLERGENS as a (a)}<option value={a}></option>{/each}
-          </datalist>
+          <Field label="Allergies" forId="pf-allergies" hint="Pick from the list or add your own — shown in red on the patient banner everywhere">
+            <CommandPicker
+              mode="multi"
+              bind:picked={allergyPicked}
+              options={allergyOptions}
+              inputId="pf-allergies"
+              placeholder="Search allergens…"
+              ariaLabel="Allergies"
+              emptyText="No allergens match."
+              onQueryChange={(q) => (allergyQuery = q)}
+              onSelectOption={(o) => onListSelect(() => allergyPicked, (v) => (allergyPicked = v), o)}
+            />
+          </Field>
           <div class="grid grid-cols-1 @sm:grid-cols-2 gap-2">
             <Field label="Blood group"><Select allowEmpty ariaLabel="Blood group" bind:value={form.blood_group} options={[{ value: '', label: '—' }, ...['O+', 'O-', 'A+', 'A-', 'B+', 'B-', 'AB+', 'AB-'].map((v) => ({ value: v, label: v }))]} /></Field>
-            <Field label="Chronic conditions" forId="pf-chronic"><input id="pf-chronic" class="input" list="pf-chronic-list" bind:value={form.chronic_conditions} /></Field>
-            <datalist id="pf-chronic-list">
-              {#each CHRONIC_CONDITIONS as c (c)}<option value={c}></option>{/each}
-            </datalist>
+            <Field label="Chronic conditions" forId="pf-chronic">
+              <CommandPicker
+                mode="multi"
+                bind:picked={chronicPicked}
+                options={chronicOptions}
+                inputId="pf-chronic"
+                placeholder="Search conditions…"
+                ariaLabel="Chronic conditions"
+                emptyText="No conditions match."
+                onQueryChange={(q) => (chronicQuery = q)}
+                onSelectOption={(o) => onListSelect(() => chronicPicked, (v) => (chronicPicked = v), o)}
+              />
+            </Field>
           </div>
         </div>
       </section>
