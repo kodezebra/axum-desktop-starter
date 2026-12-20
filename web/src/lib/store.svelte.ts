@@ -67,6 +67,10 @@ export const store = $state({
   toasts: [] as ToastMsg[],
   /** Bumped on every SSE resync so screens refetch. */
   refreshTick: 0,
+  /** Entity-granular resync: bumped with refreshTick; screens that
+   *  show one record (e.g. Consultation) skip irrelevant entities. */
+  changeSeq: 0,
+  lastEntity: '',
   theme: (localStorage.getItem('droryx-theme') as 'light' | 'dark' | 'contrast') || 'light',
   palette: (['ember', 'forest', 'plum', 'rose'] as const).find((p) => p === localStorage.getItem('droryx-palette')) ?? 'ember',
   density: (['compact', 'comfortable', 'large'] as const).find((d) => d === localStorage.getItem('droryx-density')) ?? 'comfortable',

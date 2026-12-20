@@ -567,7 +567,7 @@ export interface Diagnostics {
   uptimeSecs: number;
 }
 
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
+async function requestOnce<T>(path: string, init?: RequestInit): Promise<T> {
   // Hard timeout so a busy/locked server surfaces an error instead of
   // leaving screens on spinners forever. Caller signals still work.
   const ctrl = new AbortController();
@@ -608,6 +608,22 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   }
   if (res.status === 204) return undefined as T;
   return (await res.json()) as T;
+}
+
+// In-flight GET dedupe: identical concurrent GETs (refetch storms
+// from SSE resyncs + focus + own mutations) share one request
+// instead of queueing duplicates behind the server DB lock.
+const inflightGets = new Map<string, Promise<unknown>>();
+function request<T>(path: string, init?: RequestInit): Promise<T> {
+  const method = (init?.method ?? 'GET').toUpperCase();
+  if (method !== 'GET' || init?.body) return requestOnce<T>(path, init);
+  const existing = inflightGets.get(path);
+  if (existing) return existing as Promise<T>;
+  const promise = requestOnce<unknown>(path, init).finally(() => {
+    inflightGets.delete(path);
+  });
+  inflightGets.set(path, promise);
+  return promise as Promise<T>;
 }
 
 const enc = encodeURIComponent;
