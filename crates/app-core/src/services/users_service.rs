@@ -14,13 +14,21 @@ use argon2::Argon2;
 use chrono::{Duration, Utc};
 use rusqlite::Connection;
 use sha2::{Digest, Sha256};
+use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
+use std::time::{Duration as StdDuration, Instant};
 use uuid::Uuid;
 
 const MAX_FAILED_ATTEMPTS: i64 = 5;
 const LOCK_MINUTES: i64 = 15;
 const SESSION_HOURS: i64 = 24;
 const INVALID_LOGIN: &str = "invalid username or credential";
+/// Session-validation cache TTL: the auth middleware runs this on
+/// every request, so a hit avoids taking the global DB lock just to
+/// look up a session row. 60s bounds staleness (deactivation/reset
+/// purge eagerly; expiry is re-checked against the cached entry's
+/// presence only — a session expiring mid-TTL lives at most 60s).
+const SESSION_CACHE_TTL: StdDuration = StdDuration::from_secs(60);
 
 fn hash_credential(credential: &str) -> Result<String> {
     // UUIDv4 bytes as salt entropy (avoids a rand_core/getrandom dep edge).
@@ -57,11 +65,50 @@ fn session_expired() -> AppError {
 #[derive(Clone)]
 pub struct UsersService {
     db: Arc<Mutex<Connection>>,
+    session_cache: Arc<Mutex<HashMap<String, (CurrentUser, Instant)>>>,
 }
 
 impl UsersService {
     pub fn new(db: Arc<Mutex<Connection>>) -> Self {
-        Self { db }
+        Self {
+            db,
+            session_cache: Arc::new(Mutex::new(HashMap::new())),
+        }
+    }
+
+    fn cache_get(&self, hash: &str) -> Option<CurrentUser> {
+        let mut cache = self.session_cache.lock().expect("session cache poisoned");
+        match cache.get(hash) {
+            Some((user, at)) if at.elapsed() < SESSION_CACHE_TTL => Some(user.clone()),
+            Some(_) => {
+                cache.remove(hash);
+                None
+            }
+            None => None,
+        }
+    }
+
+    fn cache_put(&self, hash: String, user: CurrentUser) {
+        let mut cache = self.session_cache.lock().expect("session cache poisoned");
+        cache.retain(|_, (_, at)| at.elapsed() < SESSION_CACHE_TTL);
+        if cache.len() > 1024 {
+            cache.clear();
+        }
+        cache.insert(hash, (user, Instant::now()));
+    }
+
+    fn cache_remove(&self, hash: &str) {
+        self.session_cache
+            .lock()
+            .expect("session cache poisoned")
+            .remove(hash);
+    }
+
+    fn cache_purge_user(&self, user_id: Uuid) {
+        self.session_cache
+            .lock()
+            .expect("session cache poisoned")
+            .retain(|_, (user, _)| user.user_id != user_id);
     }
 
     pub fn needs_setup(&self) -> Result<bool> {
@@ -204,15 +251,20 @@ impl UsersService {
             &user.id.to_string(),
             Some(user.username.clone()),
         )?;
-        Ok(LoginResult {
-            token,
+        let result = LoginResult {
+            token: token.clone(),
             user: CurrentUser::from(user),
-        })
+        };
+        self.cache_put(token_hash(&token), result.user.clone());
+        Ok(result)
     }
 
     pub fn validate_session(&self, token: &str) -> Result<CurrentUser> {
-        let db = self.db.lock().expect("db lock poisoned");
         let hash = token_hash(token);
+        if let Some(user) = self.cache_get(&hash) {
+            return Ok(user);
+        }
+        let db = self.db.lock().expect("db lock poisoned");
         let Some((user_id, expires_at)) = users_repo::session_user(&db, &hash)? else {
             return Err(session_expired());
         };
@@ -225,10 +277,14 @@ impl UsersService {
             users_repo::delete_user_sessions(&db, user_id)?;
             return Err(session_expired());
         }
-        Ok(CurrentUser::from(&record.user))
+        let user = CurrentUser::from(&record.user);
+        drop(db);
+        self.cache_put(hash, user.clone());
+        Ok(user)
     }
 
     pub fn logout(&self, token: &str) -> Result<()> {
+        self.cache_remove(&token_hash(token));
         let db = self.db.lock().expect("db lock poisoned");
         users_repo::delete_session(&db, &token_hash(token))?;
         Ok(())
@@ -259,7 +315,10 @@ impl UsersService {
         users_repo::delete_other_sessions(&db, user_id, &hash)?;
         let mut user = record.user;
         user.must_change = false;
-        Ok(CurrentUser::from(&user))
+        let current = CurrentUser::from(&user);
+        self.cache_purge_user(user_id);
+        self.cache_put(hash, current.clone());
+        Ok(current)
     }
 
     /// Admin resets another account's credential to a temporary one
@@ -277,6 +336,7 @@ impl UsersService {
         let hash = hash_credential(new_credential)?;
         users_repo::set_credential(tx_db, target_id, &hash, true, Utc::now())?;
         users_repo::delete_user_sessions(tx_db, target_id)?;
+        self.cache_purge_user(target_id);
         support::audit(
             tx_db,
             actor,
@@ -306,6 +366,7 @@ impl UsersService {
         users_repo::set_active(&db, target_id, active, Utc::now())?;
         if !active {
             users_repo::delete_user_sessions(&db, target_id)?;
+            self.cache_purge_user(target_id);
         }
         support::audit(
             &db,

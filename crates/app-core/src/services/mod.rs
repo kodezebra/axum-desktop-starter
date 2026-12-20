@@ -79,13 +79,32 @@ impl Services {
     }
 
     pub fn backup_to(&self, dest: std::path::PathBuf) -> crate::error::Result<()> {
+        // Run the copy on a SEPARATE connection to the same file so
+        // the writer mutex is not held for the whole VACUUM INTO
+        // (WAL allows concurrent readers; the backup snapshots a
+        // consistent point-in-time while requests keep flowing).
+        // In-memory databases have no file path: fall back to the
+        // locked connection.
+        if let Some(path) = self.db_path() {
+            let conn = crate::db::open(&path)?;
+            return crate::db::backup_to(&conn, &dest);
+        }
         let conn = self.db.lock().expect("db lock poisoned");
         crate::db::backup_to(&conn, &dest)
     }
 
     pub fn integrity_check(&self) -> crate::error::Result<String> {
+        if let Some(path) = self.db_path() {
+            let conn = crate::db::open(&path)?;
+            return crate::db::integrity_check(&conn);
+        }
         let conn = self.db.lock().expect("db lock poisoned");
         crate::db::integrity_check(&conn)
+    }
+
+    fn db_path(&self) -> Option<std::path::PathBuf> {
+        let conn = self.db.lock().expect("db lock poisoned");
+        conn.path().map(std::path::PathBuf::from)
     }
 
     pub fn verify_db_file(path: &std::path::Path) -> crate::error::Result<String> {
