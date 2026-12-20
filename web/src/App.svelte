@@ -146,12 +146,19 @@
   $effect(() => {
     if (!store.user) return;
     // Coalesce bursts of change events into one refetch round instead of
-    // queueing a reload per event behind the single DB lock.
+    // queueing a reload per event behind the single DB lock. Entities
+    // seen in the burst are collected so record screens can skip
+    // refetches for unrelated changes.
     let timer: number | undefined;
+    const pendingEntities = new Set<string>();
     const stop = onChange(
-      () => {
+      (ev) => {
+        pendingEntities.add(ev.entity || '*');
         window.clearTimeout(timer);
         timer = window.setTimeout(() => {
+          store.lastEntity = [...pendingEntities].join(',');
+          pendingEntities.clear();
+          store.changeSeq += 1;
           store.refreshTick += 1;
         }, 250);
       },

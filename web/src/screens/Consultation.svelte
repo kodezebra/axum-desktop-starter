@@ -38,6 +38,7 @@
   import { FlaskConical, Pill, Plus, Settings as SettingsIcon, X, TriangleAlert } from 'lucide-svelte';
   import AlertDialog from '../lib/components/ui/AlertDialog.svelte';
   import Badge, { badgeVariant } from '../lib/components/ui/Badge.svelte';
+  import { untrack } from 'svelte';
 
   let detail = $state<EncounterDetail | null>(null);
   let medicines = $state<MedicineStock[]>([]);
@@ -119,13 +120,22 @@
   // Autosave effects must not clear drafts for an encounter loadDraft hasn't run for yet.
   let draftsLoadedFor = $state('');
 
+  // Entities whose change can affect the open encounter detail.
+  // Unrelated resyncs (billing, staff, catalogue prices…) must not
+  // refetch the whole detail — that fan-out queued requests behind
+  // the DB mutex and made pickers feel hung.
+  const DETAIL_ENTITIES = ['encounter', 'prescription', 'lab_order', 'lab_result', 'patient', '*'];
   $effect(() => {
+    void store.changeSeq;
     void store.refreshTick;
     const id = store.encounterId;
     if (!id) {
       detail = null;
       return;
     }
+    const alreadyLoaded = untrack(() => detail?.encounter.id === id);
+    const relevant = store.lastEntity.split(',').some((e) => DETAIL_ENTITIES.includes(e));
+    if (alreadyLoaded && store.changeSeq > 0 && !relevant) return;
     void loadDetail(id);
     loadDraft(id);
   });
@@ -157,7 +167,16 @@
     }
   });
 
+  // Coalesce overlapping loads for the same encounter: bursts of
+  // resyncs collapse into one in-flight request + one trailing reload.
+  let detailLoadingFor = '';
+  let detailRefreshQueued = false;
   async function loadDetail(id: string) {
+    if (detailLoadingFor === id) {
+      detailRefreshQueued = true;
+      return;
+    }
+    detailLoadingFor = id;
     try {
       detail = await encounterDetail(id);
       error = '';
@@ -165,6 +184,12 @@
     } catch (e) {
       error = e instanceof Error ? e.message : 'Could not load encounter';
       detail = null;
+    } finally {
+      detailLoadingFor = '';
+      if (detailRefreshQueued) {
+        detailRefreshQueued = false;
+        void loadDetail(id);
+      }
     }
   }
   // Full catalogues load lazily, only when suggestion rules match a

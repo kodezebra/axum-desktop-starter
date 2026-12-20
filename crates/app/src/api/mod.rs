@@ -424,14 +424,38 @@ async fn check_host(
     }
     request.extensions_mut().insert(user);
     let response = next.run(request).await;
-    // Coarse invalidation: any successful clinic mutation tells every
-    // client to refetch the state it is showing. Entity-granular
-    // events would need per-handler publish calls for no real gain at
-    // clinic scale — clients already refetch on focus/resync.
+    // Entity-granular invalidation: the path segment names the
+    // mutated entity, so clients can ignore resyncs that don't
+    // affect what they're showing (e.g. a payment must not make
+    // every consultation screen refetch its encounter detail).
     if is_mutation && path.starts_with("/api/v1/") && response.status().is_success() {
-        publish(&state, "*", "", "resync");
+        publish(&state, entity_for_path(&path), "", "resync");
     }
     response
+}
+
+/// Canonical entity name for a `/api/v1/...` path, used in SSE
+/// resync events so clients refetch only affected screens.
+fn entity_for_path(path: &str) -> &'static str {
+    if path.contains("/lab-results") || path.contains("/lab-orders") {
+        return if path.contains("/lab-results") { "lab_result" } else { "lab_order" };
+    }
+    match path.strip_prefix("/api/v1/").and_then(|p| p.split('/').next()) {
+        Some("patients") => "patient",
+        Some("appointments") => "appointment",
+        Some("queue") => "queue",
+        Some("encounters" | "clinical-notes" | "diagnoses" | "vitals") => "encounter",
+        Some("medicines") => "medicine",
+        Some("prescriptions") => "prescription",
+        Some("stock-batches") => "stock",
+        Some("lab-tests") => "lab_test",
+        Some("invoices") => "invoice",
+        Some("accounts") => "account",
+        Some("staff") => "staff",
+        Some("payroll") => "payroll",
+        Some("users" | "auth") => "user",
+        _ => "*",
+    }
 }
 
 fn require_admin(user: &CurrentUser) -> ApiResult<()> {
