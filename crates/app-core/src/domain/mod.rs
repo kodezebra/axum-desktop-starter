@@ -4,6 +4,7 @@ pub mod billing;
 pub mod clinical;
 pub mod dates;
 pub mod diagnosis_catalog;
+pub mod drugs;
 pub mod lab_catalog;
 pub mod laboratory;
 pub mod laboratory_rules;

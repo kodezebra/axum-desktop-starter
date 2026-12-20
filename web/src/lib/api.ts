@@ -192,6 +192,27 @@ export interface Medicine {
   selling_price: number;
   is_active: boolean;
   created_at: string;
+  drug_product_id?: string | null;
+  strength_mg?: number | null;
+  aliases?: string | null;
+}
+
+export interface DoseSuggestion {
+  ingredient: string;
+  indication: string;
+  dose_mg: number;
+  units_per_dose: number | null;
+  unit_label: string;
+  dose_text: string;
+  frequency: string;
+  route: string;
+  duration_text: string;
+  quantity: number | null;
+  instructions: string;
+  warnings: string[];
+  calculation: string;
+  source: string;
+  aware_class: string;
 }
 
 // Server flattens `medicine` (#[serde(flatten)]): fields at top level.
@@ -826,6 +847,18 @@ export const listMedicines = (activeOnly = false, q = '', limit?: number) => {
   if (q) params.set('q', q);
   if (limit != null) params.set('limit', String(limit));
   return request<MedicineStock[]>(`${V1}/medicines?${params.toString()}`);
+};
+export const suggestDose = (p: {
+  medicineId: string;
+  weightKg?: number | null;
+  ageMonths?: number | null;
+  icd10?: string[];
+}) => {
+  const params = new URLSearchParams({ medicine_id: p.medicineId });
+  if (p.weightKg != null) params.set('weight_kg', String(p.weightKg));
+  if (p.ageMonths != null) params.set('age_months', String(p.ageMonths));
+  if (p.icd10?.length) params.set('icd10', p.icd10.join(','));
+  return request<DoseSuggestion | null>(`${V1}/drugs/suggest?${params.toString()}`);
 };
 export const createMedicine = (input: Record<string, unknown>) =>
   request<Medicine>(`${V1}/medicines`, {

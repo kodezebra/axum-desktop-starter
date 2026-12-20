@@ -12,6 +12,7 @@
     listDiagnosisCatalogue,
     listLabTests,
     listMedicines,
+    suggestDose,
     signClinicalNote,
     updateClinicalNote,
     fmtDate,
@@ -22,6 +23,7 @@
     type EncounterDetail,
     type LabTest,
     type MedicineStock,
+    type DoseSuggestion,
   } from '../lib/api';
   import PatientPicker from '../lib/components/PatientPicker.svelte';
   import LabTestPicker from '../lib/components/LabTestPicker.svelte';
@@ -687,6 +689,70 @@
     return hit ? allergies : null;
   });
 
+  // Common-drug dose guide: sourced, weight/age/indication-aware
+  // suggestion from the server reference. Prefill only — the
+  // prescriber checks the working and decides.
+  const latestWeight = $derived.by(() => {
+    const vs = detail?.vitals ?? [];
+    for (let i = vs.length - 1; i >= 0; i--) if (vs[i].weight != null) return vs[i].weight;
+    return null;
+  });
+  const ageMonths = $derived.by(() => {
+    const dob = store.patient?.date_of_birth;
+    if (!dob) return null;
+    const d = new Date(dob);
+    if (Number.isNaN(d.getTime())) return null;
+    const now = new Date();
+    let m = (now.getFullYear() - d.getFullYear()) * 12 + (now.getMonth() - d.getMonth());
+    if (now.getDate() < d.getDate()) m -= 1;
+    return m >= 0 ? m : null;
+  });
+  let drugSuggestion = $state<DoseSuggestion | null>(null);
+  let drugSuggestionKey = $state('');
+  const suggestionKey = $derived(
+    rx.medicine_id
+      ? `${rx.medicine_id}|${latestWeight}|${ageMonths}|${(detail?.diagnoses ?? []).map((d) => d.icd10_code ?? d.description).join(',')}`
+      : '',
+  );
+  $effect(() => {
+    const key = suggestionKey;
+    const medId = rx.medicine_id;
+    if (!medId || !key) {
+      if (drugSuggestionKey !== '') {
+        drugSuggestionKey = '';
+        drugSuggestion = null;
+      }
+      return;
+    }
+    if (key === drugSuggestionKey) return;
+    drugSuggestionKey = key;
+    const wt = latestWeight;
+    const age = ageMonths;
+    const codes = (detail?.diagnoses ?? []).map((d) => d.icd10_code ?? '').filter(Boolean);
+    void (async () => {
+      try {
+        const s = await suggestDose({ medicineId: medId, weightKg: wt, ageMonths: age, icd10: codes });
+        if (drugSuggestionKey === key) drugSuggestion = s;
+      } catch {
+        if (drugSuggestionKey === key) drugSuggestion = null;
+      }
+    })();
+  });
+  function applyDrugSuggestion() {
+    const s = drugSuggestion;
+    if (!s) return;
+    const isPrn = s.duration_text.startsWith('PRN');
+    rx = {
+      ...rx,
+      dose: s.dose_text,
+      frequency: s.frequency,
+      route: s.route || rx.route,
+      duration: isPrn ? rx.duration || '3 days' : s.duration_text,
+      quantity: s.quantity ? String(s.quantity) : rx.quantity,
+      instructions: rx.instructions || s.instructions,
+    };
+  }
+
   function appendInstruction(text: string) {
     const cur = rx.instructions.trim();
     const sep = !cur ? '' : /[.,;]\s*$/.test(cur) ? ' ' : ', ';
@@ -1010,7 +1076,7 @@
       {#if activeRules.some((a) => !dismissedRules.includes(a.rule.label))}
         <section class="card" aria-label="Suggested orders">
           <h4 class="mb-1 font-semibold">Suggested for your diagnoses</h4>
-          <p class="muted mb-2 text-xs">Tap to prefill the forms below — check and edit before submitting. Nothing is ordered automatically.</p>
+          <p class="muted mb-2 text-xs">Tap to prefill the forms below — check and edit before submitting. Nothing is ordered automatically. Guide only — the prescriber's decision prevails.</p>
           {#each activeRules.filter((a) => !dismissedRules.includes(a.rule.label)) as a (a.rule.label)}
             <div class="mb-2 flex flex-wrap items-center gap-1.5">
               <span class="text-sm font-medium">{a.rule.label}:</span>
@@ -1090,6 +1156,22 @@
             <p class="flex items-center gap-1 text-sm font-semibold text-danger" role="alert">
               <TriangleAlert size={14} aria-hidden="true" /> Possible allergy match ({allergyMatch}) — check before prescribing {selectedMed?.name}.
             </p>
+          {/if}
+          {#if drugSuggestion}
+            <div class="rounded-lg border border-border bg-surface2 p-2 text-sm" role="status" aria-label="Dose guide">
+              <div class="flex flex-wrap items-center gap-1.5">
+                <span class="font-medium">Dose guide — {drugSuggestion.indication}</span>
+                {#if drugSuggestion.aware_class}
+                  <span class="rounded-full border border-border px-2 py-0.5 text-xs font-medium" title="WHO AWaRe antibiotic group">{drugSuggestion.aware_class}</span>
+                {/if}
+                <button type="button" class="btn btn-sm ml-auto" onclick={applyDrugSuggestion}>Use guide dose</button>
+              </div>
+              <p class="mt-1">{drugSuggestion.calculation}</p>
+              {#each drugSuggestion.warnings as w (w)}
+                <p class="mt-0.5 flex items-center gap-1 text-warning"><TriangleAlert size={13} aria-hidden="true" /> {w}</p>
+              {/each}
+              <p class="muted mt-1 text-xs">Source: {drugSuggestion.source}. Guide only — verify against your local formulary; the prescriber's decision prevails.</p>
+            </div>
           {/if}
           {#if rx.medicine_id && detail && detail.diagnoses.length === 0}
             <p class="flex items-center gap-1 text-sm text-warning" role="status">

@@ -3,6 +3,8 @@ pub mod billing_repo;
 pub mod connection;
 pub mod diagnosis_catalog_repo;
 pub mod diagnosis_seed;
+pub mod drug_repo;
+pub mod drug_seed;
 pub mod lab_repo;
 pub mod lab_results_repo;
 pub mod lab_seed;

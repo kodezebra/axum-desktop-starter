@@ -23,6 +23,9 @@ impl PharmacyService {
 
     pub fn create_medicine(&self, input: MedicineInput, actor: &str) -> Result<Medicine> {
         let cleaned = validate_medicine(&input)?;
+        let strength_mg = cleaned.strength_mg.or_else(|| {
+            crate::db::drug_repo::parse_strength_mg(&cleaned.strength, &cleaned.dosage_form)
+        });
         let db = self.db.lock().expect("db lock poisoned");
         let medicine = Medicine {
             id: Uuid::new_v4(),
@@ -35,8 +38,15 @@ impl PharmacyService {
             selling_price: cleaned.selling_price,
             is_active: true,
             created_at: Utc::now(),
+            drug_product_id: cleaned.drug_product_id,
+            strength_mg,
+            aliases: cleaned.aliases,
         };
         pharmacy_repo::insert_medicine(&db, &medicine)?;
+        // Best-effort link to the common-drug reference so brand
+        // search and dose guides work without extra setup.
+        let _ = crate::db::drug_repo::auto_link_medicines(&db);
+        let medicine = pharmacy_repo::require_medicine(&db, medicine.id).unwrap_or(medicine);
         support::audit(
             &db,
             actor,
@@ -79,6 +89,34 @@ impl PharmacyService {
     ) -> Result<Vec<MedicineStock>> {
         let db = self.db.lock().expect("db lock poisoned");
         pharmacy_repo::list_medicines(&db, active_only, query, limit)
+    }
+
+    /// Sourced dose guide for a stocked medicine (see
+    /// `domain::drugs`). Returns `None` when the medicine does not
+    /// match a reference product or no rule fits the patient context.
+    pub fn suggest_dose(
+        &self,
+        medicine_id: Uuid,
+        weight_kg: Option<f64>,
+        age_months: Option<i64>,
+        icd10_codes: &[String],
+    ) -> Result<Option<crate::domain::drugs::DoseSuggestion>> {
+        let db = self.db.lock().expect("db lock poisoned");
+        let medicine = pharmacy_repo::require_medicine(&db, medicine_id)?;
+        let ingredients = crate::db::drug_repo::load_ingredients(&db)?;
+        let products = crate::db::drug_repo::load_products(&db)?;
+        let Some(product) = crate::db::drug_repo::resolve_product(&medicine, &products, &ingredients) else {
+            return Ok(None);
+        };
+        let rules = crate::db::drug_repo::load_rules(&db)?;
+        Ok(crate::domain::drugs::suggest_dose(
+            &product,
+            &rules,
+            &ingredients,
+            weight_kg,
+            age_months,
+            icd10_codes,
+        ))
     }
 
     pub fn receive_stock(&self, input: ReceiveStockInput, actor: &str) -> Result<StockBatch> {

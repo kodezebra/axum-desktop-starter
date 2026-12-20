@@ -5,7 +5,7 @@ use rusqlite::{params, Connection, OptionalExtension};
 use uuid::Uuid;
 
 const MEDICINE_COLUMNS: &str =
-    "id, code, name, generic_name, strength, dosage_form, unit, is_active, created_at, selling_price";
+    "id, code, name, generic_name, strength, dosage_form, unit, is_active, created_at, selling_price, drug_product_id, strength_mg, aliases";
 const BATCH_COLUMNS: &str = "id, medicine_id, batch_number, expiry_date, purchase_price, \
     selling_price, quantity_received, quantity_remaining, created_at";
 
@@ -25,7 +25,14 @@ fn row_to_medicine(row: &rusqlite::Row<'_>) -> rusqlite::Result<Medicine> {
         is_active: row.get::<_, i64>(7)? != 0,
         created_at: parse_time(row.get(8)?),
         selling_price: row.get(9).unwrap_or(0),
+        drug_product_id: row.get::<_, Option<String>>(10).ok().flatten().and_then(|s| Uuid::parse_str(&s).ok()),
+        strength_mg: row.get(11).ok().flatten(),
+        aliases: row.get(12).ok().flatten(),
     })
+}
+
+pub fn row_to_medicine_public(row: &rusqlite::Row<'_>) -> rusqlite::Result<Medicine> {
+    row_to_medicine(row)
 }
 
 fn row_to_batch(row: &rusqlite::Row<'_>) -> rusqlite::Result<StockBatch> {
@@ -44,7 +51,7 @@ fn row_to_batch(row: &rusqlite::Row<'_>) -> rusqlite::Result<StockBatch> {
 
 pub fn insert_medicine(conn: &Connection, medicine: &Medicine) -> Result<()> {
     match conn.execute(
-        &format!("INSERT INTO medicines ({MEDICINE_COLUMNS}) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)"),
+        &format!("INSERT INTO medicines ({MEDICINE_COLUMNS}) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13)"),
         params![
             medicine.id.to_string(),
             medicine.code,
@@ -55,7 +62,10 @@ pub fn insert_medicine(conn: &Connection, medicine: &Medicine) -> Result<()> {
             medicine.unit,
             if medicine.is_active { 1 } else { 0 },
             medicine.created_at.to_rfc3339(),
-            medicine.selling_price
+            medicine.selling_price,
+            medicine.drug_product_id.map(|u| u.to_string()),
+            medicine.strength_mg,
+            medicine.aliases
         ],
     ) {
         Ok(_) => Ok(()),
@@ -103,7 +113,11 @@ pub fn list_medicines(
         let pat = like_pattern(q);
         sql.push_str(&format!(
             " AND (m.name LIKE ?{0} ESCAPE '\\' OR m.code LIKE ?{0} ESCAPE '\\' \
-             OR m.generic_name LIKE ?{0} ESCAPE '\\')",
+             OR m.generic_name LIKE ?{0} ESCAPE '\\' \
+             OR m.aliases LIKE ?{0} ESCAPE '\\' \
+             OR EXISTS (SELECT 1 FROM drug_products dp
+                        WHERE dp.id = m.drug_product_id
+                          AND (dp.brand LIKE ?{0} ESCAPE '\\' OR dp.aliases LIKE ?{0} ESCAPE '\\')))",
             params_vec.len() + 1
         ));
         params_vec.push(pat);
@@ -119,8 +133,8 @@ pub fn list_medicines(
     let rows = stmt.query_map(rusqlite::params_from_iter(refs), |row| {
         Ok(MedicineStock {
             medicine: row_to_medicine(row)?,
-            quantity_remaining: row.get(10)?,
-            nearest_expiry: row.get(11)?,
+            quantity_remaining: row.get(13)?,
+            nearest_expiry: row.get(14)?,
         })
     })?;
     let mut out = Vec::new();

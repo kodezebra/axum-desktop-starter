@@ -18,6 +18,15 @@ pub struct MedicinesQuery {
     pub limit: Option<usize>,
 }
 
+#[derive(Debug, Deserialize)]
+pub struct SuggestQuery {
+    pub medicine_id: Uuid,
+    pub weight_kg: Option<f64>,
+    pub age_months: Option<i64>,
+    /// Comma-separated ICD-10 codes from the encounter diagnoses.
+    pub icd10: Option<String>,
+}
+
 pub fn routes() -> Router<AppState> {
     Router::new()
         .route(
@@ -27,6 +36,10 @@ pub fn routes() -> Router<AppState> {
         .route(
             "/api/v1/medicines/{id}/price",
             axum::routing::put(set_medicine_price),
+        )
+        .route(
+            "/api/v1/drugs/suggest",
+            get(suggest_dose),
         )
         .route("/api/v1/stock-batches", axum::routing::post(receive_stock))
         .route(
@@ -74,6 +87,24 @@ async fn list_medicines(
     let active_only = q.active.as_deref() != Some("false");
     Ok(Json(crate::api::blocking(state.clinic.clone(), move |c| {
         c.pharmacy.list_medicines(active_only, q.q.as_deref(), q.limit)
+    }).await?))
+}
+
+async fn suggest_dose(
+    State(state): State<AppState>,
+    Extension(_user): Extension<CurrentUser>,
+    Query(q): Query<SuggestQuery>,
+) -> ApiResult<Json<Option<app_core::domain::drugs::DoseSuggestion>>> {
+    let codes: Vec<String> = q
+        .icd10
+        .as_deref()
+        .unwrap_or("")
+        .split(',')
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty())
+        .collect();
+    Ok(Json(crate::api::blocking(state.clinic.clone(), move |c| {
+        c.pharmacy.suggest_dose(q.medicine_id, q.weight_kg, q.age_months, &codes)
     }).await?))
 }
 
