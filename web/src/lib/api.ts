@@ -880,10 +880,11 @@ export const closeEncounter = (id: string) =>
 export const dashboard = () => request<DashboardSummary>(`${V1}/dashboard`);
 
 // ---- pharmacy ----
-export const listMedicines = (activeOnly = false, q = '', limit?: number) => {
+export const listMedicines = (activeOnly = false, q = '', limit?: number, pricedOnly = false) => {
   const params = new URLSearchParams({ active: activeOnly ? 'true' : 'false' });
   if (q) params.set('q', q);
   if (limit != null) params.set('limit', String(limit));
+  if (pricedOnly) params.set('priced', 'true');
   return request<MedicineStock[]>(`${V1}/medicines?${params.toString()}`);
 };
 export const searchDrugReference = (q = '') =>
@@ -1039,11 +1040,12 @@ export const recordAccountPayment = (
   });
 
 // ---- laboratory ----
-export const listLabTests = (q = '', active = '', limit?: number) => {
+export const listLabTests = (q = '', active = '', limit?: number, pricedOnly = false) => {
   const params = new URLSearchParams();
   if (q) params.set('q', q);
   if (active) params.set('active', active);
   if (limit != null) params.set('limit', String(limit));
+  if (pricedOnly) params.set('priced', 'true');
   const qs = params.toString();
   return request<LabTest[]>(`${V1}/lab-tests${qs ? `?${qs}` : ''}`);
 };

@@ -13,13 +13,16 @@
     picked = $bindable<string[]>([]),
     inputId,
     placeholder = 'Search catalogue e.g. haemoglobin, malaria, FBC…',
+    pricedOnly = false,
   }: {
     picked?: string[];
     inputId: string;
     placeholder?: string;
+    /** Offer only tests with a price set (clinician-facing ordering). */
+    pricedOnly?: boolean;
   } = $props();
 
-  const labSearch = createPickerSearch<LabTest>('lab-tests-search', (q) => listLabTests(q, '', 50));
+  const labSearch = createPickerSearch<LabTest>('lab-tests-search', (q) => listLabTests(q, '', 50, pricedOnly));
   const results = $derived(labSearch.results);
   const loading = $derived(labSearch.loading);
   const error = $derived(labSearch.error);
@@ -54,7 +57,7 @@
   {error}
   onRetry={() => labSearch.retry()}
   ariaLabel="Search lab tests"
-  emptyText="No tests match your search."
+  emptyText={pricedOnly ? 'No priced tests match your search.' : 'No tests match your search.'}
   onQueryChange={(q) => search(q)}
   onFocusInput={() => search('')}
 />

@@ -16,6 +16,9 @@ pub struct MedicinesQuery {
     pub active: Option<String>,
     pub q: Option<String>,
     pub limit: Option<usize>,
+    /// `priced=true` offers only medicines with a selling price
+    /// (clinician-facing search; catalogue screens omit it).
+    pub priced: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -99,10 +102,11 @@ async fn list_medicines(
     Query(q): Query<MedicinesQuery>,
 ) -> ApiResult<Json<Vec<MedicineStock>>> {
     let active_only = q.active.as_deref() != Some("false");
+    let priced_only = q.priced.as_deref() == Some("true");
     Ok(Json(
         crate::api::blocking(state.clinic.clone(), move |c| {
             c.pharmacy
-                .list_medicines(active_only, q.q.as_deref(), q.limit)
+                .list_medicines(active_only, q.q.as_deref(), q.limit, priced_only)
         })
         .await?,
     ))

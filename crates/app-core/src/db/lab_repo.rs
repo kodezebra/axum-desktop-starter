@@ -179,9 +179,13 @@ pub fn list_tests(
     category: Option<&str>,
     query: Option<&str>,
     limit: Option<usize>,
+    priced_only: bool,
 ) -> Result<Vec<LabTest>> {
-    let mut sql = format!("SELECT {TEST_COLUMNS} FROM lab_tests WHERE (?1 = 0 OR is_active = 1)");
-    let mut params_vec: Vec<String> = vec![if active_only { "1" } else { "0" }.to_string()];
+    let mut sql = format!("SELECT {TEST_COLUMNS} FROM lab_tests WHERE (CAST(?1 AS INTEGER) = 0 OR is_active = 1) AND (CAST(?2 AS INTEGER) = 0 OR price_ugx > 0)");
+    let mut params_vec: Vec<String> = vec![
+        if active_only { "1" } else { "0" }.to_string(),
+        if priced_only { "1" } else { "0" }.to_string(),
+    ];
     if let Some(cat) = category.map(str::trim).filter(|s| !s.is_empty()) {
         params_vec.push(cat.to_string());
         sql.push_str(&format!(" AND category = ?{}", params_vec.len()));
