@@ -116,6 +116,11 @@ pub fn format_accession(date_basic: &str, seq: u64) -> String {
     format!("SPC-{date_basic}-{seq:04}")
 }
 
+/// `GRN-20261215-001` — daily goods-receipt (bulk stock receipt) number.
+pub fn format_goods_receipt(date_basic: &str, seq: u64) -> String {
+    format!("GRN-{date_basic}-{seq:03}")
+}
+
 /// Clinic-local today as ISO basic date (`YYYYMMDD`) for daily series.
 pub fn today_basic() -> String {
     chrono::Local::now().format("%Y%m%d").to_string()
@@ -164,5 +169,6 @@ mod tests {
         assert_eq!(format_account(1), "ACC-0001");
         assert_eq!(format_lab_order("20261215", 5), "LAB-20261215-0005");
         assert_eq!(format_accession("20261215", 5), "SPC-20261215-0005");
+        assert_eq!(format_goods_receipt("20261215", 1), "GRN-20261215-001");
     }
 }

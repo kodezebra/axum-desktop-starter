@@ -27,7 +27,7 @@ pub fn open(path: &Path) -> Result<Connection> {
 /// Highest clinic schema this build knows. `PRAGMA user_version` is
 /// stamped after `init_schema` so the backup in `open_ready` runs only
 /// once per upgrade, not on every startup.
-pub const SCHEMA_VERSION: i64 = 21;
+pub const SCHEMA_VERSION: i64 = 22;
 
 pub fn now_ms() -> i64 {
     std::time::SystemTime::now()
@@ -116,6 +116,7 @@ pub fn init_schema(conn: &Connection) -> Result<()> {
     conn.execute_batch(include_str!("migrations/0019_drug_reference.sql"))?;
     conn.execute_batch(include_str!("migrations/0020_patients_fts.sql"))?;
     conn.execute_batch(include_str!("migrations/0021_pharmacy_expiry.sql"))?;
+    conn.execute_batch(include_str!("migrations/0022_stock_receipts.sql"))?;
     add_column_if_missing(conn, "payments", "voided_at")?;
     add_column_if_missing(conn, "payments", "void_reason")?;
     add_column_if_missing(conn, "payments", "voided_by")?;
@@ -140,6 +141,7 @@ pub fn init_schema(conn: &Connection) -> Result<()> {
     add_real_column_if_missing(conn, "medicines", "strength_mg")?;
     add_track_expiry_column_if_missing(conn)?;
     make_stock_batch_expiry_nullable(conn)?;
+    add_receipt_id_column_if_missing(conn)?;
     crate::db::drug_seed::seed_drugs(conn)?;
     add_column_if_missing(conn, "patients", "billing_account_id")?;
     add_column_if_missing(conn, "patients", "archived_at")?;
@@ -222,6 +224,25 @@ fn add_real_column_if_missing(conn: &Connection, table: &str, column: &str) -> R
     if !names.iter().any(|n| n == column) {
         conn.execute(&format!("ALTER TABLE {table} ADD COLUMN {column} REAL"), [])?;
     }
+    Ok(())
+}
+
+/// `stock_batches.receipt_id` (bulk-receipt link) unless present,
+/// plus its index. Batches received before receipts keep NULL.
+fn add_receipt_id_column_if_missing(conn: &Connection) -> Result<()> {
+    let mut stmt = conn.prepare_cached("PRAGMA table_info(stock_batches)")?;
+    let names: Vec<String> = stmt
+        .query_map([], |row| row.get::<_, String>(1))?
+        .collect::<std::result::Result<_, _>>()?;
+    if !names.iter().any(|n| n == "receipt_id") {
+        conn.execute(
+            "ALTER TABLE stock_batches ADD COLUMN receipt_id TEXT REFERENCES stock_receipts (id)",
+            [],
+        )?;
+    }
+    conn.execute_batch(
+        "CREATE INDEX IF NOT EXISTS idx_batches_receipt ON stock_batches (receipt_id);",
+    )?;
     Ok(())
 }
 

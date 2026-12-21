@@ -46,6 +46,10 @@ pub fn routes() -> Router<AppState> {
         .route("/api/v1/drugs/reference", get(search_drug_reference))
         .route("/api/v1/stock-batches", axum::routing::post(receive_stock))
         .route(
+            "/api/v1/stock-receipts",
+            axum::routing::post(receive_stock_bulk),
+        )
+        .route(
             "/api/v1/encounters/{id}/prescriptions",
             axum::routing::post(create_prescription),
         )
@@ -149,6 +153,25 @@ async fn receive_stock(
         Json(
             crate::api::blocking(state.clinic.clone(), move |c| {
                 c.pharmacy.receive_stock(input, &user.user_id.to_string())
+            })
+            .await?,
+        ),
+    ))
+}
+
+async fn receive_stock_bulk(
+    State(state): State<AppState>,
+    Extension(user): Extension<CurrentUser>,
+    headers: HeaderMap,
+    Json(input): Json<ReceiveStockBulkInput>,
+) -> ApiResult<(StatusCode, Json<StockReceiptView>)> {
+    let key = idempotency_key(&headers);
+    Ok((
+        StatusCode::CREATED,
+        Json(
+            crate::api::blocking(state.clinic.clone(), move |c| {
+                c.pharmacy
+                    .receive_stock_bulk(input, &user.user_id.to_string(), key.as_deref())
             })
             .await?,
         ),

@@ -12,7 +12,8 @@ use app_core::domain::laboratory::{
 };
 use app_core::domain::patients::{Patient, PatientInput};
 use app_core::domain::pharmacy::{
-    CreatePrescriptionInput, MedicineInput, PrescriptionItemInput, ReceiveStockInput,
+    CreatePrescriptionInput, MedicineInput, PrescriptionItemInput, ReceiveStockBulkInput,
+    ReceiveStockInput,
 };
 use app_core::domain::users::CreateUserInput;
 use app_core::Services;
@@ -1346,6 +1347,131 @@ fn undated_and_auto_batch_receipts_follow_fefo_and_reference_search_works() {
         .search_drug_reference("nonexistentxyz")
         .unwrap()
         .is_empty());
+}
+
+#[test]
+fn bulk_receipt_is_atomic_and_idempotent() {
+    let (svc, actor, _encounter) = setup_encounter();
+    let c = &svc.clinic;
+    let med = c
+        .pharmacy
+        .create_medicine(
+            MedicineInput {
+                code: "PARA500".into(),
+                name: "Paracetamol".into(),
+                generic_name: None,
+                strength: Some("500mg".into()),
+                dosage_form: None,
+                unit: None,
+                selling_price: 300,
+                drug_product_id: None,
+                strength_mg: None,
+                aliases: None,
+                track_expiry: true,
+            },
+            &actor,
+        )
+        .unwrap();
+    let line =
+        |batch: &str, auto: bool, expiry: Option<&str>, no_exp: bool, qty: i64| ReceiveStockInput {
+            medicine_id: med.id,
+            batch_number: batch.into(),
+            auto_batch_number: auto,
+            expiry_date: expiry.map(str::to_string),
+            no_expiry_on_pack: no_exp,
+            purchase_price: 100,
+            selling_price: 300,
+            quantity: qty,
+        };
+    let bulk = |lines: Vec<ReceiveStockInput>| ReceiveStockBulkInput {
+        reference: Some("DN-1042".into()),
+        supplier: Some("Joint Medical Store".into()),
+        lines,
+    };
+
+    // Empty receipt is refused.
+    assert!(c
+        .pharmacy
+        .receive_stock_bulk(bulk(vec![]), &actor, None)
+        .is_err());
+
+    // One bad line (line 2: tracked medicine, no expiry, no flag)
+    // rolls the whole receipt back — line 1 must not land.
+    let err = c
+        .pharmacy
+        .receive_stock_bulk(
+            bulk(vec![
+                line("B1", false, Some("2028-01-01"), false, 10),
+                line("B2", false, None, false, 5),
+            ]),
+            &actor,
+            None,
+        )
+        .unwrap_err()
+        .to_string();
+    assert!(err.contains("line 2"), "{err}");
+    let listed = c.pharmacy.list_medicines(false, None, None).unwrap();
+    assert_eq!(
+        listed
+            .iter()
+            .find(|m| m.medicine.id == med.id)
+            .unwrap()
+            .quantity_remaining,
+        0
+    );
+
+    // Good receipt: printed batch + auto/undated line, one GRN number.
+    let view = c
+        .pharmacy
+        .receive_stock_bulk(
+            bulk(vec![
+                line("B2401", false, Some("2028-06-30"), false, 20),
+                line("", true, None, true, 8),
+            ]),
+            &actor,
+            Some("bulk-key-1"),
+        )
+        .unwrap();
+    assert!(
+        view.receipt.number.starts_with("GRN-"),
+        "{}",
+        view.receipt.number
+    );
+    assert_eq!(view.receipt.reference.as_deref(), Some("DN-1042"));
+    assert_eq!(
+        view.receipt.supplier.as_deref(),
+        Some("Joint Medical Store")
+    );
+    assert_eq!(view.batches.len(), 2);
+    assert!(view
+        .batches
+        .iter()
+        .all(|b| b.receipt_id == Some(view.receipt.id)));
+    assert!(view.batches[1].batch_number.starts_with("RCV"));
+    let listed = c.pharmacy.list_medicines(false, None, None).unwrap();
+    let row = listed.iter().find(|m| m.medicine.id == med.id).unwrap();
+    assert_eq!(row.quantity_remaining, 28);
+    assert_eq!(row.undated_quantity, 8);
+
+    // Retry with the same idempotency key returns the same receipt.
+    let retry = c
+        .pharmacy
+        .receive_stock_bulk(
+            bulk(vec![line("B2401", false, Some("2028-06-30"), false, 20)]),
+            &actor,
+            Some("bulk-key-1"),
+        )
+        .unwrap();
+    assert_eq!(retry.receipt.id, view.receipt.id);
+    let listed = c.pharmacy.list_medicines(false, None, None).unwrap();
+    assert_eq!(
+        listed
+            .iter()
+            .find(|m| m.medicine.id == med.id)
+            .unwrap()
+            .quantity_remaining,
+        28
+    );
 }
 
 #[test]

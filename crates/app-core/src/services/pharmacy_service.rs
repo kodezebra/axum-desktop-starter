@@ -135,10 +135,112 @@ impl PharmacyService {
     }
 
     pub fn receive_stock(&self, input: ReceiveStockInput, actor: &str) -> Result<StockBatch> {
-        let expiry_date = validate_receive(&input)?;
         let mut db = self.db.lock().expect("db lock poisoned");
         let tx = db.transaction()?;
-        let medicine = pharmacy_repo::require_medicine(&tx, input.medicine_id)?;
+        let batch = Self::receive_one(&tx, &input, actor, None)?;
+        tx.commit()?;
+        Ok(batch)
+    }
+
+    /// Post a whole delivery (goods-receipt note) atomically: every
+    /// line lands in stock in one transaction, or none do. Retrying
+    /// with the same idempotency key returns the original receipt.
+    pub fn receive_stock_bulk(
+        &self,
+        input: ReceiveStockBulkInput,
+        actor: &str,
+        idempotency_key: Option<&str>,
+    ) -> Result<StockReceiptView> {
+        if input.lines.is_empty() {
+            return Err(AppError::validation("a receipt needs at least one line"));
+        }
+        if input.lines.len() > 200 {
+            return Err(AppError::validation("a receipt can have at most 200 lines"));
+        }
+        let clean = |value: &Option<String>, field: &str, max: usize| -> Result<Option<String>> {
+            let cleaned = value
+                .as_ref()
+                .map(|v| v.trim().to_string())
+                .filter(|v| !v.is_empty());
+            if let Some(v) = &cleaned {
+                if v.chars().count() > max {
+                    return Err(AppError::validation(format!(
+                        "{field} must be at most {max} characters"
+                    )));
+                }
+            }
+            Ok(cleaned)
+        };
+        let reference = clean(&input.reference, "delivery note reference", 100)?;
+        let supplier = clean(&input.supplier, "supplier", 200)?;
+        let key = idempotency_key
+            .filter(|k| !k.trim().is_empty())
+            .map(str::to_string);
+
+        let mut db = self.db.lock().expect("db lock poisoned");
+        if let Some(key) = &key {
+            if let Some(entity_id) = support::find_idempotency(&db, key)? {
+                if let Ok(receipt_id) = Uuid::parse_str(&entity_id) {
+                    if let Some(receipt) = pharmacy_repo::get_receipt(&db, receipt_id)? {
+                        let batches = pharmacy_repo::receipt_batches(&db, receipt_id)?;
+                        return Ok(StockReceiptView { receipt, batches });
+                    }
+                }
+            }
+        }
+        let tx = db.transaction()?;
+        let basic = numbering::today_basic();
+        let seq = support::next_number(&tx, &format!("stock_receipt:{basic}"))?;
+        let receipt = StockReceipt {
+            id: Uuid::new_v4(),
+            number: numbering::format_goods_receipt(&basic, seq as u64),
+            reference,
+            supplier,
+            created_at: Utc::now(),
+        };
+        pharmacy_repo::insert_receipt(&tx, &receipt)?;
+        let mut batches = Vec::new();
+        for (i, line) in input.lines.iter().enumerate() {
+            let batch =
+                Self::receive_one(&tx, line, actor, Some(receipt.id)).map_err(|e| match e {
+                    AppError::Validation(m) | AppError::NotFound(m) => {
+                        AppError::validation(format!("line {}: {m}", i + 1))
+                    }
+                    other => other,
+                })?;
+            batches.push(batch);
+        }
+        let units: i64 = batches.iter().map(|b| b.quantity_received).sum();
+        support::audit(
+            &tx,
+            actor,
+            "STOCK_RECEIVED_BULK",
+            "stock_receipt",
+            &receipt.id.to_string(),
+            Some(format!(
+                "{} x{} lines, {} units",
+                receipt.number,
+                batches.len(),
+                units
+            )),
+        )?;
+        if let Some(key) = &key {
+            support::store_idempotency(&tx, key, &receipt.id.to_string())?;
+        }
+        tx.commit()?;
+        Ok(StockReceiptView { receipt, batches })
+    }
+
+    /// Insert one batch + movement (+ audit for single receipts)
+    /// inside the caller's transaction.
+    fn receive_one(
+        tx: &Connection,
+        input: &ReceiveStockInput,
+        actor: &str,
+        receipt_id: Option<Uuid>,
+    ) -> Result<StockBatch> {
+        let expiry_date = validate_receive(input)?;
+        let medicine = pharmacy_repo::require_medicine(tx, input.medicine_id)?;
         // Undated stock is the exception, never the silent default:
         // allowed when the medicine does not track expiry, or when
         // the receiver explicitly confirms the pack shows no date.
@@ -151,7 +253,7 @@ impl PharmacyService {
         // Internal lot for packs with no printed batch. The RCV
         // prefix keeps it unmistakable next to manufacturer lots.
         let batch_number = if input.auto_batch_number && input.batch_number.trim().is_empty() {
-            format!("RCV{:04}", support::next_number(&tx, "stock_batch")?)
+            format!("RCV{:04}", support::next_number(tx, "stock_batch")?)
         } else {
             input.batch_number.trim().to_string()
         };
@@ -170,35 +272,41 @@ impl PharmacyService {
             quantity_received: input.quantity,
             quantity_remaining: input.quantity,
             created_at: Utc::now(),
+            receipt_id,
         };
-        pharmacy_repo::insert_batch(&tx, &batch)?;
+        pharmacy_repo::insert_batch(tx, &batch)?;
+        let (reference_type, reference_id) = match receipt_id {
+            Some(id) => ("STOCK_RECEIPT".to_string(), id.to_string()),
+            None => ("STOCK_BATCH".to_string(), batch.id.to_string()),
+        };
         pharmacy_repo::insert_movement(
-            &tx,
+            tx,
             &StockMovement {
                 id: Uuid::new_v4(),
                 medicine_id: batch.medicine_id,
                 batch_id: Some(batch.id),
                 movement_type: MOVE_PURCHASE.to_string(),
                 quantity: batch.quantity_received,
-                reference_type: Some("STOCK_BATCH".to_string()),
-                reference_id: Some(batch.id.to_string()),
+                reference_type: Some(reference_type),
+                reference_id: Some(reference_id),
                 reason: undated_reason,
                 performed_by: Some(actor.to_string()),
                 created_at: Utc::now(),
             },
         )?;
-        support::audit(
-            &tx,
-            actor,
-            "STOCK_RECEIVED",
-            "stock_batch",
-            &batch.id.to_string(),
-            Some(format!(
-                "{} x{}",
-                batch.batch_number, batch.quantity_received
-            )),
-        )?;
-        tx.commit()?;
+        if receipt_id.is_none() {
+            support::audit(
+                tx,
+                actor,
+                "STOCK_RECEIVED",
+                "stock_batch",
+                &batch.id.to_string(),
+                Some(format!(
+                    "{} x{}",
+                    batch.batch_number, batch.quantity_received
+                )),
+            )?;
+        }
         Ok(batch)
     }
 

@@ -94,6 +94,41 @@ pub struct StockBatch {
     pub quantity_received: i64,
     pub quantity_remaining: i64,
     pub created_at: DateTime<Utc>,
+    /// Bulk receipt this batch arrived on; `None` for single-line
+    /// receipts and batches received before receipts existed.
+    #[serde(default)]
+    pub receipt_id: Option<Uuid>,
+}
+
+/// One goods-receipt note: a whole delivery posted atomically.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct StockReceipt {
+    pub id: Uuid,
+    /// `GRN-YYYYMMDD-NNN`, allocated in the posting transaction.
+    pub number: String,
+    /// Supplier delivery-note number, free text as on the paperwork.
+    pub reference: Option<String>,
+    /// Supplier name, free text (no supplier master yet).
+    pub supplier: Option<String>,
+    pub created_at: DateTime<Utc>,
+}
+
+/// What a bulk receipt posting returns.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct StockReceiptView {
+    pub receipt: StockReceipt,
+    pub batches: Vec<StockBatch>,
+}
+
+/// Bulk receive payload: one delivery, many batch lines, posted
+/// all-or-nothing in a single transaction.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct ReceiveStockBulkInput {
+    #[serde(default)]
+    pub reference: Option<String>,
+    #[serde(default)]
+    pub supplier: Option<String>,
+    pub lines: Vec<ReceiveStockInput>,
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]

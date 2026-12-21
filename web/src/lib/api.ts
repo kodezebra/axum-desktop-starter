@@ -244,6 +244,31 @@ export interface StockBatch {
   quantity_received: number;
   quantity_remaining: number;
   created_at: string;
+  receipt_id: string | null;
+}
+
+export interface StockReceipt {
+  id: string;
+  number: string;
+  reference: string | null;
+  supplier: string | null;
+  created_at: string;
+}
+
+export interface StockReceiptView {
+  receipt: StockReceipt;
+  batches: StockBatch[];
+}
+
+export interface ReceiveStockLine {
+  medicine_id: string;
+  batch_number: string;
+  auto_batch_number: boolean;
+  expiry_date: string | null;
+  no_expiry_on_pack: boolean;
+  purchase_price: number;
+  selling_price: number;
+  quantity: number;
 }
 
 export interface Prescription {
@@ -888,6 +913,12 @@ export const setMedicinePrice = (id: string, priceUgx: number) =>
 export const receiveStock = (input: Record<string, unknown>) =>
   request<StockBatch>(`${V1}/stock-batches`, {
     method: 'POST',
+    body: JSON.stringify(input),
+  });
+export const receiveStockBulk = (input: { reference?: string | null; supplier?: string | null; lines: ReceiveStockLine[] }, idempotencyKey: string) =>
+  request<StockReceiptView>(`${V1}/stock-receipts`, {
+    method: 'POST',
+    headers: { 'idempotency-key': idempotencyKey },
     body: JSON.stringify(input),
   });
 export const createPrescription = (encounterId: string, input: Record<string, unknown>) =>
