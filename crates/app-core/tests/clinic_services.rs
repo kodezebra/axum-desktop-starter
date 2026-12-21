@@ -1420,6 +1420,11 @@ fn bulk_receipt_is_atomic_and_idempotent() {
         0
     );
 
+    // The Generate preview peeks without consuming: the rolled-back
+    // receipt above burned no batch number, and peeking twice agrees.
+    assert_eq!(c.pharmacy.next_batch_number().unwrap(), "RCV0001");
+    assert_eq!(c.pharmacy.next_batch_number().unwrap(), "RCV0001");
+
     // Good receipt: printed batch + auto/undated line, one GRN number.
     let view = c
         .pharmacy
@@ -1472,6 +1477,8 @@ fn bulk_receipt_is_atomic_and_idempotent() {
             .quantity_remaining,
         28
     );
+    // Exactly one auto batch was allocated by the posted receipt.
+    assert_eq!(c.pharmacy.next_batch_number().unwrap(), "RCV0002");
 }
 
 #[test]

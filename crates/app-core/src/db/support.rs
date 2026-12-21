@@ -35,6 +35,20 @@ pub fn next_number(conn: &Connection, key: &str) -> Result<i64> {
     Ok(value)
 }
 
+/// The value the next `next_number` call for `key` will allocate,
+/// without allocating it (suggestion previews only — posting still
+/// allocates authoritatively inside its transaction).
+pub fn peek_next_number(conn: &Connection, key: &str) -> Result<i64> {
+    let current: Option<i64> = conn
+        .query_row(
+            "SELECT value FROM number_counters WHERE key = ?1",
+            [key],
+            |r| r.get(0),
+        )
+        .optional()?;
+    Ok(current.unwrap_or(0) + 1)
+}
+
 pub fn get_setting(conn: &Connection, key: &str) -> Result<Option<String>> {
     let value = conn
         .query_row(

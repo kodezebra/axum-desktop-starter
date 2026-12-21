@@ -134,6 +134,17 @@ impl PharmacyService {
         crate::db::drug_repo::search_reference(&db, query, 20)
     }
 
+    /// Preview of the next internal batch number (`RCV0001`, …)
+    /// without consuming it — the receive form's "Generate" button.
+    /// Posting still allocates authoritatively in its transaction.
+    pub fn next_batch_number(&self) -> Result<String> {
+        let db = self.db.lock().expect("db lock poisoned");
+        Ok(format!(
+            "RCV{:04}",
+            support::peek_next_number(&db, "stock_batch")?
+        ))
+    }
+
     pub fn receive_stock(&self, input: ReceiveStockInput, actor: &str) -> Result<StockBatch> {
         let mut db = self.db.lock().expect("db lock poisoned");
         let tx = db.transaction()?;
