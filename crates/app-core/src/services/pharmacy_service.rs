@@ -41,6 +41,7 @@ impl PharmacyService {
             drug_product_id: cleaned.drug_product_id,
             strength_mg,
             aliases: cleaned.aliases,
+            track_expiry: cleaned.track_expiry,
         };
         pharmacy_repo::insert_medicine(&db, &medicine)?;
         // Best-effort link to the common-drug reference so brand
@@ -60,7 +61,12 @@ impl PharmacyService {
 
     /// Change a medicine's master selling price (the receive-stock
     /// default). Batches already received keep their own price.
-    pub fn set_medicine_price(&self, id: Uuid, selling_price: i64, actor: &str) -> Result<Medicine> {
+    pub fn set_medicine_price(
+        &self,
+        id: Uuid,
+        selling_price: i64,
+        actor: &str,
+    ) -> Result<Medicine> {
         if selling_price < 0 {
             return Err(AppError::validation("selling price cannot be negative"));
         }
@@ -105,7 +111,9 @@ impl PharmacyService {
         let medicine = pharmacy_repo::require_medicine(&db, medicine_id)?;
         let ingredients = crate::db::drug_repo::load_ingredients(&db)?;
         let products = crate::db::drug_repo::load_products(&db)?;
-        let Some(product) = crate::db::drug_repo::resolve_product(&medicine, &products, &ingredients) else {
+        let Some(product) =
+            crate::db::drug_repo::resolve_product(&medicine, &products, &ingredients)
+        else {
             return Ok(None);
         };
         let rules = crate::db::drug_repo::load_rules(&db)?;
@@ -119,15 +127,43 @@ impl PharmacyService {
         ))
     }
 
+    /// Search the common-drug reference for the Add-medicine
+    /// search-&-fill picker (brand, aliases, ingredient names).
+    pub fn search_drug_reference(&self, query: &str) -> Result<Vec<DrugReferenceHit>> {
+        let db = self.db.lock().expect("db lock poisoned");
+        crate::db::drug_repo::search_reference(&db, query, 20)
+    }
+
     pub fn receive_stock(&self, input: ReceiveStockInput, actor: &str) -> Result<StockBatch> {
         let expiry_date = validate_receive(&input)?;
         let mut db = self.db.lock().expect("db lock poisoned");
         let tx = db.transaction()?;
-        pharmacy_repo::require_medicine(&tx, input.medicine_id)?;
+        let medicine = pharmacy_repo::require_medicine(&tx, input.medicine_id)?;
+        // Undated stock is the exception, never the silent default:
+        // allowed when the medicine does not track expiry, or when
+        // the receiver explicitly confirms the pack shows no date.
+        if expiry_date.is_none() && medicine.track_expiry && !input.no_expiry_on_pack {
+            return Err(AppError::validation(
+                "expiry date is required — enter the date printed on the pack, \
+                 or tick \"no expiry date on pack\" if it truly has none",
+            ));
+        }
+        // Internal lot for packs with no printed batch. The RCV
+        // prefix keeps it unmistakable next to manufacturer lots.
+        let batch_number = if input.auto_batch_number && input.batch_number.trim().is_empty() {
+            format!("RCV{:04}", support::next_number(&tx, "stock_batch")?)
+        } else {
+            input.batch_number.trim().to_string()
+        };
+        let undated_reason = match expiry_date {
+            Some(_) => None,
+            None if input.no_expiry_on_pack => Some("NO_EXPIRY_ON_PACK".to_string()),
+            None => Some("EXPIRY_NOT_TRACKED".to_string()),
+        };
         let batch = StockBatch {
             id: Uuid::new_v4(),
             medicine_id: input.medicine_id,
-            batch_number: input.batch_number.trim().to_string(),
+            batch_number,
             expiry_date,
             purchase_price: input.purchase_price,
             selling_price: input.selling_price,
@@ -146,7 +182,7 @@ impl PharmacyService {
                 quantity: batch.quantity_received,
                 reference_type: Some("STOCK_BATCH".to_string()),
                 reference_id: Some(batch.id.to_string()),
-                reason: None,
+                reason: undated_reason,
                 performed_by: Some(actor.to_string()),
                 created_at: Utc::now(),
             },

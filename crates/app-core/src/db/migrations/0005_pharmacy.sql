@@ -17,7 +17,8 @@ CREATE TABLE IF NOT EXISTS stock_batches (
     id TEXT PRIMARY KEY,
     medicine_id TEXT NOT NULL REFERENCES medicines (id),
     batch_number TEXT NOT NULL,
-    expiry_date TEXT NOT NULL,
+    -- Nullable since 0021: NULL = received with no expiry on the pack.
+    expiry_date TEXT,
     purchase_price INTEGER NOT NULL DEFAULT 0,
     selling_price INTEGER NOT NULL DEFAULT 0,
     quantity_received INTEGER NOT NULL,

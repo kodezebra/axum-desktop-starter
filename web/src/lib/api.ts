@@ -195,6 +195,8 @@ export interface Medicine {
   drug_product_id?: string | null;
   strength_mg?: number | null;
   aliases?: string | null;
+  /** Stock of this medicine must carry an expiry date at receipt. */
+  track_expiry: boolean;
 }
 
 export interface DoseSuggestion {
@@ -219,13 +221,24 @@ export interface DoseSuggestion {
 export interface MedicineStock extends Medicine {
   quantity_remaining: number;
   nearest_expiry: string | null;
+  last_purchase_price: number | null;
+  undated_quantity: number;
+}
+
+export interface DrugReferenceHit {
+  id: string;
+  brand: string;
+  dosage_form: string;
+  generic_name: string;
+  strength: string;
+  composition_text: string;
 }
 
 export interface StockBatch {
   id: string;
   medicine_id: string;
   batch_number: string;
-  expiry_date: string;
+  expiry_date: string | null;
   purchase_price: number;
   selling_price: number;
   quantity_received: number;
@@ -848,6 +861,8 @@ export const listMedicines = (activeOnly = false, q = '', limit?: number) => {
   if (limit != null) params.set('limit', String(limit));
   return request<MedicineStock[]>(`${V1}/medicines?${params.toString()}`);
 };
+export const searchDrugReference = (q = '') =>
+  request<DrugReferenceHit[]>(`${V1}/drugs/reference${q ? `?q=${encodeURIComponent(q)}` : ''}`);
 export const suggestDose = (p: {
   medicineId: string;
   weightKg?: number | null;

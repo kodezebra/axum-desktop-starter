@@ -19,6 +19,11 @@ pub struct MedicinesQuery {
 }
 
 #[derive(Debug, Deserialize)]
+pub struct ReferenceQuery {
+    pub q: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
 pub struct SuggestQuery {
     pub medicine_id: Uuid,
     pub weight_kg: Option<f64>,
@@ -37,10 +42,8 @@ pub fn routes() -> Router<AppState> {
             "/api/v1/medicines/{id}/price",
             axum::routing::put(set_medicine_price),
         )
-        .route(
-            "/api/v1/drugs/suggest",
-            get(suggest_dose),
-        )
+        .route("/api/v1/drugs/suggest", get(suggest_dose))
+        .route("/api/v1/drugs/reference", get(search_drug_reference))
         .route("/api/v1/stock-batches", axum::routing::post(receive_stock))
         .route(
             "/api/v1/encounters/{id}/prescriptions",
@@ -62,7 +65,10 @@ async fn create_medicine(
     Ok((
         StatusCode::CREATED,
         Json(
-            crate::api::blocking(state.clinic.clone(), move |c| c.pharmacy.create_medicine(input, &user.user_id.to_string())).await?,
+            crate::api::blocking(state.clinic.clone(), move |c| {
+                c.pharmacy.create_medicine(input, &user.user_id.to_string())
+            })
+            .await?,
         ),
     ))
 }
@@ -73,10 +79,13 @@ async fn set_medicine_price(
     Path(id): Path<Uuid>,
     Json(input): Json<PriceInput>,
 ) -> ApiResult<Json<Medicine>> {
-    Ok(Json(crate::api::blocking(state.clinic.clone(), move |c| {
-        c.pharmacy.set_medicine_price(id, input.price_ugx, &user.user_id.to_string())
-    })
-    .await?))
+    Ok(Json(
+        crate::api::blocking(state.clinic.clone(), move |c| {
+            c.pharmacy
+                .set_medicine_price(id, input.price_ugx, &user.user_id.to_string())
+        })
+        .await?,
+    ))
 }
 
 async fn list_medicines(
@@ -85,9 +94,27 @@ async fn list_medicines(
     Query(q): Query<MedicinesQuery>,
 ) -> ApiResult<Json<Vec<MedicineStock>>> {
     let active_only = q.active.as_deref() != Some("false");
-    Ok(Json(crate::api::blocking(state.clinic.clone(), move |c| {
-        c.pharmacy.list_medicines(active_only, q.q.as_deref(), q.limit)
-    }).await?))
+    Ok(Json(
+        crate::api::blocking(state.clinic.clone(), move |c| {
+            c.pharmacy
+                .list_medicines(active_only, q.q.as_deref(), q.limit)
+        })
+        .await?,
+    ))
+}
+
+async fn search_drug_reference(
+    State(state): State<AppState>,
+    Extension(_user): Extension<CurrentUser>,
+    Query(q): Query<ReferenceQuery>,
+) -> ApiResult<Json<Vec<DrugReferenceHit>>> {
+    let query = q.q.unwrap_or_default();
+    Ok(Json(
+        crate::api::blocking(state.clinic.clone(), move |c| {
+            c.pharmacy.search_drug_reference(&query)
+        })
+        .await?,
+    ))
 }
 
 async fn suggest_dose(
@@ -103,9 +130,13 @@ async fn suggest_dose(
         .map(|s| s.trim().to_string())
         .filter(|s| !s.is_empty())
         .collect();
-    Ok(Json(crate::api::blocking(state.clinic.clone(), move |c| {
-        c.pharmacy.suggest_dose(q.medicine_id, q.weight_kg, q.age_months, &codes)
-    }).await?))
+    Ok(Json(
+        crate::api::blocking(state.clinic.clone(), move |c| {
+            c.pharmacy
+                .suggest_dose(q.medicine_id, q.weight_kg, q.age_months, &codes)
+        })
+        .await?,
+    ))
 }
 
 async fn receive_stock(
@@ -116,7 +147,10 @@ async fn receive_stock(
     Ok((
         StatusCode::CREATED,
         Json(
-            crate::api::blocking(state.clinic.clone(), move |c| c.pharmacy.receive_stock(input, &user.user_id.to_string())).await?,
+            crate::api::blocking(state.clinic.clone(), move |c| {
+                c.pharmacy.receive_stock(input, &user.user_id.to_string())
+            })
+            .await?,
         ),
     ))
 }
@@ -130,7 +164,11 @@ async fn create_prescription(
     Ok((
         StatusCode::CREATED,
         Json(
-            crate::api::blocking(state.clinic.clone(), move |c| c.pharmacy.create_prescription(id, input, &user.user_id.to_string())).await?,
+            crate::api::blocking(state.clinic.clone(), move |c| {
+                c.pharmacy
+                    .create_prescription(id, input, &user.user_id.to_string())
+            })
+            .await?,
         ),
     ))
 }
@@ -139,7 +177,9 @@ async fn list_pending(
     State(state): State<AppState>,
     Extension(_user): Extension<CurrentUser>,
 ) -> ApiResult<Json<Vec<PrescriptionView>>> {
-    Ok(Json(crate::api::blocking(state.clinic.clone(), move |c| c.pharmacy.list_pending()).await?))
+    Ok(Json(
+        crate::api::blocking(state.clinic.clone(), move |c| c.pharmacy.list_pending()).await?,
+    ))
 }
 
 async fn get_prescription(
@@ -147,7 +187,9 @@ async fn get_prescription(
     Extension(_user): Extension<CurrentUser>,
     Path(id): Path<Uuid>,
 ) -> ApiResult<Json<PrescriptionView>> {
-    Ok(Json(crate::api::blocking(state.clinic.clone(), move |c| c.pharmacy.get_view(id)).await?))
+    Ok(Json(
+        crate::api::blocking(state.clinic.clone(), move |c| c.pharmacy.get_view(id)).await?,
+    ))
 }
 
 async fn dispense(
@@ -163,10 +205,11 @@ async fn dispense(
     } else {
         Some(input)
     };
-    Ok(Json(crate::api::blocking(state.clinic.clone(), move |c| c.pharmacy.dispense(
-        id,
-        input,
-        &user.user_id.to_string(),
-        key.as_deref(),
-    )).await?))
+    Ok(Json(
+        crate::api::blocking(state.clinic.clone(), move |c| {
+            c.pharmacy
+                .dispense(id, input, &user.user_id.to_string(), key.as_deref())
+        })
+        .await?,
+    ))
 }

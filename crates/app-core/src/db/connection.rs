@@ -27,7 +27,7 @@ pub fn open(path: &Path) -> Result<Connection> {
 /// Highest clinic schema this build knows. `PRAGMA user_version` is
 /// stamped after `init_schema` so the backup in `open_ready` runs only
 /// once per upgrade, not on every startup.
-pub const SCHEMA_VERSION: i64 = 20;
+pub const SCHEMA_VERSION: i64 = 21;
 
 pub fn now_ms() -> i64 {
     std::time::SystemTime::now()
@@ -115,6 +115,7 @@ pub fn init_schema(conn: &Connection) -> Result<()> {
     conn.execute_batch(include_str!("migrations/0018_patient_archive.sql"))?;
     conn.execute_batch(include_str!("migrations/0019_drug_reference.sql"))?;
     conn.execute_batch(include_str!("migrations/0020_patients_fts.sql"))?;
+    conn.execute_batch(include_str!("migrations/0021_pharmacy_expiry.sql"))?;
     add_column_if_missing(conn, "payments", "voided_at")?;
     add_column_if_missing(conn, "payments", "void_reason")?;
     add_column_if_missing(conn, "payments", "voided_by")?;
@@ -137,6 +138,8 @@ pub fn init_schema(conn: &Connection) -> Result<()> {
     add_column_if_missing(conn, "medicines", "drug_product_id")?;
     add_column_if_missing(conn, "medicines", "aliases")?;
     add_real_column_if_missing(conn, "medicines", "strength_mg")?;
+    add_track_expiry_column_if_missing(conn)?;
+    make_stock_batch_expiry_nullable(conn)?;
     crate::db::drug_seed::seed_drugs(conn)?;
     add_column_if_missing(conn, "patients", "billing_account_id")?;
     add_column_if_missing(conn, "patients", "archived_at")?;
@@ -217,11 +220,80 @@ fn add_real_column_if_missing(conn: &Connection, table: &str, column: &str) -> R
         .query_map([], |row| row.get::<_, String>(1))?
         .collect::<std::result::Result<_, _>>()?;
     if !names.iter().any(|n| n == column) {
+        conn.execute(&format!("ALTER TABLE {table} ADD COLUMN {column} REAL"), [])?;
+    }
+    Ok(())
+}
+
+/// `medicines.track_expiry INTEGER NOT NULL DEFAULT 1` unless present
+/// (existing medicines keep tracking expiry, as before).
+fn add_track_expiry_column_if_missing(conn: &Connection) -> Result<()> {
+    let mut stmt = conn.prepare_cached("PRAGMA table_info(medicines)")?;
+    let names: Vec<String> = stmt
+        .query_map([], |row| row.get::<_, String>(1))?
+        .collect::<std::result::Result<_, _>>()?;
+    if !names.iter().any(|n| n == "track_expiry") {
         conn.execute(
-            &format!("ALTER TABLE {table} ADD COLUMN {column} REAL"),
+            "ALTER TABLE medicines ADD COLUMN track_expiry INTEGER NOT NULL DEFAULT 1",
             [],
         )?;
     }
+    Ok(())
+}
+
+/// Stock may be received with no expiry date (none printed on the
+/// pack, or a medicine that does not track expiry), so
+/// `stock_batches.expiry_date` becomes nullable. SQLite cannot drop
+/// NOT NULL in place: on databases created before 0021 the table is
+/// rebuilt once (guarded by the PRAGMA flag, so re-runs are no-ops).
+/// The caller has already taken the pre-upgrade backup.
+fn make_stock_batch_expiry_nullable(conn: &Connection) -> Result<()> {
+    let mut stmt = conn.prepare_cached("PRAGMA table_info(stock_batches)")?;
+    let expiry_notnull: Vec<i64> = stmt
+        .query_map([], |row| {
+            let name: String = row.get(1)?;
+            let notnull: i64 = row.get(3)?;
+            Ok((name == "expiry_date").then_some(notnull))
+        })?
+        .collect::<std::result::Result<Vec<_>, _>>()?
+        .into_iter()
+        .flatten()
+        .collect();
+    drop(stmt);
+    if expiry_notnull.first().copied().unwrap_or(0) == 0 {
+        return Ok(());
+    }
+    conn.execute_batch(
+        "PRAGMA foreign_keys=OFF;
+         BEGIN;
+         CREATE TABLE stock_batches_new (
+             id TEXT PRIMARY KEY,
+             medicine_id TEXT NOT NULL REFERENCES medicines (id),
+             batch_number TEXT NOT NULL,
+             expiry_date TEXT,
+             purchase_price INTEGER NOT NULL DEFAULT 0,
+             selling_price INTEGER NOT NULL DEFAULT 0,
+             quantity_received INTEGER NOT NULL,
+             quantity_remaining INTEGER NOT NULL,
+             created_at TEXT NOT NULL
+         );
+         INSERT INTO stock_batches_new
+             (id, medicine_id, batch_number, expiry_date, purchase_price,
+              selling_price, quantity_received, quantity_remaining, created_at)
+         SELECT id, medicine_id, batch_number, expiry_date, purchase_price,
+                selling_price, quantity_received, quantity_remaining, created_at
+           FROM stock_batches;
+         DROP TABLE stock_batches;
+         ALTER TABLE stock_batches_new RENAME TO stock_batches;
+         CREATE INDEX IF NOT EXISTS idx_batches_fefo
+             ON stock_batches (medicine_id, expiry_date)
+             WHERE quantity_remaining > 0;
+         CREATE INDEX IF NOT EXISTS idx_batches_medicine ON stock_batches (medicine_id);
+         CREATE INDEX IF NOT EXISTS idx_batches_expiry ON stock_batches (expiry_date)
+             WHERE quantity_remaining > 0;
+         COMMIT;
+         PRAGMA foreign_keys=ON;",
+    )?;
     Ok(())
 }
 

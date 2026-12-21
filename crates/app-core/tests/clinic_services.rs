@@ -129,6 +129,7 @@ fn full_clinic_workflow_and_idempotency() {
                 drug_product_id: None,
                 strength_mg: None,
                 aliases: None,
+                track_expiry: true,
             },
             &actor,
         )
@@ -138,7 +139,9 @@ fn full_clinic_workflow_and_idempotency() {
             ReceiveStockInput {
                 medicine_id: med.id,
                 batch_number: "B1".into(),
-                expiry_date: "2027-01-01".into(),
+                expiry_date: Some("2027-01-01".into()),
+                auto_batch_number: false,
+                no_expiry_on_pack: false,
                 purchase_price: 100,
                 selling_price: 300,
                 quantity: 50,
@@ -265,6 +268,7 @@ fn setup_invoice() -> (Services, String, InvoiceDetail) {
                 drug_product_id: None,
                 strength_mg: None,
                 aliases: None,
+                track_expiry: true,
             },
             &actor,
         )
@@ -274,7 +278,9 @@ fn setup_invoice() -> (Services, String, InvoiceDetail) {
             ReceiveStockInput {
                 medicine_id: med.id,
                 batch_number: "B1".into(),
-                expiry_date: "2027-01-01".into(),
+                expiry_date: Some("2027-01-01".into()),
+                auto_batch_number: false,
+                no_expiry_on_pack: false,
                 purchase_price: 100,
                 selling_price: 300,
                 quantity: 50,
@@ -362,7 +368,10 @@ fn cash_overpayment_records_balance_as_paid_with_change_due_to_patient() {
             Some("momo-overpay"),
         )
         .unwrap_err();
-    assert!(err.to_string().contains("exceeds outstanding balance"), "{err}");
+    assert!(
+        err.to_string().contains("exceeds outstanding balance"),
+        "{err}"
+    );
 
     // Cash tendered above the balance succeeds, recording only the
     // 1800 balance (3200 is change handed back, never stored paid).
@@ -492,7 +501,10 @@ fn triage_vitals_are_adopted_when_the_clinician_starts_the_encounter() {
     assert_eq!(detail.vitals.len(), 2);
     assert_eq!(detail.vitals[0].id, first.id);
     assert_eq!(detail.vitals[0].temperature, Some(38.5));
-    assert_eq!(detail.vitals[0].recorded_by.as_deref(), Some(actor.as_str()));
+    assert_eq!(
+        detail.vitals[0].recorded_by.as_deref(),
+        Some(actor.as_str())
+    );
     assert_eq!(detail.triage_complaint.as_deref(), Some("fever two days"));
 
     // Start is one-shot: a retry cannot duplicate the adopted rows,
@@ -559,7 +571,10 @@ fn consultation_fee_applies_to_new_invoices_only() {
     assert_eq!(invoice.invoice.total, 5_000);
     // The billing list view joins patient identity onto the invoice.
     let views = c.billing.list_invoice_views(None).unwrap();
-    let view = views.iter().find(|v| v.invoice.id == invoice.invoice.id).unwrap();
+    let view = views
+        .iter()
+        .find(|v| v.invoice.id == invoice.invoice.id)
+        .unwrap();
     assert_eq!(view.patient_name, "Amina Nakato");
     assert_eq!(view.patient_number, "PT-000001-8");
     // Raising the fee afterwards never rewrites an existing invoice.
@@ -603,9 +618,15 @@ fn facility_profile_roundtrips_and_validates_logo() {
     assert_eq!(loaded.receipt_footer, "Thank you for visiting.");
     assert_eq!(loaded.invoice_paper, "thermal80");
     assert_eq!(loaded.lab_paper, "a5");
-    let bad_paper = FacilityProfile { invoice_paper: "letter".into(), ..loaded.clone() };
+    let bad_paper = FacilityProfile {
+        invoice_paper: "letter".into(),
+        ..loaded.clone()
+    };
     assert!(c.billing.set_facility_profile(&bad_paper, &actor).is_err());
-    assert_eq!(loaded.logo_data_url.as_deref(), Some("data:image/png;base64,iVBORw0KGgo="));
+    assert_eq!(
+        loaded.logo_data_url.as_deref(),
+        Some("data:image/png;base64,iVBORw0KGgo=")
+    );
 
     // Non-image or oversized logos are rejected.
     let bad = FacilityProfile {
@@ -653,7 +674,11 @@ fn note_phrases_are_per_user_and_normalised() {
     assert_eq!(list.len(), 1);
 
     // Another user sees none of them.
-    assert!(c.clinical.list_note_phrases("someone-else").unwrap().is_empty());
+    assert!(c
+        .clinical
+        .list_note_phrases("someone-else")
+        .unwrap()
+        .is_empty());
 
     // Invalid abbreviations/expansions are refused.
     assert!(c
@@ -726,7 +751,10 @@ fn payment_void_reopens_invoice_and_discount_requires_reason() {
         .billing
         .apply_discount(
             inv.id,
-            app_core::domain::billing::DiscountInput { amount: 100, reason: None },
+            app_core::domain::billing::DiscountInput {
+                amount: 100,
+                reason: None
+            },
             &actor,
         )
         .is_err());
@@ -744,7 +772,10 @@ fn payment_void_reopens_invoice_and_discount_requires_reason() {
             Some("void-test-pay"),
         )
         .unwrap();
-    assert_eq!(c.billing.get_invoice(inv.id).unwrap().invoice.status, "PAID");
+    assert_eq!(
+        c.billing.get_invoice(inv.id).unwrap().invoice.status,
+        "PAID"
+    );
 
     // Voiding reverses the payment; history stays, sums exclude it.
     let voided = c
@@ -756,8 +787,14 @@ fn payment_void_reopens_invoice_and_discount_requires_reason() {
     let after = c.billing.get_invoice(inv.id).unwrap();
     assert_eq!(after.invoice.status, "UNPAID");
     assert_eq!(after.paid_total, 0);
-    assert!(c.billing.void_payment(inv.id, payment.id, "again", &actor).is_err());
-    assert!(c.billing.void_payment(inv.id,payment.id, "", &actor).is_err());
+    assert!(c
+        .billing
+        .void_payment(inv.id, payment.id, "again", &actor)
+        .is_err());
+    assert!(c
+        .billing
+        .void_payment(inv.id, payment.id, "", &actor)
+        .is_err());
 }
 
 #[test]
@@ -823,7 +860,10 @@ fn uncharged_lab_charge_posts_after_payment_without_double_billing() {
     c.laboratory
         .verify_order(
             first.id,
-            VerifyLabOrderInput { comment: None, critical_notified_to: None },
+            VerifyLabOrderInput {
+                comment: None,
+                critical_notified_to: None,
+            },
             &actor,
             Some("v1"),
         )
@@ -832,14 +872,25 @@ fn uncharged_lab_charge_posts_after_payment_without_double_billing() {
     c.laboratory
         .verify_order(
             second.id,
-            VerifyLabOrderInput { comment: None, critical_notified_to: None },
+            VerifyLabOrderInput {
+                comment: None,
+                critical_notified_to: None,
+            },
             &actor,
             Some("v2"),
         )
         .unwrap();
     let detail = c.billing.ensure_invoice(encounter.id, &actor).unwrap();
-    let lab_items = detail.items.iter().filter(|i| i.item_type == "LABORATORY").count();
-    assert_eq!(lab_items, 2, "each order charged exactly once: {:?}", detail.items);
+    let lab_items = detail
+        .items
+        .iter()
+        .filter(|i| i.item_type == "LABORATORY")
+        .count();
+    assert_eq!(
+        lab_items, 2,
+        "each order charged exactly once: {:?}",
+        detail.items
+    );
     assert_eq!(detail.invoice.total, 8_000);
 
     // Pay in full, then a third order verifies: charge is blocked by the
@@ -857,23 +908,46 @@ fn uncharged_lab_charge_posts_after_payment_without_double_billing() {
             Some("pay-full-then-lab"),
         )
         .unwrap();
-    assert_eq!(c.billing.get_invoice(detail.invoice.id).unwrap().invoice.status, "PAID");
+    assert_eq!(
+        c.billing
+            .get_invoice(detail.invoice.id)
+            .unwrap()
+            .invoice
+            .status,
+        "PAID"
+    );
     c.laboratory
         .verify_order(
             third.id,
-            VerifyLabOrderInput { comment: None, critical_notified_to: None },
+            VerifyLabOrderInput {
+                comment: None,
+                critical_notified_to: None,
+            },
             &actor,
             Some("v3"),
         )
         .unwrap();
     let uncharged = c.billing.list_uncharged().unwrap();
-    assert!(uncharged.iter().any(|u| u.kind == "lab_order" && u.ref_id == third.id && u.amount == 4_000));
+    assert!(uncharged
+        .iter()
+        .any(|u| u.kind == "lab_order" && u.ref_id == third.id && u.amount == 4_000));
 
-    let after = c.billing.post_uncharged("lab_order", third.id, &actor).unwrap();
+    let after = c
+        .billing
+        .post_uncharged("lab_order", third.id, &actor)
+        .unwrap();
     assert_eq!(after.invoice.total, 12_000);
     assert_eq!(after.invoice.status, "PARTIALLY_PAID");
-    assert!(c.billing.list_uncharged().unwrap().iter().all(|u| u.ref_id != third.id));
-    assert!(c.billing.post_uncharged("lab_order", third.id, &actor).is_err());
+    assert!(c
+        .billing
+        .list_uncharged()
+        .unwrap()
+        .iter()
+        .all(|u| u.ref_id != third.id));
+    assert!(c
+        .billing
+        .post_uncharged("lab_order", third.id, &actor)
+        .is_err());
 }
 
 #[test]
@@ -923,7 +997,10 @@ fn lab_price_applies_to_future_orders_only_and_imaging_is_seeded() {
     let second_view = c.laboratory.get_view(second.id).unwrap();
     assert_eq!(second_view.items[0].price_snapshot, 4_000);
     // The first order's snapshot is untouched.
-    assert_eq!(c.laboratory.get_view(first.id).unwrap().items[0].price_snapshot, 0);
+    assert_eq!(
+        c.laboratory.get_view(first.id).unwrap().items[0].price_snapshot,
+        0
+    );
     assert!(c.laboratory.set_test_price(hb.id, -1, &actor).is_err());
 }
 
@@ -945,6 +1022,7 @@ fn medicine_master_price_defaults_and_updates() {
                 drug_product_id: None,
                 strength_mg: None,
                 aliases: None,
+                track_expiry: true,
             },
             &actor,
         )
@@ -978,6 +1056,7 @@ fn medicine_master_price_defaults_and_updates() {
                 drug_product_id: None,
                 strength_mg: None,
                 aliases: None,
+                track_expiry: true,
             },
             &actor,
         )
@@ -1002,6 +1081,7 @@ fn expired_batches_are_never_dispensed_and_zero_selling_price_is_rejected() {
                 drug_product_id: None,
                 strength_mg: None,
                 aliases: None,
+                track_expiry: true,
             },
             &actor,
         )
@@ -1014,7 +1094,9 @@ fn expired_batches_are_never_dispensed_and_zero_selling_price_is_rejected() {
             ReceiveStockInput {
                 medicine_id: med.id,
                 batch_number: "BAD".into(),
-                expiry_date: "2027-01-01".into(),
+                expiry_date: Some("2027-01-01".into()),
+                auto_batch_number: false,
+                no_expiry_on_pack: false,
                 purchase_price: 100,
                 selling_price: 0,
                 quantity: 5,
@@ -1030,7 +1112,9 @@ fn expired_batches_are_never_dispensed_and_zero_selling_price_is_rejected() {
                 ReceiveStockInput {
                     medicine_id: med.id,
                     batch_number: batch.into(),
-                    expiry_date: expiry.into(),
+                    expiry_date: Some(expiry.into()),
+                    auto_batch_number: false,
+                    no_expiry_on_pack: false,
                     purchase_price: 100,
                     selling_price: selling,
                     quantity: 10,
@@ -1042,7 +1126,11 @@ fn expired_batches_are_never_dispensed_and_zero_selling_price_is_rejected() {
     // Stock counts dispensable (unexpired) units only.
     let listed = c.pharmacy.list_medicines(false, None, None).unwrap();
     assert_eq!(
-        listed.iter().find(|m| m.medicine.id == med.id).unwrap().quantity_remaining,
+        listed
+            .iter()
+            .find(|m| m.medicine.id == med.id)
+            .unwrap()
+            .quantity_remaining,
         10
     );
 
@@ -1077,9 +1165,187 @@ fn expired_batches_are_never_dispensed_and_zero_selling_price_is_rejected() {
     assert_eq!(charges, vec![300]);
     let listed = c.pharmacy.list_medicines(false, None, None).unwrap();
     assert_eq!(
-        listed.iter().find(|m| m.medicine.id == med.id).unwrap().quantity_remaining,
+        listed
+            .iter()
+            .find(|m| m.medicine.id == med.id)
+            .unwrap()
+            .quantity_remaining,
         4
     );
+}
+
+#[test]
+fn undated_and_auto_batch_receipts_follow_fefo_and_reference_search_works() {
+    let (svc, actor, encounter) = setup_encounter();
+    let c = &svc.clinic;
+    let med_input = |code: &str, name: &str, track_expiry: bool| MedicineInput {
+        code: code.into(),
+        name: name.into(),
+        generic_name: None,
+        strength: Some("500mg".into()),
+        dosage_form: None,
+        unit: None,
+        selling_price: 300,
+        drug_product_id: None,
+        strength_mg: None,
+        aliases: None,
+        track_expiry,
+    };
+    let tracked = c
+        .pharmacy
+        .create_medicine(med_input("PARA500", "Paracetamol", true), &actor)
+        .unwrap();
+    let untracked = c
+        .pharmacy
+        .create_medicine(med_input("GLOVE1", "Gloves", false), &actor)
+        .unwrap();
+    assert!(tracked.track_expiry);
+    assert!(!untracked.track_expiry);
+
+    let recv = |medicine_id,
+                batch: &str,
+                auto: bool,
+                expiry: Option<&str>,
+                no_exp: bool,
+                purchase: i64,
+                selling: i64,
+                qty: i64| {
+        ReceiveStockInput {
+            medicine_id,
+            batch_number: batch.into(),
+            auto_batch_number: auto,
+            expiry_date: expiry.map(str::to_string),
+            no_expiry_on_pack: no_exp,
+            purchase_price: purchase,
+            selling_price: selling,
+            quantity: qty,
+        }
+    };
+
+    // Undated receipt for a tracked medicine needs the explicit flag.
+    assert!(c
+        .pharmacy
+        .receive_stock(
+            recv(tracked.id, "B1", false, None, false, 100, 301, 10),
+            &actor
+        )
+        .is_err());
+    // Neither batch nor auto-batch is an error too.
+    assert!(c
+        .pharmacy
+        .receive_stock(
+            recv(
+                tracked.id,
+                "",
+                false,
+                Some("2027-01-01"),
+                false,
+                100,
+                301,
+                10
+            ),
+            &actor
+        )
+        .is_err());
+
+    // Auto batches: short internal numbers, unique and sequential.
+    let auto1 = c
+        .pharmacy
+        .receive_stock(recv(tracked.id, "", true, None, true, 100, 301, 10), &actor)
+        .unwrap();
+    let auto2 = c
+        .pharmacy
+        .receive_stock(recv(tracked.id, "", true, None, true, 110, 302, 5), &actor)
+        .unwrap();
+    assert_eq!(auto1.expiry_date, None);
+    let seq = |b: &str| b.strip_prefix("RCV").unwrap().parse::<i64>().unwrap();
+    assert_eq!(auto1.batch_number.len(), 7);
+    assert_eq!(seq(&auto2.batch_number), seq(&auto1.batch_number) + 1);
+
+    // A month/year expiry as printed means the last day of the month.
+    let printed = c
+        .pharmacy
+        .receive_stock(
+            recv(
+                tracked.id,
+                "B2401",
+                false,
+                Some("12/2027"),
+                false,
+                120,
+                300,
+                20,
+            ),
+            &actor,
+        )
+        .unwrap();
+    assert_eq!(printed.expiry_date.as_deref(), Some("2027-12-31"));
+
+    // Untracked medicines receive undated without any flag.
+    let gloves = c
+        .pharmacy
+        .receive_stock(
+            recv(untracked.id, "G1", false, None, false, 50, 500, 7),
+            &actor,
+        )
+        .unwrap();
+    assert_eq!(gloves.expiry_date, None);
+
+    let listed = c.pharmacy.list_medicines(false, None, None).unwrap();
+    let tracked_row = listed.iter().find(|m| m.medicine.id == tracked.id).unwrap();
+    assert_eq!(tracked_row.quantity_remaining, 35);
+    assert_eq!(tracked_row.undated_quantity, 15);
+    assert_eq!(tracked_row.nearest_expiry.as_deref(), Some("2027-12-31"));
+    assert_eq!(tracked_row.last_purchase_price, Some(120));
+
+    // FEFO: dated stock first, then the oldest undated batch.
+    let rx = c
+        .pharmacy
+        .create_prescription(
+            encounter.id,
+            CreatePrescriptionInput {
+                items: vec![PrescriptionItemInput {
+                    medicine_id: tracked.id,
+                    dose: "500mg".into(),
+                    route: "oral".into(),
+                    frequency: "BD".into(),
+                    duration: "3 days".into(),
+                    quantity: 25,
+                    instructions: None,
+                }],
+            },
+            &actor,
+        )
+        .unwrap();
+    c.pharmacy.dispense(rx.id, None, &actor, None).unwrap();
+    let invoice = c.billing.ensure_invoice(encounter.id, &actor).unwrap();
+    let charges: Vec<i64> = invoice
+        .items
+        .iter()
+        .filter(|i| i.item_type == "MEDICINE")
+        .map(|i| i.unit_price)
+        .collect();
+    assert_eq!(charges, vec![300, 301]);
+    let listed = c.pharmacy.list_medicines(false, None, None).unwrap();
+    let tracked_row = listed.iter().find(|m| m.medicine.id == tracked.id).unwrap();
+    assert_eq!(tracked_row.quantity_remaining, 10);
+    assert_eq!(tracked_row.undated_quantity, 10);
+    assert_eq!(tracked_row.nearest_expiry, None);
+
+    // Reference search: brand alias and combination products.
+    let hits = c.pharmacy.search_drug_reference("panadol").unwrap();
+    assert!(hits
+        .iter()
+        .any(|h| h.brand.contains("Panadol") && h.generic_name.contains("paracetamol")));
+    let hits = c.pharmacy.search_drug_reference("coartem").unwrap();
+    assert!(hits
+        .iter()
+        .any(|h| h.generic_name.contains("artemether + lumefantrine")));
+    assert!(c
+        .pharmacy
+        .search_drug_reference("nonexistentxyz")
+        .unwrap()
+        .is_empty());
 }
 
 #[test]
@@ -1131,7 +1397,10 @@ fn lab_rejected_sample_blocks_results_and_paid_invoice_is_not_charged() {
             &actor,
         )
         .is_err());
-    let rejected = c.laboratory.record_sample(order.id, sample("REJECTED"), &actor).unwrap();
+    let rejected = c
+        .laboratory
+        .record_sample(order.id, sample("REJECTED"), &actor)
+        .unwrap();
     let enter = |sample_id| ResultInput {
         component_test_id: hb.id,
         sample_id: Some(sample_id),
@@ -1140,9 +1409,17 @@ fn lab_rejected_sample_blocks_results_and_paid_invoice_is_not_charged() {
         value_code: None,
     };
     // Results against a rejected sample are refused.
-    assert!(c.laboratory.enter_result(order.id, enter(rejected.id), &actor).is_err());
-    let good = c.laboratory.record_sample(order.id, sample("ACCEPTABLE"), &actor).unwrap();
-    c.laboratory.enter_result(order.id, enter(good.id), &actor).unwrap();
+    assert!(c
+        .laboratory
+        .enter_result(order.id, enter(rejected.id), &actor)
+        .is_err());
+    let good = c
+        .laboratory
+        .record_sample(order.id, sample("ACCEPTABLE"), &actor)
+        .unwrap();
+    c.laboratory
+        .enter_result(order.id, enter(good.id), &actor)
+        .unwrap();
     // Omitting the sample attaches the latest acceptable one.
     c.laboratory
         .enter_result(
