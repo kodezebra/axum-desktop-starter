@@ -1,6 +1,7 @@
 <script lang="ts">
   import {
     amendLabResult,
+    archiveLabTest,
     createLabOrder,
     createLabTest,
     enterLabResult,
@@ -9,6 +10,7 @@
     listLabOrders,
     listLabTests,
     patientLabResults,
+    restoreLabTest,
     patientLabTrend,
     recordLabSample,
     setLabTestPrice,
@@ -40,9 +42,12 @@
   import { createQuery, createMutation, useQueryClient } from '@tanstack/svelte-query';
 
   const qc = useQueryClient();
+  // Removed (archived) tests stay hidden everywhere unless the
+  // catalogue explicitly asks to show them for restore.
+  let showRemovedTests = $state(false);
   const testsQuery = createQuery(() => ({
-    queryKey: ['lab-tests-all'],
-    queryFn: () => listLabTests(''),
+    queryKey: ['lab-tests-all', showRemovedTests],
+    queryFn: () => listLabTests('', showRemovedTests ? 'false' : ''),
     staleTime: 120_000,
   }));
   const tests = $derived(testsQuery.data ?? []);
@@ -339,6 +344,37 @@
       failed ? `Saved ${ok}, ${failed} failed — remaining values kept` : `Saved ${ok} price${ok === 1 ? '' : 's'}`,
       failed && !ok ? 'err' : 'ok',
     );
+  }
+
+  // Remove = soft-hide (archive): the test vanishes from ordering
+  // and this catalogue, but orders/results already recorded against
+  // it stay intact, and it can be restored here if it was a mistake.
+  let removeTestFor = $state<LabTest | null>(null);
+  let removeTestOpen = $state(false);
+  let removingTest = $state(false);
+  async function submitRemoveTest() {
+    const t = removeTestFor;
+    if (!t || removingTest) return;
+    removingTest = true;
+    try {
+      await archiveLabTest(t.id);
+      showToast(`${t.display_name} removed from catalogue`);
+      removeTestFor = null;
+      await load();
+    } catch (e) {
+      showToast(e instanceof Error ? e.message : 'Remove failed', 'err');
+    } finally {
+      removingTest = false;
+    }
+  }
+  async function submitRestoreTest(t: LabTest) {
+    try {
+      await restoreLabTest(t.id);
+      showToast(`${t.display_name} restored to catalogue`);
+      await load();
+    } catch (e) {
+      showToast(e instanceof Error ? e.message : 'Restore failed', 'err');
+    }
   }
 
   function backToOrders() {
@@ -1069,8 +1105,11 @@
   <div class="grid items-start gap-4 @4xl:grid-cols-2">
     <section class="card">
       <h4 class="mb-1 font-semibold">Lab & imaging prices</h4>
-      <p class="muted mb-2 text-xs">Changes apply to future orders. Panels priced UGX 0 charge the sum of their components.</p>
-      <input class="input mb-2" type="text" placeholder="Search tests…" aria-label="Search tests to price" bind:value={priceQuery} />
+      <p class="muted mb-2 text-xs">Changes apply to future orders. Panels priced UGX 0 charge the sum of their components. Remove hides a test from ordering — past orders/results stay intact, and removed tests can be restored.</p>
+      <div class="mb-2 flex flex-wrap items-center gap-2">
+        <input class="input flex-1" type="text" placeholder="Search tests…" aria-label="Search tests to price" bind:value={priceQuery} />
+        <label class="flex shrink-0 items-center gap-1.5 text-sm"><input type="checkbox" bind:checked={showRemovedTests} /> Show removed</label>
+      </div>
       <div class="table-wrap table-wrap-sticky max-h-96 overflow-auto">
         <table class="tbl">
           <thead>
@@ -1089,7 +1128,7 @@
               {@const invalid = priceInvalid(t)}
               <tr class={changed ? 'bg-accent-soft' : ''}>
                 <td>
-                  <span class="font-medium">{t.display_name}</span><br />
+                  <span class="font-medium">{t.display_name}</span>{#if !t.is_active}<span class="muted ml-1 text-xs font-semibold">Removed</span>{/if}<br />
                   <span class="muted text-xs">{t.local_code} · {t.category}{t.is_panel ? ' · panel' : ''}</span>
                 </td>
                 <td class="font-mono">{ugx(t.price_ugx)}</td>
@@ -1100,6 +1139,7 @@
                     type="text"
                     inputmode="numeric"
                     aria-label={`Price for ${t.display_name}`}
+                    disabled={!t.is_active}
                     value={draft ?? String(t.price_ugx)}
                     oninput={(e) => (priceDrafts = { ...priceDrafts, [t.id]: (e.currentTarget as HTMLInputElement).value })}
                     onkeydown={(e) => {
@@ -1120,9 +1160,14 @@
                   {/if}
                 </td>
                 <td class="whitespace-nowrap">
-                  <Button size="sm" loading={savingPriceId === t.id} disabled={!changed || invalid} onclick={() => saveTestPrice(t)}>
-                    Save
-                  </Button>
+                  {#if t.is_active}
+                    <Button size="sm" loading={savingPriceId === t.id} disabled={!changed || invalid} onclick={() => saveTestPrice(t)}>
+                      Save
+                    </Button>
+                    <Button size="sm" variant="ghost" onclick={() => { removeTestFor = t; removeTestOpen = true; }}>Remove</Button>
+                  {:else}
+                    <Button size="sm" onclick={() => void submitRestoreTest(t)}>Restore</Button>
+                  {/if}
                 </td>
               </tr>
             {/each}
@@ -1218,6 +1263,15 @@
 </Dialog>
 
 <PrintPreview bind:open={printOpen} title={printTitle} bodyHtml={printBody} watermark={printWatermark} docKind="lab" facility={printFacility} />
+
+<AlertDialog
+  bind:open={removeTestOpen}
+  danger
+  title="Remove this test?"
+  description={removeTestFor ? `Remove ${removeTestFor.display_name} (${removeTestFor.local_code}) from the catalogue? It will no longer be offered for new orders. Orders and results already recorded stay intact, and it can be restored from here if this was a mistake.` : ''}
+  confirmLabel={removingTest ? 'Removing…' : 'Remove test'}
+  onConfirm={() => void submitRemoveTest()}
+/>
 
 {#if view}
   <AlertDialog

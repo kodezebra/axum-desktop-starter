@@ -87,6 +87,59 @@ impl PharmacyService {
         Ok(updated)
     }
 
+    /// Remove a medicine created by mistake (soft-hide, never
+    /// delete): it vanishes from the catalogue and prescribing,
+    /// while its batches and prescription/dispensing history stay
+    /// intact. Refused while units remain on the shelf — write the
+    /// stock off (adjustment) first, so nothing silently vanishes.
+    pub fn archive_medicine(&self, id: Uuid, actor: &str) -> Result<Medicine> {
+        self.set_medicine_active(id, actor, false)
+    }
+
+    /// Undo a removal (mistaken archive): the medicine returns to
+    /// the catalogue and prescribing exactly as it was.
+    pub fn restore_medicine(&self, id: Uuid, actor: &str) -> Result<Medicine> {
+        self.set_medicine_active(id, actor, true)
+    }
+
+    fn set_medicine_active(&self, id: Uuid, actor: &str, active: bool) -> Result<Medicine> {
+        let mut db = self.db.lock().expect("db lock poisoned");
+        let tx = db.transaction()?;
+        let existing = pharmacy_repo::require_medicine(&tx, id)?;
+        if existing.is_active == active {
+            return Err(AppError::validation(if active {
+                "medicine is not removed"
+            } else {
+                "medicine is already removed"
+            }));
+        }
+        if !active {
+            let remaining = pharmacy_repo::medicine_stock_remaining(&tx, id)?;
+            if remaining > 0 {
+                return Err(AppError::validation(format!(
+                    "medicine {} still has {remaining} in stock — adjust or write off the stock before removing it",
+                    existing.code
+                )));
+            }
+        }
+        pharmacy_repo::set_medicine_active(&tx, id, active)?;
+        support::audit(
+            &tx,
+            actor,
+            if active {
+                "MEDICINE_RESTORED"
+            } else {
+                "MEDICINE_ARCHIVED"
+            },
+            "medicine",
+            &id.to_string(),
+            Some(existing.code.clone()),
+        )?;
+        let updated = pharmacy_repo::require_medicine(&tx, id)?;
+        tx.commit()?;
+        Ok(updated)
+    }
+
     pub fn list_medicines(
         &self,
         active_only: bool,

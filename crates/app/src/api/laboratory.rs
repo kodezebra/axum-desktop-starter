@@ -53,6 +53,14 @@ pub fn routes() -> Router<AppState> {
             axum::routing::put(set_lab_test_price),
         )
         .route(
+            "/api/v1/lab-tests/{id}/archive",
+            axum::routing::post(archive_lab_test),
+        )
+        .route(
+            "/api/v1/lab-tests/{id}/restore",
+            axum::routing::post(restore_lab_test),
+        )
+        .route(
             "/api/v1/lab-orders",
             get(list_lab_orders).post(create_lab_order),
         )
@@ -146,6 +154,32 @@ async fn set_lab_test_price(
         crate::api::blocking(state.clinic.clone(), move |c| {
             c.laboratory
                 .set_test_price(id, input.price_ugx, &user.user_id.to_string())
+        })
+        .await?,
+    ))
+}
+
+async fn archive_lab_test(
+    State(state): State<AppState>,
+    Extension(user): Extension<CurrentUser>,
+    Path(id): Path<Uuid>,
+) -> ApiResult<Json<LabTestDetail>> {
+    Ok(Json(
+        crate::api::blocking(state.clinic.clone(), move |c| {
+            c.laboratory.archive_test(id, &user.user_id.to_string())
+        })
+        .await?,
+    ))
+}
+
+async fn restore_lab_test(
+    State(state): State<AppState>,
+    Extension(user): Extension<CurrentUser>,
+    Path(id): Path<Uuid>,
+) -> ApiResult<Json<LabTestDetail>> {
+    Ok(Json(
+        crate::api::blocking(state.clinic.clone(), move |c| {
+            c.laboratory.restore_test(id, &user.user_id.to_string())
         })
         .await?,
     ))
