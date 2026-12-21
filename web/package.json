@@ -6,7 +6,9 @@
   "scripts": {
     "dev": "vite --host 127.0.0.1 --port 5173",
     "build": "vite build",
-    "check": "svelte-check --tsconfig ./tsconfig.json"
+    "check": "svelte-check --tsconfig ./tsconfig.json",
+    "test": "vitest run",
+    "test:e2e": "cargo build -p app --manifest-path ../Cargo.toml && playwright test"
   },
   "dependencies": {
     "@internationalized/date": "3.12.4",
@@ -16,13 +18,17 @@
     "svelte": "^5.61.1"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.1",
     "@sveltejs/vite-plugin-svelte": "^7.3.3",
     "@tailwindcss/vite": "^4.3.5",
     "@tanstack/svelte-query-devtools": "^6.4.12",
+    "@testing-library/svelte": "^5.4.2",
+    "jsdom": "^31.3.0",
     "rollup-plugin-visualizer": "^7.3.0",
     "svelte-check": "^4.8.1",
     "tailwindcss": "^4.3.5",
     "typescript": "^6",
-    "vite": "^8.4.4"
+    "vite": "^8.4.4",
+    "vitest": "^5.1.2"
   }
 }
