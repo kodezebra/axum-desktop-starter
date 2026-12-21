@@ -14,12 +14,15 @@
     inputId,
     placeholder = 'Search catalogue e.g. haemoglobin, malaria, FBC…',
     pricedOnly = false,
+    excludePanels = false,
   }: {
     picked?: string[];
     inputId: string;
     placeholder?: string;
     /** Offer only tests with a price set (clinician-facing ordering). */
     pricedOnly?: boolean;
+    /** Hide panels (e.g. when picking panel components — no nested panels). */
+    excludePanels?: boolean;
   } = $props();
 
   const labSearch = createPickerSearch<LabTest>('lab-tests-search', (q) => listLabTests(q, '', 50, pricedOnly));
@@ -29,7 +32,7 @@
   const search = (q: string) => labSearch.search(q);
 
   const options = $derived<CommandOption[]>(
-    results.map((t) => ({
+    results.filter((t) => !excludePanels || !t.is_panel).map((t) => ({
       id: t.id,
       label: t.display_name,
       detail: `${t.local_code} · ${t.specimen_type}${t.is_panel ? ' · panel' : ''}`,

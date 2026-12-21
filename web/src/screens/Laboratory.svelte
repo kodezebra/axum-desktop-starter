@@ -115,6 +115,9 @@
     return out;
   }
   let newTestQuick = $state('');
+  // Panel custom tests bundle existing tests as coupled values
+  // (e.g. a 10-parameter urine panel ordered and filled together).
+  let newPanelComponents = $state<string[]>([]);
   let sample = $state({ specimen_type: '', tube_type: '', condition: 'ACCEPTABLE' });
   let sampleOtherTube = $state('');
   const sampleMutation = createMutation(() => ({
@@ -497,8 +500,11 @@
   async function submitTest(ev: SubmitEvent) {
     ev.preventDefault();
     const isNumeric = newTest.value_type === 'NUMERIC';
-    const quick = !isNumeric ? parseLineList(newTestQuick) : [];
+    const isPanel = newTest.value_type === 'PANEL';
+    const quick = newTest.value_type === 'TEXT' ? parseLineList(newTestQuick) : [];
     if (quick.length > 12) return showToast('At most 12 quick phrases', 'err');
+    if (isPanel && !newPanelComponents.length) return showToast('Pick at least one test to include in the panel', 'err');
+    if (isPanel && newPanelComponents.some((id) => tests.find((t) => t.id === id)?.is_panel)) return showToast('A panel cannot contain another panel — remove it and include its tests directly', 'err');
     try {
       await createLabTest({
         display_name: newTest.display_name,
@@ -513,12 +519,13 @@
         critical_low: null, critical_high: null, ref_text: null,
         allowed_values: [], normal_values: [],
         plain_explanation: null,
-        quick_comments: quick, component_ids: [],
+        quick_comments: quick, component_ids: isPanel ? newPanelComponents : [],
       });
       showToast('Test added to catalogue');
       newTest = { display_name: '', category: '', specimen_type: '', tube_type: '', unit: '', ref_low: '', ref_high: '', price_ugx: '0', value_type: 'NUMERIC' };
       newTestOtherTube = '';
       newTestQuick = '';
+      newPanelComponents = [];
       await load();
     } catch (e) {
       showToast(e instanceof Error ? e.message : 'Save failed', 'err');
@@ -1196,8 +1203,8 @@
       {#if showCustomTest}
       <form class="mt-3 grid grid-cols-1 @sm:grid-cols-2 gap-2" onsubmit={submitTest}>
         <Field label="Display name" forId="la-display-name" required class="@sm:col-span-2"><input id="la-display-name" class="input" required bind:value={newTest.display_name} /></Field>
-        <Field label="Result type" class="@sm:col-span-2" hint="Number = measured value (Hb). Words = staff type the result in their own words (MRDT: Positive, BS: mps seen, CBC: Done).">
-          <SegmentedControl ariaLabel="Result type for custom test" size="sm" bind:value={newTest.value_type} options={[{ value: 'NUMERIC', label: 'Number' }, { value: 'TEXT', label: 'Words' }]} />
+        <Field label="Result type" class="@sm:col-span-2" hint="Number = measured value (Hb). Words = staff type the result (MRDT: Positive, BS: mps seen, CBC: Done). Panel = bundle existing tests ordered together (e.g. 10 urine values).">
+          <SegmentedControl ariaLabel="Result type for custom test" size="sm" bind:value={newTest.value_type} options={[{ value: 'NUMERIC', label: 'Number' }, { value: 'TEXT', label: 'Words' }, { value: 'PANEL', label: 'Panel' }]} />
         </Field>
         <Field label="Category" forId="la-category"><input id="la-category" class="input" list="la-category-list" bind:value={newTest.category} /></Field>
         <datalist id="la-category-list">{#each categoryOptions as c (c)}<option value={c}></option>{/each}</datalist>
@@ -1217,6 +1224,10 @@
         {#if newTest.value_type === 'NUMERIC'}
           <Field label="Ref low" forId="la-ref-low"><input id="la-ref-low" class="input" type="text" inputmode="decimal" bind:value={newTest.ref_low} /></Field>
           <Field label="Ref high" forId="la-ref-high"><input id="la-ref-high" class="input" type="text" inputmode="decimal" bind:value={newTest.ref_high} /></Field>
+        {:else if newTest.value_type === 'PANEL'}
+          <Field label="Panel values" required hint="Pick the existing tests bundled in this panel (e.g. 10 urine parameters). They are ordered together and result entry shows one row each. Panels cannot contain other panels." class="@sm:col-span-2">
+            <LabTestPicker bind:picked={newPanelComponents} inputId="la-panel-components" placeholder="Search tests to add to panel…" excludePanels />
+          </Field>
         {:else}
           <Field label="Quick phrases (optional)" forId="la-quick-phrases" hint="One phrase per line — shown under the result box as tap-to-insert prompts. Staff can still type anything instead, e.g. Positive, mps seen, Done." class="@sm:col-span-2">
             <textarea id="la-quick-phrases" class="input" rows="2" bind:value={newTestQuick} placeholder={"Positive\nmps seen\nDone"}></textarea>
