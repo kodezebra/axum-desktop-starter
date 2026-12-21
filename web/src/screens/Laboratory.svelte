@@ -67,7 +67,7 @@
   const view = $derived(viewQuery.data ?? null);
   let statusFilter = $state('');
   let labTab = $state('worklist');
-  let detailTab = $state('results');
+  let detailTab = $state('samples');
   let printOpen = $state(false);
   let printTitle = $state('');
   let printBody = $state('');
@@ -436,7 +436,7 @@
     const v = view;
     if (!v || viewSeededFor === v.order.id) return;
     viewSeededFor = v.order.id;
-    detailTab = 'results';
+    detailTab = 'samples';
     const tubeSel = tubeSelection(v.items[0]?.tube_type_snapshot ?? v.tests[0]?.tube_type);
     sample = { specimen_type: v.tests[0]?.specimen_type ?? '', tube_type: tubeSel.tube_type, condition: 'ACCEPTABLE' };
     sampleOtherTube = tubeSel.other;
@@ -767,6 +767,7 @@
 {#snippet labResultsPanel()}
 {#if view}
         {@const locked = view.order.status === 'COMPLETED' || view.order.status === 'CANCELLED'}
+        {@const anyRefs = view.tests.some((t) => t.ref_low != null || t.ref_high != null || t.ref_text)}
         {#if !activeSample && !locked}
           <p class="mb-2 flex flex-wrap items-center gap-2 text-sm">
             <span class="font-semibold text-warning">{isImaging ? 'No study recorded yet.' : 'No acceptable sample recorded yet.'}</span>
@@ -782,7 +783,7 @@
               <thead>
                 <tr>
                   <th scope="col">Test</th>
-                  <th scope="col">Ref range</th>
+                  {#if anyRefs}<th scope="col">Ref range</th>{/if}
                   <th scope="col">Result</th>
                   <th scope="col">Flag</th>
                   <th scope="col" class="w-10"><span class="sr-only">Status</span></th>
@@ -799,9 +800,11 @@
                       <span class="font-medium">{t.display_name}</span>
                       {#if t.unit}<span class="muted"> ({t.unit})</span>{/if}
                     </td>
+                    {#if anyRefs}
                     <td class="font-mono text-xs">
-                      {#if t.ref_low != null || t.ref_high != null}{t.ref_low ?? '—'}–{t.ref_high ?? '—'}{:else}{t.ref_text ?? '—'}{/if}
+                      {#if t.ref_low != null || t.ref_high != null}{t.ref_low ?? '—'}–{t.ref_high ?? '—'}{:else}{t.ref_text ?? ''}{/if}
                     </td>
+                    {/if}
                     <td>
                       {#if t.value_type === 'NUMERIC'}
                         <input
@@ -909,7 +912,7 @@
                   </tr>
                   {#if entered && amendOpenFor === entered.id}
                     <tr>
-                      <td colspan="6" class="bg-accent-soft">
+                      <td colspan={anyRefs ? 6 : 5} class="bg-accent-soft">
                         <form onsubmit={submitAmend} class="space-y-2">
                           <p class="label">Amend {entered.display_name_snapshot} (creates a new row)</p>
                           <p class="muted text-sm">
@@ -1034,8 +1037,8 @@
         <Tabs
           bind:value={detailTab}
           tabs={[
+            { value: 'samples', label: isImaging ? 'Study' : 'Sample' },
             { value: 'results', label: isImaging ? 'Report' : 'Results' },
-            { value: 'samples', label: isImaging ? 'Study' : 'Samples' },
             { value: 'summary', label: 'Summary & verify' },
           ]}
           panels={{ results: labResultsPanel, samples: labSamplesPanel, summary: labSummaryPanel }}
