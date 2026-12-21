@@ -143,10 +143,21 @@ pub async fn blocking<T>(
 where
     T: Send + 'static,
 {
-    let _permit = tokio::time::timeout(std::time::Duration::from_secs(2), blocking_semaphore().acquire())
-        .await
-        .map_err(|_| ApiError(AppError::too_many_requests("server busy — please retry in a moment")))?
-        .map_err(|_| ApiError(AppError::too_many_requests("server busy — please retry in a moment")))?;
+    let _permit = tokio::time::timeout(
+        std::time::Duration::from_secs(2),
+        blocking_semaphore().acquire(),
+    )
+    .await
+    .map_err(|_| {
+        ApiError(AppError::too_many_requests(
+            "server busy — please retry in a moment",
+        ))
+    })?
+    .map_err(|_| {
+        ApiError(AppError::too_many_requests(
+            "server busy — please retry in a moment",
+        ))
+    })?;
     Ok(tokio::task::spawn_blocking(move || f(clinic))
         .await
         .map_err(join_err)??)
@@ -235,7 +246,7 @@ fn areas_for_path(path: &str, method: &axum::http::Method) -> Option<&'static [&
         "patients" => &["patients"][..],
         "appointments" | "queue" => &["queue"][..],
         "encounters" | "clinical-notes" | "diagnoses" => &["consultation"][..],
-        "medicines" | "prescriptions" | "stock-batches" => &["pharmacy"][..],
+        "medicines" | "prescriptions" | "stock-batches" | "stock-receipts" => &["pharmacy"][..],
         "lab-tests" | "lab-orders" => &["laboratory"][..],
         "invoices" => &["billing"][..],
         "accounts" => &["accounts"][..],
@@ -438,16 +449,23 @@ async fn check_host(
 /// resync events so clients refetch only affected screens.
 fn entity_for_path(path: &str) -> &'static str {
     if path.contains("/lab-results") || path.contains("/lab-orders") {
-        return if path.contains("/lab-results") { "lab_result" } else { "lab_order" };
+        return if path.contains("/lab-results") {
+            "lab_result"
+        } else {
+            "lab_order"
+        };
     }
-    match path.strip_prefix("/api/v1/").and_then(|p| p.split('/').next()) {
+    match path
+        .strip_prefix("/api/v1/")
+        .and_then(|p| p.split('/').next())
+    {
         Some("patients") => "patient",
         Some("appointments") => "appointment",
         Some("queue") => "queue",
         Some("encounters" | "clinical-notes" | "diagnoses" | "vitals") => "encounter",
         Some("medicines") => "medicine",
         Some("prescriptions") => "prescription",
-        Some("stock-batches") => "stock",
+        Some("stock-batches" | "stock-receipts") => "stock",
         Some("lab-tests") => "lab_test",
         Some("invoices") => "invoice",
         Some("accounts") => "account",
@@ -771,6 +789,7 @@ mod tests {
         for (path, method) in [
             ("/api/v1/medicines", Method::POST),
             ("/api/v1/stock-batches", Method::POST),
+            ("/api/v1/stock-receipts", Method::POST),
             ("/api/v1/prescriptions", Method::GET),
             ("/api/v1/prescriptions/some-id/dispense", Method::POST),
         ] {

@@ -5,7 +5,7 @@
     getPrescription,
     listMedicines,
     listPendingPrescriptions,
-    receiveStock,
+    receiveStockBulk,
     searchDrugReference,
     setMedicinePrice,
     ugx,
@@ -116,13 +116,32 @@
   }));
   const savingPriceId = $derived(priceMutation.isPending ? (priceMutation.variables?.id ?? null) : null);
   let stock = $state({ medicine_id: '', batch_number: '', expiry_date: '', purchase_price: '0', selling_price: '0', quantity: '1', auto_batch_number: false, no_expiry_on_pack: false });
+  // Staged bulk-receipt lines (one per batch on the delivery note),
+  // posted atomically as a single goods-receipt note.
+  interface ReceiptLine {
+    medicine_id: string;
+    medicine_name: string;
+    batch_number: string;
+    auto_batch_number: boolean;
+    expiry_date: string | null;
+    no_expiry_on_pack: boolean;
+    purchase_price: number;
+    selling_price: number;
+    quantity: number;
+  }
+  let receiptLines = $state<ReceiptLine[]>([]);
+  let receiptRef = $state('');
+  let receiptSupplier = $state('');
+  let receiptKey = $state(uuid());
+  const receiptTotalQty = $derived(receiptLines.reduce((s, l) => s + l.quantity, 0));
+  const receiptTotalCost = $derived(receiptLines.reduce((s, l) => s + l.quantity * l.purchase_price, 0));
   const selectedReceiveMed = $derived(medicines.find((m) => m.id === stock.medicine_id) ?? receiveResults.find((m) => m.id === stock.medicine_id) ?? null);
   const expiryOptional = $derived(selectedReceiveMed?.track_expiry === false || stock.no_expiry_on_pack);
   let showAddMed = $state(false);
-  const stockMutation = createMutation(() => ({
-    mutationFn: (v: Parameters<typeof receiveStock>[0]) => receiveStock(v),
+  const bulkMutation = createMutation(() => ({
+    mutationFn: (v: { input: Parameters<typeof receiveStockBulk>[0]; key: string }) => receiveStockBulk(v.input, v.key),
   }));
-  const savingStock = $derived(stockMutation.isPending);
+  const savingStock = $derived(bulkMutation.isPending);
   const dispenseMutation = createMutation(() => ({
     mutationFn: (v: { id: string; items: { prescription_item_id: string; quantity: number }[]; key: string }) =>
       dispensePrescription(v.id, { items: v.items }, v.key),
@@ -279,9 +298,10 @@
     }
   }
 
-  async function submitStock(ev: SubmitEvent) {
+  // Stage the editor's batch as a receipt line (posting happens
+  // once, atomically, via Post receipt below).
+  function addLine(ev: SubmitEvent) {
     ev.preventDefault();
-    if (savingStock) return;
     if (!stock.medicine_id) return showToast('Pick a medicine', 'err');
     if (!stock.auto_batch_number && !stock.batch_number.trim()) {
       return showToast('Enter the batch printed on the pack — or generate an internal batch number', 'err');
@@ -289,25 +309,94 @@
     if (!expiryOptional && !stock.expiry_date) {
       return showToast('Enter the expiry date printed on the pack — or tick “no expiry date on pack” if it has none', 'err');
     }
-    try {
-      await stockMutation.mutateAsync({
+    const qty = Number(stock.quantity);
+    const purchase = Number(stock.purchase_price);
+    const selling = Number(stock.selling_price);
+    if (!Number.isInteger(qty) || qty <= 0) return showToast('Quantity must be a whole number above 0', 'err');
+    if (!Number.isInteger(purchase) || purchase < 0 || !Number.isInteger(selling) || selling < 0) {
+      return showToast('Prices must be 0 or more', 'err');
+    }
+    if (selling === 0 && purchase > 0) {
+      return showToast('Selling price is required for stock bought at a cost — set the medicine price first', 'err');
+    }
+    const batch = stock.auto_batch_number ? '' : stock.batch_number.trim();
+    if (
+      batch &&
+      receiptLines.some((l) => l.medicine_id === stock.medicine_id && !l.auto_batch_number && l.batch_number === batch)
+    ) {
+      return showToast('That batch is already staged for this medicine — edit or remove the existing line', 'err');
+    }
+    receiptLines = [
+      ...receiptLines,
+      {
         medicine_id: stock.medicine_id,
-        batch_number: stock.auto_batch_number ? '' : stock.batch_number,
+        medicine_name: selectedReceiveMed?.name ?? 'Medicine',
+        batch_number: batch,
         auto_batch_number: stock.auto_batch_number,
         expiry_date: stock.no_expiry_on_pack ? null : stock.expiry_date || null,
         no_expiry_on_pack: stock.no_expiry_on_pack,
-        purchase_price: Number(stock.purchase_price),
-        selling_price: Number(stock.selling_price),
-        quantity: Number(stock.quantity),
+        purchase_price: purchase,
+        selling_price: selling,
+        quantity: qty,
+      },
+    ];
+    // Repeat-entry: keep medicine + prices for the next delivery-note
+    // line, clear the per-line fields.
+    stock = { ...stock, batch_number: '', expiry_date: '', quantity: '1', auto_batch_number: false, no_expiry_on_pack: false };
+    document.getElementById('ph-batch')?.focus();
+  }
+
+  function editLine(idx: number) {
+    const l = receiptLines[idx];
+    if (!l) return;
+    receiptLines = receiptLines.filter((_, i) => i !== idx);
+    stock = {
+      ...stock,
+      medicine_id: l.medicine_id,
+      batch_number: l.batch_number,
+      auto_batch_number: l.auto_batch_number,
+      expiry_date: l.expiry_date ?? '',
+      no_expiry_on_pack: l.no_expiry_on_pack,
+      purchase_price: String(l.purchase_price),
+      selling_price: String(l.selling_price),
+      quantity: String(l.quantity),
+    };
+    document.getElementById('ph-medicine')?.focus();
+  }
+
+  function removeLine(idx: number) {
+    receiptLines = receiptLines.filter((_, i) => i !== idx);
+  }
+
+  async function postReceipt() {
+    if (savingStock || !receiptLines.length) return;
+    try {
+      const view = await bulkMutation.mutateAsync({
+        input: {
+          reference: receiptRef.trim() || null,
+          supplier: receiptSupplier.trim() || null,
+          lines: receiptLines.map((l) => ({
+            medicine_id: l.medicine_id,
+            batch_number: l.batch_number,
+            auto_batch_number: l.auto_batch_number,
+            expiry_date: l.expiry_date,
+            no_expiry_on_pack: l.no_expiry_on_pack,
+            purchase_price: l.purchase_price,
+            selling_price: l.selling_price,
+            quantity: l.quantity,
+          })),
+        },
+        key: receiptKey,
       });
-      showToast('Stock received');
-      // Repeat-entry: keep medicine + prices for the next delivery-note line,
-      // clear the per-line fields so the same line can't be received twice.
-      stock = { ...stock, batch_number: '', expiry_date: '', quantity: '1', auto_batch_number: false, no_expiry_on_pack: false };
+      showToast(`Receipt ${view.receipt.number} posted — ${view.batches.length} line${view.batches.length === 1 ? '' : 's'}`);
+      receiptLines = [];
+      receiptRef = '';
+      receiptSupplier = '';
+      receiptKey = uuid();
       await load();
-      document.getElementById('ph-batch')?.focus();
+      document.getElementById('ph-medicine')?.focus();
     } catch (e) {
-      showToast(e instanceof Error ? e.message : 'Receive failed', 'err');
+      showToast(e instanceof Error ? e.message : 'Receive failed — no stock was posted', 'err');
     }
   }
 
@@ -582,10 +671,15 @@
 {/snippet}
 
 {#snippet receivePanel()}
-  <div class="max-w-2xl">
+  <div class="max-w-4xl">
     <section class="card">
       <h4 class="mb-2 font-semibold">Receive stock</h4>
-      <form class="grid grid-cols-1 @sm:grid-cols-2 gap-2" onsubmit={submitStock}>
+      <p class="muted mb-3 text-xs">One receipt per delivery: stage each batch as a line, check them against the delivery note, then post — all lines land in stock together or not at all.</p>
+      <div class="mb-3 grid grid-cols-1 gap-2 @sm:grid-cols-2">
+        <Field label="Delivery note ref (optional)" forId="ph-receipt-ref"><input id="ph-receipt-ref" class="input" placeholder="e.g. DN-1042" bind:value={receiptRef} /></Field>
+        <Field label="Supplier (optional)" forId="ph-receipt-supplier"><input id="ph-receipt-supplier" class="input" placeholder="Who delivered it" bind:value={receiptSupplier} /></Field>
+      </div>
+      <form class="grid grid-cols-1 @sm:grid-cols-2 gap-2" onsubmit={addLine}>
         <div>
           <Field label="Medicine" required>
             <CommandPicker
@@ -633,8 +727,48 @@
         <Field label="Quantity" forId="ph-quantity" required><input id="ph-quantity" class="input" type="text" inputmode="numeric" required bind:value={stock.quantity} /></Field>
         <Field label="Purchase UGX" forId="ph-purchase-ugx" hint={selectedReceiveMed?.last_purchase_price != null ? 'Prefilled with the last purchase price — edit if the invoice differs' : undefined}><input id="ph-purchase-ugx" class="input" type="text" inputmode="numeric" bind:value={stock.purchase_price} /></Field>
         <Field label="Selling UGX" forId="ph-selling-ugx" hint="Prefilled from the medicine price — this batch's price is what dispensing charges"><input id="ph-selling-ugx" class="input" type="text" inputmode="numeric" bind:value={stock.selling_price} /></Field>
-        <div><Button type="submit" loading={savingStock}>{savingStock ? 'Receiving…' : 'Receive'}</Button></div>
-      </form>    </section>
+        <div class="flex flex-wrap items-center gap-2 @sm:col-span-2">
+          <Button type="submit" variant="primary"><Plus size={14} aria-hidden="true" /> Add line</Button>
+          <span class="muted text-xs">Enter in a field stages the line and moves to the next batch.</span>
+        </div>
+      </form>
+      {#if receiptLines.length}
+        <div class="table-wrap mt-4">
+          <table class="tbl">
+            <thead><tr><th>Medicine</th><th>Batch</th><th>Expiry</th><th>Qty</th><th>Purchase</th><th>Selling</th><th>Total</th><th><span class="sr-only">Actions</span></th></tr></thead>
+            <tbody>
+              {#each receiptLines as l, i (i)}
+                <tr>
+                  <td>{l.medicine_name}</td>
+                  <td>{l.auto_batch_number ? 'RCV#### on save' : l.batch_number}</td>
+                  <td>{l.no_expiry_on_pack || !l.expiry_date ? 'no date' : l.expiry_date}</td>
+                  <td>{l.quantity}</td>
+                  <td>{ugx(l.purchase_price)}</td>
+                  <td>{ugx(l.selling_price)}</td>
+                  <td>{ugx(l.quantity * l.purchase_price)}</td>
+                  <td class="whitespace-nowrap">
+                    <Button size="sm" onclick={() => editLine(i)}>Edit</Button>
+                    <button type="button" class="btn px-1.5" aria-label={`Remove line ${i + 1}`} onclick={() => removeLine(i)}><X size={14} /></button>
+                  </td>
+                </tr>
+              {/each}
+            </tbody>
+          </table>
+        </div>
+      {:else}
+        <p class="muted mt-4 text-sm">No lines staged yet — add each batch from the delivery note, then post the receipt.</p>
+      {/if}
+      <div class="sticky bottom-0 mt-3 flex flex-wrap items-center gap-2 border-t border-border bg-surface py-2">
+        <span class="text-sm">
+          <strong>{receiptLines.length} line{receiptLines.length === 1 ? '' : 's'}</strong>
+          {#if receiptLines.length} · {receiptTotalQty} units · {ugx(receiptTotalCost)} bought{/if}
+        </span>
+        <span class="ml-auto flex gap-2">
+          {#if receiptLines.length}<Button variant="ghost" onclick={() => (receiptLines = [])}>Clear lines</Button>{/if}
+          <Button variant="primary" loading={savingStock} disabled={!receiptLines.length} onclick={postReceipt}>{savingStock ? 'Posting…' : 'Post receipt'}</Button>
+        </span>
+      </div>
+    </section>
   </div>
 {/snippet}
 

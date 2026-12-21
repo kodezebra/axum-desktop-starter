@@ -1,5 +1,5 @@
 use crate::db::support::{like_pattern, parse_time};
-use crate::domain::pharmacy::{Medicine, MedicineStock, StockBatch, StockMovement};
+use crate::domain::pharmacy::{Medicine, MedicineStock, StockBatch, StockMovement, StockReceipt};
 use crate::error::{AppError, Result};
 use rusqlite::{params, Connection, OptionalExtension};
 use uuid::Uuid;
@@ -7,7 +7,8 @@ use uuid::Uuid;
 const MEDICINE_COLUMNS: &str =
     "id, code, name, generic_name, strength, dosage_form, unit, is_active, created_at, selling_price, drug_product_id, strength_mg, aliases, track_expiry";
 const BATCH_COLUMNS: &str = "id, medicine_id, batch_number, expiry_date, purchase_price, \
-    selling_price, quantity_received, quantity_remaining, created_at";
+    selling_price, quantity_received, quantity_remaining, created_at, receipt_id";
+const RECEIPT_COLUMNS: &str = "id, number, reference, supplier, created_at";
 
 fn parse_uuid(text: String) -> Uuid {
     Uuid::parse_str(&text).unwrap_or_default()
@@ -53,6 +54,11 @@ fn row_to_batch(row: &rusqlite::Row<'_>) -> rusqlite::Result<StockBatch> {
         quantity_received: row.get(6)?,
         quantity_remaining: row.get(7)?,
         created_at: parse_time(row.get(8)?),
+        receipt_id: row
+            .get::<_, Option<String>>(9)
+            .ok()
+            .flatten()
+            .and_then(|s| Uuid::parse_str(&s).ok()),
     })
 }
 
@@ -173,7 +179,7 @@ pub fn set_medicine_price(conn: &Connection, id: Uuid, selling_price: i64) -> Re
 
 pub fn insert_batch(conn: &Connection, batch: &StockBatch) -> Result<()> {
     conn.execute(
-        &format!("INSERT INTO stock_batches ({BATCH_COLUMNS}) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)"),
+        &format!("INSERT INTO stock_batches ({BATCH_COLUMNS}) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)"),
         params![
             batch.id.to_string(),
             batch.medicine_id.to_string(),
@@ -183,7 +189,8 @@ pub fn insert_batch(conn: &Connection, batch: &StockBatch) -> Result<()> {
             batch.selling_price,
             batch.quantity_received,
             batch.quantity_remaining,
-            batch.created_at.to_rfc3339()
+            batch.created_at.to_rfc3339(),
+            batch.receipt_id.map(|u| u.to_string())
         ],
     )?;
     Ok(())
@@ -250,4 +257,50 @@ pub fn insert_movement(conn: &Connection, movement: &StockMovement) -> Result<()
         ],
     )?;
     Ok(())
+}
+
+fn row_to_receipt(row: &rusqlite::Row<'_>) -> rusqlite::Result<StockReceipt> {
+    Ok(StockReceipt {
+        id: parse_uuid(row.get(0)?),
+        number: row.get(1)?,
+        reference: row.get(2)?,
+        supplier: row.get(3)?,
+        created_at: parse_time(row.get(4)?),
+    })
+}
+
+pub fn insert_receipt(conn: &Connection, receipt: &StockReceipt) -> Result<()> {
+    conn.execute(
+        &format!("INSERT INTO stock_receipts ({RECEIPT_COLUMNS}) VALUES (?1, ?2, ?3, ?4, ?5)"),
+        params![
+            receipt.id.to_string(),
+            receipt.number,
+            receipt.reference,
+            receipt.supplier,
+            receipt.created_at.to_rfc3339()
+        ],
+    )?;
+    Ok(())
+}
+
+pub fn get_receipt(conn: &Connection, id: Uuid) -> Result<Option<StockReceipt>> {
+    Ok(conn
+        .query_row(
+            &format!("SELECT {RECEIPT_COLUMNS} FROM stock_receipts WHERE id = ?1"),
+            params![id.to_string()],
+            row_to_receipt,
+        )
+        .optional()?)
+}
+
+pub fn receipt_batches(conn: &Connection, receipt_id: Uuid) -> Result<Vec<StockBatch>> {
+    let mut stmt = conn.prepare_cached(&format!(
+        "SELECT {BATCH_COLUMNS} FROM stock_batches WHERE receipt_id = ?1 ORDER BY rowid"
+    ))?;
+    let rows = stmt.query_map(params![receipt_id.to_string()], row_to_batch)?;
+    let mut out = Vec::new();
+    for row in rows {
+        out.push(row?);
+    }
+    Ok(out)
 }
