@@ -5,7 +5,7 @@ use rusqlite::{params, Connection, OptionalExtension};
 use uuid::Uuid;
 
 const MEDICINE_COLUMNS: &str =
-    "id, code, name, generic_name, strength, dosage_form, unit, is_active, created_at, selling_price, drug_product_id, strength_mg, aliases";
+    "id, code, name, generic_name, strength, dosage_form, unit, is_active, created_at, selling_price, drug_product_id, strength_mg, aliases, track_expiry";
 const BATCH_COLUMNS: &str = "id, medicine_id, batch_number, expiry_date, purchase_price, \
     selling_price, quantity_received, quantity_remaining, created_at";
 
@@ -25,9 +25,16 @@ fn row_to_medicine(row: &rusqlite::Row<'_>) -> rusqlite::Result<Medicine> {
         is_active: row.get::<_, i64>(7)? != 0,
         created_at: parse_time(row.get(8)?),
         selling_price: row.get(9).unwrap_or(0),
-        drug_product_id: row.get::<_, Option<String>>(10).ok().flatten().and_then(|s| Uuid::parse_str(&s).ok()),
+        drug_product_id: row
+            .get::<_, Option<String>>(10)
+            .ok()
+            .flatten()
+            .and_then(|s| Uuid::parse_str(&s).ok()),
         strength_mg: row.get(11).ok().flatten(),
         aliases: row.get(12).ok().flatten(),
+        // Optional column in the SELECT list on legacy call sites:
+        // absent means the default (track expiry).
+        track_expiry: row.get::<_, i64>(13).unwrap_or(1) != 0,
     })
 }
 
@@ -51,7 +58,7 @@ fn row_to_batch(row: &rusqlite::Row<'_>) -> rusqlite::Result<StockBatch> {
 
 pub fn insert_medicine(conn: &Connection, medicine: &Medicine) -> Result<()> {
     match conn.execute(
-        &format!("INSERT INTO medicines ({MEDICINE_COLUMNS}) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13)"),
+        &format!("INSERT INTO medicines ({MEDICINE_COLUMNS}) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14)"),
         params![
             medicine.id.to_string(),
             medicine.code,
@@ -65,7 +72,8 @@ pub fn insert_medicine(conn: &Connection, medicine: &Medicine) -> Result<()> {
             medicine.selling_price,
             medicine.drug_product_id.map(|u| u.to_string()),
             medicine.strength_mg,
-            medicine.aliases
+            medicine.aliases,
+            if medicine.track_expiry { 1 } else { 0 }
         ],
     ) {
         Ok(_) => Ok(()),
@@ -101,10 +109,17 @@ pub fn list_medicines(
     let mut sql = format!(
         "SELECT {MEDICINE_COLUMNS},
                 (SELECT coalesce(SUM(quantity_remaining), 0) FROM stock_batches b
-                 WHERE b.medicine_id = m.id AND b.expiry_date >= date('now', 'localtime')),
+                 WHERE b.medicine_id = m.id
+                   AND (b.expiry_date IS NULL OR b.expiry_date >= date('now', 'localtime'))),
                 (SELECT MIN(b2.expiry_date) FROM stock_batches b2
                  WHERE b2.medicine_id = m.id AND b2.quantity_remaining > 0
-                   AND b2.expiry_date >= date('now', 'localtime'))
+                   AND b2.expiry_date >= date('now', 'localtime')),
+                (SELECT b3.purchase_price FROM stock_batches b3
+                 WHERE b3.medicine_id = m.id
+                 ORDER BY b3.created_at DESC, b3.rowid DESC LIMIT 1),
+                (SELECT coalesce(SUM(b4.quantity_remaining), 0) FROM stock_batches b4
+                 WHERE b4.medicine_id = m.id AND b4.expiry_date IS NULL
+                   AND b4.quantity_remaining > 0)
          FROM medicines m
          WHERE (?1 = 0 OR m.is_active = 1)"
     );
@@ -133,8 +148,10 @@ pub fn list_medicines(
     let rows = stmt.query_map(rusqlite::params_from_iter(refs), |row| {
         Ok(MedicineStock {
             medicine: row_to_medicine(row)?,
-            quantity_remaining: row.get(13)?,
-            nearest_expiry: row.get(14)?,
+            quantity_remaining: row.get(14)?,
+            nearest_expiry: row.get(15)?,
+            last_purchase_price: row.get(16).ok().flatten(),
+            undated_quantity: row.get(17).unwrap_or(0),
         })
     })?;
     let mut out = Vec::new();
@@ -185,12 +202,15 @@ pub fn get_batch(conn: &Connection, id: Uuid) -> Result<Option<StockBatch>> {
 /// Batches with dispensable stock, first-expiry-first-out order.
 /// Expired batches are excluded: they must never reach a patient
 /// (write-off of expired stock is a separate stock movement).
+/// Undated batches (no expiry on the pack) dispense after all dated
+/// stock, oldest first — they cannot jump the FEFO queue, and FIFO
+/// keeps them moving instead of sitting invisible on the shelf.
 pub fn fefo_batches(conn: &Connection, medicine_id: Uuid) -> Result<Vec<StockBatch>> {
     let mut stmt = conn.prepare_cached(&format!(
         "SELECT {BATCH_COLUMNS} FROM stock_batches
              WHERE medicine_id = ?1 AND quantity_remaining > 0
-               AND expiry_date >= date('now', 'localtime')
-             ORDER BY expiry_date, created_at"
+               AND (expiry_date IS NULL OR expiry_date >= date('now', 'localtime'))
+             ORDER BY (expiry_date IS NULL), expiry_date, created_at, rowid"
     ))?;
     let rows = stmt.query_map(params![medicine_id.to_string()], row_to_batch)?;
     let mut out = Vec::new();

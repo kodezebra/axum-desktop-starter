@@ -1,9 +1,11 @@
 //! Reads for the drug reference + matching clinic stock to it.
 
-use crate::domain::drugs::{DoseRule, DrugIngredient, DrugProduct};
+use crate::domain::drugs::{fmt_num, DoseRule, DrugIngredient, DrugProduct};
+use crate::domain::pharmacy::DrugReferenceHit;
 use crate::domain::pharmacy::Medicine;
 use crate::error::Result;
 use rusqlite::{params, Connection};
+use uuid::Uuid;
 
 pub fn load_ingredients(conn: &Connection) -> Result<Vec<DrugIngredient>> {
     let mut stmt = conn.prepare_cached(
@@ -109,12 +111,20 @@ pub fn load_rules(conn: &Connection) -> Result<Vec<DoseRule>> {
 
 /// Score how well a clinic medicine matches a reference product.
 /// Brand/alias hits beat bare ingredient hits; 0 = no match.
-pub fn match_score(medicine: &Medicine, product: &DrugProduct, ingredients: &[DrugIngredient]) -> i64 {
+pub fn match_score(
+    medicine: &Medicine,
+    product: &DrugProduct,
+    ingredients: &[DrugIngredient],
+) -> i64 {
     let hay = format!(
         "{} {} {} {}",
         medicine.name.to_lowercase(),
         medicine.code.to_lowercase(),
-        medicine.generic_name.clone().unwrap_or_default().to_lowercase(),
+        medicine
+            .generic_name
+            .clone()
+            .unwrap_or_default()
+            .to_lowercase(),
         medicine.aliases.clone().unwrap_or_default().to_lowercase()
     );
     let brand = product.brand.to_lowercase();
@@ -186,7 +196,7 @@ pub fn auto_link_medicines(conn: &Connection) -> Result<()> {
     }
     let ingredients = load_ingredients(conn)?;
     let mut stmt = conn.prepare_cached(
-        "SELECT id, code, name, generic_name, strength, dosage_form, unit, is_active, created_at, selling_price, drug_product_id, strength_mg, aliases FROM medicines WHERE drug_product_id IS NULL",
+        "SELECT id, code, name, generic_name, strength, dosage_form, unit, is_active, created_at, selling_price, drug_product_id, strength_mg, aliases, track_expiry FROM medicines WHERE drug_product_id IS NULL",
     )?;
     let rows = stmt.query_map([], crate::db::pharmacy_repo::row_to_medicine_public)?;
     let mut meds = Vec::new();
@@ -205,6 +215,73 @@ pub fn auto_link_medicines(conn: &Connection) -> Result<()> {
     Ok(())
 }
 
+/// Search the reference for the Add-medicine picker: brand and
+/// alias hits outrank bare ingredient hits. An empty query browses
+/// the catalogue alphabetically.
+pub fn search_reference(
+    conn: &Connection,
+    query: &str,
+    limit: usize,
+) -> Result<Vec<DrugReferenceHit>> {
+    let products = load_products(conn)?;
+    let ingredients = load_ingredients(conn)?;
+    let q = query.trim().to_lowercase();
+    let score = |p: &DrugProduct| -> i64 {
+        if q.is_empty() {
+            return 1;
+        }
+        let mut best = 0;
+        if p.brand.to_lowercase().contains(&q) {
+            best = best.max(100 + p.brand.len() as i64);
+        }
+        if p.aliases.to_lowercase().contains(&q) {
+            best = best.max(60);
+        }
+        for inn in p.ingredient_inns() {
+            if inn.to_lowercase().contains(&q) {
+                best = best.max(40);
+            }
+            if let Some(ing) = ingredients.iter().find(|i| i.inn == *inn) {
+                if ing.aliases.to_lowercase().contains(&q) {
+                    best = best.max(30);
+                }
+            }
+        }
+        best
+    };
+    let mut hits: Vec<(i64, DrugProduct)> = products
+        .into_iter()
+        .map(|p| (score(&p), p))
+        .filter(|(s, _)| *s > 0)
+        .collect();
+    hits.sort_by(|a, b| b.0.cmp(&a.0).then_with(|| a.1.brand.cmp(&b.1.brand)));
+    Ok(hits
+        .into_iter()
+        .take(limit.clamp(1, 50))
+        .filter_map(|(_, p)| {
+            let id = Uuid::parse_str(&p.id).ok()?;
+            Some(DrugReferenceHit {
+                generic_name: p
+                    .ingredient_inns()
+                    .iter()
+                    .map(|s| s.to_string())
+                    .collect::<Vec<_>>()
+                    .join(" + "),
+                strength: p
+                    .composition
+                    .iter()
+                    .map(|(_, amt, unit)| format!("{}{}", fmt_num(*amt), unit))
+                    .collect::<Vec<_>>()
+                    .join(" + "),
+                composition_text: p.composition_text(),
+                brand: p.brand,
+                dosage_form: p.dosage_form,
+                id,
+            })
+        })
+        .collect())
+}
+
 /// Parse a leading numeric strength ("250mg", "500 mg") — tablets only.
 pub fn parse_strength_mg(strength: &Option<String>, form: &Option<String>) -> Option<f64> {
     let s = strength.as_deref()?.to_lowercase();
@@ -218,7 +295,11 @@ pub fn parse_strength_mg(strength: &Option<String>, form: &Option<String>) -> Op
     if is_liquid {
         return None;
     }
-    let num: String = s.trim_start().chars().take_while(|c| c.is_ascii_digit() || *c == '.').collect();
+    let num: String = s
+        .trim_start()
+        .chars()
+        .take_while(|c| c.is_ascii_digit() || *c == '.')
+        .collect();
     if num.is_empty() || !s.contains("mg") && !s.contains("mcg") && !s.contains("g)") {
         return None;
     }

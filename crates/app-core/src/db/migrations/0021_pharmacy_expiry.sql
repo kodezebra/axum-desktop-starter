@@ -1,0 +1,8 @@
+-- Pharmacy expiry tracking (schema 21):
+--   medicines.track_expiry          INTEGER NOT NULL DEFAULT 1
+--   stock_batches.expiry_date       nullable (undated receipts)
+-- Both alterations need PRAGMA checks / a table rebuild, so they live
+-- in connection.rs (add_track_expiry_column_if_missing /
+-- make_stock_batch_expiry_nullable), following the selling_price /
+-- strength_mg precedent. Fresh databases get the final shapes
+-- directly from 0005_pharmacy.sql.

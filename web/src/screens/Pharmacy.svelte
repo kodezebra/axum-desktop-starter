@@ -6,15 +6,17 @@
     listMedicines,
     listPendingPrescriptions,
     receiveStock,
+    searchDrugReference,
     setMedicinePrice,
     ugx,
     uuid,
+    type DrugReferenceHit,
     type MedicineStock,
   } from '../lib/api';
   import { showToast } from '../lib/store.svelte';
   import Button from '../lib/components/ui/Button.svelte';
   import Field from '../lib/components/ui/Field.svelte';
-  import { ArrowLeft, Plus, TriangleAlert } from 'lucide-svelte';
+  import { ArrowLeft, Plus, TriangleAlert, X } from 'lucide-svelte';
   import AlertDialog from '../lib/components/ui/AlertDialog.svelte';
   import DatePicker from '../lib/components/ui/DatePicker.svelte';
   import Select from '../lib/components/ui/Select.svelte';
@@ -41,6 +43,54 @@
   const medicineOptions = $derived<CommandOption[]>(
     receiveResults.map((m) => ({ id: m.id, label: m.name, detail: m.code, keywords: [m.name, m.code, m.generic_name ?? '', m.strength ?? ''] })),
   );
+  // Add-medicine search & fill: one grouped picker over the clinic's
+  // own catalogue (duplicate guard) and the seeded drug reference
+  // (autofills generic/strength/form for genuinely new medicines).
+  const addMedSearch = createPickerSearch<MedicineStock>('medicines-search-add', (q) => listMedicines(false, q, 50));
+  const refSearch = createPickerSearch<DrugReferenceHit>('drug-reference-search', (q) => searchDrugReference(q));
+  let addPickId = $state('');
+  let addRefId = $state<string | null>(null);
+  let duplicateMed = $state<MedicineStock | null>(null);
+  let justCreated = $state<{ id: string; name: string; selling_price: number } | null>(null);
+  const addOptions = $derived<CommandOption[]>([
+    ...addMedSearch.results.map((m) => ({
+      id: `med:${m.id}`,
+      label: m.name,
+      detail: `${m.code}${m.strength ? ` · ${m.strength}` : ''} · stock ${m.quantity_remaining}`,
+      group: 'In your clinic',
+      keywords: [m.name, m.code, m.generic_name ?? '', m.strength ?? ''],
+    })),
+    ...refSearch.results.map((h) => ({
+      id: `ref:${h.id}`,
+      label: h.brand,
+      detail: `${h.composition_text} · ${h.dosage_form} · reference`,
+      group: 'Drug reference — not stocked',
+      keywords: [h.brand, h.generic_name, h.dosage_form],
+    })),
+  ]);
+  const searchAdd = (q: string) => {
+    addMedSearch.search(q);
+    refSearch.search(q);
+  };
+  const capForm = (f: string) => (f ? f[0].toUpperCase() + f.slice(1) : f);
+  const unitForForm = (f: string) =>
+    f.includes('tablet') ? 'tablet' : f === 'capsule' ? 'capsule' : f === 'sachet' ? 'sachet' : f === 'inhaler' ? 'inhaler' : f === 'injection' ? 'vial' : f === 'suspension' ? 'bottle' : 'unit';
+  function onAddPick(o: CommandOption) {
+    if (o.id.startsWith('med:')) {
+      const id = o.id.slice(4);
+      const m = addMedSearch.results.find((x) => x.id === id) ?? medicines.find((x) => x.id === id);
+      if (m) duplicateMed = m;
+      return;
+    }
+    if (o.id.startsWith('ref:')) {
+      const h = refSearch.results.find((x) => x.id === o.id.slice(4));
+      if (!h) return;
+      duplicateMed = null;
+      addRefId = h.id;
+      med = { ...med, name: h.brand, generic_name: h.generic_name, strength: h.strength, dosage_form: capForm(h.dosage_form), unit: unitForForm(h.dosage_form) };
+      showToast(`Filled from drug reference: ${h.brand} — check and edit before adding`);
+    }
+  }
   const pendingQuery = createQuery(() => ({
     queryKey: ['pending-prescriptions'],
     queryFn: () => listPendingPrescriptions(),
@@ -53,13 +103,21 @@
     enabled: !!selectedId,
   }));
   const selected = $derived(selectedQuery.data ?? null);
-  let med = $state({ code: '', name: '', generic_name: '', strength: '', dosage_form: '', unit: '', selling_price: '0' });
+  let med = $state({ code: '', name: '', generic_name: '', strength: '', dosage_form: '', unit: '', selling_price: '0', track_expiry: true });
+  // Live duplicate warning while typing a name that already exists.
+  const nameDuplicate = $derived(
+    med.name.trim()
+      ? ([...addMedSearch.results, ...medicines].find((m) => m.name.trim().toLowerCase() === med.name.trim().toLowerCase()) ?? null)
+      : null,
+  );
   let priceDrafts = $state<Record<string, string>>({});
   const priceMutation = createMutation(() => ({
     mutationFn: (v: { id: string; price: number }) => setMedicinePrice(v.id, v.price),
   }));
   const savingPriceId = $derived(priceMutation.isPending ? (priceMutation.variables?.id ?? null) : null);
-  let stock = $state({ medicine_id: '', batch_number: '', expiry_date: '', purchase_price: '0', selling_price: '0', quantity: '1' });
+  let stock = $state({ medicine_id: '', batch_number: '', expiry_date: '', purchase_price: '0', selling_price: '0', quantity: '1', auto_batch_number: false, no_expiry_on_pack: false });
+  const selectedReceiveMed = $derived(medicines.find((m) => m.id === stock.medicine_id) ?? receiveResults.find((m) => m.id === stock.medicine_id) ?? null);
+  const expiryOptional = $derived(selectedReceiveMed?.track_expiry === false || stock.no_expiry_on_pack);
   let showAddMed = $state(false);
   const stockMutation = createMutation(() => ({
     mutationFn: (v: Parameters<typeof receiveStock>[0]) => receiveStock(v),
@@ -97,7 +155,7 @@
   async function submitMedicine(ev: SubmitEvent) {
     ev.preventDefault();
     try {
-      await medicineMutation.mutateAsync({
+      const created = await medicineMutation.mutateAsync({
         code: med.code,
         name: med.name,
         generic_name: med.generic_name || null,
@@ -105,13 +163,27 @@
         dosage_form: med.dosage_form || null,
         unit: med.unit || null,
         selling_price: Number(med.selling_price),
+        drug_product_id: addRefId,
+        track_expiry: med.track_expiry,
       });
       showToast('Medicine added');
-      med = { code: '', name: '', generic_name: '', strength: '', dosage_form: '', unit: '', selling_price: '0' };
+      justCreated = { id: created.id, name: created.name, selling_price: created.selling_price };
+      med = { code: '', name: '', generic_name: '', strength: '', dosage_form: '', unit: '', selling_price: '0', track_expiry: true };
+      addRefId = null;
+      duplicateMed = null;
+      addPickId = '';
       await load();
     } catch (e) {
       showToast(e instanceof Error ? e.message : 'Save failed', 'err');
     }
+  }
+
+  // Jump straight from a duplicate warning / new medicine to
+  // receiving stock for it, price prefilled.
+  function goReceive(medicineId: string, sellingPrice: number) {
+    stock = { ...stock, medicine_id: medicineId, selling_price: String(sellingPrice) };
+    rxTab = 'receive';
+    requestAnimationFrame(() => document.getElementById('ph-batch')?.focus());
   }
 
   const medPriceChanged = (m: MedicineStock) => {
@@ -210,11 +282,20 @@
   async function submitStock(ev: SubmitEvent) {
     ev.preventDefault();
     if (savingStock) return;
+    if (!stock.medicine_id) return showToast('Pick a medicine', 'err');
+    if (!stock.auto_batch_number && !stock.batch_number.trim()) {
+      return showToast('Enter the batch printed on the pack — or generate an internal batch number', 'err');
+    }
+    if (!expiryOptional && !stock.expiry_date) {
+      return showToast('Enter the expiry date printed on the pack — or tick “no expiry date on pack” if it has none', 'err');
+    }
     try {
       await stockMutation.mutateAsync({
         medicine_id: stock.medicine_id,
-        batch_number: stock.batch_number,
-        expiry_date: stock.expiry_date,
+        batch_number: stock.auto_batch_number ? '' : stock.batch_number,
+        auto_batch_number: stock.auto_batch_number,
+        expiry_date: stock.no_expiry_on_pack ? null : stock.expiry_date || null,
+        no_expiry_on_pack: stock.no_expiry_on_pack,
         purchase_price: Number(stock.purchase_price),
         selling_price: Number(stock.selling_price),
         quantity: Number(stock.quantity),
@@ -222,7 +303,7 @@
       showToast('Stock received');
       // Repeat-entry: keep medicine + prices for the next delivery-note line,
       // clear the per-line fields so the same line can't be received twice.
-      stock = { ...stock, batch_number: '', expiry_date: '', quantity: '1' };
+      stock = { ...stock, batch_number: '', expiry_date: '', quantity: '1', auto_batch_number: false, no_expiry_on_pack: false };
       await load();
       document.getElementById('ph-batch')?.focus();
     } catch (e) {
@@ -415,7 +496,7 @@
                 {/if}
               </td>
               <td><Badge variant={m.quantity_remaining <= 10 ? 'bad' : 'neutral'}>{m.quantity_remaining}</Badge></td>
-              <td>{m.nearest_expiry ?? '—'}</td>
+              <td>{m.nearest_expiry ?? '—'}{#if m.undated_quantity > 0}<span class="ml-1 font-semibold text-danger" title="Batches received with no expiry date">· {m.undated_quantity} no date</span>{/if}</td>
             </tr>
           {/each}
           {#if !medicines.length}<tr><td colspan="6" class="muted">No medicines yet.</td></tr>{/if}
@@ -439,9 +520,46 @@
         <Button variant="ghost" size="sm" class="ml-auto" onclick={() => (showAddMed = !showAddMed)}>{showAddMed ? 'Hide' : 'Show form'}</Button>
       </div>
       {#if showAddMed}
+      {#if justCreated}
+        <div class="mt-3 flex flex-wrap items-center gap-2 rounded-lg border border-border bg-accent-soft px-3 py-2 text-sm" role="status">
+          <span><strong>{justCreated.name}</strong> added.</span>
+          <Button size="sm" variant="primary" onclick={() => justCreated && goReceive(justCreated.id, justCreated.selling_price)}>Receive stock now</Button>
+          <button type="button" class="btn ml-auto shrink-0 px-1.5" aria-label="Dismiss" onclick={() => (justCreated = null)}><X size={14} /></button>
+        </div>
+      {/if}
       <form class="mt-3 grid grid-cols-1 @sm:grid-cols-2 gap-2" onsubmit={submitMedicine}>
+        <Field label="Search your catalogue or drug reference" hint="Existing medicine: restock it instead of duplicating · Reference drug: fills the form below" class="@sm:col-span-2">
+          <CommandPicker
+            options={addOptions}
+            bind:value={addPickId}
+            inputId="ph-add-search"
+            placeholder="Search medicine, brand or code…"
+            ariaLabel="Search existing medicine or drug reference"
+            asyncSearch
+            loading={addMedSearch.loading || refSearch.loading}
+            error={addMedSearch.error ?? refSearch.error}
+            onRetry={() => { addMedSearch.retry(); refSearch.retry(); }}
+            emptyText="No matches — type the details below to add it manually."
+            onQueryChange={(q) => searchAdd(q)}
+            onFocusInput={() => searchAdd('')}
+            onSelectOption={onAddPick}
+          />
+        </Field>
+        {#if duplicateMed}
+          <div class="flex flex-wrap items-center gap-2 rounded-lg border border-border bg-accent-soft px-3 py-2 text-sm @sm:col-span-2" role="alert">
+            <TriangleAlert size={15} aria-hidden="true" />
+            <span><strong>{duplicateMed.name}</strong> ({duplicateMed.code}) already exists — stock {duplicateMed.quantity_remaining}. Adding it again would split the stock.</span>
+            <Button size="sm" variant="primary" onclick={() => duplicateMed && goReceive(duplicateMed.id, duplicateMed.selling_price)}>Receive stock instead</Button>
+            <button type="button" class="btn shrink-0 px-1.5" aria-label="Dismiss duplicate warning" onclick={() => (duplicateMed = null)}><X size={14} /></button>
+          </div>
+        {:else if nameDuplicate}
+          <p class="text-sm font-semibold text-danger @sm:col-span-2" role="alert">A medicine named “{nameDuplicate.name}” ({nameDuplicate.code}) already exists — check before adding a duplicate.</p>
+        {/if}
+        {#if addRefId}
+          <p class="muted text-xs @sm:col-span-2">Filled from the drug reference — check the strength and dosage form, then edit anything before adding.</p>
+        {/if}
         <Field label="Code" forId="ph-code" required><input id="ph-code" class="input" required bind:value={med.code} /></Field>
-        <Field label="Name" forId="ph-name" required><input id="ph-name" class="input" required bind:value={med.name} /></Field>
+        <Field label="Name" forId="ph-name" required><input id="ph-name" class="input" required value={med.name} oninput={(e) => { med.name = e.currentTarget.value; duplicateMed = null; addRefId = null; }} /></Field>
         <Field label="Generic" forId="ph-generic"><input id="ph-generic" class="input" bind:value={med.generic_name} /></Field>
         <Field label="Strength" forId="ph-strength"><input id="ph-strength" class="input" bind:value={med.strength} /></Field>
         <Field label="Dosage form" forId="ph-dosage-form"><input id="ph-dosage-form" class="input" list="ph-dosage-form-list" bind:value={med.dosage_form} /></Field>
@@ -453,6 +571,10 @@
         <datalist id="ph-unit-list">
           {#each ['tablet', 'capsule', 'bottle', 'vial', 'tube', 'sachet'] as u (u)}<option value={u}></option>{/each}
         </datalist>
+        <label class="flex items-start gap-2 text-sm @sm:col-span-2">
+          <input type="checkbox" class="mt-0.5" bind:checked={med.track_expiry} />
+          <span>Track expiry date <span class="muted text-xs">(on for medicines; turn off only for non-perishable items)</span></span>
+        </label>
         <div><Button variant="primary" type="submit"><Plus size={14} aria-hidden="true" /> Add medicine</Button></div>
       </form>
       {/if}    </section>
@@ -464,27 +586,52 @@
     <section class="card">
       <h4 class="mb-2 font-semibold">Receive stock</h4>
       <form class="grid grid-cols-1 @sm:grid-cols-2 gap-2" onsubmit={submitStock}>
-        <Field label="Medicine" required>
-          <CommandPicker
-            options={medicineOptions}
-            bind:value={stock.medicine_id}
-            inputId="ph-medicine"
-            placeholder="Search medicine or code…"
-            ariaLabel="Medicine"
-            asyncSearch
-            loading={receiveLoading}
-            error={receiveError}
-            onRetry={() => receiveSearch.retry()}
-            emptyText="No medicines match your search."
-            onQueryChange={(q) => searchReceiveMedicines(q)}
-            onFocusInput={() => searchReceiveMedicines('')}
-            onSelectOption={(o) => { const m = medicines.find((x) => x.id === o.id); if (m) stock = { ...stock, selling_price: String(m.selling_price) }; }}
-          />
+        <div>
+          <Field label="Medicine" required>
+            <CommandPicker
+              options={medicineOptions}
+              bind:value={stock.medicine_id}
+              inputId="ph-medicine"
+              placeholder="Search medicine or code…"
+              ariaLabel="Medicine"
+              asyncSearch
+              loading={receiveLoading}
+              error={receiveError}
+              onRetry={() => receiveSearch.retry()}
+              emptyText="No medicines match your search."
+              onQueryChange={(q) => searchReceiveMedicines(q)}
+              onFocusInput={() => searchReceiveMedicines('')}
+              onSelectOption={(o) => { const m = receiveResults.find((x) => x.id === o.id) ?? medicines.find((x) => x.id === o.id); if (m) stock = { ...stock, selling_price: String(m.selling_price), purchase_price: m.last_purchase_price != null ? String(m.last_purchase_price) : stock.purchase_price }; }}
+            />
+          </Field>
+          {#if selectedReceiveMed}
+            <p class="muted mt-1 text-xs">
+              Stock {selectedReceiveMed.quantity_remaining}{#if selectedReceiveMed.undated_quantity > 0} ({selectedReceiveMed.undated_quantity} with no expiry date){/if}
+              · nearest expiry {selectedReceiveMed.nearest_expiry ?? '—'}
+              · last bought {selectedReceiveMed.last_purchase_price != null ? ugx(selectedReceiveMed.last_purchase_price) : '—'}
+            </p>
+          {/if}
+        </div>
+        <Field label="Batch" forId="ph-batch" required={!stock.auto_batch_number} hint={stock.auto_batch_number ? 'Internal RCV number generated on save — not a manufacturer lot' : 'Type the batch printed on the pack'}>
+          <input id="ph-batch" class="input" required={!stock.auto_batch_number} disabled={stock.auto_batch_number} placeholder={stock.auto_batch_number ? 'Generated on save' : undefined} bind:value={stock.batch_number} />
         </Field>
-        <Field label="Batch" forId="ph-batch" required><input id="ph-batch" class="input" required bind:value={stock.batch_number} /></Field>
-        <Field label="Expiry" required><DatePicker bind:value={stock.expiry_date} label="Expiry date" /></Field>
+        <label class="flex items-start gap-2 text-sm @sm:col-span-2">
+          <input type="checkbox" class="mt-0.5" bind:checked={stock.auto_batch_number} />
+          <span>Generate internal batch <span class="muted text-xs">(RCV#### — use only when the pack shows no batch number)</span></span>
+        </label>
+        <Field label="Expiry" required={!expiryOptional} hint={selectedReceiveMed && !selectedReceiveMed.track_expiry ? 'Expiry is not tracked for this medicine' : stock.no_expiry_on_pack ? 'Undated stock: flagged in the catalogue and dispensed after dated stock' : 'Enter the date printed on the pack (month/year packs: pick the last day of that month)'}>
+          {#if stock.no_expiry_on_pack}
+            <p class="muted text-sm">No expiry date will be recorded for this batch.</p>
+          {:else}
+            <DatePicker bind:value={stock.expiry_date} label="Expiry date" />
+          {/if}
+        </Field>
+        <label class="flex items-start gap-2 text-sm @sm:col-span-2">
+          <input type="checkbox" class="mt-0.5" bind:checked={stock.no_expiry_on_pack} />
+          <span>No expiry date on pack <span class="muted text-xs">(only when the pack truly shows none — never invent a date)</span></span>
+        </label>
         <Field label="Quantity" forId="ph-quantity" required><input id="ph-quantity" class="input" type="text" inputmode="numeric" required bind:value={stock.quantity} /></Field>
-        <Field label="Purchase UGX" forId="ph-purchase-ugx"><input id="ph-purchase-ugx" class="input" type="text" inputmode="numeric" bind:value={stock.purchase_price} /></Field>
+        <Field label="Purchase UGX" forId="ph-purchase-ugx" hint={selectedReceiveMed?.last_purchase_price != null ? 'Prefilled with the last purchase price — edit if the invoice differs' : undefined}><input id="ph-purchase-ugx" class="input" type="text" inputmode="numeric" bind:value={stock.purchase_price} /></Field>
         <Field label="Selling UGX" forId="ph-selling-ugx" hint="Prefilled from the medicine price — this batch's price is what dispensing charges"><input id="ph-selling-ugx" class="input" type="text" inputmode="numeric" bind:value={stock.selling_price} /></Field>
         <div><Button type="submit" loading={savingStock}>{savingStock ? 'Receiving…' : 'Receive'}</Button></div>
       </form>    </section>

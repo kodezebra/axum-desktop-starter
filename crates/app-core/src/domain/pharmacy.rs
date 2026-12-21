@@ -43,6 +43,17 @@ pub struct Medicine {
     /// Extra search terms (brands/aliases), `;`-separated like lab synonyms.
     #[serde(default)]
     pub aliases: Option<String>,
+    /// Whether stock of this medicine must carry an expiry date at
+    /// receipt. On for real medicines; off only for non-perishables
+    /// stocked through this catalogue.
+    #[serde(default = "default_true")]
+    pub track_expiry: bool,
+}
+
+/// Serde default for fields that must be on unless explicitly opted out
+/// (older clients/imports omit them).
+pub fn default_true() -> bool {
+    true
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
@@ -65,6 +76,9 @@ pub struct MedicineInput {
     pub strength_mg: Option<f64>,
     #[serde(default)]
     pub aliases: Option<String>,
+    /// See `Medicine::track_expiry`. Defaults on when omitted.
+    #[serde(default = "default_true")]
+    pub track_expiry: bool,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -72,7 +86,9 @@ pub struct StockBatch {
     pub id: Uuid,
     pub medicine_id: Uuid,
     pub batch_number: String,
-    pub expiry_date: String,
+    /// `None` only for stock received with no expiry on the pack
+    /// (or for medicines that do not track expiry).
+    pub expiry_date: Option<String>,
     pub purchase_price: i64,
     pub selling_price: i64,
     pub quantity_received: i64,
@@ -83,12 +99,41 @@ pub struct StockBatch {
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct ReceiveStockInput {
     pub medicine_id: Uuid,
+    /// Manufacturer batch as printed on the pack. Empty only when
+    /// `auto_batch_number` asks the server for an internal lot.
+    #[serde(default)]
     pub batch_number: String,
-    /// ISO date `YYYY-MM-DD`.
-    pub expiry_date: String,
+    /// Pack shows no batch number: generate an internal one
+    /// (`RCV0001`, …) server-side. Never presented as a manufacturer lot.
+    #[serde(default)]
+    pub auto_batch_number: bool,
+    /// ISO date `YYYY-MM-DD`, or `MM/YYYY` as printed (last day of
+    /// that month). `None`/empty only when `no_expiry_on_pack` is set
+    /// or the medicine does not track expiry.
+    #[serde(default)]
+    pub expiry_date: Option<String>,
+    /// The pack shows no expiry date. Recorded on the stock movement
+    /// so undated stock stays explainable; never invent a date instead.
+    #[serde(default)]
+    pub no_expiry_on_pack: bool,
     pub purchase_price: i64,
     pub selling_price: i64,
     pub quantity: i64,
+}
+
+/// One hit from the common-drug reference, shaped for the
+/// Add-medicine search-&-fill picker.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct DrugReferenceHit {
+    pub id: Uuid,
+    pub brand: String,
+    pub dosage_form: String,
+    /// INNs joined with ` + ` (combination products have several).
+    pub generic_name: String,
+    /// Amounts as printed per unit, e.g. `500mg` or `20mg + 120mg`.
+    pub strength: String,
+    /// Full composition text for the picker detail line.
+    pub composition_text: String,
 }
 
 /// Medicine with its current total stock (what pharmacy screens show).
@@ -98,6 +143,14 @@ pub struct MedicineStock {
     pub medicine: Medicine,
     pub quantity_remaining: i64,
     pub nearest_expiry: Option<String>,
+    /// Purchase price of the most recently received batch, if any —
+    /// the receive-stock form's starting point.
+    #[serde(default)]
+    pub last_purchase_price: Option<i64>,
+    /// Units held in batches with no expiry date (badged in the
+    /// catalogue: undated stock is invisible to expiry alerts).
+    #[serde(default)]
+    pub undated_quantity: i64,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -235,17 +288,74 @@ pub fn validate_medicine(input: &MedicineInput) -> Result<MedicineInput> {
         drug_product_id: input.drug_product_id,
         strength_mg: input.strength_mg.filter(|v| *v > 0.0),
         aliases: optional(&input.aliases),
+        track_expiry: input.track_expiry,
     })
 }
 
-/// Validates receive-stock input; returns the canonical expiry date.
-pub fn validate_receive(input: &ReceiveStockInput) -> Result<String> {
-    if input.batch_number.trim().is_empty() {
-        return Err(AppError::validation("batch number is required"));
+/// Parse an expiry as printed on a pack: a full date via
+/// `normalize_date`, or month/year (`12/2027`, `2027-12`) meaning
+/// the last day of that month.
+pub fn parse_expiry(input: &str) -> Result<String> {
+    let trimmed = input
+        .trim()
+        .trim_start_matches("EXP ")
+        .trim_start_matches("exp ");
+    if let Ok(date) = crate::domain::dates::normalize_date(trimmed) {
+        return Ok(date);
     }
-    let expiry = crate::domain::dates::normalize_date(input.expiry_date.trim()).map_err(|_| {
-        AppError::validation("expiry date must be a valid date (e.g. 2027-12-31 or 31/12/2027)")
-    })?;
+    let groups: Vec<&str> = trimmed
+        .split(|c: char| !c.is_ascii_digit())
+        .filter(|g| !g.is_empty())
+        .collect();
+    if groups.len() == 2 {
+        let (month_s, year_s) = if groups[0].len() == 4 {
+            (groups[1], groups[0])
+        } else {
+            (groups[0], groups[1])
+        };
+        let (month, mut year): (u32, i64) = (
+            month_s
+                .parse()
+                .map_err(|_| AppError::validation("expiry month is invalid"))?,
+            year_s
+                .parse()
+                .map_err(|_| AppError::validation("expiry year is invalid"))?,
+        );
+        if year < 100 {
+            year += if year < 70 { 2000 } else { 1900 };
+        }
+        let last_day = |y: i64, m: u32| -> Option<chrono::NaiveDate> {
+            let (ny, nm) = if m == 12 { (y + 1, 1) } else { (y, m + 1) };
+            chrono::NaiveDate::from_ymd_opt(ny as i32, nm, 1)?.pred_opt()
+        }(year, month);
+        if let Some(date) = last_day {
+            return Ok(date.format("%Y-%m-%d").to_string());
+        }
+    }
+    Err(AppError::validation(
+        "expiry date must be a valid date (e.g. 2027-12-31, 31/12/2027 or 12/2027)",
+    ))
+}
+
+/// Validates receive-stock input; returns the canonical expiry date
+/// (`None` = undated receipt, accepted only under the rules in
+/// `receive_stock`). The batch may be empty only when an internal
+/// batch number was requested.
+pub fn validate_receive(input: &ReceiveStockInput) -> Result<Option<String>> {
+    if input.batch_number.trim().is_empty() && !input.auto_batch_number {
+        return Err(AppError::validation(
+            "batch number is required — type the batch printed on the pack, or generate an internal batch number",
+        ));
+    }
+    let expiry = match input
+        .expiry_date
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+    {
+        Some(raw) => Some(parse_expiry(raw)?),
+        None => None,
+    };
     if input.quantity <= 0 {
         return Err(AppError::validation("quantity must be positive"));
     }
