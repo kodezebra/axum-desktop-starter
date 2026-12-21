@@ -31,7 +31,6 @@
   import Button from '../lib/components/ui/Button.svelte';
   import Field from '../lib/components/ui/Field.svelte';
   import EncounterPicker from '../lib/components/EncounterPicker.svelte';
-  import LabTestPicker from '../lib/components/LabTestPicker.svelte';
   import CommandPicker, { type CommandOption } from '../lib/components/CommandPicker.svelte';
   import { selectPatient, showToast, store } from '../lib/store.svelte';
   import { ArrowLeft, Check, FlaskConical, Plus, Printer, TestTubeDiagonal, X } from 'lucide-svelte';
@@ -93,13 +92,12 @@
   let pickedTests = $state<string[]>([]);
   let orderPriority = $state('ROUTINE');
   let orderReason = $state('');
-  // Free-text test name: typed any time; creates a new Words test
-  // and adds it to the order. Guarded so a blank entry doesn't block
-  // the real picker.
-  let newTestName = $state('');
-  let pendingNewTest = $state('');
-  // New test being created (so we can show a spinner while the API resolves).
-  let newTestCreating = $state(false);
+  // Dynamic test-name boxes: each row is a free-text test added by the user.
+  // New boxes are appended below the previous one; submitted values create
+  // Words tests and are added to the order.
+  let newTestRows = $state<string[]>([]);
+  let newRowPlaceholder = $state('');
+  let newTestCreating = $state<string | null>(null);
   const orderMutation = createMutation(() => ({
     mutationFn: (v: { input: Parameters<typeof createLabOrder>[0]; key: string }) => createLabOrder(v.input, v.key),
   }));
@@ -127,6 +125,12 @@
   // Panel custom tests bundle existing tests as coupled values
   // (e.g. a 10-parameter urine panel ordered and filled together).
   let newPanelComponents = $state<string[]>([]);
+  // Free-form new panel values: one textbox per component test, with
+  // an "add new" input at the bottom (no type-ahead search). Created as
+  // Words tests at submit and bundled into the panel (existing catalogue
+  // names are reused instead of duplicated).
+  let newPanelRows = $state<string[]>([]);
+  let newPanelRowPlaceholder = $state('');
   // Free-form new panel values, one per line: created as Words
   // tests at submit and bundled into the panel (existing catalogue
   // names are reused instead of duplicated).
@@ -647,8 +651,8 @@
     const isPanel = newTest.value_type === 'PANEL';
     const quick = newTest.value_type === 'TEXT' ? parseLineList(newTestQuick) : [];
     if (quick.length > 12) return showToast('At most 12 quick phrases', 'err');
-    const newValues = isPanel ? parseLineList(newPanelValues) : [];
-    if (isPanel && !newPanelComponents.length && !newValues.length) return showToast('Pick existing tests or type new values to include in the panel', 'err');
+    const newValues = isPanel ? [...newPanelRows, ...parseLineList(newPanelValues)] : [];
+    if (isPanel && !newPanelComponents.length && !newValues.length) return showToast('Add at least one value to the panel', 'err');
     if (isPanel && newPanelComponents.some((id) => tests.find((t) => t.id === id)?.is_panel)) return showToast('A panel cannot contain another panel — remove it and include its tests directly', 'err');
     try {
       const resolvedPanelIds = await resolvePanelIds(newValues, newPanelComponents, newTest, newTestOtherTube);
@@ -672,6 +676,8 @@
       newTestOtherTube = '';
       newTestQuick = '';
       newPanelComponents = [];
+      newPanelRows = [];
+      newPanelRowPlaceholder = '';
       newPanelValues = '';
       await load();
     } catch (e) {
@@ -679,79 +685,47 @@
     }
   }
 
-  async function createNewTest() {
-    if (!newTestName.trim() || pendingNewTest) return;
-    pendingNewTest = newTestName;
-    newTestCreating = true;
-    try {
-      await createLabTest({
-        display_name: newTestName,
-        category: '',
-        specimen_type: '',
-        tube_type: '',
-        unit: '',
-        ref_low: '',
-        ref_high: '',
-        price_ugx: '0',
-        value_type: 'TEXT',
-        synonyms: null, tube_type: '', loinc_code: null,
-        critical_low: null, critical_high: null, ref_text: null,
-        allowed_values: [], normal_values: [], plain_explanation: null,
-        quick_comments: [], component_ids: [],
-      });
-      showToast('New test added to catalogue');
-      pendingNewTest = '';
-      newTestCreating = false;
-      await load();
-      // Add the new test ID to pickedTests so it appears in the order.
-      // We need the ID from the newly created test — refetch and find it.
-      await load();
-      const created = view?.tests.find((t) => t.display_name === newTestName && !t.is_panel);
-      if (created && !pickedTests.includes(created.id)) {
-        pickedTests = [...pickedTests, created.id];
-      }
-    } catch (e) {
-      showToast(e instanceof Error ? e.message : 'Could not create test', 'err');
-      pendingNewTest = '';
-      newTestCreating = false;
-    }
-  }
-
   async function submitOrder() {
     if (savingOrder) return;
     if (!store.patient) return showToast('Pick a patient first', 'err');
-    // Add any new test that was being typed, if non-blank.
-    if (newTestName.trim()) {
-      try {
-        await createLabTest({
-          display_name: newTestName,
+    // Collect row names (including anything still sitting in the
+    // placeholder input) and resolve each to a catalogue test id,
+    // creating a new Words test where the name is new.
+    const rowNames = [...newTestRows];
+    if (newRowPlaceholder.trim()) rowNames.push(newRowPlaceholder.trim());
+    if (!rowNames.length && !pickedTests.length) return showToast('Add at least one test', 'err');
+    newTestCreating = 'order';
+    try {
+      const ids = [...pickedTests];
+      for (const name of rowNames) {
+        const trimmed = name.trim();
+        if (!trimmed) continue;
+        const existing = tests.find((t) => !t.is_panel && t.display_name.toLowerCase() === trimmed.toLowerCase());
+        if (existing) {
+          if (!ids.includes(existing.id)) ids.push(existing.id);
+          continue;
+        }
+        const created = await createLabTest({
+          display_name: trimmed,
           category: '',
           specimen_type: '',
-          tube_type: '',
           unit: '',
-          ref_low: '',
-          ref_high: '',
-          price_ugx: '0',
+          ref_low: null, ref_high: null,
+          price_ugx: 0,
           value_type: 'TEXT',
-          synonyms: null, tube_type: '', loinc_code: null,
+          synonyms: null, tube_type: null, loinc_code: null,
           critical_low: null, critical_high: null, ref_text: null,
           allowed_values: [], normal_values: [], plain_explanation: null,
           quick_comments: [], component_ids: [],
         });
-        showToast('New test added to catalogue');
-      } catch (e) {
-        showToast(e instanceof Error ? e.message : 'Could not create test', 'err');
+        if (!ids.includes(created.id)) ids.push(created.id);
       }
-    }
-    // Add any pending new test to the order if the API succeeded.
-    const effectiveTests = pendingNewTest ? [...pickedTests, pendingNewTest] : pickedTests;
-    if (!effectiveTests.length) return showToast('Search and add at least one test', 'err');
-    try {
+      if (!ids.length) return showToast('Add at least one test', 'err');
       const order = await orderMutation.mutateAsync({
         input: {
           patient_id: store.patient.id,
           encounter_id: store.encounterId || null,
-          test_ids: effectiveTests,
+          test_ids: ids,
           priority: orderPriority,
           reason: orderReason.trim() || null,
         },
@@ -759,8 +733,9 @@
       });
       showToast('Lab order created');
       pickedTests = [];
-      newTestName = '';
-      newTestCreating = false;
+      newTestRows = [];
+      newRowPlaceholder = '';
+      newTestCreating = null;
       orderPriority = 'ROUTINE';
       orderReason = '';
       newOrderOpen = false;
@@ -768,8 +743,22 @@
       openOrder(order.id);
     } catch (e) {
       showToast(e instanceof Error ? e.message : 'Order failed', 'err');
+      newTestCreating = null;
     }
   }
+
+  // -- Dynamic test-name row management ------------------------------------
+  function removeTestRow(row: string) {
+    newTestRows = newTestRows.filter((r) => r !== row);
+  }
+  function addTestRow() {
+    if (newRowPlaceholder.trim() && !newTestCreating) {
+      const newRow = newRowPlaceholder.trim();
+      newTestRows = [...newTestRows, newRow];
+      newRowPlaceholder = '';
+    }
+  }
+  // --------------------------------------------------------------------------
 
   async function submitSample(ev: SubmitEvent) {
     ev.preventDefault();
@@ -903,19 +892,49 @@
     const facility = await loadFacility();
     const preliminary =
       v.order.status !== 'COMPLETED' || v.results.some((r) => r.status !== 'VERIFIED');
-    const rows = v.tests
-      .map((t) => {
-        const entered = v.results.filter((r) => r.component_test_id === t.id).sort((a, b) => b.created_at.localeCompare(a.created_at))[0];
-        const value = entered ? formatResult(entered) : 'Not entered';
-        const refLow = entered?.ref_low_snapshot ?? t.ref_low;
-        const refHigh = entered?.ref_high_snapshot ?? t.ref_high;
-        const ref = refLow != null || refHigh != null ? `${refLow ?? '—'}–${refHigh ?? '—'}` : (entered?.ref_text_snapshot ?? t.ref_text ?? '—');
-        const flag = entered
-          ? `<span class="${entered.flag === 'HH' || entered.flag === 'LL' ? 'flag-critical' : ['H', 'L', 'A'].includes(entered.flag) ? 'flag-abnormal' : ''}">${escapeHtml(entered.flag_label)}</span>`
-          : '<span class="muted">—</span>';
-        return `<tr><td><strong>${escapeHtml(t.display_name)}</strong></td><td class="mono">${escapeHtml(value)}</td><td class="mono">${escapeHtml(ref)}</td><td>${flag}</td></tr>`;
-      })
-      .join('');
+    // Print each ordered test/panel as its own block: the display
+    // name is the heading, then its component values in a table.
+    const blocks: string[] = [];
+    for (const item of [...v.items].sort((a, b) => a.sort_order - b.sort_order)) {
+      const itemTest = tests.find((t) => t.id === item.test_id);
+      let components: { id: string; display_name: string; unit: string | null; ref_low: number | null; ref_high: number | null; ref_text: string | null }[] = [];
+      if (itemTest?.is_panel) {
+        try {
+          const detail = await getLabTest(item.test_id);
+          components = detail.components.map((c) => ({
+            id: c.id,
+            display_name: c.display_name,
+            unit: c.unit,
+            ref_low: c.ref_low,
+            ref_high: c.ref_high,
+            ref_text: c.ref_text,
+          }));
+        } catch {
+          components = [];
+        }
+      } else {
+        const t = v.tests.find((x) => x.id === item.test_id);
+        if (t) components = [{ id: t.id, display_name: t.display_name, unit: t.unit, ref_low: t.ref_low, ref_high: t.ref_high, ref_text: t.ref_text }];
+      }
+      const compRows = components
+        .map((t) => {
+          const entered = v.results.filter((r) => r.component_test_id === t.id).sort((a, b) => b.created_at.localeCompare(a.created_at))[0];
+          const value = entered ? formatResult(entered) : 'Not entered';
+          const refLow = entered?.ref_low_snapshot ?? t.ref_low;
+          const refHigh = entered?.ref_high_snapshot ?? t.ref_high;
+          const ref = refLow != null || refHigh != null ? `${refLow ?? '—'}–${refHigh ?? '—'}` : (entered?.ref_text_snapshot ?? t.ref_text ?? '—');
+          const flag = entered
+            ? `<span class="${entered.flag === 'HH' || entered.flag === 'LL' ? 'flag-critical' : ['H', 'L', 'A'].includes(entered.flag) ? 'flag-abnormal' : ''}">${escapeHtml(entered.flag_label)}</span>`
+            : '<span class="muted">—</span>';
+          return `<tr><td><strong>${escapeHtml(t.display_name)}</strong>${t.unit ? ` <span class="muted">(${escapeHtml(t.unit)})</span>` : ''}</td><td class="mono">${escapeHtml(value)}</td><td class="mono">${escapeHtml(ref)}</td><td>${flag}</td></tr>`;
+        })
+        .join('');
+      blocks.push(
+        `<h3 class="section">${escapeHtml(item.display_name_snapshot)}</h3>` +
+        `<table class="report"><thead><tr><th>Test</th><th>Result</th><th>Reference</th><th>Flag</th></tr></thead><tbody>${compRows || '<tr><td colspan="4" class="muted">No components</td></tr>'}</tbody></table>`,
+      );
+    }
+    const rows = blocks.join('');
     const samples = v.samples.length
       ? v.samples.map((s) => `${escapeHtml(s.accession_number)} · ${escapeHtml(s.specimen_type)}${s.tube_type ? ` · ${escapeHtml(s.tube_type)}` : ''} · ${escapeHtml(s.status)}`).join('<br>')
       : '—';
@@ -936,7 +955,7 @@
         ['Reason', v.order.reason ?? ''],
       ]) +
       `<h3 class="section">Results</h3>
-       <table class="report"><thead><tr><th>Test</th><th>Result</th><th>Reference</th><th>Flag</th></tr></thead><tbody>${rows}</tbody></table>
+       ${rows}
        <h3 class="section">${isImaging ? 'Study' : 'Samples'}</h3>
        <p style="margin:0;">${samples}</p>
        <div class="footer"><span>${escapeHtml(verifiedLine)}</span><span>Printed ${escapeHtml(new Date().toLocaleString())} · ${escapeHtml(v.order.order_number)}</span></div>`;
@@ -1438,9 +1457,40 @@
           <Field label="Ref low" forId="la-ref-low"><input id="la-ref-low" class="input" type="text" inputmode="decimal" bind:value={newTest.ref_low} /></Field>
           <Field label="Ref high" forId="la-ref-high"><input id="la-ref-high" class="input" type="text" inputmode="decimal" bind:value={newTest.ref_high} /></Field>
         {:else if newTest.value_type === 'PANEL'}
-          <Field label="Panel values" required hint="Pick existing tests and/or type new values below (one per line). Ordered together; result entry shows one free-text row each for new values. Panels cannot contain other panels." class="@sm:col-span-2">
-            <LabTestPicker bind:picked={newPanelComponents} inputId="la-panel-components" placeholder="Search existing tests to add to panel…" excludePanels />
-            <textarea id="la-panel-new-values" class="input mt-2" rows="3" aria-label="New panel values, one per line" bind:value={newPanelValues} placeholder={"Or type new values, one per line:\nUrine Ketones\nUrine Bilirubin\nUrine Urobilinogen"}></textarea>
+          <Field label="Panel values" required hint="Type each test on its own line (e.g. Leukocyte, Nitrite). Ordered together; result entry shows one free-text row each. Panels cannot contain other panels." class="@sm:col-span-2">
+            <div class="space-y-2">
+              {#each newPanelRows as row (row)}
+                <div class="flex items-center gap-2">
+                  <input
+                    class="input font-mono flex-1"
+                    value={row}
+                    oninput={(e) => {
+                      const rows = [...newPanelRows];
+                      rows[newPanelRows.indexOf(row)] = e.currentTarget.value;
+                      newPanelRows = rows;
+                    }}
+                  />
+                  <Button size="sm" variant="ghost" onclick={() => (newPanelRows = newPanelRows.filter((r) => r !== row))} label="Remove this panel value"> <X size={12} aria-hidden="true" /> </Button>
+                </div>
+              {/each}
+              <div class="flex items-center gap-2">
+                <input
+                  class="input font-mono flex-1"
+                  bind:value={newPanelRowPlaceholder}
+                  placeholder="Type a test name…"
+                  onkeydown={(e) => {
+                    if (e.key === 'Enter' && newPanelRowPlaceholder.trim()) {
+                      e.preventDefault();
+                      const v = newPanelRowPlaceholder.trim();
+                      newPanelRows = [...newPanelRows, v];
+                      newPanelRowPlaceholder = '';
+                    }
+                  }}
+                />
+                <Button variant="ghost" size="sm" disabled={newPanelRowPlaceholder.trim() === ''} onclick={() => { const v = newPanelRowPlaceholder.trim(); if (v) { newPanelRows = [...newPanelRows, v]; newPanelRowPlaceholder = ''; } }}>Add</Button>
+              </div>
+            </div>
+            <textarea id="la-panel-new-values" class="input mt-2" rows="2" aria-label="Or paste multiple panel values, one per line" bind:value={newPanelValues} placeholder={"Or paste multiple, one per line:\nUrine Ketones\nUrine Bilirubin"}></textarea>
           </Field>
         {:else}
           <Field label="Quick phrases (optional)" forId="la-quick-phrases" hint="One phrase per line — shown under the result box as tap-to-insert prompts. Staff can still type anything instead, e.g. Positive, mps seen, Done." class="@sm:col-span-2">
@@ -1475,14 +1525,50 @@
     <PatientPicker onselect={(p) => { selectPatient(p); void loadPatientResults(); }} onclear={() => selectPatient(null)} />
     <div class="mt-2"><EncounterPicker /></div>
   <p class="label mt-3">Tests (search to add)</p>
-  <div class="flex flex-wrap items-center gap-2">
-    <LabTestPicker bind:picked={pickedTests} inputId="la-test-search" />
-  <Field label="Test name" hint="Type any test name — creates a new Words test automatically" class="@sm:col-span-2">
+  <!-- Dynamic test-name rows: each row is a free-text test added by the user. -->
+  <div class="space-y-2">
+    {#each newTestRows as row (row)}
+      <div class="flex items-center gap-2">
+        <input
+          class="input font-mono flex-1"
+          value={row}
+          oninput={(e) => {
+            const rows = [...newTestRows];
+            rows[newTestRows.indexOf(row)] = e.currentTarget.value;
+            newTestRows = rows;
+          }}
+        />
+        <Button
+          size="sm"
+          variant="ghost"
+          onclick={() => removeTestRow(row)}
+          label="Remove this test name"
+        >
+          <X size={12} aria-hidden="true" />
+        </Button>
+      </div>
+    {/each}
     <div class="flex items-center gap-2">
-      <input id="la-new-test-name" class="input font-mono flex-1" bind:value={newTestName} placeholder="e.g. Urine IgG/IgM, PD marker" />
-      <Button variant="ghost" size="sm" disabled={newTestCreating || !newTestName.trim()} onclick={() => createNewTest()}>{newTestCreating ? 'Creating…' : 'Add'}</Button>
+      <input
+        class="input font-mono flex-1"
+        bind:value={newRowPlaceholder}
+        placeholder="Type a test name…"
+        onkeydown={(e) => {
+          if (e.key === 'Enter' && newRowPlaceholder.trim()) {
+            e.preventDefault();
+            addTestRow();
+          }
+        }}
+      />
+      <Button
+        variant="ghost"
+        size="sm"
+        disabled={newRowPlaceholder.trim() === '' || !!newTestCreating}
+        onclick={() => addTestRow()}
+      >
+        Add
+      </Button>
     </div>
-  </Field>
   </div>
   <div class="mt-3">
     <span class="label">Priority</span>
