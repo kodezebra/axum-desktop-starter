@@ -27,6 +27,7 @@
   {#each options as opt (opt.value)}
     {@const Icon = opt.icon}
     <button
+      type="button"
       class="btn {size === 'sm' ? 'btn-sm' : ''}"
       class:btn-primary={value === opt.value}
       aria-pressed={value === opt.value}
