@@ -97,17 +97,10 @@
   let showCustomTest = $state(false);
   let newTest = $state({ display_name: '', category: '', specimen_type: '', tube_type: '', unit: '', ref_low: '', ref_high: '', price_ugx: '0', value_type: 'NUMERIC' });
   let newTestOtherTube = $state('');
-  // Choice/Words custom tests: allowed results typed comma-separated
-  // (e.g. "Negative, Positive" for MRDT, or just "Done" for CBC),
-  // which of them count as normal, and optional tap-to-insert phrases.
-  function parseCommaList(text: string): string[] {
-    const out: string[] = [];
-    for (const part of text.split(',')) {
-      const v = part.trim();
-      if (v && !out.some((o) => o.toLowerCase() === v.toLowerCase())) out.push(v);
-    }
-    return out;
-  }
+  // Words custom tests are free text at entry (staff type e.g.
+  // Positive, mps seen, Done); optional quick phrases are offered
+  // as tap-to-insert prompts beside the result box, never as a
+  // locked list.
   function parseLineList(text: string): string[] {
     const out: string[] = [];
     for (const part of text.split('\n')) {
@@ -116,19 +109,7 @@
     }
     return out;
   }
-  let newTestAllowed = $state('');
-  let newTestNormal = $state<string[]>([]);
   let newTestQuick = $state('');
-  const newTestAllowedList = $derived(parseCommaList(newTestAllowed));
-  function onNewTestAllowedInput(value: string) {
-    newTestAllowed = value;
-    const allowed = parseCommaList(value);
-    newTestNormal = allowed.filter((a) => newTestNormal.some((n) => n.toLowerCase() === a.toLowerCase()));
-  }
-  function toggleNewTestNormal(value: string, checked: boolean) {
-    const key = value.toLowerCase();
-    newTestNormal = checked ? [...newTestNormal.filter((n) => n.toLowerCase() !== key), value] : newTestNormal.filter((n) => n.toLowerCase() !== key);
-  }
   let sample = $state({ specimen_type: '', tube_type: '', condition: 'ACCEPTABLE' });
   let sampleOtherTube = $state('');
   const sampleMutation = createMutation(() => ({
@@ -479,11 +460,8 @@
 
   async function submitTest(ev: SubmitEvent) {
     ev.preventDefault();
-    const isCoded = newTest.value_type === 'CODED';
     const isNumeric = newTest.value_type === 'NUMERIC';
-    const allowed = parseCommaList(newTestAllowed);
-    if (isCoded && !allowed.length) return showToast('Add at least one allowed result, e.g. Negative, Positive — or just Done', 'err');
-    const quick = isCoded ? parseLineList(newTestQuick) : [];
+    const quick = !isNumeric ? parseLineList(newTestQuick) : [];
     if (quick.length > 12) return showToast('At most 12 quick phrases', 'err');
     try {
       await createLabTest({
@@ -497,16 +475,13 @@
         value_type: newTest.value_type,
         synonyms: null, tube_type: resolveTube(newTest.tube_type, newTestOtherTube), loinc_code: null,
         critical_low: null, critical_high: null, ref_text: null,
-        allowed_values: isCoded ? allowed : [],
-        normal_values: isCoded ? allowed.filter((a) => newTestNormal.some((n) => n.toLowerCase() === a.toLowerCase())) : [],
+        allowed_values: [], normal_values: [],
         plain_explanation: null,
         quick_comments: quick, component_ids: [],
       });
       showToast('Test added to catalogue');
       newTest = { display_name: '', category: '', specimen_type: '', tube_type: '', unit: '', ref_low: '', ref_high: '', price_ugx: '0', value_type: 'NUMERIC' };
       newTestOtherTube = '';
-      newTestAllowed = '';
-      newTestNormal = [];
       newTestQuick = '';
       await load();
     } catch (e) {
@@ -838,14 +813,25 @@
                           {/if}
                         </div>
                       {:else}
-                        <input
-                          id={`la-result-${t.id}`}
-                          class="input font-mono w-44"
-                          aria-label={`Result for ${t.display_name}`}
-                          disabled={locked || savingResults || !activeSample}
-                          bind:value={resultValues[t.id]}
-                          onkeydown={(e) => onResultKeydown(e, t)}
-                        />
+                        <!-- Free-text tests (all custom Words tests): type
+                             anything; quick phrases are optional inserts. -->
+                        <div class="space-y-1">
+                          <input
+                            id={`la-result-${t.id}`}
+                            class="input font-mono w-44"
+                            aria-label={`Result for ${t.display_name}`}
+                            disabled={locked || savingResults || !activeSample}
+                            bind:value={resultValues[t.id]}
+                            onkeydown={(e) => onResultKeydown(e, t)}
+                          />
+                          {#if t.quick_comments?.length}
+                            <div class="flex max-w-56 flex-wrap gap-1">
+                              {#each t.quick_comments as qc (qc)}
+                                <button type="button" class="rounded-full border border-border px-2 py-0.5 text-[11px] hover:bg-surface2" disabled={locked || !activeSample} onclick={() => { const cur = String(resultValues[t.id] ?? '').trim(); resultValues[t.id] = cur && !cur.includes(qc) ? `${cur} ${qc}` : qc; }}>{qc}</button>
+                              {/each}
+                            </div>
+                          {/if}
+                        </div>
                       {/if}
                       {#if flag}
                         <span class={`mt-1 block h-1 w-full rounded ${flag.bar}`} aria-hidden="true"></span>
@@ -1162,8 +1148,8 @@
       {#if showCustomTest}
       <form class="mt-3 grid grid-cols-1 @sm:grid-cols-2 gap-2" onsubmit={submitTest}>
         <Field label="Display name" forId="la-display-name" required class="@sm:col-span-2"><input id="la-display-name" class="input" required bind:value={newTest.display_name} /></Field>
-        <Field label="Result type" class="@sm:col-span-2" hint="Number = measured value (Hb). Choice = pick from a list (MRDT: Negative/Positive). Words = staff type the result (e.g. Done, mps seen).">
-          <SegmentedControl ariaLabel="Result type for custom test" size="sm" bind:value={newTest.value_type} options={[{ value: 'NUMERIC', label: 'Number' }, { value: 'CODED', label: 'Choice' }, { value: 'TEXT', label: 'Words' }]} />
+        <Field label="Result type" class="@sm:col-span-2" hint="Number = measured value (Hb). Words = staff type the result in their own words (MRDT: Positive, BS: mps seen, CBC: Done).">
+          <SegmentedControl ariaLabel="Result type for custom test" size="sm" bind:value={newTest.value_type} options={[{ value: 'NUMERIC', label: 'Number' }, { value: 'TEXT', label: 'Words' }]} />
         </Field>
         <Field label="Category" forId="la-category"><input id="la-category" class="input" list="la-category-list" bind:value={newTest.category} /></Field>
         <datalist id="la-category-list">{#each categoryOptions as c (c)}<option value={c}></option>{/each}</datalist>
@@ -1183,25 +1169,9 @@
         {#if newTest.value_type === 'NUMERIC'}
           <Field label="Ref low" forId="la-ref-low"><input id="la-ref-low" class="input" type="text" inputmode="decimal" bind:value={newTest.ref_low} /></Field>
           <Field label="Ref high" forId="la-ref-high"><input id="la-ref-high" class="input" type="text" inputmode="decimal" bind:value={newTest.ref_high} /></Field>
-        {:else if newTest.value_type === 'CODED'}
-          <Field label="Allowed results" forId="la-allowed-results" required hint="Separate with commas, e.g. Negative, Positive — or a single word like Done" class="@sm:col-span-2">
-            <input id="la-allowed-results" class="input" required value={newTestAllowed} oninput={(e) => onNewTestAllowedInput(e.currentTarget.value)} placeholder="Negative, Positive" />
-          </Field>
-          {#if newTestAllowedList.length}
-            <Field label="Normal results" hint="Tick the result(s) counted as normal (e.g. Negative, or Done). Leave unticked if none." class="@sm:col-span-2">
-              <div class="flex flex-wrap gap-x-3 gap-y-1">
-                {#each newTestAllowedList as v (v)}
-                  <label class="flex items-center gap-1.5 text-sm"><input type="checkbox" checked={newTestNormal.some((n) => n.toLowerCase() === v.toLowerCase())} onchange={(e) => toggleNewTestNormal(v, e.currentTarget.checked)} /> {v}</label>
-                {/each}
-              </div>
-            </Field>
-          {/if}
-          <Field label="Quick phrases (optional)" forId="la-quick-phrases" hint="One phrase per line — shown as tap-to-insert prompts beside the result detail, e.g. mps seen" class="@sm:col-span-2">
-            <textarea id="la-quick-phrases" class="input" rows="2" bind:value={newTestQuick} placeholder="mps seen"></textarea>
-          </Field>
         {:else}
-          <Field label="Result entry" hint="No unit or range — staff type the result in their own words (e.g. Done, mps seen)." class="@sm:col-span-2">
-            <span class="muted text-sm">Free text — nothing else to set up.</span>
+          <Field label="Quick phrases (optional)" forId="la-quick-phrases" hint="One phrase per line — shown under the result box as tap-to-insert prompts. Staff can still type anything instead, e.g. Positive, mps seen, Done." class="@sm:col-span-2">
+            <textarea id="la-quick-phrases" class="input" rows="2" bind:value={newTestQuick} placeholder={"Positive\nmps seen\nDone"}></textarea>
           </Field>
         {/if}
         <div><Button type="submit"><Plus size={14} aria-hidden="true" /> Add test</Button></div>
