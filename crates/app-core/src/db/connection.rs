@@ -157,7 +157,7 @@ pub fn init_schema(conn: &Connection) -> Result<()> {
 /// `ALTER TABLE … ADD COLUMN … INTEGER NOT NULL DEFAULT 0` unless
 /// the column already exists (staff salary on pre-existing databases).
 fn add_int_column_if_missing(conn: &Connection, table: &str, column: &str) -> Result<()> {
-    let mut stmt = conn.prepare(&format!("PRAGMA table_info({table})"))?;
+    let mut stmt = conn.prepare_cached(&format!("PRAGMA table_info({table})"))?;
     let names: Vec<String> = stmt
         .query_map([], |row| row.get::<_, String>(1))?
         .collect::<std::result::Result<_, _>>()?;
@@ -173,7 +173,7 @@ fn add_int_column_if_missing(conn: &Connection, table: &str, column: &str) -> Re
 /// `ALTER TABLE … RENAME COLUMN` when the old name exists and the
 /// new one does not (staff `department` → free-text `job_title`).
 fn rename_column_if_present(conn: &Connection, table: &str, old: &str, new: &str) -> Result<()> {
-    let mut stmt = conn.prepare(&format!("PRAGMA table_info({table})"))?;
+    let mut stmt = conn.prepare_cached(&format!("PRAGMA table_info({table})"))?;
     let names: Vec<String> = stmt
         .query_map([], |row| row.get::<_, String>(1))?
         .collect::<std::result::Result<_, _>>()?;
@@ -191,7 +191,7 @@ fn rename_column_if_present(conn: &Connection, table: &str, old: &str, new: &str
 /// `icd10_code = ''` in the legacy NOT NULL column and surface as
 /// `None` in the domain/API layer — no table rebuild on live DBs.
 fn add_catalogue_id_column_if_missing(conn: &Connection) -> Result<()> {
-    let mut stmt = conn.prepare("PRAGMA table_info(diagnoses)")?;
+    let mut stmt = conn.prepare_cached("PRAGMA table_info(diagnoses)")?;
     let names: Vec<String> = stmt
         .query_map([], |row| row.get::<_, String>(1))?
         .collect::<std::result::Result<_, _>>()?;
@@ -211,7 +211,7 @@ fn add_catalogue_id_column_if_missing(conn: &Connection) -> Result<()> {
 
 /// REAL variant (medicines.strength_mg).
 fn add_real_column_if_missing(conn: &Connection, table: &str, column: &str) -> Result<()> {
-    let mut stmt = conn.prepare(&format!("PRAGMA table_info({table})"))?;
+    let mut stmt = conn.prepare_cached(&format!("PRAGMA table_info({table})"))?;
     let names: Vec<String> = stmt
         .query_map([], |row| row.get::<_, String>(1))?
         .collect::<std::result::Result<_, _>>()?;
@@ -226,7 +226,7 @@ fn add_real_column_if_missing(conn: &Connection, table: &str, column: &str) -> R
 
 /// `ALTER TABLE … ADD COLUMN` unless the column already exists.
 fn add_column_if_missing(conn: &Connection, table: &str, column: &str) -> Result<()> {
-    let mut stmt = conn.prepare(&format!("PRAGMA table_info({table})"))?;
+    let mut stmt = conn.prepare_cached(&format!("PRAGMA table_info({table})"))?;
     let names: Vec<String> = stmt
         .query_map([], |row| row.get::<_, String>(1))?
         .collect::<std::result::Result<_, _>>()?;

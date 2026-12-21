@@ -97,7 +97,7 @@ pub fn list_appointments(
         clauses.push("patient".into());
     }
     sql.push_str(" ORDER BY a.appointment_date, a.appointment_time, a.created_at");
-    let mut stmt = conn.prepare(&sql)?;
+    let mut stmt = conn.prepare_cached(&sql)?;
     let mut params_vec: Vec<rusqlite::types::Value> = Vec::new();
     for clause in &clauses {
         if clause == "date" {
@@ -194,7 +194,7 @@ pub fn require_queue(conn: &Connection, id: Uuid) -> Result<QueueEntry> {
 /// (EMERGENCY first), then arrival — the waiting-room rule triage
 /// stations work to.
 pub fn list_queue_day(conn: &Connection, date: &str) -> Result<Vec<QueueEntryView>> {
-    let mut stmt = conn.prepare(
+    let mut stmt = conn.prepare_cached(
         "SELECT q.id, q.patient_id, q.encounter_id, q.queue_date, q.department, q.priority,
                 q.status, q.created_at, q.called_at, q.completed_at,
                 p.patient_number,

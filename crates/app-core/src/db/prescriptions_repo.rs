@@ -99,7 +99,7 @@ pub fn get_item(conn: &Connection, id: Uuid) -> Result<Option<PrescriptionItem>>
 }
 
 pub fn list_items(conn: &Connection, prescription_id: Uuid) -> Result<Vec<PrescriptionItem>> {
-    let mut stmt = conn.prepare(
+    let mut stmt = conn.prepare_cached(
         "SELECT i.id, i.prescription_id, i.medicine_id, i.dose, i.route, i.frequency, \
              i.duration, i.quantity, i.instructions
              FROM prescription_items i WHERE i.prescription_id = ?1 ORDER BY i.rowid",
@@ -130,7 +130,7 @@ pub fn dispensed_qty(conn: &Connection, item_id: Uuid) -> Result<i64> {
 }
 
 pub fn list_for_encounter(conn: &Connection, encounter_id: Uuid) -> Result<Vec<Prescription>> {
-    let mut stmt = conn.prepare(&format!(
+    let mut stmt = conn.prepare_cached(&format!(
         "SELECT {RX_COLUMNS} FROM prescriptions WHERE encounter_id = ?1 ORDER BY created_at"
     ))?;
     let rows = stmt.query_map(params![encounter_id.to_string()], row_to_rx)?;
@@ -181,7 +181,7 @@ pub fn dispensations_for_encounter(
     conn: &Connection,
     encounter_id: Uuid,
 ) -> Result<Vec<EncounterCharge>> {
-    let mut stmt = conn.prepare(
+    let mut stmt = conn.prepare_cached(
         "SELECT m.name, m.code, di.quantity_dispensed, b.selling_price, di.dispensing_record_id \
          FROM dispensing_items di \
          JOIN prescription_items pi ON pi.id = di.prescription_item_id \
@@ -294,7 +294,7 @@ pub fn get_view(conn: &Connection, prescription_id: Uuid) -> Result<Option<Presc
 
 /// Pending + partially dispensed prescriptions, oldest first.
 pub fn list_pending_views(conn: &Connection) -> Result<Vec<PrescriptionView>> {
-    let mut stmt = conn.prepare(
+    let mut stmt = conn.prepare_cached(
         "SELECT id FROM prescriptions WHERE status IN ('PENDING', 'PARTIALLY_DISPENSED') \
          ORDER BY created_at",
     )?;

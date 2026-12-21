@@ -129,7 +129,7 @@ pub fn list_medicines(
         .iter()
         .map(|p| p as &dyn rusqlite::ToSql)
         .collect();
-    let mut stmt = conn.prepare(&sql)?;
+    let mut stmt = conn.prepare_cached(&sql)?;
     let rows = stmt.query_map(rusqlite::params_from_iter(refs), |row| {
         Ok(MedicineStock {
             medicine: row_to_medicine(row)?,
@@ -186,7 +186,7 @@ pub fn get_batch(conn: &Connection, id: Uuid) -> Result<Option<StockBatch>> {
 /// Expired batches are excluded: they must never reach a patient
 /// (write-off of expired stock is a separate stock movement).
 pub fn fefo_batches(conn: &Connection, medicine_id: Uuid) -> Result<Vec<StockBatch>> {
-    let mut stmt = conn.prepare(&format!(
+    let mut stmt = conn.prepare_cached(&format!(
         "SELECT {BATCH_COLUMNS} FROM stock_batches
              WHERE medicine_id = ?1 AND quantity_remaining > 0
                AND expiry_date >= date('now', 'localtime')

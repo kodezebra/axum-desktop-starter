@@ -6,7 +6,7 @@ use crate::error::Result;
 use rusqlite::{params, Connection};
 
 pub fn load_ingredients(conn: &Connection) -> Result<Vec<DrugIngredient>> {
-    let mut stmt = conn.prepare(
+    let mut stmt = conn.prepare_cached(
         "SELECT inn, aliases, atc, aware_class FROM drug_ingredients ORDER BY inn",
     )?;
     let rows = stmt.query_map([], |r| {
@@ -25,7 +25,7 @@ pub fn load_ingredients(conn: &Connection) -> Result<Vec<DrugIngredient>> {
 }
 
 pub fn load_products(conn: &Connection) -> Result<Vec<DrugProduct>> {
-    let mut stmt = conn.prepare(
+    let mut stmt = conn.prepare_cached(
         "SELECT p.id, p.brand, p.dosage_form, p.min_age_months, p.aliases,
                 i.inn, c.amount, c.amount_unit
          FROM drug_products p
@@ -65,7 +65,7 @@ pub fn load_products(conn: &Connection) -> Result<Vec<DrugProduct>> {
 }
 
 pub fn load_rules(conn: &Connection) -> Result<Vec<DoseRule>> {
-    let mut stmt = conn.prepare(
+    let mut stmt = conn.prepare_cached(
         "SELECT i.inn, r.indication, r.icd10_prefix, ci.inn, r.age_min_months, r.age_max_months,
                 r.weight_min_kg, r.weight_max_kg, r.mg_per_kg_per_dose, r.fixed_mg_per_dose,
                 r.doses_per_day, r.frequency, r.route, r.duration_days,
@@ -185,7 +185,7 @@ pub fn auto_link_medicines(conn: &Connection) -> Result<()> {
         return Ok(());
     }
     let ingredients = load_ingredients(conn)?;
-    let mut stmt = conn.prepare(
+    let mut stmt = conn.prepare_cached(
         "SELECT id, code, name, generic_name, strength, dosage_form, unit, is_active, created_at, selling_price, drug_product_id, strength_mg, aliases FROM medicines WHERE drug_product_id IS NULL",
     )?;
     let rows = stmt.query_map([], crate::db::pharmacy_repo::row_to_medicine_public)?;

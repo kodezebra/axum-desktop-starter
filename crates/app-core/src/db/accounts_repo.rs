@@ -83,7 +83,7 @@ pub fn require_account(conn: &Connection, id: Uuid) -> Result<BillingAccount> {
 }
 
 pub fn list_accounts(conn: &Connection) -> Result<Vec<BillingAccount>> {
-    let mut stmt = conn.prepare(&format!(
+    let mut stmt = conn.prepare_cached(&format!(
         "SELECT {ACCOUNT_COLUMNS} FROM billing_accounts ORDER BY name, account_number"
     ))?;
     let rows = stmt.query_map([], row_to_account)?;
@@ -148,7 +148,7 @@ pub fn list_account_payments_oldest(
     conn: &Connection,
     account_id: Uuid,
 ) -> Result<Vec<AccountPayment>> {
-    let mut stmt = conn.prepare(&format!(
+    let mut stmt = conn.prepare_cached(&format!(
         "SELECT {ACCOUNT_PAYMENT_COLUMNS} FROM account_payments \
              WHERE billing_account_id = ?1 ORDER BY created_at ASC, receipt_number ASC"
     ))?;

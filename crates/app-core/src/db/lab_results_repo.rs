@@ -129,7 +129,7 @@ pub fn live_result_for_component(
 }
 
 pub fn list_results_for_order(conn: &Connection, order_id: Uuid) -> Result<Vec<LabResult>> {
-    let mut stmt = conn.prepare(&format!(
+    let mut stmt = conn.prepare_cached(&format!(
         "SELECT {RESULT_COLUMNS} FROM lab_results \
          WHERE order_id = ?1 AND status != 'AMENDED' ORDER BY created_at, rowid"
     ))?;
@@ -146,7 +146,7 @@ pub fn list_patient_results(
     patient_id: Uuid,
     verified_only: bool,
 ) -> Result<Vec<LabResult>> {
-    let mut stmt = conn.prepare(&format!(
+    let mut stmt = conn.prepare_cached(&format!(
         "SELECT {RESULT_COLUMNS} FROM lab_results \
          WHERE patient_id = ?1 AND status != 'AMENDED' AND (?2 = 0 OR status = 'VERIFIED') \
          ORDER BY created_at"

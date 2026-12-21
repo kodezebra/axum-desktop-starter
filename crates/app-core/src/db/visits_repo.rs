@@ -149,7 +149,7 @@ pub fn require_encounter(conn: &Connection, id: Uuid) -> Result<Encounter> {
 }
 
 pub fn list_encounters_for_patient(conn: &Connection, patient_id: Uuid) -> Result<Vec<Encounter>> {
-    let mut stmt = conn.prepare(&format!(
+    let mut stmt = conn.prepare_cached(&format!(
         "SELECT {ENCOUNTER_COLUMNS} FROM encounters WHERE patient_id = ?1 \
              ORDER BY started_at DESC"
     ))?;
@@ -199,7 +199,7 @@ pub fn insert_vitals(conn: &Connection, vitals: &Vitals) -> Result<()> {
 }
 
 pub fn list_vitals(conn: &Connection, encounter_id: Uuid) -> Result<Vec<Vitals>> {
-    let mut stmt = conn.prepare(&format!(
+    let mut stmt = conn.prepare_cached(&format!(
         "SELECT {VITALS_COLUMNS} FROM vitals WHERE encounter_id = ?1 ORDER BY recorded_at"
     ))?;
     let rows = stmt.query_map(params![encounter_id.to_string()], row_to_vitals)?;
@@ -236,7 +236,7 @@ pub fn insert_triage_vitals(conn: &Connection, v: &TriageVitals) -> Result<()> {
 }
 
 pub fn list_triage_vitals(conn: &Connection, queue_id: Uuid) -> Result<Vec<TriageVitals>> {
-    let mut stmt = conn.prepare(&format!(
+    let mut stmt = conn.prepare_cached(&format!(
         "SELECT {TRIAGE_COLUMNS} FROM triage_vitals WHERE queue_id = ?1 ORDER BY recorded_at"
     ))?;
     let rows = stmt.query_map(params![queue_id.to_string()], row_to_triage_vitals)?;
@@ -308,7 +308,7 @@ pub fn require_note(conn: &Connection, id: Uuid) -> Result<ClinicalNote> {
 }
 
 pub fn list_notes(conn: &Connection, encounter_id: Uuid) -> Result<Vec<ClinicalNote>> {
-    let mut stmt = conn.prepare(&format!(
+    let mut stmt = conn.prepare_cached(&format!(
         "SELECT {NOTE_COLUMNS} FROM clinical_notes WHERE encounter_id = ?1 ORDER BY created_at"
     ))?;
     let rows = stmt.query_map(params![encounter_id.to_string()], row_to_note)?;
@@ -373,7 +373,7 @@ pub fn insert_diagnosis(conn: &Connection, diagnosis: &Diagnosis) -> Result<()> 
 }
 
 pub fn list_diagnoses(conn: &Connection, encounter_id: Uuid) -> Result<Vec<Diagnosis>> {
-    let mut stmt = conn.prepare(&format!(
+    let mut stmt = conn.prepare_cached(&format!(
         "SELECT {DIAGNOSIS_COLUMNS} FROM diagnoses WHERE encounter_id = ?1 ORDER BY created_at"
     ))?;
     let rows = stmt.query_map(params![encounter_id.to_string()], row_to_diagnosis)?;

@@ -185,9 +185,13 @@ pub async fn run() -> anyhow::Result<()> {
         restart_args: std::env::args().skip(1).collect(),
         host_id: host_id.clone(),
     };
+    // Gzip for JSON + static assets (the embedded JS/CSS is ~3.5x
+    // smaller compressed over LAN/Wi-Fi). tower-http's default
+    // predicate skips text/event-stream, so SSE stays unbuffered.
     let app = axum::Router::new()
         .merge(api::router(state))
-        .fallback(web::serve);
+        .fallback(web::serve)
+        .layer(tower_http::compression::CompressionLayer::new());
 
     let _local: SocketAddr = listener.local_addr()?;
     let url = format!("http://127.0.0.1:{port}");

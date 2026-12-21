@@ -18,7 +18,7 @@ fn row_to_phrase(row: &rusqlite::Row<'_>) -> rusqlite::Result<NotePhrase> {
 }
 
 pub fn list_for_user(conn: &Connection, user_id: &str) -> Result<Vec<NotePhrase>> {
-    let mut stmt = conn.prepare(&format!(
+    let mut stmt = conn.prepare_cached(&format!(
         "SELECT {COLUMNS} FROM note_phrases WHERE user_id = ?1 ORDER BY abbreviation"
     ))?;
     let rows = stmt.query_map(params![user_id], row_to_phrase)?;

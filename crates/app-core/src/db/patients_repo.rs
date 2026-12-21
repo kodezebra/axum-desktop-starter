@@ -99,7 +99,7 @@ pub fn list(conn: &Connection, search: Option<&str>, include_archived: bool) -> 
             None,
         ),
     };
-    let mut stmt = conn.prepare(&sql)?;
+    let mut stmt = conn.prepare_cached(&sql)?;
     let rows = match &pattern {
         Some(p) => stmt.query_map(params![p], row_to_patient)?,
         None => stmt.query_map([], row_to_patient)?,

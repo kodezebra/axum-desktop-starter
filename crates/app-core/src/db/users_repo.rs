@@ -109,7 +109,7 @@ pub fn require(conn: &Connection, id: Uuid) -> Result<AppUser> {
 }
 
 pub fn list(conn: &Connection) -> Result<Vec<AppUser>> {
-    let mut stmt = conn.prepare(&format!(
+    let mut stmt = conn.prepare_cached(&format!(
         "SELECT {COLUMNS} FROM app_users ORDER BY username LIMIT 500"
     ))?;
     let rows = stmt.query_map([], row_to_user)?;
