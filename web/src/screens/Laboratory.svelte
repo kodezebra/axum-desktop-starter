@@ -846,7 +846,23 @@
         key: verifyKey,
       });
       qc.setQueryData<LabOrderView>(['lab-order-detail', verified.order.id], verified);
-      showToast('Order verified and charged to invoice');
+      const chargedAmount = verified.items.reduce((s, it) => s + it.price_snapshot, 0);
+      if (verified.order.status === 'COMPLETED' && verified.order.charged_at) {
+        if (chargedAmount > 0) {
+          showToast(`Order verified and charged to invoice (${ugx(chargedAmount)})`);
+        } else {
+          showToast('Order verified — charge is UGX 0. Set the test price in Catalogue & prices for future orders', 'err');
+        }
+      } else if (verified.order.status === 'COMPLETED') {
+        showToast(
+          verified.order.encounter_id
+            ? 'Order verified but not charged yet — generate the encounter invoice, or check Billing → Uncharged items if it was already paid'
+            : 'Order verified (no encounter — nothing charged to an invoice)',
+          'err',
+        );
+      } else {
+        showToast('Results verified — order still in progress; verify all tests to complete and charge');
+      }
       localStorage.removeItem(resultDraftKey(verified.order.id));
       resultValues = {};
       resultDetails = {};
@@ -1202,6 +1218,7 @@
 {#if view}
         <p class="label mt-3">Items</p>
         <ul class="text-sm">{#each view.items as it (it.id)}<li>{it.display_name_snapshot} — {ugx(it.price_snapshot)}</li>{/each}</ul>
+        {#if orderTotal === 0}<p class="mt-1 text-sm font-semibold text-warning">Total UGX 0 — no prices set for these tests, so nothing will be charged. Set prices in Catalogue &amp; prices.</p>{/if}
 
         <form class="mt-3 grid grid-cols-1 @sm:grid-cols-2 gap-2 border-t pt-3 border-border" onsubmit={requestVerify}>
           <Field label="Verify comment" forId="la-verify-comment"><input id="la-verify-comment" class="input" bind:value={verify.comment} /></Field>
@@ -1269,7 +1286,7 @@
         {/if}
         {#if view.order.status === 'COMPLETED' && !view.order.charged_at && view.order.encounter_id}
           <p class="mb-3 rounded-lg border border-warning bg-accent-soft px-3 py-2 text-sm font-semibold text-warning">
-            Verified but not charged — the encounter invoice was already paid when this was verified. Arrange the lab charge with Billing.
+            Verified but not charged yet — generate the encounter invoice to charge it, or arrange the lab charge with Billing if the invoice was already paid.
           </p>
         {/if}
         <Tabs
@@ -1599,7 +1616,7 @@
   <AlertDialog
     bind:open={verifyConfirmOpen}
     title="Verify order & charge?"
-    description={`Verify ${view.order.order_number} for ${view.patient_number} ${view.patient_name} and charge ${ugx(orderTotal)} to the invoice?${hasCritical ? ` Critical value(s) flagged — notified: ${verify.critical_notified_to}.` : ''}`}
+    description={`Verify ${view.order.order_number} for ${view.patient_number} ${view.patient_name} and charge ${ugx(orderTotal)} to the invoice?${orderTotal === 0 ? ' No prices are set for these tests, so the charge will be UGX 0.' : ''}${hasCritical ? ` Critical value(s) flagged — notified: ${verify.critical_notified_to}.` : ''}`}
     confirmLabel="Verify & charge"
     onConfirm={() => void submitVerify()}
   />

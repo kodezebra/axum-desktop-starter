@@ -492,17 +492,29 @@ impl BillingService {
                 _ => Err(AppError::validation("kind must be lab_order or dispensing")),
             }
         }?;
+        let invoice_existed = {
+            let db = self.db.lock().expect("db lock poisoned");
+            billing_repo::get_by_encounter(&db, encounter_id)?.is_some()
+        };
         // Backfills everything outstanding (and stamps lab orders);
         // anything still uncharged belongs to a pre-existing invoice.
         let ensured = self.ensure_invoice(encounter_id, actor)?;
+        // When ensure_invoice just created the invoice it already
+        // backfilled this charge — report that invoice, not an error.
+        if !invoice_existed {
+            let db = self.db.lock().expect("db lock poisoned");
+            if billing_repo::any_item_referencing(&db, &ref_id.to_string())? {
+                return Ok(ensured);
+            }
+        }
         let invoice_id = ensured.invoice.id;
         let mut db = self.db.lock().expect("db lock poisoned");
         let tx = db.transaction()?;
         let invoice = billing_repo::require_invoice(&tx, invoice_id)?;
         match kind {
             "lab_order" => {
-                let order = lab_repo::require_order(&tx, ref_id)?;
-                if order.charged_at.is_some() {
+                lab_repo::require_order(&tx, ref_id)?;
+                if billing_repo::any_item_referencing(&tx, &ref_id.to_string())? {
                     return Err(AppError::validation("this lab charge is already posted"));
                 }
                 let charges: Vec<_> = lab_views_repo::charges_for_encounter(&tx, encounter_id)?

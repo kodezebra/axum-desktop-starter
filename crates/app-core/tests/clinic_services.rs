@@ -952,6 +952,118 @@ fn uncharged_lab_charge_posts_after_payment_without_double_billing() {
 }
 
 #[test]
+fn lab_verified_before_invoice_charges_on_invoice_creation() {
+    let (svc, actor, encounter) = setup_encounter();
+    let c = &svc.clinic;
+    let hb = c
+        .laboratory
+        .list_tests(true, None, Some("Haemoglobin"), None, false)
+        .unwrap()
+        .into_iter()
+        .find(|t| t.local_code == "LAB-HB")
+        .unwrap();
+    c.laboratory.set_test_price(hb.id, 4_000, &actor).unwrap();
+    let order = c
+        .laboratory
+        .create_order(
+            CreateLabOrderInput {
+                patient_id: encounter.patient_id,
+                encounter_id: Some(encounter.id),
+                test_ids: vec![hb.id],
+                priority: None,
+                reason: None,
+            },
+            &actor,
+            None,
+        )
+        .unwrap();
+    c.laboratory
+        .record_sample(
+            order.id,
+            SampleInput {
+                specimen_type: Some("Blood".into()),
+                tube_type: None,
+                collected_at: None,
+                received_at: None,
+                condition: Some("ACCEPTABLE".into()),
+            },
+            &actor,
+        )
+        .unwrap();
+    c.laboratory
+        .enter_result(
+            order.id,
+            ResultInput {
+                component_test_id: hb.id,
+                sample_id: None,
+                value_numeric: Some(13.0),
+                value_text: None,
+                value_code: None,
+            },
+            &actor,
+        )
+        .unwrap();
+    // Verify BEFORE any invoice exists: the order completes but stays
+    // unstamped, and surfaces as uncharged instead of vanishing.
+    let view = c
+        .laboratory
+        .verify_order(
+            order.id,
+            VerifyLabOrderInput {
+                comment: None,
+                critical_notified_to: None,
+            },
+            &actor,
+            Some("v-before-invoice"),
+        )
+        .unwrap();
+    assert_eq!(view.order.status, "COMPLETED");
+    assert!(view.order.charged_at.is_none());
+    assert!(c
+        .billing
+        .list_uncharged()
+        .unwrap()
+        .iter()
+        .any(|u| u.kind == "lab_order" && u.ref_id == order.id && u.amount == 4_000));
+    // Generating the invoice now backfills exactly one lab line.
+    let detail = c.billing.ensure_invoice(encounter.id, &actor).unwrap();
+    let lab_items: Vec<_> = detail
+        .items
+        .iter()
+        .filter(|i| i.item_type == "LABORATORY")
+        .collect();
+    assert_eq!(lab_items.len(), 1, "{:?}", detail.items);
+    assert_eq!(lab_items[0].total, 4_000);
+    assert_eq!(detail.invoice.total, 4_000);
+    // Not double-billed on re-open, stamped after backfill, and no
+    // longer reported as uncharged or manually postable.
+    let again = c.billing.ensure_invoice(encounter.id, &actor).unwrap();
+    assert_eq!(
+        again
+            .items
+            .iter()
+            .filter(|i| i.item_type == "LABORATORY")
+            .count(),
+        1
+    );
+    assert_eq!(again.invoice.total, 4_000);
+    assert!(c
+        .laboratory
+        .get_view(order.id)
+        .unwrap()
+        .order
+        .charged_at
+        .is_some());
+    assert!(c
+        .billing
+        .list_uncharged()
+        .unwrap()
+        .iter()
+        .all(|u| u.ref_id != order.id));
+    assert!(c.billing.post_uncharged("lab_order", order.id, &actor).is_err());
+}
+
+#[test]
 fn lab_price_applies_to_future_orders_only_and_imaging_is_seeded() {
     let (svc, actor, encounter) = setup_encounter();
     let c = &svc.clinic;

@@ -329,19 +329,30 @@ impl super::lab_service::LaboratoryService {
             .as_ref()
             .map(|s| s.trim().to_string())
             .filter(|s| !s.is_empty());
-        // A PAID encounter invoice cannot take the lab charge. Still
-        // verify (results must reach the clinician), but do not stamp
-        // charged_at — the UI surfaces "not charged" from that, and
-        // the charge stays visibly outstanding instead of vanishing.
+        // The charge posts only to an existing, unpaid encounter
+        // invoice — and charged_at is stamped only when it actually
+        // posts. With no invoice yet, or a PAID one, the order still
+        // verifies (results must reach the clinician) but stays
+        // unstamped: ensure_invoice backfills it when the invoice is
+        // generated, and a PAID invoice surfaces it under Billing ->
+        // Uncharged items for manual posting. Stamping without
+        // posting would hide the charge from both paths.
+        let encounter_invoice = match order.encounter_id {
+            Some(encounter_id) => billing_repo::get_by_encounter(&tx, encounter_id)?,
+            None => None,
+        };
         let charge_blocked_by_paid_invoice = complete
             && order.charged_at.is_none()
-            && match order.encounter_id {
-                Some(encounter_id) => matches!(
-                    billing_repo::get_by_encounter(&tx, encounter_id)?,
-                    Some(invoice) if invoice.status == INV_PAID
-                ),
-                None => false,
-            };
+            && matches!(
+                encounter_invoice.as_ref(),
+                Some(invoice) if invoice.status == INV_PAID
+            );
+        let will_post_charge = complete
+            && order.charged_at.is_none()
+            && matches!(
+                encounter_invoice.as_ref(),
+                Some(invoice) if invoice.status != INV_PAID
+            );
         lab_repo::set_order_verified(
             &tx,
             order_id,
@@ -355,7 +366,7 @@ impl super::lab_service::LaboratoryService {
             &comment,
             &notified_to,
             &notified_to.as_ref().map(|_| now_rfc.clone()),
-            &if complete && order.charged_at.is_none() && !charge_blocked_by_paid_invoice {
+            &if will_post_charge {
                 Some(now_rfc.clone())
             } else {
                 None
@@ -365,42 +376,39 @@ impl super::lab_service::LaboratoryService {
         // Post laboratory charges to the encounter invoice when
         // one already exists and is not PAID (dispensing pattern).
         // Invoices opened later backfill via ensure_invoice.
-        if complete && order.charged_at.is_none() {
-            if let Some(encounter_id) = order.encounter_id {
-                if let Some(invoice) = billing_repo::get_by_encounter(&tx, encounter_id)? {
-                    if invoice.status != INV_PAID {
-                        for charge in lab_views_repo::charges_for_order(&tx, order_id)? {
-                            billing_repo::insert_item(
-                                &tx,
-                                &InvoiceItem {
-                                    id: Uuid::new_v4(),
-                                    invoice_id: invoice.id,
-                                    description: charge.description,
-                                    item_type: "LABORATORY".to_string(),
-                                    reference_id: Some(charge.reference_id),
-                                    quantity: 1,
-                                    unit_price: charge.unit_price,
-                                    total: charge.unit_price,
-                                },
-                            )?;
-                        }
-                        let items_now = billing_repo::list_items(&tx, invoice.id)?;
-                        let subtotal: i64 = items_now.iter().map(|i| i.total).sum();
-                        let total = subtotal - invoice.discount;
-                        let paid = billing_repo::paid_sum(&tx, invoice.id)?;
-                        billing_repo::set_totals(
-                            &tx,
-                            invoice.id,
-                            subtotal,
-                            total,
-                            &status_for(total, paid),
-                        )?;
-                        if let Some(account_id) = invoice.billing_account_id {
-                            super::accounts_service::apply_unallocated_credit(
-                                &tx, account_id, actor,
-                            )?;
-                        }
-                    }
+        if will_post_charge {
+            if let Some(invoice) = encounter_invoice.as_ref() {
+                let invoice_id = invoice.id;
+                let discount = invoice.discount;
+                let billing_account_id = invoice.billing_account_id;
+                for charge in lab_views_repo::charges_for_order(&tx, order_id)? {
+                    billing_repo::insert_item(
+                        &tx,
+                        &InvoiceItem {
+                            id: Uuid::new_v4(),
+                            invoice_id,
+                            description: charge.description,
+                            item_type: "LABORATORY".to_string(),
+                            reference_id: Some(charge.reference_id),
+                            quantity: 1,
+                            unit_price: charge.unit_price,
+                            total: charge.unit_price,
+                        },
+                    )?;
+                }
+                let items_now = billing_repo::list_items(&tx, invoice_id)?;
+                let subtotal: i64 = items_now.iter().map(|i| i.total).sum();
+                let total = subtotal - discount;
+                let paid = billing_repo::paid_sum(&tx, invoice_id)?;
+                billing_repo::set_totals(
+                    &tx,
+                    invoice_id,
+                    subtotal,
+                    total,
+                    &status_for(total, paid),
+                )?;
+                if let Some(account_id) = billing_account_id {
+                    super::accounts_service::apply_unallocated_credit(&tx, account_id, actor)?;
                 }
             }
         }

@@ -21,7 +21,10 @@ fn parse_time_opt(text: Option<String>) -> Option<DateTime<Utc>> {
 }
 
 /// One completed line of an encounter, priced from its order
-/// snapshot — the source for invoice laboratory charges.
+/// snapshot — the source for invoice laboratory charges. "Not yet
+/// charged" means no invoice line references the order (not the
+/// charged_at stamp), so orders stamped by an earlier verify that
+/// never posted still backfill instead of vanishing.
 pub struct LabCharge {
     pub description: String,
     pub unit_price: i64,
@@ -34,7 +37,9 @@ pub fn charges_for_encounter(conn: &Connection, encounter_id: Uuid) -> Result<Ve
                 o.order_number, o.id \
          FROM lab_order_items i \
          JOIN lab_orders o ON o.id = i.order_id \
-         WHERE o.encounter_id = ?1 AND o.status = 'COMPLETED' AND o.charged_at IS NULL ORDER BY i.rowid",
+         WHERE o.encounter_id = ?1 AND o.status = 'COMPLETED' \
+           AND NOT EXISTS (SELECT 1 FROM invoice_items ii WHERE ii.reference_id = o.id) \
+         ORDER BY i.rowid",
     )?;
     let rows = stmt.query_map(params![encounter_id.to_string()], |row| {
         let name: String = row.get(0)?;
@@ -53,8 +58,8 @@ pub fn charges_for_encounter(conn: &Connection, encounter_id: Uuid) -> Result<Ve
     Ok(out)
 }
 
-/// Charges for one completed order (verify path stamps charged_at
-/// before posting, so this intentionally ignores charged_at).
+/// Charges for one completed order (verify path decides the
+/// charged_at stamp itself, so this intentionally ignores it).
 pub fn charges_for_order(conn: &Connection, order_id: Uuid) -> Result<Vec<LabCharge>> {
     let mut stmt = conn.prepare_cached(
         "SELECT i.display_name_snapshot, i.local_code_snapshot, i.price_snapshot, \
