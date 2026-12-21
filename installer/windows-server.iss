@@ -29,6 +29,7 @@ OutputBaseFilename=DrOryx-Setup-v{#AppVersion}
 Compression=lzma
 SolidCompression=yes
 WizardStyle=modern
+SetupIconFile=..\crates\app\app-icon.ico
 CloseApplications=yes
 RestartApplications=no
 
@@ -44,9 +45,9 @@ Name: "autostart"; Description: "Start the host automatically at Windows sign-in
 Source: "..\release-assets\staging\app-server.exe"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
-Name: "{autoprograms}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"
-Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; Tasks: desktopicon
-Name: "{userstartup}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; Parameters: "--no-browser"; Tasks: autostart
+Name: "{autoprograms}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; IconFilename: "{app}\{#MyAppExeName}"; IconIndex: 0
+Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; IconFilename: "{app}\{#MyAppExeName}"; IconIndex: 0; Tasks: desktopicon
+Name: "{userstartup}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; IconFilename: "{app}\{#MyAppExeName}"; IconIndex: 0; Parameters: "--no-browser"; Tasks: autostart
 
 [Run]
 Filename: "{app}\{#MyAppExeName}"; Parameters: "--lan"; Description: "Launch {#MyAppName} (LAN mode)"; Flags: nowait postinstall skipifsilent; Tasks: lanaccess
