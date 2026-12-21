@@ -294,8 +294,10 @@ pub fn any_item_referencing(conn: &Connection, reference_id: &str) -> Result<boo
     Ok(n > 0)
 }
 
-/// Completed lab orders never charged (charged_at stamped only when a
-/// charge actually posted), with their snapshot total.
+/// Completed, encounter-linked lab orders with no invoice line yet,
+/// with their snapshot total. Keyed on invoice lines (not the
+/// charged_at stamp) so orders stamped without posting still
+/// surface; encounter-less orders have no invoice to post to.
 pub fn uncharged_lab_orders(
     conn: &Connection,
 ) -> Result<Vec<crate::domain::billing::UnchargedCharge>> {
@@ -305,7 +307,8 @@ pub fn uncharged_lab_orders(
                 (p.first_name || ' ' || coalesce(p.middle_name || ' ', '') || p.last_name), \
                 (SELECT coalesce(SUM(price_snapshot), 0) FROM lab_order_items WHERE order_id = o.id) \
          FROM lab_orders o JOIN patients p ON p.id = o.patient_id \
-         WHERE o.status = 'COMPLETED' AND o.charged_at IS NULL \
+         WHERE o.status = 'COMPLETED' AND o.encounter_id IS NOT NULL \
+           AND NOT EXISTS (SELECT 1 FROM invoice_items ii WHERE ii.reference_id = o.id) \
          ORDER BY o.created_at",
     )?;
     let rows = stmt.query_map([], |row| {
