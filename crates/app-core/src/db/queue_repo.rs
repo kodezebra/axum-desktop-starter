@@ -1,4 +1,4 @@
-use crate::db::support::parse_time;
+use crate::db::support::{parse_time, today_local};
 use crate::domain::clinical::{Appointment, AppointmentView, QueueEntry, QueueEntryView};
 use crate::error::{AppError, Result};
 use rusqlite::{params, Connection, OptionalExtension};
@@ -96,12 +96,20 @@ pub fn list_appointments(
         sql.push_str(" AND a.patient_id = ?");
         clauses.push("patient".into());
     }
+    // Default listing (no explicit date/patient): today onwards only,
+    // so past-due booked appointments do not linger forever.
+    if date.is_none() && patient_id.is_none() {
+        sql.push_str(" AND a.appointment_date >= ?");
+        clauses.push("from".into());
+    }
     sql.push_str(" ORDER BY a.appointment_date, a.appointment_time, a.created_at");
     let mut stmt = conn.prepare_cached(&sql)?;
     let mut params_vec: Vec<rusqlite::types::Value> = Vec::new();
     for clause in &clauses {
         if clause == "date" {
             params_vec.push(date.unwrap_or("").to_string().into());
+        } else if clause == "from" {
+            params_vec.push(today_local().into());
         } else {
             params_vec.push(patient_id.unwrap_or_default().to_string().into());
         }
@@ -211,6 +219,7 @@ pub fn list_queue_day(conn: &Connection, date: &str) -> Result<Vec<QueueEntryVie
              SELECT tv3.id FROM triage_vitals tv3 WHERE tv3.queue_id = q.id
              ORDER BY tv3.recorded_at DESC LIMIT 1)
          WHERE q.queue_date = ?1
+           AND q.status IN ('WAITING', 'TRIAGED', 'CALLED', 'IN_PROGRESS')
          ORDER BY CASE q.status WHEN 'WAITING' THEN 0 WHEN 'TRIAGED' THEN 1
                                  WHEN 'CALLED' THEN 2 WHEN 'IN_PROGRESS' THEN 3 ELSE 4 END,
                   CASE q.priority WHEN 'EMERGENCY' THEN 0 WHEN 'URGENT' THEN 1
@@ -254,6 +263,30 @@ pub fn list_queue_day(conn: &Connection, date: &str) -> Result<Vec<QueueEntryVie
         out.push(row?);
     }
     Ok(out)
+}
+
+/// End-of-day sweep: entries never started on their day become
+/// NO_SHOW instead of sitting WAITING forever (invisible to the
+/// next day's list, but still "active" in the data). Returns rows
+/// swept. Same-day waiting patients are untouched — delayed is
+/// still present, just flagged over target in the UI.
+pub fn sweep_stale_queue(conn: &Connection, today: &str) -> Result<usize> {
+    Ok(conn.execute(
+        "UPDATE queue_entries SET status = 'NO_SHOW' \
+         WHERE queue_date < ?1 AND status IN ('WAITING', 'TRIAGED', 'CALLED')",
+        params![today],
+    )?)
+}
+
+/// Same sweep for appointments: past-due BOOKED appointments are
+/// marked NO_SHOW so histories read correctly and stale bookings
+/// never need manual cleanup.
+pub fn sweep_stale_appointments(conn: &Connection, today: &str) -> Result<usize> {
+    Ok(conn.execute(
+        "UPDATE appointments SET status = 'NO_SHOW' \
+         WHERE appointment_date < ?1 AND status = 'BOOKED'",
+        params![today],
+    )?)
 }
 
 pub fn find_queue_by_encounter(

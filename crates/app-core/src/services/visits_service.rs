@@ -77,7 +77,24 @@ impl VisitsService {
         date: Option<&str>,
         patient_id: Option<Uuid>,
     ) -> Result<Vec<AppointmentView>> {
-        let db = self.db.lock().expect("db lock poisoned");
+        let mut db = self.db.lock().expect("db lock poisoned");
+        // Lazy end-of-day sweep: past-due bookings become NO_SHOW
+        // the first time anyone lists appointments on a later day.
+        {
+            let tx = db.transaction()?;
+            let swept = queue_repo::sweep_stale_appointments(&tx, &support::today_local())?;
+            if swept > 0 {
+                support::audit(
+                    &tx,
+                    "system",
+                    "APPOINTMENTS_SWEEP",
+                    "appointment",
+                    "stale",
+                    Some(format!("{swept} past-due booked appointments marked no-show")),
+                )?;
+            }
+            tx.commit()?;
+        }
         queue_repo::list_appointments(&db, date, patient_id)
     }
 
@@ -293,8 +310,26 @@ impl VisitsService {
     }
 
     pub fn list_queue(&self, date: Option<&str>) -> Result<Vec<QueueEntryView>> {
-        let db = self.db.lock().expect("db lock poisoned");
-        queue_repo::list_queue_day(&db, date.unwrap_or(&support::today_local()))
+        let mut db = self.db.lock().expect("db lock poisoned");
+        let today = support::today_local();
+        // Lazy end-of-day sweep: unstarted entries from earlier
+        // days become NO_SHOW instead of lingering as ghosts.
+        {
+            let tx = db.transaction()?;
+            let swept = queue_repo::sweep_stale_queue(&tx, &today)?;
+            if swept > 0 {
+                support::audit(
+                    &tx,
+                    "system",
+                    "QUEUE_SWEEP",
+                    "queue_entry",
+                    "stale",
+                    Some(format!("{swept} unstarted entries from earlier days marked no-show")),
+                )?;
+            }
+            tx.commit()?;
+        }
+        queue_repo::list_queue_day(&db, date.unwrap_or(&today))
     }
 
     pub fn call_queue(&self, id: Uuid, actor: &str) -> Result<QueueEntry> {
