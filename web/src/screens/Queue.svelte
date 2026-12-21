@@ -7,12 +7,18 @@
     createAppointment,
     createQueueEntry,
     fmtDate,
+    getBillingMode,
+    getEncounterBill,
     listAppointments,
     listQueue,
     noShowQueue,
+    recordInvoicePayment,
     recordTriageVitals,
     startQueue,
+    ugx,
+    uuid,
     type AppointmentView,
+    type QueueEntry,
     type QueueEntryView,
   } from '../lib/api';
   import PatientPicker from '../lib/components/PatientPicker.svelte';
@@ -122,6 +128,61 @@
     ]);
   }
 
+  // Prepaid consultation prompt: after check-in in step-by-step
+  // mode, when a fee was set the bill already exists — collect it
+  // here before the patient joins the doctor's queue.
+  const modeQuery = createQuery(() => ({
+    queryKey: ['billing-mode'],
+    queryFn: () => getBillingMode(),
+  }));
+  let prepaid = $state<{ invoiceId: string; amount: string; label: string } | null>(null);
+  let prepaidMethod = $state('CASH');
+  let prepaidKey = $state('');
+  let payingPrepaid = $state(false);
+
+  async function checkIn(fn: () => Promise<QueueEntry>, ok: string, key: string, label: string) {
+    if (pendingKey) return;
+    pendingKey = key;
+    try {
+      const entry = await fn();
+      showToast(ok);
+      await load();
+      prepaid = null;
+      if (entry.encounter_id && modeQuery.data?.billing_mode !== 'checkout') {
+        const bill = await getEncounterBill(entry.encounter_id).catch(() => null);
+        if (bill && bill.balance > 0 && !bill.invoice.billing_account_id) {
+          prepaid = { invoiceId: bill.invoice.id, amount: String(bill.balance), label };
+          prepaidKey = uuid();
+        }
+      }
+    } catch (e) {
+      showToast(e instanceof Error ? e.message : 'Check-in failed', 'err');
+    } finally {
+      pendingKey = '';
+    }
+  }
+
+  async function collectPrepaid(ev: SubmitEvent) {
+    ev.preventDefault();
+    if (!prepaid || payingPrepaid) return;
+    payingPrepaid = true;
+    try {
+      const p = await recordInvoicePayment(
+        prepaid.invoiceId,
+        { amount: Number(prepaid.amount), payment_method: prepaidMethod, reference_number: null },
+        prepaidKey,
+      );
+      showToast(`Consultation fee collected — ${p.receipt_number}`);
+      prepaid = null;
+      await qc.invalidateQueries({ queryKey: ['invoices'] });
+      await load();
+    } catch (e) {
+      showToast(e instanceof Error ? e.message : 'Could not collect fee', 'err');
+    } finally {
+      payingPrepaid = false;
+    }
+  }
+
   async function run(fn: () => Promise<unknown>, ok: string, key = '') {
     if (pendingKey) return;
     pendingKey = key;
@@ -164,7 +225,7 @@
 
   async function walkIn() {
     if (!requirePatient('qu-walkin-patient')) return;
-    await run(
+    await checkIn(
       () =>
         createQueueEntry({
           patient_id: pickedPatientId,
@@ -174,6 +235,7 @@
         }),
       'Added to queue',
       'walkin',
+      'walk-in patient',
     );
   }
 
@@ -379,6 +441,35 @@
         <span class="muted text-xs">Called first, then EMERGENCY &gt; URGENT &gt; arrival</span>
         <span class="muted ml-auto text-xs">Auto-updates</span>
       </div>
+      {#if prepaid}
+        <form class="mb-3 rounded-lg border border-warning bg-accent-soft p-3" onsubmit={collectPrepaid}>
+          <p class="font-semibold">
+            Collect consultation fee — {prepaid.label} · {ugx(Number(prepaid.amount) || 0)}
+          </p>
+          <div class="mt-2 flex flex-wrap items-end gap-2">
+            <Field label="Amount UGX" forId="qu-prepaid-amount" required>
+              <input id="qu-prepaid-amount" class="input" type="text" inputmode="numeric" required bind:value={prepaid.amount} />
+            </Field>
+            <div>
+              <span class="label">Method</span>
+              <SegmentedControl
+                ariaLabel="Prepaid fee method"
+                size="sm"
+                bind:value={prepaidMethod}
+                options={[
+                  { value: 'CASH', label: 'Cash' },
+                  { value: 'MTN_MOMO', label: 'MTN MoMo' },
+                  { value: 'AIRTEL_MONEY', label: 'Airtel Money' },
+                  { value: 'BANK', label: 'Bank' },
+                  { value: 'CARD', label: 'Card' },
+                ]}
+              />
+            </div>
+            <Button variant="primary" type="submit" loading={payingPrepaid}>Collect fee</Button>
+            <Button variant="ghost" type="button" onclick={() => (prepaid = null)}>Later — collect at billing</Button>
+          </div>
+        </form>
+      {/if}
       <div class="mb-3 flex flex-wrap gap-2" role="group" aria-label="Filter queue by status">
         {#each FILTERS as f (f.value)}
           <Button size="sm" variant={statusFilter === f.value ? 'primary' : 'secondary'} pressed={statusFilter === f.value} onclick={() => (statusFilter = f.value)}>
@@ -628,7 +719,7 @@
                             loading={pendingKey === `appt-checkin:${a.id}`}
                             disabled={anyPending}
                             label={`Check in ${a.patient_name}`}
-                            onclick={() => run(() => checkInAppointment(a.id), `Checked in ${a.patient_name}`, `appt-checkin:${a.id}`)}
+                            onclick={() => checkIn(() => checkInAppointment(a.id), `Checked in ${a.patient_name}`, `appt-checkin:${a.id}`, a.patient_name)}
                           >
                             Check in
                           </Button>

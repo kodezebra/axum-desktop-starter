@@ -5,6 +5,7 @@
     createLabOrder,
     createLabTest,
     enterLabResult,
+    getEncounterBill,
     getLabOrder,
     getLabTest,
     getPatient,
@@ -66,6 +67,14 @@
     enabled: !!viewId,
   }));
   const view = $derived(viewQuery.data ?? null);
+  // Read-only visit-bill pill (cashier collects before sampling in
+  // step-by-step mode; this screen never takes money).
+  const billQuery = createQuery(() => ({
+    queryKey: ['encounter-bill', view?.order.encounter_id ?? ''],
+    queryFn: () => getEncounterBill(view!.order.encounter_id!),
+    enabled: !!view?.order.encounter_id,
+  }));
+  const visitBill = $derived(billQuery.data ?? null);
   let statusFilter = $state('');
   let labTab = $state('worklist');
   let detailTab = $state('samples');
@@ -849,14 +858,14 @@
       const chargedAmount = verified.items.reduce((s, it) => s + it.price_snapshot, 0);
       if (verified.order.status === 'COMPLETED' && verified.order.charged_at) {
         if (chargedAmount > 0) {
-          showToast(`Order verified and charged to invoice (${ugx(chargedAmount)})`);
+          showToast(`Order verified and charged to the visit bill (${ugx(chargedAmount)}) — collect at cashier`);
         } else {
           showToast('Order verified — charge is UGX 0. Set the test price in Catalogue & prices for future orders', 'err');
         }
       } else if (verified.order.status === 'COMPLETED') {
         showToast(
           verified.order.encounter_id
-            ? 'Order verified but not charged yet — generate the encounter invoice, or check Billing → Uncharged items if it was already paid'
+            ? 'Order verified but not charged yet — open Billing to post it to the visit bill'
             : 'Order verified (no encounter — nothing charged to an invoice)',
           'err',
         );
@@ -1284,9 +1293,15 @@
             {/each}
           </ol>
         {/if}
+        {#if view.order.encounter_id && visitBill}
+          <p class="mb-3 text-sm">
+            Visit bill {visitBill.invoice.invoice_number} · Balance <strong>{ugx(visitBill.balance)}</strong>
+            {#if visitBill.balance === 0}· Paid ✓{:else}· awaiting cashier collection{/if}
+          </p>
+        {/if}
         {#if view.order.status === 'COMPLETED' && !view.order.charged_at && view.order.encounter_id}
           <p class="mb-3 rounded-lg border border-warning bg-accent-soft px-3 py-2 text-sm font-semibold text-warning">
-            Verified but not charged yet — generate the encounter invoice to charge it, or arrange the lab charge with Billing if the invoice was already paid.
+            Verified but no charge on the visit bill yet — open Billing to post it, or arrange with the cashier.
           </p>
         {/if}
         <Tabs

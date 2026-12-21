@@ -157,7 +157,10 @@ impl VisitsService {
             return Ok(existing);
         }
         queue_repo::set_appointment_status(&tx, id, APPT_CHECKED_IN)?;
-        let entry = new_queue_entry(appt.patient_id, Some(id), "Outpatient", "NORMAL");
+        let mut entry = new_queue_entry(appt.patient_id, Some(id), "Outpatient", "NORMAL");
+        if let Some(encounter) = precreate_encounter_bill(&tx, entry.patient_id, actor)? {
+            entry.encounter_id = Some(encounter.id);
+        }
         queue_repo::insert_queue(&tx, &entry, Some(id))?;
         support::audit(
             &tx,
@@ -226,12 +229,15 @@ impl VisitsService {
             tx.commit()?;
             return Err(AppError::validation(message));
         }
-        let entry = new_queue_entry(
+        let mut entry = new_queue_entry(
             input.patient_id,
             input.appointment_id,
             &department,
             &priority,
         );
+        if let Some(encounter) = precreate_encounter_bill(&tx, entry.patient_id, actor)? {
+            entry.encounter_id = Some(encounter.id);
+        }
         queue_repo::insert_queue(&tx, &entry, input.appointment_id)?;
         support::audit(
             &tx,
@@ -388,21 +394,29 @@ impl VisitsService {
                 entry.status
             )));
         }
-        let basic = numbering::today_basic();
-        let seq = support::next_number(&tx, &format!("visit:{basic}"))?;
-        let now = Utc::now();
-        let encounter = Encounter {
-            id: Uuid::new_v4(),
-            patient_id: entry.patient_id,
-            encounter_number: numbering::format_visit(&basic, seq as u64),
-            encounter_type: "OUTPATIENT".to_string(),
-            status: ENCOUNTER_IN_PROGRESS.to_string(),
-            clinician_id: None,
-            started_at: now,
-            closed_at: None,
-            created_at: now,
+        // Prepaid check-in already opened the encounter (and its
+        // bill); the clinician's start reuses it.
+        let encounter = match entry.encounter_id {
+            Some(encounter_id) => visits_repo::require_encounter(&tx, encounter_id)?,
+            None => {
+                let basic = numbering::today_basic();
+                let seq = support::next_number(&tx, &format!("visit:{basic}"))?;
+                let now = Utc::now();
+                let encounter = Encounter {
+                    id: Uuid::new_v4(),
+                    patient_id: entry.patient_id,
+                    encounter_number: numbering::format_visit(&basic, seq as u64),
+                    encounter_type: "OUTPATIENT".to_string(),
+                    status: ENCOUNTER_IN_PROGRESS.to_string(),
+                    clinician_id: None,
+                    started_at: now,
+                    closed_at: None,
+                    created_at: now,
+                };
+                visits_repo::insert_encounter(&tx, &encounter)?;
+                encounter
+            }
         };
-        visits_repo::insert_encounter(&tx, &encounter)?;
         // Adopt triage readings taken before the encounter existed.
         // All-null rows (complaint only) carry no vitals to copy; the
         // complaint itself stays reachable via the triage breadcrumb.
@@ -441,14 +455,16 @@ impl VisitsService {
         }
         visits_repo::mark_triage_transferred(&tx, id, encounter.id)?;
         queue_repo::set_queue_status(&tx, id, QUEUE_IN_PROGRESS, None, None, Some(encounter.id))?;
-        support::audit(
-            &tx,
-            actor,
-            "ENCOUNTER_CREATED",
-            "encounter",
-            &encounter.id.to_string(),
-            Some(encounter.encounter_number.clone()),
-        )?;
+        if entry.encounter_id.is_none() {
+            support::audit(
+                &tx,
+                actor,
+                "ENCOUNTER_CREATED",
+                "encounter",
+                &encounter.id.to_string(),
+                Some(encounter.encounter_number.clone()),
+            )?;
+        }
         tx.commit()?;
         Ok(encounter)
     }
@@ -468,6 +484,21 @@ impl VisitsService {
                 entry.status
             )));
         }
+        // A prepaid check-in encounter that was never started is
+        // closed with the queue visit (its bill stays for the
+        // cashier to refund/void as needed).
+        if let Some(encounter_id) = entry.encounter_id {
+            if let Some(encounter) = visits_repo::get_encounter(&db, encounter_id)? {
+                if encounter.status == ENCOUNTER_IN_PROGRESS {
+                    visits_repo::close_encounter(
+                        &db,
+                        encounter_id,
+                        actor,
+                        &Utc::now().to_rfc3339(),
+                    )?;
+                }
+            }
+        }
         queue_repo::set_queue_status(&db, id, status, None, Some(Utc::now().to_rfc3339()), None)?;
         support::audit(
             &db,
@@ -479,6 +510,49 @@ impl VisitsService {
         )?;
         queue_repo::require_queue(&db, id)
     }
+}
+
+/// Prepaid consultation: when a consultation fee is configured,
+/// check-in opens the encounter and its bill (fee line included)
+/// straight away, so the cashier can collect before the doctor
+/// starts. Returns `None` (legacy timing) when no fee is set. The
+/// clinician's start later reuses this encounter.
+fn precreate_encounter_bill(
+    tx: &Connection,
+    patient_id: Uuid,
+    actor: &str,
+) -> Result<Option<Encounter>> {
+    if support::get_setting_i64(tx, "consultation_fee_ugx", 0)? <= 0 {
+        return Ok(None);
+    }
+    let basic = numbering::today_basic();
+    let seq = support::next_number(tx, &format!("visit:{basic}"))?;
+    let encounter = Encounter {
+        id: Uuid::new_v4(),
+        patient_id,
+        encounter_number: numbering::format_visit(&basic, seq as u64),
+        encounter_type: "OUTPATIENT".to_string(),
+        status: ENCOUNTER_IN_PROGRESS.to_string(),
+        clinician_id: None,
+        started_at: Utc::now(),
+        closed_at: None,
+        created_at: Utc::now(),
+    };
+    visits_repo::insert_encounter(tx, &encounter)?;
+    crate::services::billing_service::BillingService::ensure_invoice_with(
+        tx,
+        encounter.id,
+        actor,
+    )?;
+    support::audit(
+        tx,
+        actor,
+        "ENCOUNTER_CREATED",
+        "encounter",
+        &encounter.id.to_string(),
+        Some(encounter.encounter_number.clone()),
+    )?;
+    Ok(Some(encounter))
 }
 
 fn new_queue_entry(

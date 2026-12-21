@@ -515,7 +515,7 @@
     if (!items.length) return showToast('Enter a quantity to dispense', 'err');
     try {
       await dispenseMutation.mutateAsync({ id, items, key: dispenseKey });
-      showToast('Dispensed — stock deducted, invoice charge added');
+      showToast('Dispensed — charge added to the visit bill. Send the patient to the cashier to pay before handover.');
       selectedId = '';
       rxSeededFor = '';
       await load();

@@ -2,8 +2,9 @@
   import {
     applyInvoiceDiscount,
     assignInvoiceAccount,
-    ensureInvoice,
+    cancelPendingLabCharge,
     fmtDate,
+    getBillingMode,
     getInvoice,
     getPatient,
     listAccounts,
@@ -22,12 +23,10 @@
     type InvoiceView,
     type UnchargedCharge,
   } from '../lib/api';
-  import PatientPicker from '../lib/components/PatientPicker.svelte';
   import CommandPicker, { type CommandOption } from '../lib/components/CommandPicker.svelte';
   import Button from '../lib/components/ui/Button.svelte';
   import Field from '../lib/components/ui/Field.svelte';
-  import EncounterPicker from '../lib/components/EncounterPicker.svelte';
-  import { selectPatient, showToast, store } from '../lib/store.svelte';
+  import { showToast, store } from '../lib/store.svelte';
   import { Printer, TriangleAlert, Wallet } from 'lucide-svelte';
   import { escapeHtml, letterhead, loadFacility, metaStrip } from '../lib/printReport';
   import PrintPreview from '../lib/components/PrintPreview.svelte';
@@ -88,6 +87,47 @@
     queryFn: () => listUncharged().catch(() => [] as UnchargedCharge[]),
   }));
   const uncharged = $derived(unchargedQuery.data ?? []);
+  const modeQuery = createQuery(() => ({
+    queryKey: ['billing-mode'],
+    queryFn: () => getBillingMode(),
+  }));
+  const billingMode = $derived(modeQuery.data?.billing_mode ?? 'per_service');
+
+  // Step-by-step view of a bill: lines grouped by source record
+  // (consultation / one lab order / one dispensing), in bill order.
+  // Payments cover steps oldest-first, so coverage is cumulative.
+  interface BillStep { key: string; label: string; total: number; ref: string | null; type: string }
+  function billSteps(d: InvoiceDetail): BillStep[] {
+    const out: BillStep[] = [];
+    for (const it of d.items) {
+      const key = it.reference_id ?? it.id;
+      const last = out[out.length - 1];
+      if (last && last.key === key) {
+        last.total += it.total;
+      } else {
+        const label =
+          it.item_type === 'CONSULTATION' ? 'Consultation'
+          : it.item_type === 'LABORATORY' ? 'Lab test'
+          : it.item_type === 'MEDICINE' ? 'Medicine'
+          : it.description;
+        out.push({ key, label, total: it.total, ref: it.reference_id, type: it.item_type });
+      }
+    }
+    return out;
+  }
+  const steps = $derived(detail ? billSteps(detail) : []);
+  // Amount still owed on the first not-fully-covered step.
+  const nextStepDue = $derived.by(() => {
+    if (!detail) return 0;
+    let left = detail.paid_total + detail.invoice.discount;
+    for (const s of steps) {
+      if (left >= s.total) { left -= s.total; continue; }
+      return Math.min(s.total - left, detail.balance);
+    }
+    return detail.balance;
+  });
+  let cancelLabRef = $state('');
+  let cancellingLab = $state(false);
   let voidingId = $state('');
   let voidReason = $state('');
   let postingRef = $state('');
@@ -144,7 +184,12 @@
       paymentSeededFor = payKey;
       if (payment.amount === paymentSeededAmount) {
         payment = {
-          amount: d.balance > 0 ? String(d.balance) : '',
+          // Step-by-step mode collects the next step's amount;
+          // checkout collects the whole balance.
+          amount:
+            d.balance > 0
+              ? String(billingMode === 'per_service' && nextStepDue > 0 ? nextStepDue : d.balance)
+              : '',
           payment_method: 'CASH',
           reference_number: '',
         };
@@ -169,16 +214,19 @@
     }
   });
 
-  async function generate() {
-    if (!store.encounterId) return showToast('Pick an encounter first', 'err');
+  async function confirmCancelLabCharge() {
+    if (!detail || !cancelLabRef || cancellingLab) return;
+    cancellingLab = true;
     try {
-      const d = await ensureInvoice(store.encounterId, uuid());
-      qc.setQueryData<InvoiceDetail>(['invoice-detail', d.invoice.id], d);
-      openInvoice(d.invoice.id);
-      showToast(`Invoice ready — ${ugx(d.invoice.total)}`);
+      await cancelPendingLabCharge(cancelLabRef);
+      showToast('Pending lab charge cancelled');
+      cancelLabRef = '';
+      await qc.invalidateQueries({ queryKey: ['invoice-detail', detail.invoice.id] });
       await load();
     } catch (e) {
-      showToast(e instanceof Error ? e.message : 'Invoice failed', 'err');
+      showToast(e instanceof Error ? e.message : 'Could not cancel lab charge', 'err');
+    } finally {
+      cancellingLab = false;
     }
   }
 
@@ -346,12 +394,14 @@
 </script>
 
 <div class="mb-4 flex flex-wrap items-end gap-3">
-  <PatientPicker label="Patient (for encounter invoices)" onselect={(p) => selectPatient(p)} onclear={() => selectPatient(null)} />
-  <EncounterPicker />
-  <Button variant="primary" onclick={generate}>Generate invoice from encounter</Button>
   <Field label="Filter">
     <Select ariaLabel="Filter" allowEmpty bind:value={statusFilter} options={[{ value: '', label: 'All' }, ...['UNPAID', 'PARTIALLY_PAID', 'PAID'].map((v) => ({ value: v, label: v }))]} />
   </Field>
+  <p class="muted pb-1 text-sm">
+    {billingMode === 'per_service'
+      ? 'Bills open automatically at check-in. Collect each step here as the patient moves through departments.'
+      : 'Bills open automatically with the visit. Collect the balance here at checkout.'}
+  </p>
 </div>
 
 <div class="grid gap-4 @4xl:grid-cols-2">
@@ -379,7 +429,7 @@
     <h3 class="mb-3 font-semibold">Invoices</h3>
     <div class="table-wrap">
     <table class="tbl">
-      <thead><tr><th>Patient</th><th>Status</th><th>Total</th><th>Due</th></tr></thead>
+      <thead><tr><th>Patient</th><th>Status</th><th>Total</th><th>Balance</th><th>Due</th></tr></thead>
       <tbody>
         {#each invoices as inv (inv.id)}
           <tr class="cursor-pointer" onclick={() => openInvoice(inv.id)}>
@@ -389,10 +439,11 @@
             </td>
             <td><Badge variant={badgeVariant(inv.status)}>{inv.status}</Badge></td>
             <td>{ugx(inv.total)}{#if inv.discount}<br /><span class="muted text-xs">incl. −{ugx(inv.discount)} discount</span>{/if}</td>
+            <td>{#if inv.balance > 0}<strong>{ugx(inv.balance)}</strong>{:else}<span class="muted">0</span>{/if}</td>
             <td>{inv.due_date ?? '—'}{#if inv.billing_account_id}<br /><span class="muted text-xs">on account</span>{/if}</td>
           </tr>
         {/each}
-        {#if !invoices.length}<tr><td colspan="4" class="muted">No invoices.</td></tr>{/if}
+        {#if !invoices.length}<tr><td colspan="5" class="muted">No invoices.</td></tr>{/if}
       </tbody>
     </table>
     </div>
@@ -419,11 +470,37 @@
         <thead><tr><th>Item</th><th>Qty</th><th>Unit</th><th>Total</th></tr></thead>
         <tbody>
           {#each detail.items as it (it.id)}
-            <tr><td>{it.description} <Badge>{it.item_type}</Badge></td><td>{it.quantity}</td><td>{ugx(it.unit_price)}</td><td>{ugx(it.total)}</td></tr>
+            <tr><td>{it.description} <Badge>{it.item_type}</Badge>{#if it.item_type === 'LABORATORY' && it.reference_id && detail.invoice.status !== 'PAID'}<Button size="sm" variant="ghost" onclick={() => { cancelLabRef = cancelLabRef === it.reference_id ? '' : it.reference_id!; }}>Cancel charge</Button>{/if}</td><td>{it.quantity}</td><td>{ugx(it.unit_price)}</td><td>{ugx(it.total)}</td></tr>
           {/each}
         </tbody>
       </table>
       </div>
+
+      {#if cancelLabRef}
+        <div class="mt-2 flex flex-wrap items-center gap-2 rounded-lg border border-danger/50 bg-accent-soft p-2 text-sm">
+          <span>Cancel this pending lab charge? Only before the sample is received; if already collected, void the payment first.</span>
+          <Button size="sm" variant="danger" loading={cancellingLab} onclick={() => void confirmCancelLabCharge()}>Confirm cancel</Button>
+          <Button size="sm" variant="ghost" onclick={() => (cancelLabRef = '')}>Keep charge</Button>
+        </div>
+      {/if}
+
+      {#if steps.length > 1}
+        <p class="label mt-3">Visit steps</p>
+        <ul class="space-y-1 text-sm">
+          {#each steps as step, i (step.key)}
+            {@const covered = detail.paid_total + detail.invoice.discount}
+            {@const cumBefore = steps.slice(0, i).reduce((sum, x) => sum + x.total, 0)}
+            <li class="flex flex-wrap items-center gap-2">
+              <span>{covered >= cumBefore + step.total ? '✓' : covered > cumBefore ? '◐' : '•'}</span>
+              <span class="font-medium">{step.label}</span>
+              <span class="font-mono">{ugx(step.total)}</span>
+              <span class="muted">
+                {covered >= cumBefore + step.total ? 'Paid' : covered > cumBefore ? `Part paid — due ${ugx(Math.max(0, cumBefore + step.total - covered))}` : 'Due at cashier'}
+              </span>
+            </li>
+          {/each}
+        </ul>
+      {/if}
 
       {#if detail.payments.length}
         <p class="label mt-3">Payments</p>
@@ -478,7 +555,12 @@
               {/if}
             </p>
           {/if}
-          <div class="@md:col-span-3"><Button variant="primary" type="submit" loading={savingPayment} disabled={overpaidElectronic}><Wallet size={14} aria-hidden="true" /> {savingPayment ? 'Recording…' : 'Record payment'}</Button></div>
+          {#if billingMode === 'per_service' && balanceDue > 0 && tendered !== balanceDue}
+            <div class="@md:col-span-3">
+              <Button variant="ghost" size="sm" onclick={() => (payment.amount = String(balanceDue))}>Pay full balance {ugx(balanceDue)} instead</Button>
+            </div>
+          {/if}
+          <div class="@md:col-span-3"><Button variant="primary" type="submit" loading={savingPayment} disabled={overpaidElectronic}><Wallet size={14} aria-hidden="true" /> {savingPayment ? 'Recording…' : billingMode === 'per_service' ? 'Collect payment' : 'Complete checkout'}</Button></div>
         </form>
 
         <div class="mt-3 flex gap-2">

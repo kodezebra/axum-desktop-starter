@@ -188,7 +188,10 @@ pub fn dispensations_for_encounter(
          JOIN prescriptions rx ON rx.id = pi.prescription_id \
          JOIN medicines m ON m.id = pi.medicine_id \
          JOIN stock_batches b ON b.id = di.batch_id \
-         WHERE rx.encounter_id = ?1 ORDER BY di.rowid",
+         WHERE rx.encounter_id = ?1 \
+           AND NOT EXISTS (SELECT 1 FROM invoice_items ii \
+             WHERE ii.reference_id = di.dispensing_record_id) \
+         ORDER BY di.rowid",
     )?;
     let rows = stmt.query_map(params![encounter_id.to_string()], |row| {
         let name: String = row.get(0)?;

@@ -958,6 +958,25 @@ export const setConsultationFee = (feeUgx: number) =>
     method: 'PUT',
     body: JSON.stringify({ price_ugx: feeUgx }),
   });
+/** `per_service`: cashier collects step by step (default).
+ *  `checkout`: patient pays once at the end of the visit. */
+export type BillingMode = 'per_service' | 'checkout';
+export const getBillingMode = () =>
+  request<{ billing_mode: BillingMode }>(`${V1}/settings/billing-mode`);
+export const setBillingMode = (mode: BillingMode) =>
+  request<{ billing_mode: BillingMode }>(`${V1}/settings/billing-mode`, {
+    method: 'PUT',
+    body: JSON.stringify({ billing_mode: mode }),
+  });
+/** Read-only visit bill for an encounter (null until first charge). */
+export const getEncounterBill = (encounterId: string) =>
+  request<InvoiceDetail | null>(`${V1}/encounters/${enc(encounterId)}/bill`);
+/** Cancel a lab charge taken at order time, before sampling. */
+export const cancelPendingLabCharge = (orderId: string) =>
+  request<InvoiceDetail>(`${V1}/lab-orders/${enc(orderId)}/cancel-pending-charge`, {
+    method: 'POST',
+    body: '{}',
+  });
 /** Facility identity printed on invoices and lab results. */
 export interface FacilityProfile {
   name: string;
@@ -987,6 +1006,8 @@ export const ensureInvoice = (encounterId: string, idempotencyKey?: string) =>
 export interface InvoiceView extends Invoice {
   patient_number: string;
   patient_name: string;
+  paid_total: number;
+  balance: number;
 }
 export const listInvoices = (status = '') =>
   request<InvoiceView[]>(`${V1}/invoices${status ? `?status=${enc(status)}` : ''}`);

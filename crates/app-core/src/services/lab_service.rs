@@ -2,7 +2,8 @@
 //! Result entry/verification lives in `lab_results.rs` (same
 //! service, its own module, mirroring pharmacy/dispensing).
 
-use crate::db::{lab_repo, lab_views_repo, patients_repo, support, visits_repo};
+use crate::db::{billing_repo, lab_repo, lab_views_repo, patients_repo, support, visits_repo};
+use crate::domain::billing::{status_for, InvoiceItem, BILLING_MODE_PER_SERVICE};
 use crate::domain::clinical::ENCOUNTER_IN_PROGRESS;
 use crate::domain::laboratory::*;
 use crate::domain::numbering;
@@ -378,7 +379,10 @@ impl LaboratoryService {
             created_at: Utc::now(),
         };
         lab_repo::insert_order(&tx, &order)?;
+        let mut prices: Vec<i64> = Vec::new();
         for (i, test) in tests.iter().enumerate() {
+            let price = Self::effective_price(&tx, test)?;
+            prices.push(price);
             lab_repo::insert_order_item(
                 &tx,
                 &LabOrderItem {
@@ -390,10 +394,83 @@ impl LaboratoryService {
                     category_snapshot: Some(test.category.clone()),
                     specimen_type_snapshot: Some(test.specimen_type.clone()),
                     tube_type_snapshot: test.tube_type.clone(),
-                    price_snapshot: Self::effective_price(&tx, test)?,
+                    price_snapshot: price,
                     sort_order: i as i64,
                 },
             )?;
+        }
+        // Per-service mode: the lab fee lands on the encounter bill
+        // at order time (prices just snapshotted above), so the
+        // cashier can collect before the sample is taken. The
+        // charged_at stamp then stops verification double-posting;
+        // checkout mode still charges on completion.
+        if let Some(encounter_id) = input.encounter_id {
+            if crate::services::billing_service::BillingService::billing_mode_with(&tx)?
+                == BILLING_MODE_PER_SERVICE
+            {
+                let detail = crate::services::billing_service::BillingService::ensure_invoice_with(
+                    &tx,
+                    encounter_id,
+                    actor,
+                )?;
+                let mut charged_total: i64 = 0;
+                for (test, price) in tests.iter().zip(prices.iter()) {
+                    if *price <= 0 {
+                        continue;
+                    }
+                    billing_repo::insert_item(
+                        &tx,
+                        &InvoiceItem {
+                            id: Uuid::new_v4(),
+                            invoice_id: detail.invoice.id,
+                            description: format!(
+                                "{} ({}) — {}",
+                                test.display_name, test.local_code, order.order_number
+                            ),
+                            item_type: "LABORATORY".to_string(),
+                            reference_id: Some(order.id.to_string()),
+                            quantity: 1,
+                            unit_price: *price,
+                            total: *price,
+                        },
+                    )?;
+                    charged_total += price;
+                }
+                if charged_total > 0 {
+                    billing_repo::mark_lab_order_charged(
+                        &tx,
+                        order.id,
+                        &Utc::now().to_rfc3339(),
+                    )?;
+                    let items = billing_repo::list_items(&tx, detail.invoice.id)?;
+                    let subtotal: i64 = items.iter().map(|i| i.total).sum();
+                    let total = subtotal - detail.invoice.discount;
+                    let paid = billing_repo::paid_sum(&tx, detail.invoice.id)?;
+                    billing_repo::set_totals(
+                        &tx,
+                        detail.invoice.id,
+                        subtotal,
+                        total,
+                        &status_for(total, paid),
+                    )?;
+                    if let Some(account_id) = detail.invoice.billing_account_id {
+                        crate::services::accounts_service::apply_unallocated_credit(
+                            &tx, account_id, actor,
+                        )?;
+                    }
+                    support::audit(
+                        &tx,
+                        actor,
+                        "LAB_ORDER_CHARGED",
+                        "lab_order",
+                        &order.id.to_string(),
+                        Some(format!(
+                            "{} {} -> {}",
+                            order.order_number, charged_total, detail.invoice.invoice_number
+                        )),
+                    )?;
+                }
+            }
         }
         support::audit(
             &tx,
