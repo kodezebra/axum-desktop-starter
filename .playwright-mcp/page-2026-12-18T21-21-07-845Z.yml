@@ -1,0 +1,86 @@
+- generic [ref=f1e3]:
+  - link "Skip to main content" [ref=f1e4] [cursor=pointer]:
+    - /url: "#main-content"
+  - complementary "Application sidebar" [ref=f1e5]:
+    - navigation "Primary" [ref=f1e11]:
+      - button "Overview" [ref=f1e12] [cursor=pointer]
+      - button "Patients" [ref=f1e14] [cursor=pointer]
+      - button "Queue" [ref=f1e16] [cursor=pointer]
+      - button "Consultation" [ref=f1e18] [cursor=pointer]
+      - button "Pharmacy" [ref=f1e20] [cursor=pointer]
+      - button "Laboratory & Imaging" [ref=f1e22] [cursor=pointer]
+      - button "Billing & Finance" [ref=f1e24] [cursor=pointer]
+      - button "Accounts" [ref=f1e26] [cursor=pointer]
+      - button "Payroll" [ref=f1e28] [cursor=pointer]
+      - button "Staff" [ref=f1e30] [cursor=pointer]
+      - button "Users" [ref=f1e32] [cursor=pointer]
+      - button "Network" [ref=f1e34] [cursor=pointer]
+      - button "Settings" [ref=f1e36] [cursor=pointer]
+    - button "New Patient" [ref=f1e39] [cursor=pointer]
+  - main [ref=f1e41]:
+    - generic [ref=f1e42]:
+      - heading "Consultation" [level=1] [ref=f1e94]
+      - generic [ref=f1e45]:
+        - button "Notifications" [ref=f1e46] [cursor=pointer]
+        - button "Account menu for admin" [ref=f1e48] [cursor=pointer]:
+          - generic [ref=f1e49]: A
+    - generic [ref=f1e52]:
+      - generic [ref=f1e108]:
+        - generic [ref=f1e109]:
+          - paragraph [ref=f1e110]:
+            - button "Amina Nakato, PT-000001-8" [ref=f1e111] [cursor=pointer]: Amina Nakato
+          - paragraph [ref=f1e112]: F · DOB — · Blood group —
+          - paragraph [ref=f1e113]: IN_PROGRESS · Dec 19, 2026, 12:15 AM · VS-20261219-0001
+        - generic [ref=f1e115]:
+          - generic [ref=f1e116]: Change patient
+          - application [ref=f1e118]:
+            - generic [ref=f1e119]: Change patient
+            - combobox "Change patient" [expanded] [ref=f1e120]
+        - generic [ref=f1e122]:
+          - generic [ref=f1e123]: Encounter
+          - application [ref=f1e125]:
+            - generic [ref=f1e126]: Encounter
+            - combobox "Encounter" [expanded] [ref=f1e127]
+        - button "Generate invoice" [ref=f1e128] [cursor=pointer]
+        - button "Close encounter" [disabled] [ref=f1e129]
+      - tablist "Consultation sections" [ref=f1e130]:
+        - tab "Vitals" [selected] [ref=f1e131] [cursor=pointer]
+        - tab "Note" [ref=f1e133] [cursor=pointer]
+        - tab "Diagnoses" [ref=f1e135] [cursor=pointer]
+        - tab "Orders" [ref=f1e137] [cursor=pointer]
+        - tab "Review" [ref=f1e139] [cursor=pointer]
+      - generic [ref=f1e142]:
+        - heading "Vitals" [level=4] [ref=f1e143]
+        - paragraph [ref=f1e144]: No triage vitals yet — recording here is optional.
+        - generic [ref=f1e145]:
+          - generic [ref=f1e146]:
+            - generic [ref=f1e147]: Temp °C
+            - spinbutton "Temp °C" [ref=f1e148]
+          - generic [ref=f1e149]:
+            - generic [ref=f1e150]: Systolic
+            - spinbutton "Systolic" [ref=f1e151]
+          - generic [ref=f1e152]:
+            - generic [ref=f1e153]: Diastolic
+            - spinbutton "Diastolic" [ref=f1e154]
+          - generic [ref=f1e155]:
+            - generic [ref=f1e156]: Pulse
+            - spinbutton "Pulse" [ref=f1e157]
+          - generic [ref=f1e158]:
+            - generic [ref=f1e159]: Resp rate
+            - spinbutton "Resp rate" [ref=f1e160]
+          - generic [ref=f1e161]:
+            - generic [ref=f1e162]: SpO₂ %
+            - spinbutton "SpO₂ %" [ref=f1e163]
+          - generic [ref=f1e164]:
+            - generic [ref=f1e165]: Weight kg
+            - spinbutton "Weight kg" [ref=f1e166]
+          - generic [ref=f1e167]:
+            - generic [ref=f1e168]: Height cm
+            - spinbutton "Height cm" [ref=f1e169]
+          - generic [ref=f1e170]:
+            - generic [ref=f1e171]: Glucose
+            - spinbutton "Glucose" [ref=f1e172]
+          - generic [ref=f1e173]:
+            - generic [ref=f1e174]: Pain 0–10
+            - spinbutton "Pain 0–10" [ref=f1e175]
+          - button "Record vitals" [ref=f1e177] [cursor=pointer]

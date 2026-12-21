@@ -1,0 +1,27 @@
+- generic [ref=e1]:
+  - generic [ref=e39]:
+    - link "Skip to main content" [ref=e40] [cursor=pointer]:
+      - /url: "#main-content"
+    - main [ref=e41]:
+      - generic [ref=e42]:
+        - button "Open navigation" [ref=e43] [cursor=pointer]
+        - heading "Consultation" [level=1] [ref=e158]
+        - generic [ref=e47]:
+          - button "Notifications" [ref=e48] [cursor=pointer]
+          - button "Account menu for admin" [ref=e50] [cursor=pointer]:
+            - generic [ref=e51]: A
+      - generic [ref=e159]:
+        - heading "Consultation" [level=3] [ref=e160]
+        - paragraph [ref=e161]: Pick a patient, then an encounter (start one from the Queue if needed).
+        - generic [ref=e162]:
+          - generic [ref=e163]: Patient
+          - generic [ref=e164]:
+            - combobox "Patient" [expanded] [active] [ref=e165]: Jane
+            - button "Show suggestions" [ref=e166] [cursor=pointer]
+  - listbox [ref=e169]:
+    - option "Jane Doe · PT-000001-8 · F" [ref=e171] [cursor=pointer]:
+      - generic [ref=e172]:
+        - generic [ref=e173]:
+          - strong [ref=e179]: Jane
+          - text: Doe
+        - generic [ref=e174]: · PT-000001-8 · F

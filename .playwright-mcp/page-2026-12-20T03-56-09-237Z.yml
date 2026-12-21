@@ -1,0 +1,275 @@
+- generic [ref=f5e1]:
+  - generic [ref=f5e3]:
+    - link "Skip to main content" [ref=f5e4] [cursor=pointer]:
+      - /url: "#main-content"
+    - main [ref=f5e5]:
+      - generic [ref=f5e6]:
+        - button "Open navigation" [ref=f5e7] [cursor=pointer]
+        - heading "Consultation" [level=1] [ref=f5e271]
+        - generic [ref=f5e11]:
+          - button "Notifications" [ref=f5e12] [cursor=pointer]
+          - button "Account menu for admin" [ref=f5e14] [cursor=pointer]:
+            - generic [ref=f5e15]: A
+      - generic [ref=f5e18]:
+        - generic [ref=f5e296]:
+          - generic [ref=f5e297]:
+            - paragraph [ref=f5e298]:
+              - button "Repro2 Patient, PT-000002-6" [ref=f5e299] [cursor=pointer]: Repro2 Patient
+            - paragraph [ref=f5e300]: F · DOB — · Blood group —
+            - paragraph [ref=f5e301]: IN_PROGRESS · Dec 20, 2026, 5:24 AM · VS-20261220-0002
+          - generic [ref=f5e303]:
+            - generic [ref=f5e304]: Change patient
+            - button "Change patient" [ref=f5e306]:
+              - generic [ref=f5e307]: Search name or patient number…
+          - generic [ref=f5e311]:
+            - generic [ref=f5e312]: Encounter
+            - generic [ref=f5e313]:
+              - button "Encounter" [ref=f5e314]:
+                - generic [ref=f5e315]:
+                  - generic [ref=f5e316]: Dec 20, 2026, 5:24 AM · Open
+                  - generic [ref=f5e317]: Open · OUTPATIENT
+              - button "Clear encounter" [ref=f5e319] [cursor=pointer]
+          - button "Generate invoice" [ref=f5e321] [cursor=pointer]
+          - button "Close encounter" [disabled] [ref=f5e322]
+        - tablist "Consultation sections" [ref=f5e323]:
+          - tab "Vitals" [ref=f5e324] [cursor=pointer]
+          - tab "Note" [ref=f5e326] [cursor=pointer]
+          - tab "Diagnoses" [ref=f5e328] [cursor=pointer]
+          - tab "Orders 1" [selected] [ref=f5e330] [cursor=pointer]:
+            - text: Orders
+            - generic [ref=f5e332]: "1"
+          - tab "Review" [ref=f5e333] [cursor=pointer]
+        - generic [ref=f5e416]:
+          - generic [ref=f5e417]:
+            - heading "Prescriptions" [level=4] [ref=f5e418]
+            - generic [ref=f5e419]:
+              - generic [ref=f5e420]:
+                - generic [ref=f5e421]: Medicine
+                - button "Medicine" [ref=f5e423]:
+                  - generic [ref=f5e424]: Search medicine or code…
+              - generic [ref=f5e427]:
+                - generic [ref=f5e428]:
+                  - generic [ref=f5e429]: Dose *
+                  - textbox "Dose *" [ref=f5e430]:
+                    - /placeholder: 500mg
+                - generic [ref=f5e431]:
+                  - generic [ref=f5e432]: Frequency *
+                  - combobox "Frequency *" [ref=f5e433]
+                  - generic [ref=f5e434]:
+                    - button "Once daily" [ref=f5e435]
+                    - button "Twice daily" [ref=f5e436]
+                    - button "Three times daily" [ref=f5e437]
+                    - button "Four times daily" [ref=f5e438]
+                    - button "At night" [ref=f5e439]
+                    - button "Stat" [ref=f5e440]
+                    - button "As needed" [ref=f5e441]
+                - generic [ref=f5e442]:
+                  - generic [ref=f5e443]: Duration *
+                  - textbox "Duration *" [ref=f5e444]:
+                    - /placeholder: 3 days
+                  - generic [ref=f5e445]:
+                    - button "3 days" [ref=f5e446]
+                    - button "5 days" [ref=f5e447]
+                    - button "7 days" [ref=f5e448]
+                    - button "2 weeks" [ref=f5e449]
+                    - button "1 month" [ref=f5e450]
+                - generic [ref=f5e451]:
+                  - generic [ref=f5e452]: Quantity *
+                  - textbox "Quantity *" [ref=f5e453]: "1"
+                - generic [ref=f5e454]:
+                  - generic [ref=f5e455]: Route
+                  - combobox "Route" [ref=f5e456]: oral
+                  - generic [ref=f5e457]:
+                    - button "Oral" [ref=f5e458]
+                    - button "IV" [ref=f5e459]
+                    - button "IM" [ref=f5e460]
+                    - button "SC" [ref=f5e461]
+                    - button "Topical" [ref=f5e462]
+                - generic [ref=f5e463]:
+                  - generic [ref=f5e464]: Instructions
+                  - textbox "Instructions" [ref=f5e465]
+                  - generic [ref=f5e466]:
+                    - button "After food" [ref=f5e467]
+                    - button "Before food" [ref=f5e468]
+                    - button "At night" [ref=f5e469]
+                    - button "When in pain" [ref=f5e470]
+              - button "Add prescription" [ref=f5e471] [cursor=pointer]
+          - generic [ref=f5e473]:
+            - heading "Lab orders" [level=4] [ref=f5e474]
+            - list [ref=f5e475]:
+              - listitem [ref=f5e476]:
+                - text: LAB-20261220-0001 —
+                - generic [ref=f5e477]: IN_PROGRESS
+                - generic [ref=f5e478]: · ROUTINE· repro
+            - generic [ref=f5e479]:
+              - button "Search lab tests" [expanded] [ref=f5e481]:
+                - generic [ref=f5e482]: 1 selected
+              - generic [ref=f5e729]:
+                - generic [ref=f5e730]: "Selected:"
+                - button "Remove Haemoglobin" [ref=f5e731]: Haemoglobin
+                - generic [ref=f5e733]: UGX 0
+              - generic [ref=f5e485]:
+                - generic [ref=f5e486]: Priority
+                - group "Lab priority" [ref=f5e487]:
+                  - button "Routine" [pressed] [ref=f5e488] [cursor=pointer]
+                  - button "Stat" [ref=f5e489] [cursor=pointer]
+                  - button "Urgent" [ref=f5e490] [cursor=pointer]
+              - generic [ref=f5e491]:
+                - generic [ref=f5e492]: Reason (optional)
+                - textbox "Reason (optional)" [ref=f5e493]:
+                  - /placeholder: e.g. fever workup
+              - button "Order lab tests" [ref=f5e494] [cursor=pointer]
+  - dialog [ref=f5e505]:
+    - application [active] [ref=f5e506]:
+      - combobox "Search lab tests" [expanded] [ref=f5e510]
+      - listbox "Suggestions..." [ref=f5e511]:
+        - option "Other / Write-in Test · LAB-OTHER · Other UGX 0" [selected] [ref=f5e735] [cursor=pointer]:
+          - generic [ref=f5e736]: Other / Write-in Test · LAB-OTHER · Other
+          - generic [ref=f5e737]: UGX 0
+        - option "AST (GOT) · LAB-AST · Serum UGX 0" [ref=f5e739] [cursor=pointer]:
+          - generic [ref=f5e740]: AST (GOT) · LAB-AST · Serum
+          - generic [ref=f5e741]: UGX 0
+        - option "CK-NAC (CPK) · LAB-CK · Serum UGX 0" [ref=f5e743] [cursor=pointer]:
+          - generic [ref=f5e744]: CK-NAC (CPK) · LAB-CK · Serum
+          - generic [ref=f5e745]: UGX 0
+        - option "LDH · LAB-LDH · Serum UGX 0" [ref=f5e747] [cursor=pointer]:
+          - generic [ref=f5e748]: LDH · LAB-LDH · Serum
+          - generic [ref=f5e749]: UGX 0
+        - option "Blood Sugar (Fasting) · LAB-FBS · Blood UGX 0" [ref=f5e751] [cursor=pointer]:
+          - generic [ref=f5e752]: Blood Sugar (Fasting) · LAB-FBS · Blood
+          - generic [ref=f5e753]: UGX 0
+        - option "Blood Sugar (Post Prandial) · LAB-PPBS · Blood UGX 0" [ref=f5e755] [cursor=pointer]:
+          - generic [ref=f5e756]: Blood Sugar (Post Prandial) · LAB-PPBS · Blood
+          - generic [ref=f5e757]: UGX 0
+        - option "Blood Sugar (Random) · LAB-RBS · Blood UGX 0" [ref=f5e759] [cursor=pointer]:
+          - generic [ref=f5e760]: Blood Sugar (Random) · LAB-RBS · Blood
+          - generic [ref=f5e761]: UGX 0
+        - option "Glucose Tolerance Test (GTT) · LAB-GTT · Blood UGX 0" [ref=f5e763] [cursor=pointer]:
+          - generic [ref=f5e764]: Glucose Tolerance Test (GTT) · LAB-GTT · Blood
+          - generic [ref=f5e765]: UGX 0
+        - option "Se. Calcium · LAB-CA · Serum UGX 0" [ref=f5e767] [cursor=pointer]:
+          - generic [ref=f5e768]: Se. Calcium · LAB-CA · Serum
+          - generic [ref=f5e769]: UGX 0
+        - option "Se. Uric Acid · LAB-URIC · Serum UGX 0" [ref=f5e771] [cursor=pointer]:
+          - generic [ref=f5e772]: Se. Uric Acid · LAB-URIC · Serum
+          - generic [ref=f5e773]: UGX 0
+        - option "Total Protein · LAB-TP · Serum UGX 0" [ref=f5e775] [cursor=pointer]:
+          - generic [ref=f5e776]: Total Protein · LAB-TP · Serum
+          - generic [ref=f5e777]: UGX 0
+        - option "Cavity Fluids · LAB-CAV · Other UGX 0" [ref=f5e779] [cursor=pointer]:
+          - generic [ref=f5e780]: Cavity Fluids · LAB-CAV · Other
+          - generic [ref=f5e781]: UGX 0
+        - option "PAP Smear · LAB-PAP · Other UGX 0" [ref=f5e783] [cursor=pointer]:
+          - generic [ref=f5e784]: PAP Smear · LAB-PAP · Other
+          - generic [ref=f5e785]: UGX 0
+        - option "Executive Check Up Package A · LAB-ECKA · Serum · panel UGX 0" [ref=f5e787] [cursor=pointer]:
+          - generic [ref=f5e788]: Executive Check Up Package A · LAB-ECKA · Serum · panel
+          - generic [ref=f5e789]: UGX 0
+        - option "Executive Check Up Package B · LAB-ECKB · Other · panel UGX 0" [ref=f5e791] [cursor=pointer]:
+          - generic [ref=f5e792]: Executive Check Up Package B · LAB-ECKB · Other · panel
+          - generic [ref=f5e793]: UGX 0
+        - option "PSA · LAB-PSA · Serum UGX 0" [ref=f5e795] [cursor=pointer]:
+          - generic [ref=f5e796]: PSA · LAB-PSA · Serum
+          - generic [ref=f5e797]: UGX 0
+        - option "ABO + Rh Blood Group · LAB-ABO · Blood UGX 0" [ref=f5e799] [cursor=pointer]:
+          - generic [ref=f5e800]: ABO + Rh Blood Group · LAB-ABO · Blood
+          - generic [ref=f5e801]: UGX 0
+        - option "Complete Blood Count · LAB-CBC · Blood · panel UGX 0" [ref=f5e803] [cursor=pointer]:
+          - generic [ref=f5e804]: Complete Blood Count · LAB-CBC · Blood · panel
+          - generic [ref=f5e805]: UGX 0
+        - option "ESR (Erythrocyte Sedimentation Rate) · LAB-ESR · Blood UGX 0" [ref=f5e807] [cursor=pointer]:
+          - generic [ref=f5e808]: ESR (Erythrocyte Sedimentation Rate) · LAB-ESR · Blood
+          - generic [ref=f5e809]: UGX 0
+        - option "Haemoglobin · LAB-HB · Blood UGX 0" [ref=f5e811] [cursor=pointer]:
+          - generic [ref=f5e814]: Haemoglobin · LAB-HB · Blood
+          - generic [ref=f5e815]: UGX 0
+        - option "Hb Electrophoresis · LAB-HBE · Blood UGX 0" [ref=f5e817] [cursor=pointer]:
+          - generic [ref=f5e818]: Hb Electrophoresis · LAB-HBE · Blood
+          - generic [ref=f5e819]: UGX 0
+        - option "Malaria Parasite (Thick Smear) · LAB-MALARIA · Blood UGX 0" [ref=f5e821] [cursor=pointer]:
+          - generic [ref=f5e822]: Malaria Parasite (Thick Smear) · LAB-MALARIA · Blood
+          - generic [ref=f5e823]: UGX 0
+        - option "Mean Cell Haemoglobin · LAB-MCH · Blood UGX 0" [ref=f5e825] [cursor=pointer]:
+          - generic [ref=f5e826]: Mean Cell Haemoglobin · LAB-MCH · Blood
+          - generic [ref=f5e827]: UGX 0
+        - option "Mean Cell Haemoglobin Concentration · LAB-MCHC · Blood UGX 0" [ref=f5e829] [cursor=pointer]:
+          - generic [ref=f5e830]: Mean Cell Haemoglobin Concentration · LAB-MCHC · Blood
+          - generic [ref=f5e831]: UGX 0
+        - option "Mean Cell Volume · LAB-MCV · Blood UGX 0" [ref=f5e833] [cursor=pointer]:
+          - generic [ref=f5e834]: Mean Cell Volume · LAB-MCV · Blood
+          - generic [ref=f5e835]: UGX 0
+        - option "Packed Cell Volume (Haematocrit) · LAB-PCV · Blood UGX 0" [ref=f5e837] [cursor=pointer]:
+          - generic [ref=f5e838]: Packed Cell Volume (Haematocrit) · LAB-PCV · Blood
+          - generic [ref=f5e839]: UGX 0
+        - option "Platelet Count · LAB-PLT · Blood UGX 0" [ref=f5e841] [cursor=pointer]:
+          - generic [ref=f5e842]: Platelet Count · LAB-PLT · Blood
+          - generic [ref=f5e843]: UGX 0
+        - option "Red Blood Cell Count · LAB-RBC · Blood UGX 0" [ref=f5e845] [cursor=pointer]:
+          - generic [ref=f5e846]: Red Blood Cell Count · LAB-RBC · Blood
+          - generic [ref=f5e847]: UGX 0
+        - option "Sickle Cell Test · LAB-SICKLE · Blood UGX 0" [ref=f5e849] [cursor=pointer]:
+          - generic [ref=f5e850]: Sickle Cell Test · LAB-SICKLE · Blood
+          - generic [ref=f5e851]: UGX 0
+        - option "White Blood Cell Count · LAB-WBC · Blood UGX 0" [ref=f5e853] [cursor=pointer]:
+          - generic [ref=f5e854]: White Blood Cell Count · LAB-WBC · Blood
+          - generic [ref=f5e855]: UGX 0
+        - option "Histology (specify on request) · LAB-HIST · Other UGX 0" [ref=f5e857] [cursor=pointer]:
+          - generic [ref=f5e858]: Histology (specify on request) · LAB-HIST · Other
+          - generic [ref=f5e859]: UGX 0
+        - option "Abdominal Ultrasound · IMG-ABD-US · Imaging UGX 0" [ref=f5e861] [cursor=pointer]:
+          - generic [ref=f5e862]: Abdominal Ultrasound · IMG-ABD-US · Imaging
+          - generic [ref=f5e863]: UGX 0
+        - option "Chest X-ray (PA) · IMG-CXR · Imaging UGX 0" [ref=f5e865] [cursor=pointer]:
+          - generic [ref=f5e866]: Chest X-ray (PA) · IMG-CXR · Imaging
+          - generic [ref=f5e867]: UGX 0
+        - option "Obstetric Ultrasound · IMG-OBS-US · Imaging UGX 0" [ref=f5e869] [cursor=pointer]:
+          - generic [ref=f5e870]: Obstetric Ultrasound · IMG-OBS-US · Imaging
+          - generic [ref=f5e871]: UGX 0
+        - option "Pelvic Ultrasound · IMG-PELV-US · Imaging UGX 0" [ref=f5e873] [cursor=pointer]:
+          - generic [ref=f5e874]: Pelvic Ultrasound · IMG-PELV-US · Imaging
+          - generic [ref=f5e875]: UGX 0
+        - option "HDL Cholesterol · LAB-HDL · Serum UGX 0" [ref=f5e877] [cursor=pointer]:
+          - generic [ref=f5e878]: HDL Cholesterol · LAB-HDL · Serum
+          - generic [ref=f5e879]: UGX 0
+        - option "LDL Cholesterol · LAB-LDL · Serum UGX 0" [ref=f5e881] [cursor=pointer]:
+          - generic [ref=f5e882]: LDL Cholesterol · LAB-LDL · Serum
+          - generic [ref=f5e883]: UGX 0
+        - option "Lipid Profile · LAB-LIPID · Serum · panel UGX 0" [ref=f5e885] [cursor=pointer]:
+          - generic [ref=f5e886]: Lipid Profile · LAB-LIPID · Serum · panel
+          - generic [ref=f5e887]: UGX 0
+        - option "Total Cholesterol · LAB-TC · Serum UGX 0" [ref=f5e889] [cursor=pointer]:
+          - generic [ref=f5e890]: Total Cholesterol · LAB-TC · Serum
+          - generic [ref=f5e891]: UGX 0
+        - option "Triglycerides · LAB-TG · Serum UGX 0" [ref=f5e893] [cursor=pointer]:
+          - generic [ref=f5e894]: Triglycerides · LAB-TG · Serum
+          - generic [ref=f5e895]: UGX 0
+        - option "ALT (GPT) · LAB-ALT · Serum UGX 0" [ref=f5e897] [cursor=pointer]:
+          - generic [ref=f5e898]: ALT (GPT) · LAB-ALT · Serum
+          - generic [ref=f5e899]: UGX 0
+        - option "Albumin · LAB-ALB · Serum UGX 0" [ref=f5e901] [cursor=pointer]:
+          - generic [ref=f5e902]: Albumin · LAB-ALB · Serum
+          - generic [ref=f5e903]: UGX 0
+        - option "Alkaline Phosphatase · LAB-ALP · Serum UGX 0" [ref=f5e905] [cursor=pointer]:
+          - generic [ref=f5e906]: Alkaline Phosphatase · LAB-ALP · Serum
+          - generic [ref=f5e907]: UGX 0
+        - option "Bilirubin (Direct) · LAB-BILID · Serum UGX 0" [ref=f5e909] [cursor=pointer]:
+          - generic [ref=f5e910]: Bilirubin (Direct) · LAB-BILID · Serum
+          - generic [ref=f5e911]: UGX 0
+        - option "Bilirubin (Total) · LAB-BILIT · Serum UGX 0" [ref=f5e913] [cursor=pointer]:
+          - generic [ref=f5e914]: Bilirubin (Total) · LAB-BILIT · Serum
+          - generic [ref=f5e915]: UGX 0
+        - option "Liver Function Tests · LAB-LFT · Serum · panel UGX 0" [ref=f5e917] [cursor=pointer]:
+          - generic [ref=f5e918]: Liver Function Tests · LAB-LFT · Serum · panel
+          - generic [ref=f5e919]: UGX 0
+        - option "γ-GT (GGT) · LAB-GGT · Serum UGX 0" [ref=f5e921] [cursor=pointer]:
+          - generic [ref=f5e922]: γ-GT (GGT) · LAB-GGT · Serum
+          - generic [ref=f5e923]: UGX 0
+        - option "Blood Culture · LAB-BCULT · Blood UGX 0" [ref=f5e925] [cursor=pointer]:
+          - generic [ref=f5e926]: Blood Culture · LAB-BCULT · Blood
+          - generic [ref=f5e927]: UGX 0
+        - option "Modified ZN for Cryptosporidium (Stool) · LAB-CRYPTO · Stool UGX 0" [ref=f5e929] [cursor=pointer]:
+          - generic [ref=f5e930]: Modified ZN for Cryptosporidium (Stool) · LAB-CRYPTO · Stool
+          - generic [ref=f5e931]: UGX 0
+        - option "Occult Blood (Stool) · LAB-OCC · Stool UGX 0" [ref=f5e933] [cursor=pointer]:
+          - generic [ref=f5e934]: Occult Blood (Stool) · LAB-OCC · Stool
+          - generic [ref=f5e935]: UGX 0

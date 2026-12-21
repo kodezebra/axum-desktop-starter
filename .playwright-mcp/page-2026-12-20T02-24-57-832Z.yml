@@ -1,0 +1,48 @@
+- generic [ref=e27]:
+  - link "Skip to main content" [ref=e28] [cursor=pointer]:
+    - /url: "#main-content"
+  - main [ref=e29]:
+    - generic [ref=e30]:
+      - button "Open navigation" [ref=e31] [cursor=pointer]
+      - heading "Laboratory & Imaging" [level=1] [ref=e84]
+      - generic [ref=e35]:
+        - button "Notifications" [ref=e36] [cursor=pointer]
+        - button "Account menu for admin" [ref=e38] [cursor=pointer]:
+          - generic [ref=e39]: A
+    - generic [ref=e42]:
+      - generic [ref=e85]:
+        - generic [ref=e86]:
+          - heading "Orders worklist" [level=3] [ref=e87]
+          - paragraph [ref=e88]: Pick an order to record its sample, enter results and verify.
+        - button "New order" [ref=e89] [cursor=pointer]
+      - generic [ref=e91]:
+        - tablist [ref=e92]:
+          - tab "Worklist" [selected] [ref=e93] [cursor=pointer]
+          - tab "Patient results" [ref=e94] [cursor=pointer]
+          - tab "Catalogue & prices" [ref=e95] [cursor=pointer]
+        - tabpanel "Worklist" [ref=e96]:
+          - generic [ref=e97]:
+            - generic [ref=e98]:
+              - heading "Orders" [level=3] [ref=e99]
+              - group "Filter orders by status" [ref=e100]:
+                - button "All · 2" [pressed] [ref=e101] [cursor=pointer]
+                - button "Ordered · 0" [ref=e102] [cursor=pointer]
+                - button "In progress · 2" [ref=e103] [cursor=pointer]
+                - button "Completed · 0" [ref=e104] [cursor=pointer]
+                - button "Cancelled · 0" [ref=e105] [cursor=pointer]
+              - generic "Lab orders" [ref=e106]:
+                - button "Repro2 Patient LAB-20261220-0002 IN_PROGRESS" [ref=e107] [cursor=pointer]:
+                  - generic [ref=e108]:
+                    - generic "LAB-20261220-0002 · PT-000002-6" [ref=e109]: Repro2 Patient
+                    - generic [ref=e110]: LAB-20261220-0002
+                  - generic [ref=e111]: IN_PROGRESS
+                - button "Repro2 Patient LAB-20261220-0001 IN_PROGRESS" [ref=e112] [cursor=pointer]:
+                  - generic [ref=e113]:
+                    - generic "LAB-20261220-0001 · PT-000002-6" [ref=e114]: Repro2 Patient
+                    - generic [ref=e115]: LAB-20261220-0001
+                  - generic [ref=e116]: IN_PROGRESS
+            - generic [ref=e118]:
+              - generic [ref=e120]:
+                - paragraph [ref=e121]: No order selected
+                - paragraph [ref=e122]: Pick an order from the worklist to record its sample, enter results and verify — or start a new one.
+              - button "New order" [ref=e123] [cursor=pointer]

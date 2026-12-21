@@ -1,0 +1,70 @@
+- generic [ref=e36]:
+  - link "Skip to main content" [ref=e37] [cursor=pointer]:
+    - /url: "#main-content"
+  - button "Close navigation" [ref=e158]
+  - complementary "Application sidebar" [ref=e38]:
+    - generic [ref=e44]:
+      - paragraph [ref=e45]: Dr Oryx
+      - paragraph [ref=e46]: Signed in · Administrator
+    - navigation "Primary" [ref=e47]:
+      - button "Overview" [ref=e48] [cursor=pointer]
+      - paragraph [ref=e51]: Front desk
+      - button "Patients" [ref=e52] [cursor=pointer]
+      - button "Queue" [ref=e55] [cursor=pointer]
+      - paragraph [ref=e58]: Clinical
+      - button "Consultation" [ref=e59] [cursor=pointer]
+      - button "Pharmacy" [ref=e62] [cursor=pointer]
+      - button "Laboratory & Imaging" [ref=e65] [cursor=pointer]
+      - paragraph [ref=e68]: Finance
+      - button "Billing & Finance" [ref=e69] [cursor=pointer]
+      - button "Accounts" [ref=e72] [cursor=pointer]
+      - button "Payroll" [ref=e75] [cursor=pointer]
+      - paragraph [ref=e78]: Administration
+      - button "Staff" [ref=e79] [cursor=pointer]
+      - button "Users" [ref=e82] [cursor=pointer]
+      - button "Network" [ref=e85] [cursor=pointer]
+      - button "Settings" [ref=e88] [cursor=pointer]
+    - generic [ref=e91]:
+      - button "Collapse" [ref=e92] [cursor=pointer]
+      - button "New Patient" [ref=e95] [cursor=pointer]
+      - paragraph [ref=e98]: admin
+  - main [ref=e99]:
+    - generic [ref=e100]:
+      - button "Open navigation" [active] [ref=e101] [cursor=pointer]
+      - heading "Overview" [level=1] [ref=e104]
+      - generic [ref=e106]:
+        - button "Notifications" [ref=e109] [cursor=pointer]
+        - button "Account menu for admin" [ref=e111] [cursor=pointer]:
+          - generic [ref=e112]: A
+    - generic [ref=e116]:
+      - generic [ref=e117]:
+        - button "Waiting today 0" [ref=e118]:
+          - generic [ref=e119]: Waiting today
+          - generic [ref=e122]: "0"
+        - button "In consultation 0" [ref=e123]:
+          - generic [ref=e124]: In consultation
+          - generic [ref=e127]: "0"
+        - button "Encounters today 0" [ref=e128]:
+          - generic [ref=e129]: Encounters today
+          - generic [ref=e132]: "0"
+        - button "Pending prescriptions 0" [ref=e133]:
+          - generic [ref=e134]: Pending prescriptions
+          - generic [ref=e137]: "0"
+        - button "Pending lab orders 0" [ref=e138]:
+          - generic [ref=e139]: Pending lab orders
+          - generic [ref=e142]: "0"
+        - button "Unpaid invoices 0" [ref=e143]:
+          - generic [ref=e144]: Unpaid invoices
+          - generic [ref=e147]: "0"
+      - generic [ref=e148]:
+        - heading "Exceptions" [level=3] [ref=e149]
+        - list [ref=e151]:
+          - listitem [ref=e152]:
+            - text: "Outstanding balance owed:"
+            - strong [ref=e153]: UGX 0
+          - listitem [ref=e154]:
+            - text: "Stock batches expiring within 30 days:"
+            - strong [ref=e155]: "0"
+          - listitem [ref=e156]:
+            - text: "Medicines low on stock:"
+            - strong [ref=e157]: "0"

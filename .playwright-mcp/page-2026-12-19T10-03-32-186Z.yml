@@ -1,0 +1,74 @@
+- generic [ref=e26]:
+  - link "Skip to main content" [ref=e27] [cursor=pointer]:
+    - /url: "#main-content"
+  - button "Close navigation" [ref=e186]
+  - complementary "Application sidebar" [ref=e84]:
+    - generic [ref=e90]:
+      - paragraph [ref=e91]: Dr Oryx
+      - paragraph [ref=e92]: Signed in · Administrator
+    - navigation "Primary" [ref=e93]:
+      - button "Overview" [ref=e94] [cursor=pointer]
+      - paragraph [ref=e97]: Front desk
+      - button "Patients" [ref=e98] [cursor=pointer]
+      - button "Queue" [ref=e101] [cursor=pointer]
+      - paragraph [ref=e104]: Clinical
+      - button "Consultation" [ref=e105] [cursor=pointer]
+      - button "Pharmacy" [ref=e108] [cursor=pointer]
+      - button "Laboratory & Imaging" [ref=e111] [cursor=pointer]
+      - paragraph [ref=e114]: Finance
+      - button "Billing & Finance" [ref=e115] [cursor=pointer]
+      - button "Accounts" [ref=e118] [cursor=pointer]
+      - button "Payroll" [ref=e121] [cursor=pointer]
+      - paragraph [ref=e124]: Administration
+      - button "Staff" [ref=e125] [cursor=pointer]
+      - button "Users" [ref=e128] [cursor=pointer]
+      - button "Network" [ref=e131] [cursor=pointer]
+      - button "Settings" [ref=e134] [cursor=pointer]
+    - generic [ref=e137]:
+      - button "Collapse" [ref=e138] [cursor=pointer]
+      - button "New Patient" [ref=e141] [cursor=pointer]
+      - paragraph [ref=e144]: admin
+  - main [ref=e28]:
+    - generic [ref=e29]:
+      - button "Open navigation" [active] [ref=e30] [cursor=pointer]
+      - heading "Appointments & Queue" [level=1] [ref=e145]
+      - generic [ref=e34]:
+        - button "Notifications" [ref=e35] [cursor=pointer]
+        - button "Account menu for admin" [ref=e37] [cursor=pointer]:
+          - generic [ref=e38]: A
+    - generic [ref=e146]:
+      - tablist [ref=e147]:
+        - tab "Queue" [selected] [ref=e148] [cursor=pointer]
+        - tab "Appointments" [ref=e149] [cursor=pointer]
+      - tabpanel "Queue" [ref=e150]:
+        - generic [ref=e151]:
+          - generic [ref=e152]:
+            - generic [ref=e153]:
+              - heading "Today's queue" [level=2] [ref=e154]
+              - generic [ref=e155]: Called first, then EMERGENCY > URGENT > arrival
+              - generic [ref=e156]: Auto-updates
+            - group "Filter queue by status" [ref=e157]:
+              - button "All · 0" [pressed] [ref=e158] [cursor=pointer]
+              - button "Waiting · 0" [ref=e159] [cursor=pointer]
+              - button "Triaged · 0" [ref=e160] [cursor=pointer]
+              - button "Called · 0" [ref=e161] [cursor=pointer]
+              - button "Urgent/ER · 0" [ref=e162] [cursor=pointer]
+            - paragraph [ref=e164]: Queue is empty. Add a walk-in to get started.
+          - region [ref=e166]:
+            - heading "Add walk-in" [level=2] [ref=e167]
+            - generic [ref=e168]:
+              - generic [ref=e169]: Patient
+              - application [ref=e171]:
+                - generic [ref=e172]: Patient
+                - combobox "Patient" [expanded] [ref=e173]
+            - generic [ref=e174]:
+              - generic [ref=e175]:
+                - generic [ref=e176]: Department
+                - combobox "Department" [ref=e177]
+              - generic [ref=e178]:
+                - generic [ref=e179]: Priority
+                - group "Priority" [ref=e180]:
+                  - button "Normal" [pressed] [ref=e181] [cursor=pointer]
+                  - button "Urgent" [ref=e182] [cursor=pointer]
+                  - button "Emergency" [ref=e183] [cursor=pointer]
+            - button "Add to queue" [ref=e184] [cursor=pointer]

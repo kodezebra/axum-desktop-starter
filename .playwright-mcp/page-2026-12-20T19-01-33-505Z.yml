@@ -1,0 +1,152 @@
+- generic [ref=f6e126]:
+  - link "Skip to main content" [ref=f6e127] [cursor=pointer]:
+    - /url: "#main-content"
+  - complementary "Application sidebar" [ref=f6e128]:
+    - generic [ref=f6e134]:
+      - paragraph [ref=f6e135]: Dr Oryx
+      - paragraph [ref=f6e136]: Signed in · Administrator
+    - navigation "Primary" [ref=f6e137]:
+      - button "Overview" [ref=f6e138] [cursor=pointer]
+      - paragraph [ref=f6e141]: Front desk
+      - button "Patients" [ref=f6e142] [cursor=pointer]
+      - button "Queue" [ref=f6e145] [cursor=pointer]
+      - paragraph [ref=f6e148]: Clinical
+      - button "Consultation" [ref=f6e149] [cursor=pointer]
+      - button "Pharmacy" [ref=f6e152] [cursor=pointer]
+      - button "Laboratory & Imaging" [ref=f6e155] [cursor=pointer]
+      - paragraph [ref=f6e158]: Finance
+      - button "Billing & Finance" [ref=f6e159] [cursor=pointer]
+      - button "Accounts" [ref=f6e162] [cursor=pointer]
+      - button "Payroll" [ref=f6e165] [cursor=pointer]
+      - paragraph [ref=f6e168]: Administration
+      - button "Staff" [ref=f6e169] [cursor=pointer]
+      - button "Users" [ref=f6e172] [cursor=pointer]
+      - button "Network" [ref=f6e175] [cursor=pointer]
+      - button "Settings" [ref=f6e178] [cursor=pointer]
+    - generic [ref=f6e181]:
+      - button "Collapse" [ref=f6e182] [cursor=pointer]
+      - button "New Patient" [ref=f6e185] [cursor=pointer]
+      - paragraph [ref=f6e188]: admin
+  - main [ref=f6e189]:
+    - generic [ref=f6e190]:
+      - button "Open navigation" [ref=f6e191] [cursor=pointer]
+      - generic [ref=f6e193]:
+        - heading "Consultation" [level=1] [ref=f6e248]
+        - paragraph [ref=f6e195]: Encounters, vitals, notes and orders
+      - generic [ref=f6e196]:
+        - status [ref=f6e197]: Online
+        - button "Notifications" [ref=f6e199] [cursor=pointer]
+        - button "Account menu for admin" [ref=f6e201] [cursor=pointer]:
+          - generic [ref=f6e202]: A
+          - generic [ref=f6e203]: admin
+    - generic [ref=f6e206]:
+      - generic [ref=f6e266]:
+        - generic [ref=f6e267]:
+          - paragraph [ref=f6e268]:
+            - button "Demo Forty, PT-000001-8" [ref=f6e269] [cursor=pointer]: Demo Forty
+          - paragraph [ref=f6e270]: F · 2016-01-15 · Blood group —
+          - paragraph [ref=f6e271]: IN_PROGRESS · Dec 20, 2026, 9:18 PM · VS-20261220-0001
+        - generic [ref=f6e273]:
+          - generic [ref=f6e274]: Change patient
+          - generic [ref=f6e275]:
+            - combobox "Change patient" [ref=f6e276]
+            - button "Show suggestions" [ref=f6e277] [cursor=pointer]
+        - generic [ref=f6e280]:
+          - generic [ref=f6e281]: Encounter
+          - generic [ref=f6e282]:
+            - combobox "Encounter" [ref=f6e283]: Dec 20, 2026, 9:18 PM · Open
+            - button "Clear encounter" [ref=f6e284] [cursor=pointer]
+            - button "Show suggestions" [ref=f6e286] [cursor=pointer]
+        - button "Generate invoice" [ref=f6e288] [cursor=pointer]
+        - button "Close encounter" [disabled] [ref=f6e289]
+      - tablist "Consultation sections" [ref=f6e290]:
+        - tab "Vitals" [ref=f6e291] [cursor=pointer]
+        - tab "Note" [ref=f6e293] [cursor=pointer]
+        - tab "Diagnoses 1" [ref=f6e295] [cursor=pointer]:
+          - text: Diagnoses
+          - generic [ref=f6e297]: "1"
+        - tab "Orders" [selected] [ref=f6e298] [cursor=pointer]
+        - tab "Review" [ref=f6e300] [cursor=pointer]
+      - generic [ref=f6e340]:
+        - generic [ref=f6e341]:
+          - heading "Prescriptions" [level=4] [ref=f6e342]
+          - paragraph [ref=f6e431]: Draft saved locally · 10:01:32 PM — restored if you leave and return.
+          - generic [ref=f6e343]:
+            - generic [ref=f6e344]:
+              - generic [ref=f6e345]: Medicine
+              - generic [ref=f6e432]:
+                - generic [ref=f6e433]: Amoxicillin 250mg capsules
+                - generic [ref=f6e434]: stock 100
+                - button "Clear medicine" [ref=f6e435] [cursor=pointer]
+            - status "Dose guide" [ref=f6e437]:
+              - generic [ref=f6e438]:
+                - generic [ref=f6e439]: Dose guide — Other bacterial infection (mild, adult)
+                - generic "WHO AWaRe antibiotic group" [ref=f6e440]: ACCESS
+                - button "Use guide dose" [ref=f6e441] [cursor=pointer]
+              - paragraph [ref=f6e442]: 500 mg/dose (fixed) → 2 × 250mg, BD × 5 days
+              - paragraph [ref=f6e443]: "Source: MSF Essential Drugs guide 2024. Guide only — verify against your local formulary; the prescriber's decision prevails."
+            - generic [ref=f6e350]:
+              - generic [ref=f6e351]:
+                - generic [ref=f6e352]: Dose *
+                - textbox "Dose *" [ref=f6e353]:
+                  - /placeholder: 500mg
+                  - text: 250mg
+                - button "250mg" [ref=f6e445]
+              - generic [ref=f6e354]:
+                - generic [ref=f6e355]: Frequency *
+                - combobox "Frequency *" [ref=f6e356]
+                - generic [ref=f6e357]:
+                  - button "Once daily" [ref=f6e358]
+                  - button "Twice daily" [ref=f6e359]
+                  - button "Three times daily" [ref=f6e360]
+                  - button "Four times daily" [ref=f6e361]
+                  - button "At night" [ref=f6e362]
+                  - button "Stat" [ref=f6e363]
+                  - button "As needed" [ref=f6e364]
+              - generic [ref=f6e365]:
+                - generic [ref=f6e366]: Duration *
+                - textbox "Duration *" [ref=f6e367]:
+                  - /placeholder: 3 days
+                - generic [ref=f6e368]:
+                  - button "3 days" [ref=f6e369]
+                  - button "5 days" [ref=f6e370]
+                  - button "7 days" [ref=f6e371]
+                  - button "2 weeks" [ref=f6e372]
+                  - button "1 month" [ref=f6e373]
+              - generic [ref=f6e374]:
+                - generic [ref=f6e375]: Quantity *
+                - textbox "Quantity *" [ref=f6e376]: "1"
+              - generic [ref=f6e377]:
+                - generic [ref=f6e378]: Route
+                - combobox "Route" [ref=f6e379]: oral
+                - generic [ref=f6e380]:
+                  - button "Oral" [ref=f6e381]
+                  - button "IV" [ref=f6e382]
+                  - button "IM" [ref=f6e383]
+                  - button "SC" [ref=f6e384]
+                  - button "Topical" [ref=f6e385]
+              - generic [ref=f6e386]:
+                - generic [ref=f6e387]: Instructions
+                - textbox "Instructions" [ref=f6e388]
+                - generic [ref=f6e389]:
+                  - button "After food" [ref=f6e390]
+                  - button "Before food" [ref=f6e391]
+                  - button "At night" [ref=f6e392]
+                  - button "When in pain" [ref=f6e393]
+            - button "Add prescription" [ref=f6e394] [cursor=pointer]
+        - generic [ref=f6e396]:
+          - heading "Lab orders" [level=4] [ref=f6e397]
+          - generic [ref=f6e398]:
+            - button "Search lab tests" [ref=f6e400]:
+              - generic [ref=f6e401]: Search catalogue e.g. haemoglobin, malaria, FBC…
+            - generic [ref=f6e404]:
+              - generic [ref=f6e405]: Priority
+              - group "Lab priority" [ref=f6e406]:
+                - button "Routine" [pressed] [ref=f6e407] [cursor=pointer]
+                - button "Stat" [ref=f6e408] [cursor=pointer]
+                - button "Urgent" [ref=f6e409] [cursor=pointer]
+            - generic [ref=f6e410]:
+              - generic [ref=f6e411]: Reason (optional)
+              - textbox "Reason (optional)" [ref=f6e412]:
+                - /placeholder: e.g. fever workup
+            - button "Order lab tests" [ref=f6e413] [cursor=pointer]

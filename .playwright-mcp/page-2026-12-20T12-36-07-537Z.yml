@@ -1,0 +1,43 @@
+- generic [ref=e3]:
+  - link "Skip to main content" [ref=e4] [cursor=pointer]:
+    - /url: "#main-content"
+  - main [ref=e5]:
+    - generic [ref=e6]:
+      - button "Open navigation" [ref=e7] [cursor=pointer]
+      - heading "Laboratory & Imaging" [level=1] [ref=e60]
+      - generic [ref=e11]:
+        - button "Notifications" [ref=e12] [cursor=pointer]
+        - button "Account menu for admin" [ref=e14] [cursor=pointer]:
+          - generic [ref=e15]: A
+    - generic [ref=e18]:
+      - generic [ref=e61]:
+        - generic [ref=e62]:
+          - heading "Orders worklist" [level=3] [ref=e63]
+          - paragraph [ref=e64]: Pick an order to record its sample, enter results and verify.
+        - button "New order" [ref=e65] [cursor=pointer]
+      - generic [ref=e67]:
+        - tablist [ref=e68]:
+          - tab "Worklist" [selected] [ref=e69] [cursor=pointer]
+          - tab "Patient results" [ref=e70] [cursor=pointer]
+          - tab "Catalogue & prices" [ref=e71] [cursor=pointer]
+        - tabpanel "Worklist" [ref=e72]:
+          - generic [ref=e73]:
+            - generic [ref=e74]:
+              - heading "Orders" [level=3] [ref=e75]
+              - group "Filter orders by status" [ref=e76]:
+                - button "All · 1" [pressed] [ref=e77] [cursor=pointer]
+                - button "Ordered · 1" [ref=e78] [cursor=pointer]
+                - button "In progress · 0" [ref=e79] [cursor=pointer]
+                - button "Completed · 0" [ref=e80] [cursor=pointer]
+                - button "Cancelled · 0" [ref=e81] [cursor=pointer]
+              - generic "Lab orders" [ref=e82]:
+                - button "Jane Doe LAB-20261220-0001 ORDERED" [ref=e83] [cursor=pointer]:
+                  - generic [ref=e84]:
+                    - generic "LAB-20261220-0001 · PT-000001-8" [ref=e85]: Jane Doe
+                    - generic [ref=e86]: LAB-20261220-0001
+                  - generic [ref=e87]: ORDERED
+            - generic [ref=e89]:
+              - generic [ref=e91]:
+                - paragraph [ref=e92]: No order selected
+                - paragraph [ref=e93]: Pick an order from the worklist to record its sample, enter results and verify — or start a new one.
+              - button "New order" [ref=e94] [cursor=pointer]

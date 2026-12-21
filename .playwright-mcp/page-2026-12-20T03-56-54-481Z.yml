@@ -1,0 +1,44 @@
+- generic [ref=f5e3]:
+  - link "Skip to main content" [ref=f5e4] [cursor=pointer]:
+    - /url: "#main-content"
+  - main [ref=f5e5]:
+    - generic [ref=f5e6]:
+      - button "Open navigation" [ref=f5e7] [cursor=pointer]
+      - heading "Billing & Finance" [level=1] [ref=f5e968]
+      - generic [ref=f5e11]:
+        - button "Notifications" [ref=f5e12] [cursor=pointer]
+        - button "Account menu for admin" [ref=f5e14] [cursor=pointer]:
+          - generic [ref=f5e15]: A
+    - generic [ref=f5e18]:
+      - generic [ref=f5e969]:
+        - generic [ref=f5e970]:
+          - generic [ref=f5e971]: Patient (for encounter invoices)
+          - button "Patient (for encounter invoices)" [ref=f5e973]:
+            - generic [ref=f5e974]: Search name or patient number…
+        - generic [ref=f5e977]:
+          - generic [ref=f5e978]: Encounter
+          - generic [ref=f5e979]:
+            - button "Encounter" [ref=f5e980]:
+              - generic [ref=f5e981]:
+                - generic [ref=f5e982]: Dec 20, 2026, 5:24 AM · Open
+                - generic [ref=f5e983]: Open · OUTPATIENT
+            - button "Clear encounter" [ref=f5e985] [cursor=pointer]
+        - button "Generate invoice from encounter" [ref=f5e987] [cursor=pointer]
+        - generic [ref=f5e988]:
+          - generic [ref=f5e989]: Filter
+          - combobox "Filter" [ref=f5e990]:
+            - generic [ref=f5e991]: All
+      - generic [ref=f5e993]:
+        - generic [ref=f5e994]:
+          - heading "Invoices" [level=3] [ref=f5e995]
+          - table [ref=f5e997]:
+            - rowgroup [ref=f5e998]:
+              - row [ref=f5e999]:
+                - columnheader "Patient" [ref=f5e1000]
+                - columnheader "Status" [ref=f5e1001]
+                - columnheader "Total" [ref=f5e1002]
+                - columnheader "Due" [ref=f5e1003]
+            - rowgroup [ref=f5e1004]:
+              - row [ref=f5e1005]:
+                - cell "No invoices." [ref=f5e1006]
+        - paragraph [ref=f5e1008]: Select an invoice, or generate one from an encounter above.

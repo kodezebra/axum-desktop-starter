@@ -6,6 +6,7 @@
     createLabTest,
     enterLabResult,
     getLabOrder,
+    getLabTest,
     getPatient,
     listLabOrders,
     listLabTests,
@@ -14,6 +15,7 @@
     patientLabTrend,
     recordLabSample,
     setLabTestPrice,
+    updateLabTest,
     ugx,
     uuid,
     verifyLabOrder,
@@ -91,6 +93,13 @@
   let pickedTests = $state<string[]>([]);
   let orderPriority = $state('ROUTINE');
   let orderReason = $state('');
+  // Free-text test name: typed any time; creates a new Words test
+  // and adds it to the order. Guarded so a blank entry doesn't block
+  // the real picker.
+  let newTestName = $state('');
+  let pendingNewTest = $state('');
+  // New test being created (so we can show a spinner while the API resolves).
+  let newTestCreating = $state(false);
   const orderMutation = createMutation(() => ({
     mutationFn: (v: { input: Parameters<typeof createLabOrder>[0]; key: string }) => createLabOrder(v.input, v.key),
   }));
@@ -122,6 +131,21 @@
   // tests at submit and bundled into the panel (existing catalogue
   // names are reused instead of duplicated).
   let newPanelValues = $state('');
+
+  // Edit catalogue test (Catalogue & prices -> Edit): same fields as
+  // create, prefilled from the test detail. Choice (CODED) lists are
+  // preserved as-is — this screen does not edit choice lists.
+  let editFor = $state<LabTest | null>(null);
+  let editOpen = $state(false);
+  let editSaving = $state(false);
+  let editTest = $state({ display_name: '', category: '', specimen_type: '', tube_type: '', unit: '', ref_low: '', ref_high: '', price_ugx: '0', value_type: 'NUMERIC' });
+  let editOtherTube = $state('');
+  let editQuick = $state('');
+  let editPanelComponents = $state<string[]>([]);
+  let editPanelValues = $state('');
+  let editCodedAllowed = $state<string[]>([]);
+  let editCodedNormal = $state<string[]>([]);
+  let editPreserved = $state<{ synonyms: string | null; loinc_code: string | null; ref_text: string | null; critical_low: number | null; critical_high: number | null; plain_explanation: string | null } | null>(null);
   let sample = $state({ specimen_type: '', tube_type: '', condition: 'ACCEPTABLE' });
   let sampleOtherTube = $state('');
   const sampleMutation = createMutation(() => ({
@@ -501,6 +525,122 @@
     }
   });
 
+  // Free-form panel values: create each name as a Words test first
+  // (reusing a catalogue test with the same name when one exists),
+  // then bundle everything into the panel.
+  async function resolvePanelIds(
+    newValues: string[],
+    picked: string[],
+    base: { category: string; specimen_type: string; tube_type: string },
+    otherTube: string,
+  ): Promise<string[]> {
+    const ids = [...picked];
+    for (const name of newValues) {
+      const existing = tests.find((t) => !t.is_panel && t.display_name.toLowerCase() === name.toLowerCase());
+      if (existing) {
+        if (!ids.includes(existing.id)) ids.push(existing.id);
+        continue;
+      }
+      const created = await createLabTest({
+        display_name: name,
+        category: base.category || null,
+        specimen_type: base.specimen_type || null,
+        unit: null, ref_low: null, ref_high: null,
+        price_ugx: 0,
+        value_type: 'TEXT',
+        synonyms: null, tube_type: resolveTube(base.tube_type, otherTube), loinc_code: null,
+        critical_low: null, critical_high: null, ref_text: null,
+        allowed_values: [], normal_values: [], plain_explanation: null,
+        quick_comments: [], component_ids: [],
+      });
+      ids.push(created.id);
+    }
+    return ids;
+  }
+
+  async function openEditTest(t: LabTest) {
+    try {
+      const detail = await getLabTest(t.id);
+      const tube = tubeSelection(detail.tube_type);
+      editTest = {
+        display_name: detail.display_name,
+        category: detail.category ?? '',
+        specimen_type: detail.specimen_type ?? '',
+        tube_type: tube.tube_type,
+        unit: detail.unit ?? '',
+        ref_low: detail.ref_low != null ? String(detail.ref_low) : '',
+        ref_high: detail.ref_high != null ? String(detail.ref_high) : '',
+        price_ugx: String(detail.price_ugx),
+        value_type: detail.value_type,
+      };
+      editOtherTube = tube.other;
+      editQuick = detail.quick_comments.join('\n');
+      editPanelComponents = detail.components.map((c) => c.id);
+      editPanelValues = '';
+      editCodedAllowed = detail.allowed_values;
+      editCodedNormal = detail.normal_values;
+      editPreserved = {
+        synonyms: detail.synonyms,
+        loinc_code: detail.loinc_code,
+        ref_text: detail.ref_text,
+        critical_low: detail.critical_low,
+        critical_high: detail.critical_high,
+        plain_explanation: detail.plain_explanation,
+      };
+      editFor = t;
+      editOpen = true;
+    } catch (e) {
+      showToast(e instanceof Error ? e.message : 'Could not load test', 'err');
+    }
+  }
+
+  async function submitEditTest(ev: SubmitEvent) {
+    ev.preventDefault();
+    const t = editFor;
+    if (!t || editSaving) return;
+    const isNumeric = editTest.value_type === 'NUMERIC';
+    const isPanel = editTest.value_type === 'PANEL';
+    const isCoded = editTest.value_type === 'CODED';
+    const newValues = isPanel ? parseLineList(editPanelValues) : [];
+    if (isPanel && !editPanelComponents.length && !newValues.length) return showToast('Pick existing tests or type new values to include in the panel', 'err');
+    if (isPanel && editPanelComponents.some((id) => tests.find((x) => x.id === id)?.is_panel)) return showToast('A panel cannot contain another panel — remove it and include its tests directly', 'err');
+    const quick = editTest.value_type === 'TEXT' || isCoded ? parseLineList(editQuick) : [];
+    if (quick.length > 12) return showToast('At most 12 quick phrases', 'err');
+    editSaving = true;
+    try {
+      const resolvedPanelIds = await resolvePanelIds(newValues, editPanelComponents, editTest, editOtherTube);
+      await updateLabTest(t.id, {
+        display_name: editTest.display_name,
+        category: editTest.category || null,
+        specimen_type: editTest.specimen_type || null,
+        unit: isNumeric ? editTest.unit || null : null,
+        ref_low: isNumeric && editTest.ref_low ? Number(editTest.ref_low) : null,
+        ref_high: isNumeric && editTest.ref_high ? Number(editTest.ref_high) : null,
+        price_ugx: Number(editTest.price_ugx),
+        value_type: editTest.value_type,
+        synonyms: editPreserved?.synonyms ?? null,
+        tube_type: resolveTube(editTest.tube_type, editOtherTube),
+        loinc_code: editPreserved?.loinc_code ?? null,
+        critical_low: editPreserved?.critical_low ?? null,
+        critical_high: editPreserved?.critical_high ?? null,
+        ref_text: editPreserved?.ref_text ?? null,
+        allowed_values: isCoded ? editCodedAllowed : [],
+        normal_values: isCoded ? editCodedNormal : [],
+        plain_explanation: editPreserved?.plain_explanation ?? null,
+        quick_comments: quick,
+        component_ids: isPanel ? [...new Set(resolvedPanelIds)] : [],
+      });
+      showToast(`${editTest.display_name} updated`);
+      editOpen = false;
+      editFor = null;
+      await load();
+    } catch (e) {
+      showToast(e instanceof Error ? e.message : 'Update failed', 'err');
+    } finally {
+      editSaving = false;
+    }
+  }
+
   async function submitTest(ev: SubmitEvent) {
     ev.preventDefault();
     const isNumeric = newTest.value_type === 'NUMERIC';
@@ -511,30 +651,7 @@
     if (isPanel && !newPanelComponents.length && !newValues.length) return showToast('Pick existing tests or type new values to include in the panel', 'err');
     if (isPanel && newPanelComponents.some((id) => tests.find((t) => t.id === id)?.is_panel)) return showToast('A panel cannot contain another panel — remove it and include its tests directly', 'err');
     try {
-      // Free-form panel values: create each as a Words test first
-      // (reusing a catalogue test with the same name when one
-      // exists), then bundle everything into the panel.
-      const resolvedPanelIds = [...newPanelComponents];
-      for (const name of newValues) {
-        const existing = tests.find((t) => !t.is_panel && t.display_name.toLowerCase() === name.toLowerCase());
-        if (existing) {
-          if (!resolvedPanelIds.includes(existing.id)) resolvedPanelIds.push(existing.id);
-          continue;
-        }
-        const created = await createLabTest({
-          display_name: name,
-          category: newTest.category || null,
-          specimen_type: newTest.specimen_type || null,
-          unit: null, ref_low: null, ref_high: null,
-          price_ugx: 0,
-          value_type: 'TEXT',
-          synonyms: null, tube_type: resolveTube(newTest.tube_type, newTestOtherTube), loinc_code: null,
-          critical_low: null, critical_high: null, ref_text: null,
-          allowed_values: [], normal_values: [], plain_explanation: null,
-          quick_comments: [], component_ids: [],
-        });
-        resolvedPanelIds.push(created.id);
-      }
+      const resolvedPanelIds = await resolvePanelIds(newValues, newPanelComponents, newTest, newTestOtherTube);
       await createLabTest({
         display_name: newTest.display_name,
         category: newTest.category || null,
@@ -562,16 +679,79 @@
     }
   }
 
+  async function createNewTest() {
+    if (!newTestName.trim() || pendingNewTest) return;
+    pendingNewTest = newTestName;
+    newTestCreating = true;
+    try {
+      await createLabTest({
+        display_name: newTestName,
+        category: '',
+        specimen_type: '',
+        tube_type: '',
+        unit: '',
+        ref_low: '',
+        ref_high: '',
+        price_ugx: '0',
+        value_type: 'TEXT',
+        synonyms: null, tube_type: '', loinc_code: null,
+        critical_low: null, critical_high: null, ref_text: null,
+        allowed_values: [], normal_values: [], plain_explanation: null,
+        quick_comments: [], component_ids: [],
+      });
+      showToast('New test added to catalogue');
+      pendingNewTest = '';
+      newTestCreating = false;
+      await load();
+      // Add the new test ID to pickedTests so it appears in the order.
+      // We need the ID from the newly created test — refetch and find it.
+      await load();
+      const created = view?.tests.find((t) => t.display_name === newTestName && !t.is_panel);
+      if (created && !pickedTests.includes(created.id)) {
+        pickedTests = [...pickedTests, created.id];
+      }
+    } catch (e) {
+      showToast(e instanceof Error ? e.message : 'Could not create test', 'err');
+      pendingNewTest = '';
+      newTestCreating = false;
+    }
+  }
+
   async function submitOrder() {
     if (savingOrder) return;
     if (!store.patient) return showToast('Pick a patient first', 'err');
-    if (!pickedTests.length) return showToast('Search and add at least one test', 'err');
+    // Add any new test that was being typed, if non-blank.
+    if (newTestName.trim()) {
+      try {
+        await createLabTest({
+          display_name: newTestName,
+          category: '',
+          specimen_type: '',
+          tube_type: '',
+          unit: '',
+          ref_low: '',
+          ref_high: '',
+          price_ugx: '0',
+          value_type: 'TEXT',
+          synonyms: null, tube_type: '', loinc_code: null,
+          critical_low: null, critical_high: null, ref_text: null,
+          allowed_values: [], normal_values: [], plain_explanation: null,
+          quick_comments: [], component_ids: [],
+        });
+        showToast('New test added to catalogue');
+      } catch (e) {
+        showToast(e instanceof Error ? e.message : 'Could not create test', 'err');
+      }
+    }
+    // Add any pending new test to the order if the API succeeded.
+    const effectiveTests = pendingNewTest ? [...pickedTests, pendingNewTest] : pickedTests;
+    if (!effectiveTests.length) return showToast('Search and add at least one test', 'err');
     try {
       const order = await orderMutation.mutateAsync({
         input: {
           patient_id: store.patient.id,
           encounter_id: store.encounterId || null,
-          test_ids: pickedTests,
+          test_ids: effectiveTests,
           priority: orderPriority,
           reason: orderReason.trim() || null,
         },
@@ -579,6 +759,8 @@
       });
       showToast('Lab order created');
       pickedTests = [];
+      newTestName = '';
+      newTestCreating = false;
       orderPriority = 'ROUTINE';
       orderReason = '';
       newOrderOpen = false;
@@ -1145,7 +1327,7 @@
   <div class="grid items-start gap-4 @4xl:grid-cols-2">
     <section class="card">
       <h4 class="mb-1 font-semibold">Lab & imaging prices</h4>
-      <p class="muted mb-2 text-xs">Changes apply to future orders. Panels priced UGX 0 charge the sum of their components. Remove hides a test from ordering — past orders/results stay intact, and removed tests can be restored.</p>
+      <p class="muted mb-2 text-xs">Changes apply to future orders. Panels priced UGX 0 charge the sum of their components. Use Edit to fix a test's name, type, ranges or panel values; Remove hides it from ordering — past orders/results stay intact, and removed tests can be restored.</p>
       <div class="mb-2 flex flex-wrap items-center gap-2">
         <input class="input flex-1" type="text" placeholder="Search tests…" aria-label="Search tests to price" bind:value={priceQuery} />
         <label class="flex shrink-0 items-center gap-1.5 text-sm"><input type="checkbox" bind:checked={showRemovedTests} /> Show removed</label>
@@ -1204,6 +1386,7 @@
                     <Button size="sm" loading={savingPriceId === t.id} disabled={!changed || invalid} onclick={() => saveTestPrice(t)}>
                       Save
                     </Button>
+                    <Button size="sm" variant="ghost" onclick={() => void openEditTest(t)}>Edit</Button>
                     <Button size="sm" variant="ghost" onclick={() => { removeTestFor = t; removeTestOpen = true; }}>Remove</Button>
                   {:else}
                     <Button size="sm" onclick={() => void submitRestoreTest(t)}>Restore</Button>
@@ -1291,15 +1474,23 @@
   <form id="lab-order-form" onsubmit={(e) => { e.preventDefault(); void submitOrder(); }}>
     <PatientPicker onselect={(p) => { selectPatient(p); void loadPatientResults(); }} onclear={() => selectPatient(null)} />
     <div class="mt-2"><EncounterPicker /></div>
-    <p class="label mt-3">Tests (search to add)</p>
+  <p class="label mt-3">Tests (search to add)</p>
+  <div class="flex flex-wrap items-center gap-2">
     <LabTestPicker bind:picked={pickedTests} inputId="la-test-search" />
-    <div class="mt-3">
-      <span class="label">Priority</span>
-      <SegmentedControl ariaLabel="Lab priority" size="sm" bind:value={orderPriority} options={[
-        { value: 'ROUTINE', label: 'Routine' },
-        { value: 'STAT', label: 'Stat' },
-        { value: 'URGENT', label: 'Urgent' },
-      ]} />
+  <Field label="Test name" hint="Type any test name — creates a new Words test automatically" class="@sm:col-span-2">
+    <div class="flex items-center gap-2">
+      <input id="la-new-test-name" class="input font-mono flex-1" bind:value={newTestName} placeholder="e.g. Urine IgG/IgM, PD marker" />
+      <Button variant="ghost" size="sm" disabled={newTestCreating || !newTestName.trim()} onclick={() => createNewTest()}>{newTestCreating ? 'Creating…' : 'Add'}</Button>
+    </div>
+  </Field>
+  </div>
+  <div class="mt-3">
+    <span class="label">Priority</span>
+    <SegmentedControl ariaLabel="Lab priority" size="sm" bind:value={orderPriority} options={[
+      { value: 'ROUTINE', label: 'Routine' },
+      { value: 'STAT', label: 'Stat' },
+      { value: 'URGENT', label: 'Urgent' },
+    ]} />
     </div>
     <div class="mt-2">
       <Field label="Reason (optional)" forId="la-order-reason"><input id="la-order-reason" class="input" bind:value={orderReason} placeholder="e.g. fever workup" /></Field>

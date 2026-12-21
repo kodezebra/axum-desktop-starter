@@ -1,0 +1,74 @@
+- generic:
+  - generic:
+    - generic:
+      - link "Skip to main content":
+        - /url: "#main-content"
+      - main:
+        - generic:
+          - button "Open navigation"
+          - generic:
+            - heading "Patients" [level=1]
+          - generic:
+            - button "Notifications"
+            - button "Account menu for admin":
+              - generic: A
+        - generic:
+          - generic:
+            - generic:
+              - generic:
+                - generic:
+                  - textbox "Search name or patient number (e.g. PT-000124)…"
+                  - generic:
+                    - checkbox "Show archived"
+                    - text: Show archived
+                  - button "New patient"
+                - generic:
+                  - table:
+                    - rowgroup:
+                      - row "Name Sex DOB Phone Blood":
+                        - columnheader "Name"
+                        - columnheader "Sex"
+                        - columnheader "DOB"
+                        - columnheader "Phone"
+                        - columnheader "Blood"
+                        - columnheader
+                    - rowgroup:
+                      - row "Repro Patient, PT-000001-8 F — — — Open Edit Archive":
+                        - cell "Repro Patient, PT-000001-8":
+                          - button "Repro Patient, PT-000001-8": Repro Patient
+                        - cell "F"
+                        - cell "—"
+                        - cell "—"
+                        - cell "—"
+                        - cell "Open Edit Archive":
+                          - button "Open"
+                          - button "Edit"
+                          - button "Archive"
+                      - row "Repro2 Patient, PT-000002-6 F — — — Open Edit Archive":
+                        - cell "Repro2 Patient, PT-000002-6":
+                          - button "Repro2 Patient, PT-000002-6": Repro2 Patient
+                        - cell "F"
+                        - cell "—"
+                        - cell "—"
+                        - cell "—"
+                        - cell "Open Edit Archive":
+                          - button "Open"
+                          - button "Edit"
+                          - button "Archive"
+                      - row "Arch Test, PT-000003-4 M — — — Open Edit Archive":
+                        - cell "Arch Test, PT-000003-4":
+                          - button "Arch Test, PT-000003-4": Arch Test
+                        - cell "M"
+                        - cell "—"
+                        - cell "—"
+                        - cell "—"
+                        - cell "Open Edit Archive":
+                          - button "Open"
+                          - button "Edit"
+                          - button "Archive"
+  - alertdialog [active] [ref=f3e179]:
+    - heading "Archive this patient?" [level=2] [ref=f3e180]
+    - generic [ref=f3e181]: Arch Test (PT-000003-4) will be hidden from patient lists and pickers and cannot be queued for visits. The record and its history are kept intact and the patient can be restored later — records are never deleted.
+    - generic [ref=f3e182]:
+      - button "Cancel" [ref=f3e183] [cursor=pointer]
+      - button "Archive patient" [ref=f3e184] [cursor=pointer]

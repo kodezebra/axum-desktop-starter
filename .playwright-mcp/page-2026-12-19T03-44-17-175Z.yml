@@ -1,0 +1,155 @@
+- generic [ref=e32]:
+  - link "Skip to main content" [ref=e33] [cursor=pointer]:
+    - /url: "#main-content"
+  - complementary "Application sidebar" [ref=e34]:
+    - generic [ref=e317]:
+      - paragraph [ref=e318]: Dr Oryx
+      - paragraph [ref=e319]: Signed in · Administrator
+    - navigation "Primary" [ref=e40]:
+      - button "Overview" [ref=e41] [cursor=pointer]
+      - paragraph [ref=e321]: Front desk
+      - button "Patients" [ref=e43] [cursor=pointer]
+      - button "Queue" [ref=e45] [cursor=pointer]
+      - paragraph [ref=e324]: Clinical
+      - button "Consultation" [ref=e47] [cursor=pointer]
+      - button "Pharmacy" [ref=e49] [cursor=pointer]
+      - button "Laboratory & Imaging" [ref=e51] [cursor=pointer]
+      - paragraph [ref=e328]: Finance
+      - button "Billing & Finance" [ref=e53] [cursor=pointer]
+      - button "Accounts" [ref=e55] [cursor=pointer]
+      - button "Payroll" [ref=e57] [cursor=pointer]
+      - paragraph [ref=e332]: Administration
+      - button "Staff" [ref=e59] [cursor=pointer]
+      - button "Users" [ref=e61] [cursor=pointer]
+      - button "Network" [ref=e63] [cursor=pointer]
+      - button "Settings" [ref=e65] [cursor=pointer]
+    - generic [ref=e67]:
+      - button "New Patient" [ref=e68] [cursor=pointer]
+      - paragraph [ref=e338]: admin
+  - main [ref=e70]:
+    - generic [ref=e71]:
+      - generic [ref=e72]:
+        - heading "Consultation" [level=1] [ref=e123]
+        - paragraph [ref=e339]: Encounters, vitals, notes and orders
+      - generic [ref=e74]:
+        - status [ref=e340]: Online
+        - button "Notifications" [ref=e75] [cursor=pointer]
+        - button "Account menu for admin" [ref=e77] [cursor=pointer]:
+          - generic [ref=e78]: A
+          - generic [ref=e342]: admin
+    - generic [ref=e81]:
+      - generic [ref=e139]:
+        - generic [ref=e140]:
+          - paragraph [ref=e141]:
+            - button "Carol Namono, PT-000001-8" [ref=e142] [cursor=pointer]: Carol Namono
+          - paragraph [ref=e143]: "F · DOB — · Blood group — · Allergy: Amoxicillin"
+          - paragraph [ref=e144]: "IN_PROGRESS · Dec 19, 2026, 6:40 AM · VS-20261219-0001 · Triage: “Fever and chills for 2 days”"
+        - generic [ref=e146]:
+          - generic [ref=e147]: Change patient
+          - application [ref=e149]:
+            - generic [ref=e150]: Change patient
+            - combobox "Change patient" [expanded] [ref=e151]
+        - generic [ref=e153]:
+          - generic [ref=e154]: Encounter
+          - application [ref=e156]:
+            - generic [ref=e157]: Encounter
+            - combobox "Encounter" [expanded] [ref=e158]
+        - button "Generate invoice" [ref=e159] [cursor=pointer]
+        - button "Close encounter" [disabled] [ref=e160]
+      - tablist "Consultation sections" [ref=e161]:
+        - tab "Vitals" [ref=e162] [cursor=pointer]
+        - tab "Note" [ref=e164] [cursor=pointer]
+        - tab "Diagnoses 1" [ref=e166] [cursor=pointer]:
+          - text: Diagnoses
+          - generic [ref=e168]: "1"
+        - tab "Orders" [selected] [ref=e169] [cursor=pointer]
+        - tab "Review" [ref=e171] [cursor=pointer]
+      - generic [ref=e209]:
+        - region "Suggested orders" [ref=e210]:
+          - heading "Suggested for your diagnoses" [level=4] [ref=e211]
+          - paragraph [ref=e212]: Tap to prefill the forms below — check and edit before submitting. Nothing is ordered automatically.
+          - generic [ref=e213]:
+            - generic [ref=e214]: "Malaria:"
+            - button "Add Malaria Parasite (Thick Smear) to lab order" [ref=e215]: + Malaria Parasite (Thick Smear)
+            - button "Add Haemoglobin to lab order" [ref=e216]: + Haemoglobin
+            - button "Prefill prescription from Artemether-Lumefantrine template" [ref=e217]: "Rx: Artemether-Lumefantrine BD · 3 days"
+            - button "Prefill prescription from Artemether-Lumefantrine template" [ref=e218]: "Rx: Artemether-Lumefantrine BD · 3 days"
+            - button "Dismiss Malaria suggestions" [ref=e219] [cursor=pointer]
+        - generic [ref=e221]:
+          - heading "Prescriptions" [level=4] [ref=e222]
+          - paragraph [ref=e294]: Draft saved locally · 6:44:16 AM — restored if you leave and return.
+          - generic [ref=e223]:
+            - generic [ref=e224]:
+              - generic [ref=e225]: Medicine
+              - generic [ref=e343]:
+                - generic [ref=e344]: Amoxicillin
+                - generic [ref=e345]: stock 0
+                - button "Clear medicine" [ref=e346] [cursor=pointer]
+            - alert [ref=e348]: Possible allergy match (Amoxicillin) — check before prescribing Amoxicillin.
+            - generic [ref=e230]:
+              - generic [ref=e231]:
+                - generic [ref=e232]: Dose *
+                - textbox "Dose *" [ref=e233]:
+                  - /placeholder: 500mg
+                  - text: 20/120mg
+                - button "250mg" [ref=e351]
+              - generic [ref=e234]:
+                - generic [ref=e235]: Frequency *
+                - combobox "Frequency *" [ref=e236]: BD
+                - generic [ref=e237]:
+                  - button "Once daily" [ref=e238]
+                  - button "Twice daily" [ref=e239]
+                  - button "Three times daily" [ref=e240]
+                  - button "Four times daily" [ref=e241]
+                  - button "At night" [ref=e242]
+                  - button "Stat" [ref=e243]
+                  - button "As needed" [ref=e244]
+              - generic [ref=e245]:
+                - generic [ref=e246]: Duration *
+                - textbox "Duration *" [ref=e247]:
+                  - /placeholder: 3 days
+                  - text: 3 days
+                - generic [ref=e248]:
+                  - button "3 days" [ref=e249]
+                  - button "5 days" [ref=e250]
+                  - button "7 days" [ref=e251]
+                  - button "2 weeks" [ref=e252]
+                  - button "1 month" [ref=e253]
+              - generic [ref=e254]:
+                - generic [ref=e255]: Quantity *
+                - spinbutton "Quantity *" [ref=e256]: "6"
+              - generic [ref=e257]:
+                - generic [ref=e258]: Route
+                - combobox "Route" [ref=e259]: oral
+                - generic [ref=e260]:
+                  - button "Oral" [ref=e261]
+                  - button "IV" [ref=e262]
+                  - button "IM" [ref=e263]
+                  - button "SC" [ref=e264]
+                  - button "Topical" [ref=e265]
+              - generic [ref=e266]:
+                - generic [ref=e267]: Instructions
+                - textbox "Instructions" [ref=e268]: With food
+                - generic [ref=e269]:
+                  - button "After food" [ref=e270]
+                  - button "Before food" [ref=e271]
+                  - button "At night" [ref=e272]
+                  - button "When in pain" [ref=e273]
+            - button "Add prescription" [ref=e274] [cursor=pointer]
+        - generic [ref=e276]:
+          - heading "Lab orders" [level=4] [ref=e277]
+          - generic [ref=e278]:
+            - application [ref=e280]:
+              - generic [ref=e281]: Search lab tests
+              - combobox "Search lab tests" [expanded] [ref=e282]
+            - generic [ref=e283]:
+              - generic [ref=e284]: Priority
+              - group "Lab priority" [ref=e285]:
+                - button "Routine" [pressed] [ref=e286] [cursor=pointer]
+                - button "Stat" [ref=e287] [cursor=pointer]
+                - button "Urgent" [ref=e288] [cursor=pointer]
+            - generic [ref=e289]:
+              - generic [ref=e290]: Reason (optional)
+              - textbox "Reason (optional)" [ref=e291]:
+                - /placeholder: e.g. fever workup
+            - button "Order lab tests" [ref=e292] [cursor=pointer]

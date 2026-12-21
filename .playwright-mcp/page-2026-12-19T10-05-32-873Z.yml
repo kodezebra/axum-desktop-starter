@@ -1,0 +1,78 @@
+- generic [ref=f1e3]:
+  - link "Skip to main content" [ref=f1e4] [cursor=pointer]:
+    - /url: "#main-content"
+  - button "Close navigation" [ref=f1e294]
+  - complementary "Application sidebar" [ref=f1e61]:
+    - generic [ref=f1e67]:
+      - paragraph [ref=f1e68]: Dr Oryx
+      - paragraph [ref=f1e69]: Signed in · Administrator
+    - navigation "Primary" [ref=f1e70]:
+      - button "Overview" [ref=f1e71] [cursor=pointer]
+      - paragraph [ref=f1e74]: Front desk
+      - button "Patients" [ref=f1e75] [cursor=pointer]
+      - button "Queue" [ref=f1e78] [cursor=pointer]
+      - paragraph [ref=f1e81]: Clinical
+      - button "Consultation" [ref=f1e82] [cursor=pointer]
+      - button "Pharmacy" [ref=f1e85] [cursor=pointer]
+      - button "Laboratory & Imaging" [ref=f1e88] [cursor=pointer]
+      - paragraph [ref=f1e91]: Finance
+      - button "Billing & Finance" [ref=f1e92] [cursor=pointer]
+      - button "Accounts" [ref=f1e95] [cursor=pointer]
+      - button "Payroll" [ref=f1e98] [cursor=pointer]
+      - paragraph [ref=f1e101]: Administration
+      - button "Staff" [ref=f1e102] [cursor=pointer]
+      - button "Users" [ref=f1e105] [cursor=pointer]
+      - button "Network" [ref=f1e108] [cursor=pointer]
+      - button "Settings" [ref=f1e111] [cursor=pointer]
+    - generic [ref=f1e114]:
+      - button "Collapse" [ref=f1e115] [cursor=pointer]
+      - button "New Patient" [ref=f1e118] [cursor=pointer]
+      - paragraph [ref=f1e121]: admin
+  - main [ref=f1e5]:
+    - generic [ref=f1e6]:
+      - button "Open navigation" [ref=f1e7] [cursor=pointer]
+      - heading "Appointments & Queue" [level=1] [ref=f1e122]
+      - generic [ref=f1e11]:
+        - button "Notifications" [ref=f1e12] [cursor=pointer]
+        - button "Account menu for admin" [ref=f1e14] [cursor=pointer]:
+          - generic [ref=f1e15]: A
+    - generic [ref=f1e123]:
+      - tablist [ref=f1e124]:
+        - tab "Queue" [selected] [ref=f1e125] [cursor=pointer]
+        - tab "Appointments" [ref=f1e126] [cursor=pointer]
+      - tabpanel "Queue" [ref=f1e127]:
+        - generic [ref=f1e128]:
+          - generic [ref=f1e129]:
+            - generic [ref=f1e130]:
+              - heading "Today's queue" [level=2] [ref=f1e131]
+              - generic [ref=f1e132]: Called first, then EMERGENCY > URGENT > arrival
+              - generic [ref=f1e133]: Auto-updates
+            - group "Filter queue by status" [ref=f1e134]:
+              - button "All · 1" [pressed] [ref=f1e135] [cursor=pointer]
+              - button "Waiting · 0" [ref=f1e268] [cursor=pointer]
+              - button "Triaged · 0" [ref=f1e292] [cursor=pointer]
+              - button "Called · 0" [ref=f1e138] [cursor=pointer]
+              - button "Urgent/ER · 0" [ref=f1e139] [cursor=pointer]
+            - article [ref=f1e141]:
+              - generic [ref=f1e142]:
+                - generic "Test Patient. PT-000001-8 · Outpatient · NORMAL · IN_PROGRESS · Added Dec 19, 2026, 1:04 PM" [ref=f1e293]: Test Patient
+                - generic [ref=f1e144]: 0m
+              - generic [ref=f1e147]: —
+          - region [ref=f1e272]:
+            - heading "Add walk-in" [level=2] [ref=f1e273]
+            - generic [ref=f1e274]:
+              - generic [ref=f1e275]: Patient
+              - application [ref=f1e277]:
+                - generic [ref=f1e278]: Patient
+                - combobox "Patient" [expanded] [ref=f1e279]
+            - generic [ref=f1e280]:
+              - generic [ref=f1e281]:
+                - generic [ref=f1e282]: Department
+                - combobox "Department" [ref=f1e283]
+              - generic [ref=f1e284]:
+                - generic [ref=f1e285]: Priority
+                - group "Priority" [ref=f1e286]:
+                  - button "Normal" [pressed] [ref=f1e287] [cursor=pointer]
+                  - button "Urgent" [ref=f1e288] [cursor=pointer]
+                  - button "Emergency" [ref=f1e289] [cursor=pointer]
+            - button "Add to queue" [ref=f1e290] [cursor=pointer]

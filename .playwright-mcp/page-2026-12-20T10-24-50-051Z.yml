@@ -1,0 +1,39 @@
+- generic [ref=e1]:
+  - generic [ref=e39]:
+    - link "Skip to main content" [ref=e40] [cursor=pointer]:
+      - /url: "#main-content"
+    - main [ref=e41]:
+      - generic [ref=e42]:
+        - button "Open navigation" [ref=e43] [cursor=pointer]
+        - heading "Consultation" [level=1] [ref=e158]
+        - generic [ref=e47]:
+          - button "Notifications" [ref=e48] [cursor=pointer]
+          - button "Account menu for admin" [ref=e50] [cursor=pointer]:
+            - generic [ref=e51]: A
+      - generic [ref=e54]:
+        - generic [ref=e180]:
+          - generic [ref=e181]:
+            - paragraph [ref=e182]:
+              - button "Jane Doe, PT-000001-8" [ref=e183] [cursor=pointer]: Jane Doe
+            - paragraph [ref=e184]: F · DOB — · Blood group —
+          - generic [ref=e186]:
+            - generic [ref=e187]: Change patient
+            - generic [ref=e188]:
+              - combobox "Change patient" [expanded] [active] [ref=e189]
+              - button "Show suggestions" [ref=e190] [cursor=pointer]
+          - generic [ref=e193]:
+            - generic [ref=e194]: Encounter
+            - generic [ref=e195]:
+              - combobox "Encounter" [ref=e196]
+              - button "Show suggestions" [ref=e197] [cursor=pointer]
+        - paragraph [ref=e199]: Start an encounter from the Queue (Call → Start), then it appears here.
+  - listbox [ref=e201]:
+    - generic [ref=e202]:
+      - option "Jane Doe · PT-000001-8 · F" [ref=e203] [cursor=pointer]:
+        - generic [ref=e204]:
+          - generic [ref=e205]: Jane Doe
+          - generic [ref=e206]: · PT-000001-8 · F
+      - option "John Smith · PT-000002-6 · F" [ref=e207] [cursor=pointer]:
+        - generic [ref=e208]:
+          - generic [ref=e209]: John Smith
+          - generic [ref=e210]: · PT-000002-6 · F

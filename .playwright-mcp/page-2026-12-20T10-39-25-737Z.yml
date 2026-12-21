@@ -1,0 +1,98 @@
+- generic [ref=f1e1]:
+  - generic [ref=f1e3]:
+    - link "Skip to main content" [ref=f1e4] [cursor=pointer]:
+      - /url: "#main-content"
+    - complementary "Application sidebar" [ref=f1e5]:
+      - generic [ref=f1e11]:
+        - paragraph [ref=f1e12]: Dr Oryx
+        - paragraph [ref=f1e13]: Signed in · Administrator
+      - navigation "Primary" [ref=f1e14]:
+        - button "Overview" [ref=f1e15] [cursor=pointer]
+        - paragraph [ref=f1e18]: Front desk
+        - button "Patients" [ref=f1e19] [cursor=pointer]
+        - button "Queue" [ref=f1e22] [cursor=pointer]
+        - paragraph [ref=f1e25]: Clinical
+        - button "Consultation" [ref=f1e26] [cursor=pointer]
+        - button "Pharmacy" [ref=f1e29] [cursor=pointer]
+        - button "Laboratory & Imaging" [ref=f1e32] [cursor=pointer]
+        - paragraph [ref=f1e35]: Finance
+        - button "Billing & Finance" [ref=f1e36] [cursor=pointer]
+        - button "Accounts" [ref=f1e39] [cursor=pointer]
+        - button "Payroll" [ref=f1e42] [cursor=pointer]
+        - paragraph [ref=f1e45]: Administration
+        - button "Staff" [ref=f1e46] [cursor=pointer]
+        - button "Users" [ref=f1e49] [cursor=pointer]
+        - button "Network" [ref=f1e52] [cursor=pointer]
+        - button "Settings" [ref=f1e55] [cursor=pointer]
+      - generic [ref=f1e58]:
+        - button "Collapse" [ref=f1e59] [cursor=pointer]
+        - button "New Patient" [ref=f1e62] [cursor=pointer]
+        - paragraph [ref=f1e65]: admin
+    - main [ref=f1e66]:
+      - generic [ref=f1e67]:
+        - button "Open navigation" [ref=f1e68] [cursor=pointer]
+        - generic [ref=f1e70]:
+          - heading "Laboratory & Imaging" [level=1] [ref=f1e125]
+          - paragraph [ref=f1e72]: Orders, samples and results
+        - button "Jane Doe PT-000001-8" [ref=f1e178]:
+          - generic [ref=f1e179]: Jane Doe
+          - generic [ref=f1e180]: PT-000001-8
+        - generic [ref=f1e73]:
+          - status [ref=f1e74]: Online
+          - button "Notifications" [ref=f1e76] [cursor=pointer]
+          - button "Account menu for admin" [ref=f1e78] [cursor=pointer]:
+            - generic [ref=f1e79]: A
+            - generic [ref=f1e80]: admin
+      - generic [ref=f1e83]:
+        - generic [ref=f1e126]:
+          - generic [ref=f1e127]:
+            - heading "Orders worklist" [level=3] [ref=f1e128]
+            - paragraph [ref=f1e129]: Pick an order to record its sample, enter results and verify.
+          - button "New order" [ref=f1e130] [cursor=pointer]
+        - generic [ref=f1e132]:
+          - tablist [ref=f1e133]:
+            - tab "Worklist" [ref=f1e134] [cursor=pointer]
+            - tab "Patient results" [selected] [ref=f1e135] [cursor=pointer]
+            - tab "Catalogue & prices" [ref=f1e136] [cursor=pointer]
+          - tabpanel "Patient results" [ref=f1e157]:
+            - generic [ref=f1e158]:
+              - heading "Patient results & trend" [level=4] [ref=f1e159]
+              - button "Load results for Jane Doe" [ref=f1e181] [cursor=pointer]
+              - generic [ref=f1e182]:
+                - generic [ref=f1e183]:
+                  - generic [ref=f1e184]: Trend by test
+                  - generic [ref=f1e185]:
+                    - combobox "Trend by test" [expanded] [active] [ref=f1e186]: haem
+                    - button "Clear trend by test" [ref=f1e564] [cursor=pointer]
+                    - button "Show suggestions" [ref=f1e187] [cursor=pointer]
+                - button "Show trend" [ref=f1e189] [cursor=pointer]
+  - listbox [ref=f1e567]:
+    - generic [ref=f1e568]:
+      - generic [ref=f1e569]: Hematology
+      - option "Haemoglobin · LAB-HB · Blood" [ref=f1e570] [cursor=pointer]:
+        - generic [ref=f1e571]:
+          - generic [ref=f1e572]:
+            - strong [ref=f1e573]: Haem
+            - text: oglobin
+          - generic [ref=f1e574]: · LAB-HB · Blood
+      - option "Mean Cell Haemoglobin · LAB-MCH · Blood" [ref=f1e575] [cursor=pointer]:
+        - generic [ref=f1e576]:
+          - generic [ref=f1e577]:
+            - text: Mean Cell
+            - strong [ref=f1e578]: Haem
+            - text: oglobin
+          - generic [ref=f1e579]: · LAB-MCH · Blood
+      - option "Mean Cell Haemoglobin Concentration · LAB-MCHC · Blood" [ref=f1e580] [cursor=pointer]:
+        - generic [ref=f1e581]:
+          - generic [ref=f1e582]:
+            - text: Mean Cell
+            - strong [ref=f1e583]: Haem
+            - text: oglobin Concentration
+          - generic [ref=f1e584]: · LAB-MCHC · Blood
+      - option "Packed Cell Volume (Haematocrit) · LAB-PCV · Blood" [ref=f1e585] [cursor=pointer]:
+        - generic [ref=f1e586]:
+          - generic [ref=f1e587]:
+            - text: Packed Cell Volume (
+            - strong [ref=f1e588]: Haem
+            - text: atocrit)
+          - generic [ref=f1e589]: · LAB-PCV · Blood

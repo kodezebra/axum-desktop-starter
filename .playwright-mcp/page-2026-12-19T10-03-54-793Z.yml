@@ -1,0 +1,44 @@
+- generic [ref=e26]:
+  - link "Skip to main content" [ref=e27] [cursor=pointer]:
+    - /url: "#main-content"
+  - main [ref=e28]:
+    - generic [ref=e29]:
+      - button "Open navigation" [ref=e30] [cursor=pointer]
+      - heading "Patients" [level=1] [ref=e187]
+      - generic [ref=e34]:
+        - button "Notifications" [ref=e35] [cursor=pointer]
+        - button "Account menu for admin" [ref=e37] [cursor=pointer]:
+          - generic [ref=e38]: A
+    - status [ref=e283]:
+      - generic [ref=e286]: Registered Test Patient — patient selected
+      - button "Dismiss notification" [ref=e287] [cursor=pointer]
+    - generic [ref=e189]:
+      - generic [ref=e190]:
+        - textbox "Search name or patient number (e.g. PT-000124)…" [ref=e191]
+        - button "New patient" [active] [ref=e192] [cursor=pointer]
+      - table [ref=e195]:
+        - rowgroup [ref=e196]:
+          - row [ref=e197]:
+            - columnheader "Name" [ref=e198]
+            - columnheader "Sex" [ref=e199]
+            - columnheader "DOB" [ref=e200]
+            - columnheader "Phone" [ref=e201]
+            - columnheader "Blood" [ref=e202]
+            - columnheader [ref=e203]
+        - rowgroup [ref=e204]:
+          - row [ref=e289]:
+            - cell [ref=e290]:
+              - button "Test Patient, PT-000001-8" [ref=e291] [cursor=pointer]: Test Patient
+            - cell "F" [ref=e292]
+            - cell "—" [ref=e293]
+            - cell "—" [ref=e294]
+            - cell "—" [ref=e295]
+            - cell [ref=e296]:
+              - button "Open" [ref=e297] [cursor=pointer]
+              - button "Edit" [ref=e298] [cursor=pointer]
+      - generic [ref=e300]:
+        - heading [level=4] [ref=e301]:
+          - button "Test Patient, PT-000001-8" [ref=e302] [cursor=pointer]: Test Patient
+        - paragraph [ref=e303]: Blood group not recorded
+        - paragraph [ref=e304]: Past encounters
+        - paragraph [ref=e305]: No encounters yet. Add the patient to the queue to start one.

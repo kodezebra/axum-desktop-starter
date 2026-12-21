@@ -1,0 +1,22 @@
+- generic [ref=e3]:
+  - generic [ref=e4]:
+    - generic [ref=e10]:
+      - paragraph [ref=e11]: Dr Oryx
+      - paragraph [ref=e12]: Clinic
+    - generic [ref=e13]:
+      - heading "Care, in one place." [level=2] [ref=e14]
+      - paragraph [ref=e15]: Patients, triage, consultation, pharmacy, lab and billing — in one local-first app that keeps working on your network, even when the internet doesn’t.
+    - paragraph [ref=e16]: Your data stays on this network — no cloud account, no internet required.
+  - generic [ref=e18]:
+    - generic [ref=e19]:
+      - heading "Create the administrator" [level=1] [ref=e20]
+      - paragraph [ref=e21]: "First run on this computer: create the administrator account (on this machine only)."
+      - generic [ref=e22]:
+        - generic [ref=e23]:
+          - generic [ref=e24]: Administrator username *
+          - textbox "Administrator username *" [ref=e25]: admin
+        - generic [ref=e26]:
+          - generic [ref=e27]: Password (8+ characters) *
+          - textbox "Password (8+ characters) *" [active] [ref=e28]: adminpass1
+        - button "Create administrator" [ref=e29] [cursor=pointer]
+    - paragraph [ref=e30]: Dr Oryx Clinic · Local-first — your data stays on this network.

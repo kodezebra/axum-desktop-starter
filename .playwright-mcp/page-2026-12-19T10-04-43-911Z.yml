@@ -1,0 +1,121 @@
+- generic [ref=f1e3]:
+  - link "Skip to main content" [ref=f1e4] [cursor=pointer]:
+    - /url: "#main-content"
+  - main [ref=f1e5]:
+    - generic [ref=f1e6]:
+      - button "Open navigation" [ref=f1e7] [cursor=pointer]
+      - heading "Appointments & Queue" [level=1] [ref=f1e122]
+      - generic [ref=f1e11]:
+        - button "Notifications" [ref=f1e12] [cursor=pointer]
+        - button "Account menu for admin" [ref=f1e14] [cursor=pointer]:
+          - generic [ref=f1e15]: A
+    - generic [ref=f1e123]:
+      - tablist [ref=f1e124]:
+        - tab "Queue" [selected] [ref=f1e125] [cursor=pointer]
+        - tab "Appointments" [ref=f1e126] [cursor=pointer]
+      - tabpanel "Queue" [ref=f1e127]:
+        - generic [ref=f1e128]:
+          - generic [ref=f1e129]:
+            - generic [ref=f1e130]:
+              - heading "Today's queue" [level=2] [ref=f1e131]
+              - generic [ref=f1e132]: Called first, then EMERGENCY > URGENT > arrival
+              - generic [ref=f1e133]: Auto-updates
+            - group "Filter queue by status" [ref=f1e134]:
+              - button "All · 1" [pressed] [ref=f1e135] [cursor=pointer]
+              - button "Waiting · 1" [ref=f1e136] [cursor=pointer]
+              - button "Triaged · 0" [ref=f1e137] [cursor=pointer]
+              - button "Called · 0" [ref=f1e138] [cursor=pointer]
+              - button "Urgent/ER · 0" [ref=f1e139] [cursor=pointer]
+            - article [ref=f1e141]:
+              - generic [ref=f1e142]:
+                - generic "Test Patient. PT-000001-8 · Outpatient · NORMAL · WAITING · Added Dec 19, 2026, 1:04 PM" [ref=f1e143]: Test Patient
+                - generic [ref=f1e144]: 0m
+              - generic [ref=f1e148]:
+                - button "Call Test Patient" [ref=f1e149] [cursor=pointer]: Call
+                - button "Triage Test Patient" [ref=f1e150] [cursor=pointer]: Triage
+                - button "Start encounter for Test Patient" [ref=f1e151] [cursor=pointer]: Start
+                - button "Mark no-show for Test Patient" [ref=f1e152] [cursor=pointer]: No-show
+                - button "Cancel visit for Test Patient" [ref=f1e153] [cursor=pointer]: Cancel
+          - region [ref=f1e175]:
+            - generic [ref=f1e176]:
+              - heading "Triage — Test Patient PT-000001-8" [active] [level=2] [ref=f1e177]
+              - button "Close triage panel" [ref=f1e178] [cursor=pointer]: Close
+            - paragraph [ref=f1e179]: Outpatient · NORMAL · WAITING
+            - generic [ref=f1e180]:
+              - generic [ref=f1e181]:
+                - generic [ref=f1e182]: Chief complaint (optional)
+                - textbox "Chief complaint (optional)" [ref=f1e183]:
+                  - /placeholder: e.g. fever two days, abdominal pain…
+              - generic [ref=f1e184]:
+                - table [ref=f1e186]:
+                  - rowgroup [ref=f1e187]:
+                    - row [ref=f1e188]:
+                      - columnheader "Vital" [ref=f1e189]
+                      - columnheader "Reference" [ref=f1e190]
+                      - columnheader "Value" [ref=f1e191]
+                      - columnheader "Flag" [ref=f1e192]
+                  - rowgroup [ref=f1e194]:
+                    - row [ref=f1e195]:
+                      - cell "Temp" [ref=f1e196]
+                      - cell "36.5–37.5 °C" [ref=f1e197]
+                      - cell [ref=f1e198]:
+                        - spinbutton "Temp" [ref=f1e199]
+                      - cell [ref=f1e200]
+                    - row [ref=f1e201]:
+                      - cell "Systolic" [ref=f1e202]
+                      - cell "90–120 mmHg" [ref=f1e203]
+                      - cell [ref=f1e204]:
+                        - spinbutton "Systolic" [ref=f1e205]
+                      - cell [ref=f1e206]
+                    - row [ref=f1e207]:
+                      - cell "Diastolic" [ref=f1e208]
+                      - cell "60–80 mmHg" [ref=f1e209]
+                      - cell [ref=f1e210]:
+                        - spinbutton "Diastolic" [ref=f1e211]
+                      - cell [ref=f1e212]
+                    - row [ref=f1e213]:
+                      - cell "Pulse" [ref=f1e214]
+                      - cell "60–100 /min" [ref=f1e215]
+                      - cell [ref=f1e216]:
+                        - spinbutton "Pulse" [ref=f1e217]
+                      - cell [ref=f1e218]
+                    - row [ref=f1e219]:
+                      - cell "Resp rate" [ref=f1e220]
+                      - cell "12–20 /min" [ref=f1e221]
+                      - cell [ref=f1e222]:
+                        - spinbutton "Resp rate" [ref=f1e223]
+                      - cell [ref=f1e224]
+                    - row [ref=f1e225]:
+                      - cell "SpO₂" [ref=f1e226]
+                      - cell "94–100 %" [ref=f1e227]
+                      - cell [ref=f1e228]:
+                        - spinbutton "SpO₂" [ref=f1e229]
+                      - cell [ref=f1e230]
+                    - row [ref=f1e231]:
+                      - cell "Weight" [ref=f1e232]
+                      - cell "— kg" [ref=f1e233]
+                      - cell [ref=f1e234]:
+                        - spinbutton "Weight" [ref=f1e235]
+                      - cell [ref=f1e236]
+                    - row [ref=f1e237]:
+                      - cell "Height" [ref=f1e238]
+                      - cell "— cm" [ref=f1e239]
+                      - cell [ref=f1e240]:
+                        - spinbutton "Height" [ref=f1e241]
+                      - cell [ref=f1e242]
+                    - row [ref=f1e243]:
+                      - cell "Glucose" [ref=f1e244]
+                      - cell "70–140 mg/dL" [ref=f1e245]
+                      - cell [ref=f1e246]:
+                        - spinbutton "Glucose" [ref=f1e247]
+                      - cell [ref=f1e248]
+                    - row [ref=f1e249]:
+                      - cell "Pain" [ref=f1e250]
+                      - cell "0–10" [ref=f1e251]
+                      - cell [ref=f1e252]:
+                        - spinbutton "Pain" [ref=f1e253]
+                      - cell [ref=f1e254]
+                - generic [ref=f1e255]:
+                  - strong [ref=f1e257]: 0 of 10 entered
+                  - button "Save triage vitals" [ref=f1e258] [cursor=pointer]
+            - paragraph [ref=f1e260]: The clinician receives these vitals when they start the encounter. Triage is optional — Start works without them.

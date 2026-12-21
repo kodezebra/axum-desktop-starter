@@ -1,0 +1,94 @@
+- generic [ref=e32]:
+  - link "Skip to main content" [ref=e33] [cursor=pointer]:
+    - /url: "#main-content"
+  - complementary "Application sidebar" [ref=e34]:
+    - navigation "Primary" [ref=e40]:
+      - button "Overview" [ref=e41] [cursor=pointer]
+      - button "Patients" [ref=e43] [cursor=pointer]
+      - button "Queue" [ref=e45] [cursor=pointer]
+      - button "Consultation" [ref=e47] [cursor=pointer]
+      - button "Pharmacy" [ref=e49] [cursor=pointer]
+      - button "Laboratory & Imaging" [ref=e51] [cursor=pointer]
+      - button "Billing & Finance" [ref=e53] [cursor=pointer]
+      - button "Accounts" [ref=e55] [cursor=pointer]
+      - button "Payroll" [ref=e57] [cursor=pointer]
+      - button "Staff" [ref=e59] [cursor=pointer]
+      - button "Users" [ref=e61] [cursor=pointer]
+      - button "Network" [ref=e63] [cursor=pointer]
+      - button "Settings" [ref=e65] [cursor=pointer]
+    - button "New Patient" [ref=e68] [cursor=pointer]
+  - main [ref=e70]:
+    - generic [ref=e71]:
+      - heading "Consultation" [level=1] [ref=e123]
+      - generic [ref=e74]:
+        - button "Notifications" [ref=e75] [cursor=pointer]
+        - button "Account menu for admin" [ref=e77] [cursor=pointer]:
+          - generic [ref=e78]: A
+    - generic [ref=e81]:
+      - generic [ref=e139]:
+        - generic [ref=e140]:
+          - paragraph [ref=e141]:
+            - button "Carol Namono, PT-000001-8" [ref=e142] [cursor=pointer]: Carol Namono
+          - paragraph [ref=e143]: "F · DOB — · Blood group — · Allergy: Amoxicillin"
+          - paragraph [ref=e144]: "IN_PROGRESS · Dec 19, 2026, 6:40 AM · VS-20261219-0001 · Triage: “Fever and chills for 2 days”"
+        - generic [ref=e146]:
+          - generic [ref=e147]: Change patient
+          - application [ref=e149]:
+            - generic [ref=e150]: Change patient
+            - combobox "Change patient" [expanded] [ref=e151]
+        - generic [ref=e153]:
+          - generic [ref=e154]: Encounter
+          - application [ref=e156]:
+            - generic [ref=e157]: Encounter
+            - combobox "Encounter" [expanded] [ref=e158]
+        - button "Generate invoice" [ref=e159] [cursor=pointer]
+        - button "Close encounter" [disabled] [ref=e160]
+      - tablist "Consultation sections" [ref=e161]:
+        - tab "Vitals" [ref=e162] [cursor=pointer]
+        - tab "Note" [selected] [ref=e164] [cursor=pointer]
+        - tab "Diagnoses 1" [ref=e166] [cursor=pointer]:
+          - text: Diagnoses
+          - generic [ref=e168]: "1"
+        - tab "Orders" [ref=e169] [cursor=pointer]
+        - tab "Review" [ref=e171] [cursor=pointer]
+      - generic [ref=e174]:
+        - heading "SOAP note" [level=4] [ref=e175]
+        - paragraph [ref=e176]: Pre-filled from triage, vitals and diagnoses where available — edit freely before signing.
+        - paragraph [ref=e177]: Draft saved locally · 6:43:11 AM — restored if you leave and return.
+        - generic [ref=e178]:
+          - generic [ref=e179]:
+            - generic [ref=e180]: Subjective
+            - textbox "Subjective" [ref=e181]:
+              - /placeholder: Patient's story — symptoms, duration, what helps or worsens…
+              - text: Fever and chills for 2 days
+            - generic [ref=e182]:
+              - button "Fever" [ref=e183]
+              - button "Headache" [ref=e184]
+              - button "Cough" [ref=e185]
+              - button "Body weakness" [ref=e186]
+              - button "Vomiting" [ref=e187]
+              - button "Abdominal pain" [ref=e188]
+              - button "No appetite" [ref=e189]
+          - generic [ref=e190]:
+            - generic [ref=e191]: Objective
+            - textbox "Objective" [ref=e192]:
+              - /placeholder: Examination findings — vitals are pre-filled where recorded…
+              - text: Temp 38.6°C, Pulse 104
+            - button "Insert latest vitals" [ref=e194]
+          - generic [ref=e195]:
+            - generic [ref=e196]: Assessment
+            - textbox "Assessment" [ref=e197]:
+              - /placeholder: Your impression — most likely diagnoses, differentials…
+              - text: Malaria
+            - textbox "Search diagnosis catalogue to insert into assessment" [ref=e198]:
+              - /placeholder: Search catalogue to insert…
+          - generic [ref=e199]:
+            - generic [ref=e200]: Plan
+            - textbox "Plan" [ref=e201]:
+              - /placeholder: Treatment, tests ordered, follow-up and safety-net advice…
+            - generic [ref=e202]:
+              - button "Continue current medication" [ref=e203]
+              - button "Review in 3 days" [ref=e204]
+              - button "Return if worsening" [ref=e205]
+              - button "Rest and fluids" [ref=e206]
+          - button "Add note" [ref=e207] [cursor=pointer]

@@ -1,0 +1,56 @@
+- generic [ref=e39]:
+  - link "Skip to main content" [ref=e40] [cursor=pointer]:
+    - /url: "#main-content"
+  - main [ref=e41]:
+    - generic [ref=e42]:
+      - button "Open navigation" [ref=e43] [cursor=pointer]
+      - heading "Patients" [level=1] [ref=e213]
+      - generic [ref=e47]:
+        - button "Notifications" [ref=e48] [cursor=pointer]
+        - button "Account menu for admin" [ref=e50] [cursor=pointer]:
+          - generic [ref=e51]: A
+    - generic [ref=e215]:
+      - generic [ref=e216]:
+        - textbox "Search name or patient number (e.g. PT-000124)…" [ref=e217]
+        - generic [ref=e218]:
+          - checkbox "Show archived" [ref=e219]
+          - text: Show archived
+        - button "New patient" [ref=e220] [cursor=pointer]
+      - table [ref=e223]:
+        - rowgroup [ref=e224]:
+          - row [ref=e225]:
+            - columnheader "Name" [ref=e226]
+            - columnheader "Sex" [ref=e227]
+            - columnheader "DOB" [ref=e228]
+            - columnheader "Phone" [ref=e229]
+            - columnheader "Blood" [ref=e230]
+            - columnheader [ref=e231]
+        - rowgroup [ref=e232]:
+          - row [ref=e233]:
+            - cell [ref=e234]:
+              - button "Jane Doe, PT-000001-8" [ref=e235] [cursor=pointer]: Jane Doe
+            - cell "F" [ref=e236]
+            - cell "—" [ref=e237]
+            - cell "—" [ref=e238]
+            - cell "—" [ref=e239]
+            - cell [ref=e240]:
+              - button "Open" [ref=e241] [cursor=pointer]
+              - button "Edit" [ref=e242] [cursor=pointer]
+              - button "Archive" [ref=e244] [cursor=pointer]
+          - row [ref=e245]:
+            - cell [ref=e246]:
+              - button "John Smith, PT-000002-6" [ref=e247] [cursor=pointer]: John Smith
+            - cell "F" [ref=e248]
+            - cell "—" [ref=e249]
+            - cell "—" [ref=e250]
+            - cell "—" [ref=e251]
+            - cell [ref=e252]:
+              - button "Open" [ref=e253] [cursor=pointer]
+              - button "Edit" [ref=e254] [cursor=pointer]
+              - button "Archive" [ref=e256] [cursor=pointer]
+      - generic [ref=e257]:
+        - heading [level=4] [ref=e258]:
+          - button "Jane Doe, PT-000001-8" [ref=e259] [cursor=pointer]: Jane Doe
+        - paragraph [ref=e260]: Blood group not recorded
+        - paragraph [ref=e261]: Past encounters
+        - paragraph [ref=e262]: No encounters yet. Add the patient to the queue to start one.

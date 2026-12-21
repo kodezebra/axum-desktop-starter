@@ -1,0 +1,82 @@
+- generic [ref=f1e3]:
+  - link "Skip to main content" [ref=f1e4] [cursor=pointer]:
+    - /url: "#main-content"
+  - main [ref=f1e5]:
+    - generic [ref=f1e6]:
+      - button "Open navigation" [ref=f1e7] [cursor=pointer]
+      - heading "Laboratory & Imaging" [level=1] [ref=f1e60]
+      - generic [ref=f1e11]:
+        - button "Notifications" [ref=f1e12] [cursor=pointer]
+        - button "Account menu for admin" [ref=f1e14] [cursor=pointer]:
+          - generic [ref=f1e15]: A
+    - generic [ref=f1e18]:
+      - generic [ref=f1e61]:
+        - generic [ref=f1e62]:
+          - heading "Orders worklist" [level=3] [ref=f1e63]
+          - paragraph [ref=f1e64]: Pick an order to record its sample, enter results and verify.
+        - button "New order" [ref=f1e65] [cursor=pointer]
+      - generic [ref=f1e67]:
+        - tablist [ref=f1e68]:
+          - tab "Worklist" [selected] [ref=f1e69] [cursor=pointer]
+          - tab "Patient results" [ref=f1e70] [cursor=pointer]
+          - tab "Catalogue & prices" [ref=f1e71] [cursor=pointer]
+        - tabpanel "Worklist" [ref=f1e72]:
+          - generic [ref=f1e73]:
+            - generic [ref=f1e74]:
+              - heading "Orders" [level=3] [ref=f1e75]
+              - group "Filter orders by status" [ref=f1e76]:
+                - button "All · 3" [pressed] [ref=f1e77] [cursor=pointer]
+                - button "Ordered · 1" [ref=f1e78] [cursor=pointer]
+                - button "In progress · 2" [ref=f1e79] [cursor=pointer]
+                - button "Completed · 0" [ref=f1e80] [cursor=pointer]
+                - button "Cancelled · 0" [ref=f1e81] [cursor=pointer]
+              - generic "Lab orders" [ref=f1e82]:
+                - button "Repro2 Patient LAB-20261220-0003 ORDERED" [ref=f1e83] [cursor=pointer]:
+                  - generic [ref=f1e84]:
+                    - generic "LAB-20261220-0003 · PT-000002-6" [ref=f1e85]: Repro2 Patient
+                    - generic [ref=f1e86]: LAB-20261220-0003
+                  - generic [ref=f1e87]: ORDERED
+                - button "Repro2 Patient LAB-20261220-0002 IN_PROGRESS" [ref=f1e88] [cursor=pointer]:
+                  - generic [ref=f1e89]:
+                    - generic "LAB-20261220-0002 · PT-000002-6" [ref=f1e90]: Repro2 Patient
+                    - generic [ref=f1e91]: LAB-20261220-0002
+                  - generic [ref=f1e92]: IN_PROGRESS
+                - button "Repro2 Patient LAB-20261220-0001 IN_PROGRESS" [ref=f1e93] [cursor=pointer]:
+                  - generic [ref=f1e94]:
+                    - generic "LAB-20261220-0001 · PT-000002-6" [ref=f1e95]: Repro2 Patient
+                    - generic [ref=f1e96]: LAB-20261220-0001
+                  - generic [ref=f1e97]: IN_PROGRESS
+            - generic [ref=f1e106]:
+              - generic [ref=f1e107]:
+                - button "Orders" [ref=f1e108] [cursor=pointer]
+                - heading "Repro2 Patient LAB-20261220-0003 · PT-000002-6" [level=3] [ref=f1e110]
+                - generic [ref=f1e111]:
+                  - button "Print" [ref=f1e112] [cursor=pointer]
+                  - generic [ref=f1e114]: ORDERED
+                  - generic [ref=f1e115]: Priority ROUTINE
+              - list "Order progress" [ref=f1e116]:
+                - listitem [ref=f1e117]: Ordered
+                - generic [ref=f1e118]: ›
+                - listitem [ref=f1e119]: In progress
+                - generic [ref=f1e120]: ›
+                - listitem [ref=f1e121]: Completed
+              - generic [ref=f1e122]:
+                - tablist [ref=f1e123]:
+                  - tab "Results" [ref=f1e124] [cursor=pointer]
+                  - tab "Samples" [selected] [ref=f1e125] [cursor=pointer]
+                  - tab "Summary & verify" [ref=f1e126] [cursor=pointer]
+                - tabpanel "Samples" [ref=f1e159]:
+                  - paragraph [ref=f1e160]: Samples
+                  - generic [ref=f1e161]:
+                    - generic [ref=f1e162]:
+                      - generic [ref=f1e163]: Specimen
+                      - combobox "Specimen" [ref=f1e164]: Serum
+                    - generic [ref=f1e165]:
+                      - generic [ref=f1e166]: Tube
+                      - combobox "Tube type" [ref=f1e167]:
+                        - generic [ref=f1e168]: Plain - Red Top
+                    - generic [ref=f1e170]:
+                      - generic [ref=f1e171]: Condition
+                      - combobox "Condition" [ref=f1e172]:
+                        - generic [ref=f1e173]: ACCEPTABLE
+                    - button "Record sample" [ref=f1e176] [cursor=pointer]

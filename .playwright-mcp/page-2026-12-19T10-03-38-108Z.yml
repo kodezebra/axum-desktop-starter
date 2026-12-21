@@ -1,0 +1,27 @@
+- generic [ref=e26]:
+  - link "Skip to main content" [ref=e27] [cursor=pointer]:
+    - /url: "#main-content"
+  - main [ref=e28]:
+    - generic [ref=e29]:
+      - button "Open navigation" [ref=e30] [cursor=pointer]
+      - heading "Patients" [level=1] [ref=e187]
+      - generic [ref=e34]:
+        - button "Notifications" [ref=e35] [cursor=pointer]
+        - button "Account menu for admin" [ref=e37] [cursor=pointer]:
+          - generic [ref=e38]: A
+    - generic [ref=e189]:
+      - generic [ref=e190]:
+        - textbox "Search name or patient number (e.g. PT-000124)…" [ref=e191]
+        - button "New patient" [ref=e192] [cursor=pointer]
+      - table [ref=e195]:
+        - rowgroup [ref=e196]:
+          - row [ref=e197]:
+            - columnheader "Name" [ref=e198]
+            - columnheader "Sex" [ref=e199]
+            - columnheader "DOB" [ref=e200]
+            - columnheader "Phone" [ref=e201]
+            - columnheader "Blood" [ref=e202]
+            - columnheader [ref=e203]
+        - rowgroup [ref=e204]:
+          - row [ref=e205]:
+            - cell "No patients found." [ref=e206]

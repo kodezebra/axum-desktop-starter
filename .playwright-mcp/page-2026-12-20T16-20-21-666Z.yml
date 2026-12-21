@@ -1,0 +1,160 @@
+- generic [ref=f7e3]:
+  - link "Skip to main content" [ref=f7e4] [cursor=pointer]:
+    - /url: "#main-content"
+  - complementary "Application sidebar" [ref=f7e5]:
+    - generic [ref=f7e11]:
+      - paragraph [ref=f7e12]: Dr Oryx
+      - paragraph [ref=f7e13]: Signed in · Administrator
+    - navigation "Primary" [ref=f7e14]:
+      - button "Overview" [ref=f7e15] [cursor=pointer]
+      - paragraph [ref=f7e18]: Front desk
+      - button "Patients" [ref=f7e19] [cursor=pointer]
+      - button "Queue" [ref=f7e22] [cursor=pointer]
+      - paragraph [ref=f7e25]: Clinical
+      - button "Consultation" [ref=f7e26] [cursor=pointer]
+      - button "Pharmacy" [ref=f7e29] [cursor=pointer]
+      - button "Laboratory & Imaging" [ref=f7e32] [cursor=pointer]
+      - paragraph [ref=f7e35]: Finance
+      - button "Billing & Finance" [ref=f7e36] [cursor=pointer]
+      - button "Accounts" [ref=f7e39] [cursor=pointer]
+      - button "Payroll" [ref=f7e42] [cursor=pointer]
+      - paragraph [ref=f7e45]: Administration
+      - button "Staff" [ref=f7e46] [cursor=pointer]
+      - button "Users" [ref=f7e49] [cursor=pointer]
+      - button "Network" [ref=f7e52] [cursor=pointer]
+      - button "Settings" [ref=f7e55] [cursor=pointer]
+    - generic [ref=f7e58]:
+      - button "Collapse" [ref=f7e59] [cursor=pointer]
+      - button "New Patient" [ref=f7e62] [cursor=pointer]
+      - paragraph [ref=f7e65]: admin
+  - main [ref=f7e66]:
+    - generic [ref=f7e67]:
+      - button "Open navigation" [ref=f7e68] [cursor=pointer]
+      - generic [ref=f7e70]:
+        - heading "Consultation" [level=1] [ref=f7e125]
+        - paragraph [ref=f7e72]: Encounters, vitals, notes and orders
+      - generic [ref=f7e73]:
+        - status [ref=f7e74]: Online
+        - button "Notifications" [ref=f7e76] [cursor=pointer]
+        - button "Account menu for admin" [ref=f7e78] [cursor=pointer]:
+          - generic [ref=f7e79]: A
+          - generic [ref=f7e80]: admin
+    - generic [ref=f7e83]:
+      - generic [ref=f7e147]:
+        - generic [ref=f7e148]:
+          - paragraph [ref=f7e149]:
+            - button "Demo Forty, PT-000001-8" [ref=f7e150] [cursor=pointer]: Demo Forty
+          - paragraph [ref=f7e151]: F · DOB — · Blood group —
+          - paragraph [ref=f7e152]: IN_PROGRESS · Dec 20, 2026, 6:24 PM · VS-20261220-0001
+        - generic [ref=f7e154]:
+          - generic [ref=f7e155]: Change patient
+          - generic [ref=f7e156]:
+            - combobox "Change patient" [ref=f7e157]
+            - button "Show suggestions" [ref=f7e158] [cursor=pointer]
+        - generic [ref=f7e161]:
+          - generic [ref=f7e162]: Encounter
+          - generic [ref=f7e163]:
+            - combobox "Encounter" [ref=f7e164]: Dec 20, 2026, 6:24 PM · Open
+            - button "Clear encounter" [ref=f7e165] [cursor=pointer]
+            - button "Show suggestions" [ref=f7e167] [cursor=pointer]
+        - button "Generate invoice" [ref=f7e169] [cursor=pointer]
+        - button "Close encounter" [disabled] [ref=f7e170]
+      - tablist "Consultation sections" [ref=f7e171]:
+        - tab "Vitals" [ref=f7e172] [cursor=pointer]
+        - tab "Note" [ref=f7e174] [cursor=pointer]
+        - tab "Diagnoses 1" [ref=f7e176] [cursor=pointer]:
+          - text: Diagnoses
+          - generic [ref=f7e178]: "1"
+        - tab "Orders 2" [selected] [ref=f7e319] [cursor=pointer]:
+          - text: Orders
+          - generic [ref=f7e181]: "2"
+        - tab "Review" [ref=f7e182] [cursor=pointer]
+      - generic [ref=f7e222]:
+        - generic [ref=f7e223]:
+          - heading "Prescriptions" [level=4] [ref=f7e224]
+          - paragraph [ref=f7e347]: Draft saved locally · 7:20:20 PM — restored if you leave and return.
+          - list [ref=f7e226]:
+            - listitem [ref=f7e227]:
+              - text: RX-20261220-0001 —
+              - generic [ref=f7e228]: PENDING
+            - listitem [ref=f7e320]:
+              - text: RX-20261220-0002 —
+              - generic [ref=f7e321]: PENDING
+          - generic [ref=f7e229]:
+            - generic [ref=f7e230]:
+              - generic [ref=f7e231]: Medicine
+              - generic [ref=f7e348]:
+                - generic [ref=f7e349]: Panadol Extra
+                - generic [ref=f7e350]: stock 100
+                - button "Clear medicine" [ref=f7e351] [cursor=pointer]
+            - status "Dose guide" [ref=f7e353]:
+              - generic [ref=f7e354]:
+                - generic [ref=f7e355]: Dose guide — Pain/fever (child by weight)
+                - button "Use guide dose" [ref=f7e356] [cursor=pointer]
+              - paragraph [ref=f7e357]: 40 kg × 15 mg/kg/dose = 600 mg → 1 × 500mg, q4-6h PRN × PRN (as needed)
+              - paragraph [ref=f7e358]: "Source: MSF Essential Drugs guide 2024. Guide only — verify against your local formulary; the prescriber's decision prevails."
+            - generic [ref=f7e244]:
+              - generic [ref=f7e245]:
+                - generic [ref=f7e246]: Dose *
+                - textbox "Dose *" [ref=f7e247]:
+                  - /placeholder: 500mg
+                  - text: 500mg
+                - button "500mg" [ref=f7e360]
+              - generic [ref=f7e250]:
+                - generic [ref=f7e251]: Frequency *
+                - combobox "Frequency *" [ref=f7e252]
+                - generic [ref=f7e253]:
+                  - button "Once daily" [ref=f7e254]
+                  - button "Twice daily" [ref=f7e255]
+                  - button "Three times daily" [ref=f7e256]
+                  - button "Four times daily" [ref=f7e257]
+                  - button "At night" [ref=f7e258]
+                  - button "Stat" [ref=f7e259]
+                  - button "As needed" [ref=f7e260]
+              - generic [ref=f7e261]:
+                - generic [ref=f7e262]: Duration *
+                - textbox "Duration *" [ref=f7e263]:
+                  - /placeholder: 3 days
+                - generic [ref=f7e264]:
+                  - button "3 days" [ref=f7e265]
+                  - button "5 days" [ref=f7e266]
+                  - button "7 days" [ref=f7e267]
+                  - button "2 weeks" [ref=f7e268]
+                  - button "1 month" [ref=f7e269]
+              - generic [ref=f7e270]:
+                - generic [ref=f7e271]: Quantity *
+                - textbox "Quantity *" [ref=f7e272]: "1"
+              - generic [ref=f7e274]:
+                - generic [ref=f7e275]: Route
+                - combobox "Route" [ref=f7e276]: oral
+                - generic [ref=f7e277]:
+                  - button "Oral" [ref=f7e278]
+                  - button "IV" [ref=f7e279]
+                  - button "IM" [ref=f7e280]
+                  - button "SC" [ref=f7e281]
+                  - button "Topical" [ref=f7e282]
+              - generic [ref=f7e283]:
+                - generic [ref=f7e284]: Instructions
+                - textbox "Instructions" [ref=f7e285]
+                - generic [ref=f7e286]:
+                  - button "After food" [ref=f7e287]
+                  - button "Before food" [ref=f7e288]
+                  - button "At night" [ref=f7e289]
+                  - button "When in pain" [ref=f7e290]
+            - button "Add prescription" [ref=f7e291] [cursor=pointer]
+        - generic [ref=f7e293]:
+          - heading "Lab orders" [level=4] [ref=f7e294]
+          - generic [ref=f7e295]:
+            - button "Search lab tests" [ref=f7e297]:
+              - generic [ref=f7e298]: Search catalogue e.g. haemoglobin, malaria, FBC…
+            - generic [ref=f7e301]:
+              - generic [ref=f7e302]: Priority
+              - group "Lab priority" [ref=f7e303]:
+                - button "Routine" [pressed] [ref=f7e304] [cursor=pointer]
+                - button "Stat" [ref=f7e305] [cursor=pointer]
+                - button "Urgent" [ref=f7e306] [cursor=pointer]
+            - generic [ref=f7e307]:
+              - generic [ref=f7e308]: Reason (optional)
+              - textbox "Reason (optional)" [ref=f7e309]:
+                - /placeholder: e.g. fever workup
+            - button "Order lab tests" [ref=f7e310] [cursor=pointer]

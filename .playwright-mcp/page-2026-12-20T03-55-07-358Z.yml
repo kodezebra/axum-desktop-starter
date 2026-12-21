@@ -1,0 +1,115 @@
+- generic [ref=f5e3]:
+  - link "Skip to main content" [ref=f5e4] [cursor=pointer]:
+    - /url: "#main-content"
+  - main [ref=f5e5]:
+    - generic [ref=f5e6]:
+      - button "Open navigation" [ref=f5e7] [cursor=pointer]
+      - heading "Consultation" [level=1] [ref=f5e271]
+      - generic [ref=f5e11]:
+        - button "Notifications" [ref=f5e12] [cursor=pointer]
+        - button "Account menu for admin" [ref=f5e14] [cursor=pointer]:
+          - generic [ref=f5e15]: A
+    - generic [ref=f5e18]:
+      - generic [ref=f5e296]:
+        - generic [ref=f5e297]:
+          - paragraph [ref=f5e298]:
+            - button "Repro2 Patient, PT-000002-6" [ref=f5e299] [cursor=pointer]: Repro2 Patient
+          - paragraph [ref=f5e300]: F · DOB — · Blood group —
+          - paragraph [ref=f5e301]: IN_PROGRESS · Dec 20, 2026, 5:24 AM · VS-20261220-0002
+        - generic [ref=f5e303]:
+          - generic [ref=f5e304]: Change patient
+          - button "Change patient" [ref=f5e306]:
+            - generic [ref=f5e307]: Search name or patient number…
+        - generic [ref=f5e311]:
+          - generic [ref=f5e312]: Encounter
+          - generic [ref=f5e313]:
+            - button "Encounter" [ref=f5e314]:
+              - generic [ref=f5e315]:
+                - generic [ref=f5e316]: Dec 20, 2026, 5:24 AM · Open
+                - generic [ref=f5e317]: Open · OUTPATIENT
+            - button "Clear encounter" [ref=f5e319] [cursor=pointer]
+        - button "Generate invoice" [ref=f5e321] [cursor=pointer]
+        - button "Close encounter" [disabled] [ref=f5e322]
+      - tablist "Consultation sections" [ref=f5e323]:
+        - tab "Vitals" [selected] [ref=f5e324] [cursor=pointer]
+        - tab "Note" [ref=f5e326] [cursor=pointer]
+        - tab "Diagnoses" [ref=f5e328] [cursor=pointer]
+        - tab "Orders 1" [ref=f5e330] [cursor=pointer]:
+          - text: Orders
+          - generic [ref=f5e332]: "1"
+        - tab "Review" [ref=f5e333] [cursor=pointer]
+      - generic [ref=f5e336]:
+        - heading "Vitals" [level=4] [ref=f5e337]
+        - paragraph [ref=f5e338]: No triage vitals yet — recording here is optional.
+        - generic [ref=f5e339]:
+          - table [ref=f5e341]:
+            - rowgroup [ref=f5e342]:
+              - row [ref=f5e343]:
+                - columnheader "Vital" [ref=f5e344]
+                - columnheader "Reference" [ref=f5e345]
+                - columnheader "Value" [ref=f5e346]
+                - columnheader "Flag" [ref=f5e347]
+            - rowgroup [ref=f5e349]:
+              - row [ref=f5e350]:
+                - cell "Temp" [ref=f5e351]
+                - cell "36.5–37.5 °C" [ref=f5e352]
+                - cell [ref=f5e353]:
+                  - textbox "Temp" [ref=f5e354]
+                - cell [ref=f5e355]
+              - row [ref=f5e356]:
+                - cell "Systolic" [ref=f5e357]
+                - cell "90–120 mmHg" [ref=f5e358]
+                - cell [ref=f5e359]:
+                  - textbox "Systolic" [ref=f5e360]
+                - cell [ref=f5e361]
+              - row [ref=f5e362]:
+                - cell "Diastolic" [ref=f5e363]
+                - cell "60–80 mmHg" [ref=f5e364]
+                - cell [ref=f5e365]:
+                  - textbox "Diastolic" [ref=f5e366]
+                - cell [ref=f5e367]
+              - row [ref=f5e368]:
+                - cell "Pulse" [ref=f5e369]
+                - cell "60–100 /min" [ref=f5e370]
+                - cell [ref=f5e371]:
+                  - textbox "Pulse" [ref=f5e372]
+                - cell [ref=f5e373]
+              - row [ref=f5e374]:
+                - cell "Resp rate" [ref=f5e375]
+                - cell "12–20 /min" [ref=f5e376]
+                - cell [ref=f5e377]:
+                  - textbox "Resp rate" [ref=f5e378]
+                - cell [ref=f5e379]
+              - row [ref=f5e380]:
+                - cell "SpO₂" [ref=f5e381]
+                - cell "94–100 %" [ref=f5e382]
+                - cell [ref=f5e383]:
+                  - textbox "SpO₂" [ref=f5e384]
+                - cell [ref=f5e385]
+              - row [ref=f5e386]:
+                - cell "Weight" [ref=f5e387]
+                - cell "— kg" [ref=f5e388]
+                - cell [ref=f5e389]:
+                  - textbox "Weight" [ref=f5e390]
+                - cell [ref=f5e391]
+              - row [ref=f5e392]:
+                - cell "Height" [ref=f5e393]
+                - cell "— cm" [ref=f5e394]
+                - cell [ref=f5e395]:
+                  - textbox "Height" [ref=f5e396]
+                - cell [ref=f5e397]
+              - row [ref=f5e398]:
+                - cell "Glucose" [ref=f5e399]
+                - cell "70–140 mg/dL" [ref=f5e400]
+                - cell [ref=f5e401]:
+                  - textbox "Glucose" [ref=f5e402]
+                - cell [ref=f5e403]
+              - row [ref=f5e404]:
+                - cell "Pain" [ref=f5e405]
+                - cell "0–10" [ref=f5e406]
+                - cell [ref=f5e407]:
+                  - textbox "Pain" [ref=f5e408]
+                - cell [ref=f5e409]
+          - generic [ref=f5e410]:
+            - strong [ref=f5e412]: 0 of 10 entered
+            - button "Record vitals" [ref=f5e413] [cursor=pointer]

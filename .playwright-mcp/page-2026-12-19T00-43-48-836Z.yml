@@ -1,0 +1,236 @@
+- generic [ref=e3]:
+  - link "Skip to main content" [ref=e4] [cursor=pointer]:
+    - /url: "#main-content"
+  - complementary "Application sidebar" [ref=e5]:
+    - navigation "Primary" [ref=e11]:
+      - button "Overview" [ref=e12] [cursor=pointer]
+      - button "Patients" [ref=e14] [cursor=pointer]
+      - button "Queue" [ref=e16] [cursor=pointer]
+      - button "Consultation" [ref=e18] [cursor=pointer]
+      - button "Pharmacy" [ref=e20] [cursor=pointer]
+      - button "Laboratory & Imaging" [ref=e22] [cursor=pointer]
+      - button "Billing & Finance" [ref=e24] [cursor=pointer]
+      - button "Accounts" [ref=e26] [cursor=pointer]
+      - button "Payroll" [ref=e28] [cursor=pointer]
+      - button "Staff" [ref=e30] [cursor=pointer]
+      - button "Users" [ref=e32] [cursor=pointer]
+      - button "Network" [ref=e34] [cursor=pointer]
+      - button "Settings" [ref=e36] [cursor=pointer]
+    - button "New Patient" [ref=e39] [cursor=pointer]
+  - main [ref=e41]:
+    - generic [ref=e42]:
+      - heading "Laboratory & Imaging" [level=1] [ref=e94]
+      - generic [ref=e45]:
+        - button "Notifications" [ref=e46] [cursor=pointer]
+        - button "Account menu for admin" [ref=e48] [cursor=pointer]:
+          - generic [ref=e49]: A
+    - generic [ref=e52]:
+      - generic [ref=e95]:
+        - generic [ref=e96]:
+          - heading "Orders worklist" [level=3] [ref=e97]
+          - paragraph [ref=e98]: Pick an order to record its sample, enter results and verify.
+        - button "New order" [ref=e99] [cursor=pointer]
+      - generic [ref=e101]:
+        - tablist [ref=e102]:
+          - tab "Worklist" [selected] [ref=e103] [cursor=pointer]
+          - tab "Patient results" [ref=e104] [cursor=pointer]
+          - tab "Catalogue & prices" [ref=e105] [cursor=pointer]
+        - tabpanel "Worklist" [ref=e106]:
+          - generic [ref=e107]:
+            - generic [ref=e109]:
+              - heading "Orders" [level=3] [ref=e110]
+              - group "Filter orders by status" [ref=e111]:
+                - button "All · 2" [pressed] [ref=e112] [cursor=pointer]
+                - button "Ordered · 0" [ref=e113] [cursor=pointer]
+                - button "In progress · 0" [ref=e114] [cursor=pointer]
+                - button "Completed · 2" [ref=e115] [cursor=pointer]
+                - button "Cancelled · 0" [ref=e116] [cursor=pointer]
+              - generic "Lab orders" [ref=e117]:
+                - button "Brian Ssemakula LAB-20261219-0002 COMPLETED" [active] [ref=e118] [cursor=pointer]:
+                  - generic [ref=e119]:
+                    - generic "LAB-20261219-0002 · PT-000002-6" [ref=e120]: Brian Ssemakula
+                    - generic [ref=e121]: LAB-20261219-0002
+                  - generic [ref=e122]: COMPLETED
+                - button "Amina Nakato LAB-20261219-0001 COMPLETED" [ref=e123] [cursor=pointer]:
+                  - generic [ref=e124]:
+                    - generic "LAB-20261219-0001 · PT-000001-8" [ref=e125]: Amina Nakato
+                    - generic [ref=e126]: LAB-20261219-0001
+                  - generic [ref=e127]: COMPLETED
+            - generic [ref=e136]:
+              - generic [ref=e137]:
+                - button "Orders" [ref=e138] [cursor=pointer]
+                - heading "Brian Ssemakula LAB-20261219-0002 · PT-000002-6" [level=3] [ref=e140]
+                - generic [ref=e141]:
+                  - button "Print" [ref=e142] [cursor=pointer]
+                  - generic [ref=e144]: COMPLETED
+                  - generic [ref=e145]: Priority ROUTINE
+              - list "Order progress" [ref=e146]:
+                - listitem [ref=e147]: Ordered
+                - generic [ref=e148]: ›
+                - listitem [ref=e149]: In progress
+                - generic [ref=e150]: ›
+                - listitem [ref=e151]: Completed
+              - generic [ref=e152]:
+                - tablist [ref=e153]:
+                  - tab "Results" [selected] [ref=e154] [cursor=pointer]
+                  - tab "Samples" [ref=e155] [cursor=pointer]
+                  - tab "Summary & verify" [ref=e156] [cursor=pointer]
+                - tabpanel "Results" [ref=e157]:
+                  - paragraph [ref=e158]: Results
+                  - table [ref=e159]:
+                    - rowgroup [ref=e160]:
+                      - row [ref=e161]:
+                        - columnheader "Test" [ref=e162]
+                        - columnheader "Value" [ref=e163]
+                        - columnheader "Flag" [ref=e164]
+                        - columnheader "Status" [ref=e165]
+                        - columnheader [ref=e166]
+                    - rowgroup [ref=e167]:
+                      - row [ref=e168]:
+                        - cell "Haemoglobin" [ref=e169]
+                        - cell "10.8 g/dL" [ref=e170]
+                        - cell "Lower than normal" [ref=e171]
+                        - cell "VERIFIED" [ref=e173]
+                        - cell [ref=e174]:
+                          - button "Amend" [ref=e175] [cursor=pointer]
+                      - row [ref=e176]:
+                        - cell "White Cell Count" [ref=e177]
+                        - cell "13.6 x10^9/L" [ref=e178]
+                        - cell "Higher than normal" [ref=e179]
+                        - cell "VERIFIED" [ref=e181]
+                        - cell [ref=e182]:
+                          - button "Amend" [ref=e183] [cursor=pointer]
+                      - row [ref=e184]:
+                        - cell "Platelet Count" [ref=e185]
+                        - cell "132 x10^9/L" [ref=e186]
+                        - cell "Lower than normal" [ref=e187]
+                        - cell "VERIFIED" [ref=e189]
+                        - cell [ref=e190]:
+                          - button "Amend" [ref=e191] [cursor=pointer]
+                      - row [ref=e192]:
+                        - cell "MCV" [ref=e193]
+                        - cell "74 fL" [ref=e194]
+                        - cell "Lower than normal" [ref=e195]
+                        - cell "VERIFIED" [ref=e197]
+                        - cell [ref=e198]:
+                          - button "Amend" [ref=e199] [cursor=pointer]
+                      - row [ref=e200]:
+                        - cell "Neutrophils" [ref=e201]
+                        - cell "82 %" [ref=e202]
+                        - cell "Higher than normal" [ref=e203]
+                        - cell "VERIFIED" [ref=e205]
+                        - cell [ref=e206]:
+                          - button "Amend" [ref=e207] [cursor=pointer]
+                      - row [ref=e208]:
+                        - cell "Lymphocytes" [ref=e209]
+                        - cell "12 %" [ref=e210]
+                        - cell "Lower than normal" [ref=e211]
+                        - cell "VERIFIED" [ref=e213]
+                        - cell [ref=e214]:
+                          - button "Amend" [ref=e215] [cursor=pointer]
+                      - row [ref=e216]:
+                        - cell "Fasting Glucose" [ref=e217]
+                        - cell "142 mg/dL" [ref=e218]
+                        - cell "Higher than normal" [ref=e219]
+                        - cell "VERIFIED" [ref=e221]
+                        - cell [ref=e222]:
+                          - button "Amend" [ref=e223] [cursor=pointer]
+                      - row [ref=e224]:
+                        - cell "Urea" [ref=e225]
+                        - cell "28 mg/dL" [ref=e226]
+                        - cell "Within normal range" [ref=e227]
+                        - cell "VERIFIED" [ref=e229]
+                        - cell [ref=e230]:
+                          - button "Amend" [ref=e231] [cursor=pointer]
+                      - row [ref=e232]:
+                        - cell "Creatinine" [ref=e233]
+                        - cell "1.1 mg/dL" [ref=e234]
+                        - cell "Within normal range" [ref=e235]
+                        - cell "VERIFIED" [ref=e237]
+                        - cell [ref=e238]:
+                          - button "Amend" [ref=e239] [cursor=pointer]
+                      - row [ref=e240]:
+                        - cell "Sodium" [ref=e241]
+                        - cell "138 mmol/L" [ref=e242]
+                        - cell "Within normal range" [ref=e243]
+                        - cell "VERIFIED" [ref=e245]
+                        - cell [ref=e246]:
+                          - button "Amend" [ref=e247] [cursor=pointer]
+                      - row [ref=e248]:
+                        - cell "Potassium" [ref=e249]
+                        - cell "3.1 mmol/L" [ref=e250]
+                        - cell "Lower than normal" [ref=e251]
+                        - cell "VERIFIED" [ref=e253]
+                        - cell [ref=e254]:
+                          - button "Amend" [ref=e255] [cursor=pointer]
+                      - row [ref=e256]:
+                        - cell "ALT" [ref=e257]
+                        - cell "42 U/L" [ref=e258]
+                        - cell "Higher than normal" [ref=e259]
+                        - cell "VERIFIED" [ref=e261]
+                        - cell [ref=e262]:
+                          - button "Amend" [ref=e263] [cursor=pointer]
+                  - generic [ref=e264]:
+                    - paragraph [ref=e265]: Enter results — one row per component; blank rows are skipped
+                    - generic [ref=e266]:
+                      - generic [ref=e267]:
+                        - generic [ref=e268]:
+                          - paragraph [ref=e269]: Haemoglobin (g/dL)
+                          - paragraph [ref=e270]: "Ref 12–15.5 · Entered: 10.8 (Lower than normal)"
+                        - spinbutton "Result for Haemoglobin" [ref=e271]
+                      - generic [ref=e272]:
+                        - generic [ref=e273]:
+                          - paragraph [ref=e274]: White Cell Count (x10^9/L)
+                          - paragraph [ref=e275]: "Ref 4–11 · Entered: 13.6 (Higher than normal)"
+                        - spinbutton "Result for White Cell Count" [ref=e276]
+                      - generic [ref=e277]:
+                        - generic [ref=e278]:
+                          - paragraph [ref=e279]: Platelet Count (x10^9/L)
+                          - paragraph [ref=e280]: "Ref 150–400 · Entered: 132 (Lower than normal)"
+                        - spinbutton "Result for Platelet Count" [ref=e281]
+                      - generic [ref=e282]:
+                        - generic [ref=e283]:
+                          - paragraph [ref=e284]: MCV (fL)
+                          - paragraph [ref=e285]: "Ref 80–100 · Entered: 74 (Lower than normal)"
+                        - spinbutton "Result for MCV" [ref=e286]
+                      - generic [ref=e287]:
+                        - generic [ref=e288]:
+                          - paragraph [ref=e289]: Neutrophils (%)
+                          - paragraph [ref=e290]: "Ref 40–75 · Entered: 82 (Higher than normal)"
+                        - spinbutton "Result for Neutrophils" [ref=e291]
+                      - generic [ref=e292]:
+                        - generic [ref=e293]:
+                          - paragraph [ref=e294]: Lymphocytes (%)
+                          - paragraph [ref=e295]: "Ref 20–45 · Entered: 12 (Lower than normal)"
+                        - spinbutton "Result for Lymphocytes" [ref=e296]
+                      - generic [ref=e297]:
+                        - generic [ref=e298]:
+                          - paragraph [ref=e299]: Fasting Glucose (mg/dL)
+                          - paragraph [ref=e300]: "Ref 70–99 · Entered: 142 (Higher than normal)"
+                        - spinbutton "Result for Fasting Glucose" [ref=e301]
+                      - generic [ref=e302]:
+                        - generic [ref=e303]:
+                          - paragraph [ref=e304]: Urea (mg/dL)
+                          - paragraph [ref=e305]: "Ref 15–40 · Entered: 28 (Within normal range)"
+                        - spinbutton "Result for Urea" [ref=e306]
+                      - generic [ref=e307]:
+                        - generic [ref=e308]:
+                          - paragraph [ref=e309]: Creatinine (mg/dL)
+                          - paragraph [ref=e310]: "Ref 0.6–1.3 · Entered: 1.1 (Within normal range)"
+                        - spinbutton "Result for Creatinine" [ref=e311]
+                      - generic [ref=e312]:
+                        - generic [ref=e313]:
+                          - paragraph [ref=e314]: Sodium (mmol/L)
+                          - paragraph [ref=e315]: "Ref 135–145 · Entered: 138 (Within normal range)"
+                        - spinbutton "Result for Sodium" [ref=e316]
+                      - generic [ref=e317]:
+                        - generic [ref=e318]:
+                          - paragraph [ref=e319]: Potassium (mmol/L)
+                          - paragraph [ref=e320]: "Ref 3.5–5.1 · Entered: 3.1 (Lower than normal)"
+                        - spinbutton "Result for Potassium" [ref=e321]
+                      - generic [ref=e322]:
+                        - generic [ref=e323]:
+                          - paragraph [ref=e324]: ALT (U/L)
+                          - paragraph [ref=e325]: "Ref 7–40 · Entered: 42 (Higher than normal)"
+                        - spinbutton "Result for ALT" [ref=e326]
+                    - button "Enter results" [ref=e327] [cursor=pointer]

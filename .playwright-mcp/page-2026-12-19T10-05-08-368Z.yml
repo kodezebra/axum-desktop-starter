@@ -1,0 +1,58 @@
+- generic [ref=f1e3]:
+  - link "Skip to main content" [ref=f1e4] [cursor=pointer]:
+    - /url: "#main-content"
+  - main [ref=f1e5]:
+    - generic [ref=f1e6]:
+      - button "Open navigation" [ref=f1e7] [cursor=pointer]
+      - heading "Appointments & Queue" [level=1] [ref=f1e122]
+      - generic [ref=f1e11]:
+        - button "Notifications" [ref=f1e12] [cursor=pointer]
+        - button "Account menu for admin" [ref=f1e14] [cursor=pointer]:
+          - generic [ref=f1e15]: A
+    - status [ref=f1e262]:
+      - generic [ref=f1e265]: Triaged — ready for clinician
+      - button "Dismiss notification" [ref=f1e266] [cursor=pointer]
+    - generic [ref=f1e123]:
+      - tablist [ref=f1e124]:
+        - tab "Queue" [selected] [ref=f1e125] [cursor=pointer]
+        - tab "Appointments" [ref=f1e126] [cursor=pointer]
+      - tabpanel "Queue" [ref=f1e127]:
+        - generic [ref=f1e128]:
+          - generic [ref=f1e129]:
+            - generic [ref=f1e130]:
+              - heading "Today's queue" [level=2] [ref=f1e131]
+              - generic [ref=f1e132]: Called first, then EMERGENCY > URGENT > arrival
+              - generic [ref=f1e133]: Auto-updates
+            - group "Filter queue by status" [ref=f1e134]:
+              - button "All · 1" [pressed] [ref=f1e135] [cursor=pointer]
+              - button "Waiting · 0" [ref=f1e268] [cursor=pointer]
+              - button "Triaged · 1" [ref=f1e269] [cursor=pointer]
+              - button "Called · 0" [ref=f1e138] [cursor=pointer]
+              - button "Urgent/ER · 0" [ref=f1e139] [cursor=pointer]
+            - article [ref=f1e141]:
+              - generic [ref=f1e142]:
+                - generic "Test Patient. PT-000001-8 · Outpatient · NORMAL · TRIAGED · Added Dec 19, 2026, 1:04 PM" [ref=f1e270]: Test Patient
+                - generic [ref=f1e144]: 0m
+              - generic [ref=f1e148]:
+                - button "Re-triage Test Patient" [active] [ref=f1e271] [cursor=pointer]: Re-triage
+                - button "Start encounter for Test Patient" [ref=f1e151] [cursor=pointer]: Start
+                - button "Mark no-show for Test Patient" [ref=f1e152] [cursor=pointer]: No-show
+                - button "Cancel visit for Test Patient" [ref=f1e153] [cursor=pointer]: Cancel
+          - region [ref=f1e272]:
+            - heading "Add walk-in" [level=2] [ref=f1e273]
+            - generic [ref=f1e274]:
+              - generic [ref=f1e275]: Patient
+              - application [ref=f1e277]:
+                - generic [ref=f1e278]: Patient
+                - combobox "Patient" [expanded] [ref=f1e279]
+            - generic [ref=f1e280]:
+              - generic [ref=f1e281]:
+                - generic [ref=f1e282]: Department
+                - combobox "Department" [ref=f1e283]
+              - generic [ref=f1e284]:
+                - generic [ref=f1e285]: Priority
+                - group "Priority" [ref=f1e286]:
+                  - button "Normal" [pressed] [ref=f1e287] [cursor=pointer]
+                  - button "Urgent" [ref=f1e288] [cursor=pointer]
+                  - button "Emergency" [ref=f1e289] [cursor=pointer]
+            - button "Add to queue" [ref=f1e290] [cursor=pointer]

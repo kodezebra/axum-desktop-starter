@@ -1,0 +1,170 @@
+- generic [ref=e3]:
+  - link "Skip to main content" [ref=e4] [cursor=pointer]:
+    - /url: "#main-content"
+  - complementary "Application sidebar" [ref=e5]:
+    - generic [ref=e242]:
+      - paragraph [ref=e243]: Dr Oryx
+      - paragraph [ref=e244]: Signed in · Administrator
+    - navigation "Primary" [ref=e11]:
+      - button "Overview" [ref=e12] [cursor=pointer]
+      - paragraph [ref=e246]: Front desk
+      - button "Patients" [ref=e14] [cursor=pointer]
+      - button "Queue" [ref=e16] [cursor=pointer]
+      - paragraph [ref=e249]: Clinical
+      - button "Consultation" [ref=e18] [cursor=pointer]
+      - button "Pharmacy" [ref=e20] [cursor=pointer]
+      - button "Laboratory & Imaging" [ref=e22] [cursor=pointer]
+      - paragraph [ref=e253]: Finance
+      - button "Billing & Finance" [ref=e24] [cursor=pointer]
+      - button "Accounts" [ref=e26] [cursor=pointer]
+      - button "Payroll" [ref=e28] [cursor=pointer]
+      - paragraph [ref=e257]: Administration
+      - button "Staff" [ref=e30] [cursor=pointer]
+      - button "Users" [ref=e32] [cursor=pointer]
+      - button "Network" [ref=e34] [cursor=pointer]
+      - button "Settings" [ref=e36] [cursor=pointer]
+    - generic [ref=e38]:
+      - button "New Patient" [ref=e39] [cursor=pointer]
+      - paragraph [ref=e263]: admin
+  - main [ref=e41]:
+    - generic [ref=e42]:
+      - generic [ref=e43]:
+        - heading "Laboratory & Imaging" [level=1] [ref=e94]
+        - paragraph [ref=e264]: Orders, samples and results
+      - generic [ref=e45]:
+        - status [ref=e265]: Online
+        - button "Notifications" [ref=e46] [cursor=pointer]
+        - button "Account menu for admin" [ref=e48] [cursor=pointer]:
+          - generic [ref=e49]: A
+          - generic [ref=e267]: admin
+    - generic [ref=e52]:
+      - generic [ref=e95]:
+        - generic [ref=e96]:
+          - heading "Orders worklist" [level=3] [ref=e97]
+          - paragraph [ref=e98]: Pick an order to record its sample, enter results and verify.
+        - button "New order" [ref=e99] [cursor=pointer]
+      - generic [ref=e101]:
+        - tablist [ref=e102]:
+          - tab "Worklist" [selected] [ref=e103] [cursor=pointer]
+          - tab "Patient results" [ref=e104] [cursor=pointer]
+          - tab "Catalogue & prices" [ref=e105] [cursor=pointer]
+        - tabpanel "Worklist" [ref=e106]:
+          - generic [ref=e107]:
+            - generic [ref=e109]:
+              - heading "Orders" [level=3] [ref=e110]
+              - group "Filter orders by status" [ref=e111]:
+                - button "All · 3" [pressed] [ref=e112] [cursor=pointer]
+                - button "Ordered · 1" [ref=e113] [cursor=pointer]
+                - button "In progress · 0" [ref=e114] [cursor=pointer]
+                - button "Completed · 2" [ref=e115] [cursor=pointer]
+                - button "Cancelled · 0" [ref=e116] [cursor=pointer]
+              - generic "Lab orders" [ref=e117]:
+                - button "Brian Ssemakula LAB-20261219-0003 ORDERED" [ref=e118] [cursor=pointer]:
+                  - generic [ref=e119]:
+                    - generic "LAB-20261219-0003 · PT-000002-6" [ref=e120]: Brian Ssemakula
+                    - generic [ref=e121]: LAB-20261219-0003
+                  - generic [ref=e122]: ORDERED
+                - button "Brian Ssemakula LAB-20261219-0002 COMPLETED" [ref=e123] [cursor=pointer]:
+                  - generic [ref=e124]:
+                    - generic "LAB-20261219-0002 · PT-000002-6" [ref=e125]: Brian Ssemakula
+                    - generic [ref=e126]: LAB-20261219-0002
+                  - generic [ref=e127]: COMPLETED
+                - button "Amina Nakato LAB-20261219-0001 COMPLETED" [ref=e128] [cursor=pointer]:
+                  - generic [ref=e129]:
+                    - generic "LAB-20261219-0001 · PT-000001-8" [ref=e130]: Amina Nakato
+                    - generic [ref=e131]: LAB-20261219-0001
+                  - generic [ref=e132]: COMPLETED
+            - generic [ref=e141]:
+              - generic [ref=e142]:
+                - button "Orders" [ref=e143] [cursor=pointer]
+                - heading "Brian Ssemakula LAB-20261219-0003 · PT-000002-6" [level=3] [ref=e145]
+                - generic [ref=e146]:
+                  - button "Print" [ref=e147] [cursor=pointer]
+                  - generic [ref=e149]: ORDERED
+                  - generic [ref=e150]: Priority ROUTINE
+              - list "Order progress" [ref=e151]:
+                - listitem [ref=e152]: Ordered
+                - generic [ref=e153]: ›
+                - listitem [ref=e154]: In progress
+                - generic [ref=e155]: ›
+                - listitem [ref=e156]: Completed
+              - generic [ref=e157]:
+                - tablist [ref=e158]:
+                  - tab "Results" [selected] [ref=e159] [cursor=pointer]
+                  - tab "Samples" [ref=e160] [cursor=pointer]
+                  - tab "Summary & verify" [ref=e161] [cursor=pointer]
+                - tabpanel "Results" [ref=e162]:
+                  - paragraph [ref=e163]:
+                    - generic [ref=e164]: No sample recorded yet.
+                    - generic [ref=e165]: Record the sample first so results attach to it.
+                    - button "Record sample" [ref=e166] [cursor=pointer]
+                  - table [ref=e168]:
+                    - rowgroup [ref=e169]:
+                      - row [ref=e170]:
+                        - columnheader "Test" [ref=e171]
+                        - columnheader "Ref range" [ref=e172]
+                        - columnheader "Result" [ref=e173]
+                        - columnheader "Flag" [ref=e174]
+                        - columnheader "Status" [ref=e175]
+                        - columnheader "Actions" [ref=e176]
+                    - rowgroup [ref=e178]:
+                      - row [ref=e238]:
+                        - cell "Fasting Glucose (mg/dL)" [ref=e180]
+                        - cell "70–99" [ref=e181]
+                        - cell [ref=e182]:
+                          - spinbutton "Result for Fasting Glucose" [ref=e183]: "142"
+                        - cell "High" [ref=e240]
+                        - cell "Not entered" [ref=e185]
+                        - cell [ref=e186]:
+                          - button "Save" [ref=e187] [cursor=pointer]
+                      - row [ref=e188]:
+                        - cell "Sodium (mmol/L)" [ref=e189]
+                        - cell "135–145" [ref=e190]
+                        - cell [ref=e191]:
+                          - spinbutton "Result for Sodium" [ref=e192]
+                        - cell "—" [ref=e193]
+                        - cell "Not entered" [ref=e194]
+                        - cell [ref=e195]:
+                          - button "Save" [disabled] [ref=e196]
+                      - row [ref=e197]:
+                        - cell "Haemoglobin" [ref=e198]
+                        - cell "—" [ref=e199]
+                        - cell [ref=e200]:
+                          - spinbutton "Result for Haemoglobin" [ref=e201]
+                        - cell "—" [ref=e202]
+                        - cell "Not entered" [ref=e203]
+                        - cell [ref=e204]:
+                          - button "Save" [disabled] [ref=e205]
+                      - row [ref=e206]:
+                        - cell "Haemoglobin (g/dL)" [ref=e207]
+                        - cell "12–15.5" [ref=e208]
+                        - cell [ref=e209]:
+                          - spinbutton "Result for Haemoglobin" [ref=e210]
+                        - cell "—" [ref=e211]
+                        - cell "Not entered" [ref=e212]
+                        - cell [ref=e213]:
+                          - button "Save" [disabled] [ref=e214]
+                      - row [ref=e215]:
+                        - cell "White Cell Count (x10^9/L)" [ref=e216]
+                        - cell "4–11" [ref=e217]
+                        - cell [ref=e218]:
+                          - spinbutton "Result for White Cell Count" [ref=e219]
+                        - cell "—" [ref=e220]
+                        - cell "Not entered" [ref=e221]
+                        - cell [ref=e222]:
+                          - button "Save" [disabled] [ref=e223]
+                      - row [ref=e224]:
+                        - cell "Haemoglobin (g/dL)" [ref=e225]
+                        - cell "12–16" [ref=e226]
+                        - cell [ref=e227]:
+                          - spinbutton "Result for Haemoglobin" [ref=e228]
+                        - cell "—" [ref=e229]
+                        - cell "Not entered" [ref=e230]
+                        - cell [ref=e231]:
+                          - button "Save" [disabled] [ref=e232]
+                  - generic [ref=e233]:
+                    - generic [ref=e234]:
+                      - strong [ref=e235]: 0 of 6 entered
+                      - text: · 1 typed, not saved
+                    - generic [ref=e268]: Enter in a result saves that row and moves to the next unentered test.
+                    - button "Save entered values" [ref=e236] [cursor=pointer]

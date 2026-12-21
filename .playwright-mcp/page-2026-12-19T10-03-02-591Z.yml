@@ -1,0 +1,43 @@
+- generic [ref=e26]:
+  - link "Skip to main content" [ref=e27] [cursor=pointer]:
+    - /url: "#main-content"
+  - main [ref=e28]:
+    - generic [ref=e29]:
+      - button "Open navigation" [ref=e30] [cursor=pointer]
+      - heading "Overview" [level=1] [ref=e33]
+      - generic [ref=e34]:
+        - button "Notifications" [ref=e35] [cursor=pointer]
+        - button "Account menu for admin" [ref=e37] [cursor=pointer]:
+          - generic [ref=e38]: A
+    - generic [ref=e41]:
+      - generic [ref=e42]:
+        - button "Waiting today 0" [ref=e43]:
+          - generic [ref=e44]: Waiting today
+          - generic [ref=e47]: "0"
+        - button "In consultation 0" [ref=e48]:
+          - generic [ref=e49]: In consultation
+          - generic [ref=e52]: "0"
+        - button "Encounters today 0" [ref=e53]:
+          - generic [ref=e54]: Encounters today
+          - generic [ref=e57]: "0"
+        - button "Pending prescriptions 0" [ref=e58]:
+          - generic [ref=e59]: Pending prescriptions
+          - generic [ref=e62]: "0"
+        - button "Pending lab orders 0" [ref=e63]:
+          - generic [ref=e64]: Pending lab orders
+          - generic [ref=e67]: "0"
+        - button "Unpaid invoices 0" [ref=e68]:
+          - generic [ref=e69]: Unpaid invoices
+          - generic [ref=e72]: "0"
+      - generic [ref=e73]:
+        - heading "Exceptions" [level=3] [ref=e74]
+        - list [ref=e76]:
+          - listitem [ref=e77]:
+            - text: "Outstanding balance owed:"
+            - strong [ref=e78]: UGX 0
+          - listitem [ref=e79]:
+            - text: "Stock batches expiring within 30 days:"
+            - strong [ref=e80]: "0"
+          - listitem [ref=e81]:
+            - text: "Medicines low on stock:"
+            - strong [ref=e82]: "0"

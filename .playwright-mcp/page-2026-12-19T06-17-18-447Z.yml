@@ -1,0 +1,114 @@
+- generic [ref=f1e27]:
+  - link "Skip to main content" [ref=f1e28] [cursor=pointer]:
+    - /url: "#main-content"
+  - complementary "Application sidebar" [ref=f1e29]:
+    - navigation "Primary" [ref=f1e35]:
+      - button "Overview" [ref=f1e36] [cursor=pointer]
+      - button "Patients" [ref=f1e38] [cursor=pointer]
+      - button "Queue" [ref=f1e40] [cursor=pointer]
+      - button "Consultation" [ref=f1e42] [cursor=pointer]
+      - button "Pharmacy" [ref=f1e44] [cursor=pointer]
+      - button "Laboratory & Imaging" [ref=f1e46] [cursor=pointer]
+      - button "Billing & Finance" [ref=f1e48] [cursor=pointer]
+      - button "Accounts" [ref=f1e50] [cursor=pointer]
+      - button "Payroll" [ref=f1e52] [cursor=pointer]
+      - button "Staff" [ref=f1e54] [cursor=pointer]
+      - button "Users" [ref=f1e56] [cursor=pointer]
+      - button "Network" [ref=f1e58] [cursor=pointer]
+      - button "Settings" [ref=f1e60] [cursor=pointer]
+    - button "New Patient" [ref=f1e63] [cursor=pointer]
+  - main [ref=f1e65]:
+    - generic [ref=f1e66]:
+      - heading "Billing & Finance" [level=1] [ref=f1e118]
+      - generic [ref=f1e69]:
+        - button "Notifications" [ref=f1e70] [cursor=pointer]
+        - button "Account menu for admin" [ref=f1e72] [cursor=pointer]:
+          - generic [ref=f1e73]: A
+    - status [ref=f1e222]:
+      - generic [ref=f1e225]: Payment voided — invoice reopened by that amount
+      - button "Dismiss notification" [ref=f1e226] [cursor=pointer]
+    - generic [ref=f1e76]:
+      - generic [ref=f1e119]:
+        - generic [ref=f1e120]:
+          - generic [ref=f1e121]: Patient (for encounter invoices)
+          - application [ref=f1e123]:
+            - generic [ref=f1e124]: Patient (for encounter invoices)
+            - combobox "Patient (for encounter invoices)" [expanded] [ref=f1e125]
+        - generic [ref=f1e126]:
+          - generic [ref=f1e127]: Encounter
+          - application [ref=f1e129]:
+            - generic [ref=f1e130]: Encounter
+            - combobox "Encounter" [expanded] [ref=f1e131]
+        - button "Generate invoice from encounter" [ref=f1e132] [cursor=pointer]
+        - generic [ref=f1e133]:
+          - generic [ref=f1e134]: Filter
+          - combobox "Filter" [ref=f1e135]:
+            - generic [ref=f1e136]: All
+      - generic [ref=f1e138]:
+        - generic [ref=f1e139]:
+          - heading "Invoices" [level=3] [ref=f1e140]
+          - table [ref=f1e141]:
+            - rowgroup [ref=f1e142]:
+              - row [ref=f1e143]:
+                - columnheader "Patient" [ref=f1e144]
+                - columnheader "Status" [ref=f1e145]
+                - columnheader "Total" [ref=f1e146]
+                - columnheader "Due" [ref=f1e147]
+            - rowgroup [ref=f1e148]:
+              - row [ref=f1e228] [cursor=pointer]:
+                - cell "Quick Test INV-2026-00001" [ref=f1e150]:
+                  - text: Quick Test
+                  - generic [ref=f1e151]: INV-2026-00001
+                - cell "UNPAID" [ref=f1e229]
+                - cell "UGX 5,000" [ref=f1e154]
+                - cell "—" [ref=f1e155]
+        - generic [ref=f1e156]:
+          - generic [ref=f1e158]:
+            - generic [ref=f1e159]:
+              - heading "Quick Test INV-2026-00001" [level=3] [ref=f1e160]
+              - paragraph [ref=f1e161]:
+                - text: UNPAID · Total UGX 5,000 · Paid UGX 0 ·
+                - strong [ref=f1e162]: Balance UGX 5,000
+            - button "Print" [ref=f1e163] [cursor=pointer]
+          - table [ref=f1e165]:
+            - rowgroup [ref=f1e166]:
+              - row [ref=f1e167]:
+                - columnheader "Item" [ref=f1e168]
+                - columnheader "Qty" [ref=f1e169]
+                - columnheader "Unit" [ref=f1e170]
+                - columnheader "Total" [ref=f1e171]
+            - rowgroup [ref=f1e172]:
+              - row [ref=f1e173]:
+                - cell "Consultation CONSULTATION" [ref=f1e174]:
+                  - text: Consultation
+                  - generic [ref=f1e175]: CONSULTATION
+                - cell "1" [ref=f1e176]
+                - cell "UGX 5,000" [ref=f1e177]
+                - cell "UGX 5,000" [ref=f1e178]
+          - paragraph [ref=f1e210]: Payments
+          - list [ref=f1e211]:
+            - listitem [ref=f1e212]:
+              - generic [ref=f1e213]: RCP-2026-00001
+              - generic [ref=f1e214]: UGX 2,000
+              - generic [ref=f1e215]: CASH
+              - generic [ref=f1e230]: Voided · wrong amount — patient paid by MoMo instead
+          - generic [ref=f1e179]:
+            - generic [ref=f1e180]:
+              - generic [ref=f1e181]: Amount UGX *
+              - spinbutton "Amount UGX *" [ref=f1e182]: "5000"
+            - generic [ref=f1e183]:
+              - generic [ref=f1e184]: Reference
+              - textbox "Reference" [ref=f1e185]
+            - generic [ref=f1e186]:
+              - generic [ref=f1e187]: Method
+              - group "Method" [ref=f1e188]:
+                - button "Cash" [pressed] [ref=f1e189] [cursor=pointer]
+                - button "MTN MoMo" [ref=f1e190] [cursor=pointer]
+                - button "Airtel Money" [ref=f1e191] [cursor=pointer]
+                - button "Bank" [ref=f1e192] [cursor=pointer]
+                - button "Card" [ref=f1e193] [cursor=pointer]
+            - paragraph [ref=f1e194]: Covers the balance in full
+            - button "Record payment" [ref=f1e196] [cursor=pointer]
+          - generic [ref=f1e198]:
+            - button "Apply discount" [ref=f1e199] [cursor=pointer]
+            - button "Invoice settings" [ref=f1e200] [cursor=pointer]

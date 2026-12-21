@@ -1,0 +1,95 @@
+- generic [ref=f4e36]:
+  - link "Skip to main content" [ref=f4e37] [cursor=pointer]:
+    - /url: "#main-content"
+  - complementary "Application sidebar" [ref=f4e38]:
+    - generic [ref=f4e44]:
+      - paragraph [ref=f4e45]: Dr Oryx
+      - paragraph [ref=f4e46]: Signed in · Administrator
+    - navigation "Primary" [ref=f4e47]:
+      - button "Overview" [ref=f4e48] [cursor=pointer]
+      - paragraph [ref=f4e51]: Front desk
+      - button "Patients" [ref=f4e52] [cursor=pointer]
+      - button "Queue" [ref=f4e55] [cursor=pointer]
+      - paragraph [ref=f4e58]: Clinical
+      - button "Consultation" [ref=f4e59] [cursor=pointer]
+      - button "Pharmacy" [ref=f4e62] [cursor=pointer]
+      - button "Laboratory & Imaging" [ref=f4e65] [cursor=pointer]
+      - paragraph [ref=f4e68]: Finance
+      - button "Billing & Finance" [ref=f4e69] [cursor=pointer]
+      - button "Accounts" [ref=f4e72] [cursor=pointer]
+      - button "Payroll" [ref=f4e75] [cursor=pointer]
+      - paragraph [ref=f4e78]: Administration
+      - button "Staff" [ref=f4e79] [cursor=pointer]
+      - button "Users" [ref=f4e82] [cursor=pointer]
+      - button "Network" [ref=f4e85] [cursor=pointer]
+      - button "Settings" [ref=f4e88] [cursor=pointer]
+    - generic [ref=f4e91]:
+      - button "Collapse" [ref=f4e92] [cursor=pointer]
+      - button "New Patient" [ref=f4e95] [cursor=pointer]
+      - paragraph [ref=f4e98]: admin
+  - main [ref=f4e99]:
+    - generic [ref=f4e100]:
+      - button "Open navigation" [ref=f4e101] [cursor=pointer]
+      - generic [ref=f4e103]:
+        - heading "Appointments & Queue" [level=1] [ref=f4e288]
+        - paragraph [ref=f4e105]: Appointments and the waiting queue
+      - button "Demo Forty PT-000001-8" [ref=f4e289]:
+        - generic [ref=f4e290]: Demo Forty
+        - generic [ref=f4e291]: PT-000001-8
+      - generic [ref=f4e106]:
+        - status [ref=f4e107]: Online
+        - button "Notifications" [ref=f4e109] [cursor=pointer]
+        - button "Account menu for admin" [ref=f4e111] [cursor=pointer]:
+          - generic [ref=f4e112]: A
+          - generic [ref=f4e113]: admin
+    - generic [ref=f4e116]:
+      - generic [ref=f4e292]:
+        - paragraph [ref=f4e293]: Demo Forty PT-000001-8 — selected from Patients
+        - button "Use for walk-in & booking" [ref=f4e294] [cursor=pointer]
+      - generic [ref=f4e295]:
+        - tablist [ref=f4e296]:
+          - tab "Queue" [selected] [ref=f4e297] [cursor=pointer]
+          - tab "Appointments" [ref=f4e298] [cursor=pointer]
+        - tabpanel "Queue" [ref=f4e299]:
+          - generic [ref=f4e300]:
+            - generic [ref=f4e301]:
+              - generic [ref=f4e302]:
+                - heading "Today's queue" [level=2] [ref=f4e303]
+                - generic [ref=f4e304]: Called first, then EMERGENCY > URGENT > arrival
+                - generic [ref=f4e305]: Auto-updates
+              - group "Filter queue by status" [ref=f4e306]:
+                - button "All · 0" [pressed] [ref=f4e307] [cursor=pointer]
+                - button "Waiting · 0" [ref=f4e308] [cursor=pointer]
+                - button "Triaged · 0" [ref=f4e309] [cursor=pointer]
+                - button "Called · 0" [ref=f4e310] [cursor=pointer]
+                - button "Urgent/ER · 0" [ref=f4e311] [cursor=pointer]
+              - table [ref=f4e313]:
+                - rowgroup [ref=f4e314]:
+                  - row [ref=f4e315]:
+                    - columnheader "Patient" [ref=f4e316]
+                    - columnheader "Wait" [ref=f4e317]
+                    - columnheader "Actions" [ref=f4e318]
+                - rowgroup [ref=f4e320]:
+                  - row [ref=f4e321]:
+                    - cell "Queue is empty. Add a walk-in to get started." [ref=f4e322]
+            - region [ref=f4e324]:
+              - heading "Add walk-in" [level=2] [ref=f4e325]
+              - generic [ref=f4e326]:
+                - generic [ref=f4e327]: Patient
+                - generic [ref=f4e328]:
+                  - generic [ref=f4e329]:
+                    - text: Demo Forty
+                    - generic [ref=f4e330]: · PT-000001-8 · F
+                  - button "Clear patient" [ref=f4e331] [cursor=pointer]
+              - alert [ref=f4e345]: Pick a patient first
+              - generic [ref=f4e333]:
+                - generic [ref=f4e334]:
+                  - generic [ref=f4e335]: Department
+                  - combobox "Department" [active] [ref=f4e336]
+                - generic [ref=f4e337]:
+                  - generic [ref=f4e338]: Priority
+                  - group "Priority" [ref=f4e339]:
+                    - button "Normal" [pressed] [ref=f4e340] [cursor=pointer]
+                    - button "Urgent" [ref=f4e341] [cursor=pointer]
+                    - button "Emergency" [ref=f4e342] [cursor=pointer]
+              - button "Add to queue" [ref=f4e343] [cursor=pointer]

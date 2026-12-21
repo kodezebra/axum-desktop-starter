@@ -1,0 +1,28 @@
+- generic [ref=f3e3]:
+  - generic [ref=f3e4]:
+    - generic [ref=f3e10]:
+      - paragraph [ref=f3e11]: Dr Oryx
+      - paragraph [ref=f3e12]: Clinic
+    - generic [ref=f3e13]:
+      - heading "Care, in one place." [level=2] [ref=f3e14]
+      - paragraph [ref=f3e15]: Patients, triage, consultation, pharmacy, lab and billing — in one local-first app that keeps working on your network, even when the internet doesn’t.
+      - generic [ref=f3e16]:
+        - generic [ref=f3e17]: Local-first
+        - generic [ref=f3e18]: Works offline on LAN
+        - generic [ref=f3e19]: Role-based access
+    - paragraph [ref=f3e20]: Your data stays on this network — no cloud account, no internet required.
+  - generic [ref=f3e22]:
+    - generic [ref=f3e23]:
+      - heading "Welcome back" [level=1] [ref=f3e24]
+      - paragraph [ref=f3e25]: Sign in with your username and password or PIN.
+      - generic [ref=f3e26]:
+        - generic [ref=f3e27]:
+          - generic [ref=f3e28]: Username *
+          - textbox "Username *" [ref=f3e29]:
+            - /placeholder: e.g. reception1
+        - generic [ref=f3e30]:
+          - generic [ref=f3e31]: Password / PIN *
+          - textbox "Password / PIN *" [ref=f3e32]:
+            - /placeholder: Your password or PIN
+        - button "Sign in" [disabled] [ref=f3e33]
+    - paragraph [ref=f3e35]: Dr Oryx Clinic · Local-first — your data stays on this network.

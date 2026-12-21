@@ -1,0 +1,163 @@
+- generic:
+  - generic:
+    - generic:
+      - link "Skip to main content":
+        - /url: "#main-content"
+      - complementary "Application sidebar":
+        - generic:
+          - generic:
+            - paragraph: Dr Oryx
+            - paragraph: Signed in · Administrator
+        - navigation "Primary":
+          - button "Overview"
+          - paragraph: Front desk
+          - button "Patients"
+          - button "Queue"
+          - paragraph: Clinical
+          - button "Consultation"
+          - button "Pharmacy"
+          - button "Laboratory & Imaging"
+          - paragraph: Finance
+          - button "Billing & Finance"
+          - button "Accounts"
+          - button "Payroll"
+          - paragraph: Administration
+          - button "Staff"
+          - button "Users"
+          - button "Network"
+          - button "Settings"
+        - generic:
+          - button "Collapse"
+          - button "New Patient"
+          - paragraph: admin
+      - main:
+        - generic:
+          - button "Open navigation"
+          - generic:
+            - heading "Patients" [level=1]
+            - paragraph: Register patients and view records
+          - generic:
+            - status: Online
+            - button "Notifications"
+            - button "Account menu for admin":
+              - generic: A
+              - generic: admin
+        - generic:
+          - generic:
+            - generic:
+              - generic:
+                - generic:
+                  - textbox "Search name or patient number (e.g. PT-000124)…"
+                  - generic:
+                    - checkbox "Show archived"
+                    - text: Show archived
+                  - button "New patient"
+                - generic:
+                  - table:
+                    - rowgroup:
+                      - row "Name Sex DOB Phone Blood":
+                        - columnheader "Name"
+                        - columnheader "Sex"
+                        - columnheader "DOB"
+                        - columnheader "Phone"
+                        - columnheader "Blood"
+                        - columnheader
+                    - rowgroup:
+                      - row "Jane Doe, PT-000001-8 F — — — Open Edit Archive":
+                        - cell "Jane Doe, PT-000001-8":
+                          - button "Jane Doe, PT-000001-8": Jane Doe
+                        - cell "F"
+                        - cell "—"
+                        - cell "—"
+                        - cell "—"
+                        - cell "Open Edit Archive":
+                          - button "Open"
+                          - button "Edit"
+                          - button "Archive"
+                      - row "John Smith, PT-000002-6 F — — — Open Edit Archive":
+                        - cell "John Smith, PT-000002-6":
+                          - button "John Smith, PT-000002-6": John Smith
+                        - cell "F"
+                        - cell "—"
+                        - cell "—"
+                        - cell "—"
+                        - cell "Open Edit Archive":
+                          - button "Open"
+                          - button "Edit"
+                          - button "Archive"
+                - generic:
+                  - heading "Jane Doe, PT-000001-8" [level=4]:
+                    - button "Jane Doe, PT-000001-8": Jane Doe
+                  - paragraph: Blood group not recorded
+                  - paragraph: Past encounters
+                  - paragraph: No encounters yet. Add the patient to the queue to start one.
+  - dialog [ref=e264]:
+    - generic [ref=e265]:
+      - generic [ref=e266]:
+        - heading "Register patient" [level=2] [ref=e267]
+        - generic [ref=e268]: Register patient
+      - button "Close" [ref=e269] [cursor=pointer]
+    - generic [ref=e273]:
+      - generic [ref=e274]:
+        - heading "Identity" [level=4] [ref=e275]
+        - generic [ref=e276]:
+          - generic [ref=e277]:
+            - generic [ref=e278]:
+              - generic [ref=e279]: First name *
+              - textbox "First name *" [ref=e280]
+            - generic [ref=e281]:
+              - generic [ref=e282]: Middle name
+              - textbox "Middle name" [ref=e283]
+          - generic [ref=e284]:
+            - generic [ref=e285]:
+              - generic [ref=e286]: Last name *
+              - textbox "Last name *" [ref=e287]
+            - generic [ref=e288]:
+              - generic [ref=e289]: Sex *
+              - combobox "Sex" [ref=e290]:
+                - generic [ref=e291]: F
+          - generic [ref=e293]:
+            - generic [ref=e294]:
+              - generic [ref=e295]: Date of birth
+              - button "Date of birth" [ref=e297]:
+                - generic [ref=e298]: Pick a date
+            - generic [ref=e302]:
+              - generic [ref=e303]: Phone
+              - textbox "Phone" [ref=e304]
+      - generic [ref=e305]:
+        - heading "Clinical safety" [level=4] [ref=e306]
+        - generic [ref=e307]:
+          - generic [ref=e308]:
+            - generic [ref=e309]: Allergies
+            - button "Allergies" [active] [ref=e311]:
+              - generic [ref=e312]: 2 selected
+            - generic [ref=e505]:
+              - generic [ref=e506]: "Selected:"
+              - button "Remove Penicillin" [ref=e507]: Penicillin
+              - button "Remove Peanuts" [ref=e523]: Peanuts
+            - paragraph [ref=e315]: Pick from the list or add your own — shown in red on the patient banner everywhere
+          - generic [ref=e316]:
+            - generic [ref=e317]:
+              - generic [ref=e318]: Blood group
+              - combobox "Blood group" [ref=e319]:
+                - generic [ref=e320]: —
+            - generic [ref=e322]:
+              - generic [ref=e323]: Chronic conditions
+              - button "Chronic conditions" [ref=e325]:
+                - generic [ref=e326]: Search conditions…
+      - generic [ref=e329]:
+        - heading "Contact & next of kin" [level=4] [ref=e330]
+        - generic [ref=e331]:
+          - generic [ref=e332]:
+            - generic [ref=e333]: Address
+            - textbox "Address" [ref=e334]
+          - generic [ref=e335]:
+            - generic [ref=e336]:
+              - generic [ref=e337]: Next of kin
+              - textbox "Next of kin" [ref=e338]
+            - generic [ref=e339]:
+              - generic [ref=e340]: Kin phone
+              - textbox "Kin phone" [ref=e341]
+    - generic [ref=e343]:
+      - button "Cancel" [ref=e344] [cursor=pointer]
+      - button "Register" [ref=e345] [cursor=pointer]

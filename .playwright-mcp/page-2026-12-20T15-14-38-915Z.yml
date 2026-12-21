@@ -1,0 +1,78 @@
+- generic [ref=f4e36]:
+  - link "Skip to main content" [ref=f4e37] [cursor=pointer]:
+    - /url: "#main-content"
+  - complementary "Application sidebar" [ref=f4e38]:
+    - generic [ref=f4e44]:
+      - paragraph [ref=f4e45]: Dr Oryx
+      - paragraph [ref=f4e46]: Signed in · Administrator
+    - navigation "Primary" [ref=f4e47]:
+      - button "Overview" [ref=f4e48] [cursor=pointer]
+      - paragraph [ref=f4e51]: Front desk
+      - button "Patients" [ref=f4e52] [cursor=pointer]
+      - button "Queue" [ref=f4e55] [cursor=pointer]
+      - paragraph [ref=f4e58]: Clinical
+      - button "Consultation" [ref=f4e59] [cursor=pointer]
+      - button "Pharmacy" [ref=f4e62] [cursor=pointer]
+      - button "Laboratory & Imaging" [ref=f4e65] [cursor=pointer]
+      - paragraph [ref=f4e68]: Finance
+      - button "Billing & Finance" [ref=f4e69] [cursor=pointer]
+      - button "Accounts" [ref=f4e72] [cursor=pointer]
+      - button "Payroll" [ref=f4e75] [cursor=pointer]
+      - paragraph [ref=f4e78]: Administration
+      - button "Staff" [ref=f4e79] [cursor=pointer]
+      - button "Users" [ref=f4e82] [cursor=pointer]
+      - button "Network" [ref=f4e85] [cursor=pointer]
+      - button "Settings" [ref=f4e88] [cursor=pointer]
+    - generic [ref=f4e91]:
+      - button "Collapse" [ref=f4e92] [cursor=pointer]
+      - button "New Patient" [ref=f4e95] [cursor=pointer]
+      - paragraph [ref=f4e98]: admin
+  - main [ref=f4e99]:
+    - generic [ref=f4e100]:
+      - button "Open navigation" [ref=f4e101] [cursor=pointer]
+      - generic [ref=f4e103]:
+        - heading "Patients" [level=1] [ref=f4e158]
+        - paragraph [ref=f4e105]: Register patients and view records
+      - generic [ref=f4e106]:
+        - status [ref=f4e107]: Online
+        - button "Notifications" [ref=f4e109] [cursor=pointer]
+        - button "Account menu for admin" [ref=f4e111] [cursor=pointer]:
+          - generic [ref=f4e112]: A
+          - generic [ref=f4e113]: admin
+    - status [ref=f4e264]:
+      - generic [ref=f4e267]: Registered Demo Forty — patient selected
+      - button "Dismiss notification" [ref=f4e268] [cursor=pointer]
+    - generic [ref=f4e160]:
+      - generic [ref=f4e161]:
+        - textbox "Search name or patient number (e.g. PT-000124)…" [ref=f4e162]
+        - generic [ref=f4e163]:
+          - checkbox "Show archived" [ref=f4e164]
+          - text: Show archived
+        - button "New patient" [active] [ref=f4e165] [cursor=pointer]
+      - table [ref=f4e168]:
+        - rowgroup [ref=f4e169]:
+          - row [ref=f4e170]:
+            - columnheader "Name" [ref=f4e171]
+            - columnheader "Sex" [ref=f4e172]
+            - columnheader "DOB" [ref=f4e173]
+            - columnheader "Phone" [ref=f4e174]
+            - columnheader "Blood" [ref=f4e175]
+            - columnheader [ref=f4e176]
+        - rowgroup [ref=f4e177]:
+          - row [ref=f4e270]:
+            - cell [ref=f4e271]:
+              - button "Demo Forty, PT-000001-8" [ref=f4e272] [cursor=pointer]: Demo Forty
+            - cell "F" [ref=f4e273]
+            - cell "—" [ref=f4e274]
+            - cell "—" [ref=f4e275]
+            - cell "—" [ref=f4e276]
+            - cell [ref=f4e277]:
+              - button "Open" [ref=f4e278] [cursor=pointer]
+              - button "Edit" [ref=f4e279] [cursor=pointer]
+              - button "Archive" [ref=f4e281] [cursor=pointer]
+      - generic [ref=f4e282]:
+        - heading [level=4] [ref=f4e283]:
+          - button "Demo Forty, PT-000001-8" [ref=f4e284] [cursor=pointer]: Demo Forty
+        - paragraph [ref=f4e285]: Blood group not recorded
+        - paragraph [ref=f4e286]: Past encounters
+        - paragraph [ref=f4e287]: No encounters yet. Add the patient to the queue to start one.

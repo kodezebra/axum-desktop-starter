@@ -1,0 +1,49 @@
+- generic [ref=f6e126]:
+  - link "Skip to main content" [ref=f6e127] [cursor=pointer]:
+    - /url: "#main-content"
+  - complementary "Application sidebar" [ref=f6e128]:
+    - generic [ref=f6e134]:
+      - paragraph [ref=f6e135]: Dr Oryx
+      - paragraph [ref=f6e136]: Signed in · Administrator
+    - navigation "Primary" [ref=f6e137]:
+      - button "Overview" [ref=f6e138] [cursor=pointer]
+      - paragraph [ref=f6e141]: Front desk
+      - button "Patients" [ref=f6e142] [cursor=pointer]
+      - button "Queue" [ref=f6e145] [cursor=pointer]
+      - paragraph [ref=f6e148]: Clinical
+      - button "Consultation" [active] [ref=f6e149] [cursor=pointer]
+      - button "Pharmacy" [ref=f6e152] [cursor=pointer]
+      - button "Laboratory & Imaging" [ref=f6e155] [cursor=pointer]
+      - paragraph [ref=f6e158]: Finance
+      - button "Billing & Finance" [ref=f6e159] [cursor=pointer]
+      - button "Accounts" [ref=f6e162] [cursor=pointer]
+      - button "Payroll" [ref=f6e165] [cursor=pointer]
+      - paragraph [ref=f6e168]: Administration
+      - button "Staff" [ref=f6e169] [cursor=pointer]
+      - button "Users" [ref=f6e172] [cursor=pointer]
+      - button "Network" [ref=f6e175] [cursor=pointer]
+      - button "Settings" [ref=f6e178] [cursor=pointer]
+    - generic [ref=f6e181]:
+      - button "Collapse" [ref=f6e182] [cursor=pointer]
+      - button "New Patient" [ref=f6e185] [cursor=pointer]
+      - paragraph [ref=f6e188]: admin
+  - main [ref=f6e189]:
+    - generic [ref=f6e190]:
+      - button "Open navigation" [ref=f6e191] [cursor=pointer]
+      - generic [ref=f6e193]:
+        - heading "Consultation" [level=1] [ref=f6e248]
+        - paragraph [ref=f6e195]: Encounters, vitals, notes and orders
+      - generic [ref=f6e196]:
+        - status [ref=f6e197]: Online
+        - button "Notifications" [ref=f6e199] [cursor=pointer]
+        - button "Account menu for admin" [ref=f6e201] [cursor=pointer]:
+          - generic [ref=f6e202]: A
+          - generic [ref=f6e203]: admin
+    - generic [ref=f6e249]:
+      - heading "Consultation" [level=3] [ref=f6e250]
+      - paragraph [ref=f6e251]: Pick a patient, then an encounter (start one from the Queue if needed).
+      - generic [ref=f6e252]:
+        - generic [ref=f6e253]: Patient
+        - generic [ref=f6e254]:
+          - combobox "Patient" [ref=f6e255]
+          - button "Show suggestions" [ref=f6e256] [cursor=pointer]

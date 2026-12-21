@@ -1,0 +1,140 @@
+- generic [ref=e32]:
+  - link "Skip to main content" [ref=e33] [cursor=pointer]:
+    - /url: "#main-content"
+  - complementary "Application sidebar" [ref=e34]:
+    - generic [ref=e40]:
+      - paragraph [ref=e41]: Dr Oryx
+      - paragraph [ref=e42]: Signed in · Administrator
+    - navigation "Primary" [ref=e43]:
+      - button "Overview" [ref=e44] [cursor=pointer]
+      - paragraph [ref=e47]: Front desk
+      - button "Patients" [ref=e48] [cursor=pointer]
+      - button "Queue" [ref=e51] [cursor=pointer]
+      - paragraph [ref=e54]: Clinical
+      - button "Consultation" [ref=e55] [cursor=pointer]
+      - button "Pharmacy" [ref=e58] [cursor=pointer]
+      - button "Laboratory & Imaging" [ref=e61] [cursor=pointer]
+      - paragraph [ref=e64]: Finance
+      - button "Billing & Finance" [ref=e65] [cursor=pointer]
+      - button "Accounts" [ref=e68] [cursor=pointer]
+      - button "Payroll" [ref=e71] [cursor=pointer]
+      - paragraph [ref=e74]: Administration
+      - button "Staff" [ref=e75] [cursor=pointer]
+      - button "Users" [ref=e78] [cursor=pointer]
+      - button "Network" [ref=e81] [cursor=pointer]
+      - button "Settings" [ref=e84] [cursor=pointer]
+    - generic [ref=e87]:
+      - button "New Patient" [ref=e88] [cursor=pointer]
+      - paragraph [ref=e91]: admin
+  - main [ref=e92]:
+    - generic [ref=e93]:
+      - generic [ref=e94]:
+        - heading "Consultation" [level=1] [ref=e149]
+        - paragraph [ref=e96]: Encounters, vitals, notes and orders
+      - generic [ref=e97]:
+        - status [ref=e98]: Online
+        - button "Notifications" [ref=e100] [cursor=pointer]
+        - button "Account menu for admin" [ref=e102] [cursor=pointer]:
+          - generic [ref=e103]: A
+          - generic [ref=e104]: admin
+    - generic [ref=e107]:
+      - generic [ref=e163]:
+        - generic [ref=e164]:
+          - paragraph [ref=e165]:
+            - button "Amina Nakato, PT-000001-8" [ref=e166] [cursor=pointer]: Amina Nakato
+          - paragraph [ref=e167]: F · DOB — · Blood group —
+          - paragraph [ref=e168]: IN_PROGRESS · Dec 19, 2026, 12:15 AM · VS-20261219-0001
+        - generic [ref=e170]:
+          - generic [ref=e171]: Change patient
+          - application [ref=e173]:
+            - generic [ref=e174]: Change patient
+            - combobox "Change patient" [expanded] [ref=e175]
+        - generic [ref=e177]:
+          - generic [ref=e178]: Encounter
+          - application [ref=e180]:
+            - generic [ref=e181]: Encounter
+            - combobox "Encounter" [expanded] [ref=e182]
+        - button "Generate invoice" [ref=e183] [cursor=pointer]
+        - button "Close encounter" [disabled] [ref=e184]
+      - tablist "Consultation sections" [ref=e185]:
+        - tab "Vitals" [ref=e186] [cursor=pointer]
+        - tab "Note" [ref=e188] [cursor=pointer]
+        - tab "Diagnoses" [ref=e190] [cursor=pointer]
+        - tab "Orders" [selected] [ref=e192] [cursor=pointer]
+        - tab "Review" [ref=e194] [cursor=pointer]
+      - generic [ref=e235]:
+        - generic [ref=e236]:
+          - heading "Prescriptions" [level=4] [ref=e237]
+          - paragraph [ref=e313]: Draft saved locally · 12:17:45 AM — restored if you leave and return.
+          - generic [ref=e238]:
+            - generic [ref=e239]:
+              - generic [ref=e240]: Medicine
+              - generic [ref=e314]:
+                - generic [ref=e315]: Paracetamol
+                - generic [ref=e316]: stock 0
+                - button "Clear medicine" [ref=e317] [cursor=pointer]
+            - generic [ref=e245]:
+              - generic [ref=e246]:
+                - generic [ref=e247]: Dose *
+                - textbox "Dose *" [ref=e248]:
+                  - /placeholder: 500mg
+                - button "500mg" [ref=e320]
+              - generic [ref=e249]:
+                - generic [ref=e250]: Frequency *
+                - combobox "Frequency *" [ref=e251]
+                - generic [ref=e252]:
+                  - button "OD" [ref=e253]
+                  - button "BD" [ref=e254]
+                  - button "TDS" [ref=e255]
+                  - button "QDS" [ref=e256]
+                  - button "Nocte" [ref=e257]
+                  - button "STAT" [ref=e258]
+                  - button "PRN" [ref=e259]
+              - generic [ref=e260]:
+                - generic [ref=e261]: Duration *
+                - textbox "Duration *" [ref=e262]:
+                  - /placeholder: 3 days
+                - generic [ref=e263]:
+                  - button "3 days" [ref=e264]
+                  - button "5 days" [ref=e265]
+                  - button "7 days" [ref=e266]
+                  - button "2 weeks" [ref=e267]
+                  - button "1 month" [ref=e268]
+              - generic [ref=e269]:
+                - generic [ref=e270]: Quantity *
+                - spinbutton "Quantity *" [ref=e271]: "1"
+              - generic [ref=e272]:
+                - generic [ref=e273]: Route
+                - combobox "Route" [ref=e274]: oral
+                - generic [ref=e275]:
+                  - button "Oral" [ref=e276]
+                  - button "IV" [ref=e277]
+                  - button "IM" [ref=e278]
+                  - button "SC" [ref=e279]
+                  - button "Topical" [ref=e280]
+              - generic [ref=e281]:
+                - generic [ref=e282]: Instructions
+                - textbox "Instructions" [ref=e283]
+                - generic [ref=e284]:
+                  - button "After food" [ref=e285]
+                  - button "Before food" [ref=e286]
+                  - button "At night" [ref=e287]
+                  - button "When in pain" [ref=e288]
+            - button "Add prescription" [ref=e289] [cursor=pointer]
+        - generic [ref=e291]:
+          - heading "Lab orders" [level=4] [ref=e292]
+          - generic [ref=e293]:
+            - application [ref=e295]:
+              - generic [ref=e296]: Search lab tests
+              - combobox "Search lab tests" [expanded] [ref=e297]
+            - generic [ref=e298]:
+              - generic [ref=e299]: Priority
+              - group "Lab priority" [ref=e300]:
+                - button "Routine" [pressed] [ref=e301] [cursor=pointer]
+                - button "Stat" [ref=e302] [cursor=pointer]
+                - button "Urgent" [ref=e303] [cursor=pointer]
+            - generic [ref=e304]:
+              - generic [ref=e305]: Reason (optional)
+              - textbox "Reason (optional)" [ref=e306]:
+                - /placeholder: e.g. fever workup
+            - button "Order lab tests" [ref=e307] [cursor=pointer]

@@ -260,6 +260,10 @@
     store.user = null;
     store.patient = null;
     store.encounterId = '';
+    // Land the next sign-in on the dashboard: inheriting the previous
+    // user's screen can strand a differently-roled login on a
+    // workspace it cannot access (e.g. admin's Users → reception).
+    store.screen = 'dashboard';
     await boot();
   }
 

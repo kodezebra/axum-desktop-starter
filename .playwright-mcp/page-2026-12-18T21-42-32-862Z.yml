@@ -1,0 +1,65 @@
+- generic [ref=e3]:
+  - link "Skip to main content" [ref=e4] [cursor=pointer]:
+    - /url: "#main-content"
+  - complementary "Application sidebar" [ref=e5]:
+    - navigation "Primary" [ref=e11]:
+      - button "Overview" [ref=e12] [cursor=pointer]
+      - button "Patients" [ref=e14] [cursor=pointer]
+      - button "Queue" [ref=e16] [cursor=pointer]
+      - button "Consultation" [ref=e18] [cursor=pointer]
+      - button "Pharmacy" [ref=e20] [cursor=pointer]
+      - button "Laboratory & Imaging" [ref=e22] [cursor=pointer]
+      - button "Billing & Finance" [ref=e24] [cursor=pointer]
+      - button "Accounts" [ref=e26] [cursor=pointer]
+      - button "Payroll" [ref=e28] [cursor=pointer]
+      - button "Staff" [ref=e30] [cursor=pointer]
+      - button "Users" [ref=e32] [cursor=pointer]
+      - button "Network" [ref=e34] [cursor=pointer]
+      - button "Settings" [ref=e36] [cursor=pointer]
+    - button "New Patient" [ref=e39] [cursor=pointer]
+  - main [ref=e41]:
+    - generic [ref=e42]:
+      - heading "Pharmacy" [level=1] [ref=e196]
+      - generic [ref=e45]:
+        - button "Notifications" [ref=e46] [cursor=pointer]
+        - button "Account menu for admin" [ref=e48] [cursor=pointer]:
+          - generic [ref=e49]: A
+    - generic [ref=e197]:
+      - tablist [ref=e198]:
+        - tab "Dispense queue" [selected] [ref=e199] [cursor=pointer]
+        - tab "Medicines & stock" [ref=e200] [cursor=pointer]
+        - tab "Receive stock" [ref=e201] [cursor=pointer]
+      - tabpanel "Dispense queue" [ref=e202]:
+        - generic [ref=e203]:
+          - generic [ref=e204]:
+            - generic [ref=e205]:
+              - heading "Pending prescriptions" [level=3] [ref=e206]
+              - generic [ref=e207]: 1 pending
+            - button "Amina Nakato · RX-20261219-0001 Patient PT-000001-8, encounter VS-20261219-0001 PENDING" [active] [ref=e208]:
+              - text: Amina Nakato · RX-20261219-0001
+              - generic [ref=e209]: Patient PT-000001-8, encounter VS-20261219-0001
+              - generic [ref=e210]: PENDING
+          - generic [ref=e215]:
+            - generic [ref=e216]:
+              - heading "Amina Nakato RX-20261219-0001 · PT-000001-8" [level=3] [ref=e217]
+              - generic [ref=e218]: PENDING
+            - paragraph [ref=e220]: Amina Nakato RX-20261219-0001 · PT-000001-8
+            - table [ref=e221]:
+              - rowgroup [ref=e222]:
+                - row [ref=e223]:
+                  - columnheader "Medicine" [ref=e224]
+                  - columnheader "Dose" [ref=e225]
+                  - columnheader "Qty" [ref=e226]
+                  - columnheader "Dispensed" [ref=e227]
+                  - columnheader "Dispense now" [ref=e228]
+              - rowgroup [ref=e229]:
+                - row [ref=e230]:
+                  - cell "Panadol" [ref=e231]
+                  - cell "500mg oral BD" [ref=e232]
+                  - cell "6" [ref=e233]
+                  - cell "0" [ref=e234]
+                  - cell [ref=e235]:
+                    - spinbutton "Quantity to dispense for Panadol" [ref=e236]: "6"
+            - button "Dispense selected (FEFO)" [ref=e237] [cursor=pointer]
+            - paragraph [ref=e238]: Adjust quantities for partial dispensing (e.g. stock or affordability shortfalls) — the rest stays pending.
+            - paragraph [ref=e239]: Selling prices are snapshotted onto the invoice at dispense time.

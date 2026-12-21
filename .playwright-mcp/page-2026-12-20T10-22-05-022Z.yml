@@ -1,0 +1,16 @@
+- generic [ref=e18]:
+  - generic [ref=e36]:
+    - paragraph [ref=e37]: Dr Oryx
+    - paragraph [ref=e38]: Clinic
+  - generic [ref=e19]:
+    - heading "Create the administrator" [level=1] [ref=e20]
+    - paragraph [ref=e21]: "First run on this computer: create the administrator account (on this machine only)."
+    - generic [ref=e22]:
+      - generic [ref=e23]:
+        - generic [ref=e24]: Administrator username *
+        - textbox "Administrator username *" [ref=e25]: admin
+      - generic [ref=e26]:
+        - generic [ref=e27]: Password (8+ characters) *
+        - textbox "Password (8+ characters) *" [ref=e28]: password123
+      - button "Create administrator" [disabled] [ref=e29]
+  - paragraph [ref=e30]: Dr Oryx Clinic · Local-first — your data stays on this network.

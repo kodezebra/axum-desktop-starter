@@ -1,0 +1,58 @@
+- generic [ref=e3]:
+  - link "Skip to main content" [ref=e4] [cursor=pointer]:
+    - /url: "#main-content"
+  - complementary "Application sidebar" [ref=e5]:
+    - navigation "Primary" [ref=e11]:
+      - button "Overview" [ref=e12] [cursor=pointer]
+      - button "Patients" [ref=e14] [cursor=pointer]
+      - button "Queue" [ref=e16] [cursor=pointer]
+      - button "Consultation" [ref=e18] [cursor=pointer]
+      - button "Pharmacy" [ref=e20] [cursor=pointer]
+      - button "Laboratory & Imaging" [ref=e22] [cursor=pointer]
+      - button "Billing & Finance" [ref=e24] [cursor=pointer]
+      - button "Accounts" [ref=e26] [cursor=pointer]
+      - button "Payroll" [ref=e28] [cursor=pointer]
+      - button "Staff" [ref=e30] [cursor=pointer]
+      - button "Users" [ref=e32] [cursor=pointer]
+      - button "Network" [ref=e34] [cursor=pointer]
+      - button "Settings" [ref=e36] [cursor=pointer]
+    - button "New Patient" [ref=e39] [cursor=pointer]
+  - main [ref=e41]:
+    - generic [ref=e42]:
+      - heading "Overview" [level=1] [ref=e44]
+      - generic [ref=e45]:
+        - button "Notifications" [ref=e46] [cursor=pointer]
+        - button "Account menu for admin" [ref=e48] [cursor=pointer]:
+          - generic [ref=e49]: A
+    - generic [ref=e52]:
+      - generic [ref=e53]:
+        - button "Waiting today 0" [ref=e54]:
+          - generic [ref=e55]: Waiting today
+          - generic [ref=e58]: "0"
+        - button "In consultation 2" [ref=e59]:
+          - generic [ref=e60]: In consultation
+          - generic [ref=e63]: "2"
+        - button "Encounters today 2" [ref=e64]:
+          - generic [ref=e65]: Encounters today
+          - generic [ref=e68]: "2"
+        - button "Pending prescriptions 1" [ref=e69]:
+          - generic [ref=e70]: Pending prescriptions
+          - generic [ref=e73]: "1"
+        - button "Pending lab orders 1" [ref=e74]:
+          - generic [ref=e75]: Pending lab orders
+          - generic [ref=e78]: "1"
+        - button "Unpaid invoices 2" [ref=e79]:
+          - generic [ref=e80]: Unpaid invoices
+          - generic [ref=e83]: "2"
+      - generic [ref=e84]:
+        - heading "Exceptions" [level=3] [ref=e85]
+        - list [ref=e87]:
+          - listitem [ref=e88]:
+            - text: "Outstanding balance owed:"
+            - strong [ref=e89]: UGX 120,000
+          - listitem [ref=e90]:
+            - text: "Stock batches expiring within 30 days:"
+            - strong [ref=e91]: "0"
+          - listitem [ref=e92]:
+            - text: "Medicines low on stock:"
+            - strong [ref=e93]: "2"

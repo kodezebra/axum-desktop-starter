@@ -1,0 +1,91 @@
+- generic [ref=f4e3]:
+  - link "Skip to main content" [ref=f4e4] [cursor=pointer]:
+    - /url: "#main-content"
+  - main [ref=f4e5]:
+    - generic [ref=f4e6]:
+      - button "Open navigation" [ref=f4e7] [cursor=pointer]
+      - heading "Laboratory & Imaging" [level=1] [ref=f4e60]
+      - generic [ref=f4e11]:
+        - button "Notifications" [ref=f4e12] [cursor=pointer]
+        - button "Account menu for admin" [ref=f4e14] [cursor=pointer]:
+          - generic [ref=f4e15]: A
+    - generic [ref=f4e18]:
+      - generic [ref=f4e61]:
+        - generic [ref=f4e62]:
+          - heading "Orders worklist" [level=3] [ref=f4e63]
+          - paragraph [ref=f4e64]: Pick an order to record its sample, enter results and verify.
+        - button "New order" [ref=f4e65] [cursor=pointer]
+      - generic [ref=f4e67]:
+        - tablist [ref=f4e68]:
+          - tab "Worklist" [selected] [ref=f4e69] [cursor=pointer]
+          - tab "Patient results" [ref=f4e70] [cursor=pointer]
+          - tab "Catalogue & prices" [ref=f4e71] [cursor=pointer]
+        - tabpanel "Worklist" [ref=f4e72]:
+          - generic [ref=f4e73]:
+            - generic [ref=f4e74]:
+              - heading "Orders" [level=3] [ref=f4e75]
+              - group "Filter orders by status" [ref=f4e76]:
+                - button "All · 3" [pressed] [ref=f4e77] [cursor=pointer]
+                - button "Ordered · 0" [ref=f4e78] [cursor=pointer]
+                - button "In progress · 3" [ref=f4e79] [cursor=pointer]
+                - button "Completed · 0" [ref=f4e80] [cursor=pointer]
+                - button "Cancelled · 0" [ref=f4e81] [cursor=pointer]
+              - generic "Lab orders" [ref=f4e82]:
+                - button "Repro2 Patient LAB-20261220-0003 IN_PROGRESS" [active] [ref=f4e83] [cursor=pointer]:
+                  - generic [ref=f4e84]:
+                    - generic "LAB-20261220-0003 · PT-000002-6" [ref=f4e85]: Repro2 Patient
+                    - generic [ref=f4e86]: LAB-20261220-0003
+                  - generic [ref=f4e87]: IN_PROGRESS
+                - button "Repro2 Patient LAB-20261220-0002 IN_PROGRESS" [ref=f4e88] [cursor=pointer]:
+                  - generic [ref=f4e89]:
+                    - generic "LAB-20261220-0002 · PT-000002-6" [ref=f4e90]: Repro2 Patient
+                    - generic [ref=f4e91]: LAB-20261220-0002
+                  - generic [ref=f4e92]: IN_PROGRESS
+                - button "Repro2 Patient LAB-20261220-0001 IN_PROGRESS" [ref=f4e93] [cursor=pointer]:
+                  - generic [ref=f4e94]:
+                    - generic "LAB-20261220-0001 · PT-000002-6" [ref=f4e95]: Repro2 Patient
+                    - generic [ref=f4e96]: LAB-20261220-0001
+                  - generic [ref=f4e97]: IN_PROGRESS
+            - generic [ref=f4e106]:
+              - generic [ref=f4e107]:
+                - button "Orders" [ref=f4e108] [cursor=pointer]
+                - heading "Repro2 Patient LAB-20261220-0003 · PT-000002-6" [level=3] [ref=f4e110]
+                - generic [ref=f4e111]:
+                  - button "Print" [ref=f4e112] [cursor=pointer]
+                  - generic [ref=f4e114]: IN_PROGRESS
+                  - generic [ref=f4e115]: Priority ROUTINE
+              - list "Order progress" [ref=f4e116]:
+                - listitem [ref=f4e117]: Ordered
+                - generic [ref=f4e118]: ›
+                - listitem [ref=f4e119]: In progress
+                - generic [ref=f4e120]: ›
+                - listitem [ref=f4e121]: Completed
+              - generic [ref=f4e122]:
+                - tablist [ref=f4e123]:
+                  - tab "Results" [selected] [ref=f4e124] [cursor=pointer]
+                  - tab "Samples" [ref=f4e125] [cursor=pointer]
+                  - tab "Summary & verify" [ref=f4e126] [cursor=pointer]
+                - tabpanel "Results" [ref=f4e127]:
+                  - table [ref=f4e129]:
+                    - rowgroup [ref=f4e130]:
+                      - row [ref=f4e131]:
+                        - columnheader "Test" [ref=f4e132]
+                        - columnheader "Ref range" [ref=f4e133]
+                        - columnheader "Result" [ref=f4e134]
+                        - columnheader "Flag" [ref=f4e135]
+                        - columnheader "Status" [ref=f4e136]
+                        - columnheader "Actions" [ref=f4e138]
+                    - rowgroup [ref=f4e140]:
+                      - row [ref=f4e141]:
+                        - cell "AST (GOT) (U/L)" [ref=f4e142]
+                        - cell "5–40" [ref=f4e143]
+                        - cell [ref=f4e144]:
+                          - textbox "Result for AST (GOT)" [ref=f4e145]
+                        - cell "Higher than normal" [ref=f4e146]
+                        - cell "PRELIMINARY" [ref=f4e148]
+                        - cell [ref=f4e150]:
+                          - button "Save" [disabled] [ref=f4e151]
+                          - button "Amend" [ref=f4e152] [cursor=pointer]
+                  - generic [ref=f4e153]:
+                    - strong [ref=f4e155]: 1 of 1 entered
+                    - button "Save entered values" [disabled] [ref=f4e156]

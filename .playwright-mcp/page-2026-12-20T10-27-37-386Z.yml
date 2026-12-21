@@ -1,0 +1,175 @@
+- generic:
+  - generic:
+    - generic:
+      - link "Skip to main content":
+        - /url: "#main-content"
+      - main:
+        - generic:
+          - button "Open navigation"
+          - generic:
+            - heading "Patients" [level=1]
+          - generic:
+            - button "Notifications"
+            - button "Account menu for admin":
+              - generic: A
+        - generic:
+          - generic:
+            - generic:
+              - generic:
+                - generic:
+                  - textbox "Search name or patient number (e.g. PT-000124)…"
+                  - generic:
+                    - checkbox "Show archived"
+                    - text: Show archived
+                  - button "New patient"
+                - generic:
+                  - table:
+                    - rowgroup:
+                      - row "Name Sex DOB Phone Blood":
+                        - columnheader "Name"
+                        - columnheader "Sex"
+                        - columnheader "DOB"
+                        - columnheader "Phone"
+                        - columnheader "Blood"
+                        - columnheader
+                    - rowgroup:
+                      - row "Jane Doe, PT-000001-8 F — — — Open Edit Archive":
+                        - cell "Jane Doe, PT-000001-8":
+                          - button "Jane Doe, PT-000001-8": Jane Doe
+                        - cell "F"
+                        - cell "—"
+                        - cell "—"
+                        - cell "—"
+                        - cell "Open Edit Archive":
+                          - button "Open"
+                          - button "Edit"
+                          - button "Archive"
+                      - row "John Smith, PT-000002-6 F — — — Open Edit Archive":
+                        - cell "John Smith, PT-000002-6":
+                          - button "John Smith, PT-000002-6": John Smith
+                        - cell "F"
+                        - cell "—"
+                        - cell "—"
+                        - cell "—"
+                        - cell "Open Edit Archive":
+                          - button "Open"
+                          - button "Edit"
+                          - button "Archive"
+                - generic:
+                  - heading "Jane Doe, PT-000001-8" [level=4]:
+                    - button "Jane Doe, PT-000001-8": Jane Doe
+                  - paragraph: Blood group not recorded
+                  - paragraph: Past encounters
+                  - paragraph: No encounters yet. Add the patient to the queue to start one.
+  - dialog [ref=e264]:
+    - generic [ref=e265]:
+      - generic [ref=e266]:
+        - heading "Register patient" [level=2] [ref=e267]
+        - generic [ref=e268]: Register patient
+      - button "Close" [ref=e269] [cursor=pointer]
+    - generic [ref=e273]:
+      - generic [ref=e274]:
+        - heading "Identity" [level=4] [ref=e275]
+        - generic [ref=e276]:
+          - generic [ref=e277]:
+            - generic [ref=e278]:
+              - generic [ref=e279]: First name *
+              - textbox "First name *" [ref=e280]
+            - generic [ref=e281]:
+              - generic [ref=e282]: Middle name
+              - textbox "Middle name" [ref=e283]
+          - generic [ref=e284]:
+            - generic [ref=e285]:
+              - generic [ref=e286]: Last name *
+              - textbox "Last name *" [ref=e287]
+            - generic [ref=e288]:
+              - generic [ref=e289]: Sex *
+              - combobox "Sex" [ref=e290]:
+                - generic [ref=e291]: F
+          - generic [ref=e293]:
+            - generic [ref=e294]:
+              - generic [ref=e295]: Date of birth
+              - button "Date of birth" [ref=e297]:
+                - generic [ref=e298]: Pick a date
+            - generic [ref=e302]:
+              - generic [ref=e303]: Phone
+              - textbox "Phone" [ref=e304]
+      - generic [ref=e305]:
+        - heading "Clinical safety" [level=4] [ref=e306]
+        - generic [ref=e307]:
+          - generic [ref=e308]:
+            - generic [ref=e309]: Allergies
+            - button "Allergies" [expanded] [ref=e311]:
+              - generic [ref=e312]: 2 selected
+            - generic [ref=e505]:
+              - generic [ref=e506]: "Selected:"
+              - button "Remove Penicillin" [ref=e507]: Penicillin
+              - button "Remove Peanuts" [ref=e523]: Peanuts
+            - paragraph [ref=e315]: Pick from the list or add your own — shown in red on the patient banner everywhere
+          - generic [ref=e316]:
+            - generic [ref=e317]:
+              - generic [ref=e318]: Blood group
+              - combobox "Blood group" [ref=e319]:
+                - generic [ref=e320]: —
+            - generic [ref=e322]:
+              - generic [ref=e323]: Chronic conditions
+              - button "Chronic conditions" [ref=e325]:
+                - generic [ref=e326]: Search conditions…
+      - generic [ref=e329]:
+        - heading "Contact & next of kin" [level=4] [ref=e330]
+        - generic [ref=e331]:
+          - generic [ref=e332]:
+            - generic [ref=e333]: Address
+            - textbox "Address" [ref=e334]
+          - generic [ref=e335]:
+            - generic [ref=e336]:
+              - generic [ref=e337]: Next of kin
+              - textbox "Next of kin" [ref=e338]
+            - generic [ref=e339]:
+              - generic [ref=e340]: Kin phone
+              - textbox "Kin phone" [ref=e341]
+    - generic [ref=e343]:
+      - button "Cancel" [ref=e344] [cursor=pointer]
+      - button "Register" [ref=e345] [cursor=pointer]
+  - dialog [ref=e347]:
+    - application [active] [ref=e348]:
+      - combobox "Allergies" [expanded] [ref=e352]
+      - listbox "Suggestions..." [ref=e525]:
+        - group [ref=e527]:
+          - option "Penicillin" [selected] [ref=e529] [cursor=pointer]
+          - option "Amoxicillin" [ref=e535] [cursor=pointer]
+          - option "Ampicillin" [ref=e539] [cursor=pointer]
+          - option "Benzylpenicillin" [ref=e543] [cursor=pointer]
+          - option "Cloxacillin" [ref=e547] [cursor=pointer]
+          - option "Flucloxacillin" [ref=e551] [cursor=pointer]
+          - option "Ceftriaxone" [ref=e555] [cursor=pointer]
+          - option "Cefotaxime" [ref=e559] [cursor=pointer]
+          - option "Cephalexin" [ref=e563] [cursor=pointer]
+          - option "Co-trimoxazole (Septrin)" [ref=e567] [cursor=pointer]
+          - option "Sulphonamides" [ref=e571] [cursor=pointer]
+          - option "Metronidazole" [ref=e575] [cursor=pointer]
+          - option "Ibuprofen" [ref=e579] [cursor=pointer]
+          - option "Diclofenac" [ref=e583] [cursor=pointer]
+          - option "Aspirin" [ref=e587] [cursor=pointer]
+          - option "Naproxen" [ref=e591] [cursor=pointer]
+          - option "Paracetamol" [ref=e595] [cursor=pointer]
+          - option "Quinine" [ref=e599] [cursor=pointer]
+          - option "Chloroquine" [ref=e603] [cursor=pointer]
+          - option "Doxycycline" [ref=e607] [cursor=pointer]
+          - option "Tetracycline" [ref=e611] [cursor=pointer]
+          - option "Erythromycin" [ref=e615] [cursor=pointer]
+          - option "Azithromycin" [ref=e619] [cursor=pointer]
+          - option "Gentamicin" [ref=e623] [cursor=pointer]
+          - option "Ciprofloxacin" [ref=e627] [cursor=pointer]
+          - option "Lignocaine" [ref=e631] [cursor=pointer]
+          - option "Insulin" [ref=e635] [cursor=pointer]
+          - option "Contrast dye" [ref=e639] [cursor=pointer]
+          - option "Latex" [ref=e643] [cursor=pointer]
+          - option "Peanuts" [ref=e647] [cursor=pointer]
+          - option "Eggs" [ref=e653] [cursor=pointer]
+          - option "Milk" [ref=e657] [cursor=pointer]
+          - option "Fish" [ref=e661] [cursor=pointer]
+          - option "Shellfish" [ref=e665] [cursor=pointer]
+          - option "Soy" [ref=e669] [cursor=pointer]
+          - option "Wheat" [ref=e673] [cursor=pointer]
+          - option "Sesame" [ref=e677] [cursor=pointer]

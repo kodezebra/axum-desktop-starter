@@ -1,0 +1,97 @@
+- generic [ref=e3]:
+  - link "Skip to main content" [ref=e4] [cursor=pointer]:
+    - /url: "#main-content"
+  - complementary "Application sidebar" [ref=e5]:
+    - generic [ref=e11]:
+      - paragraph [ref=e12]: Dr Oryx
+      - paragraph [ref=e13]: Signed in · Administrator
+    - navigation "Primary" [ref=e14]:
+      - button "Overview" [ref=e15] [cursor=pointer]
+      - paragraph [ref=e18]: Front desk
+      - button "Patients" [ref=e19] [cursor=pointer]
+      - button "Queue" [ref=e22] [cursor=pointer]
+      - paragraph [ref=e25]: Clinical
+      - button "Consultation" [ref=e26] [cursor=pointer]
+      - button "Pharmacy" [ref=e29] [cursor=pointer]
+      - button "Laboratory & Imaging" [ref=e32] [cursor=pointer]
+      - paragraph [ref=e35]: Finance
+      - button "Billing & Finance" [ref=e36] [cursor=pointer]
+      - button "Accounts" [ref=e39] [cursor=pointer]
+      - button "Payroll" [ref=e42] [cursor=pointer]
+      - paragraph [ref=e45]: Administration
+      - button "Staff" [ref=e46] [cursor=pointer]
+      - button "Users" [ref=e49] [cursor=pointer]
+      - button "Network" [ref=e52] [cursor=pointer]
+      - button "Settings" [ref=e55] [cursor=pointer]
+    - generic [ref=e58]:
+      - button "New Patient" [ref=e59] [cursor=pointer]
+      - paragraph [ref=e62]: admin
+  - main [ref=e63]:
+    - generic [ref=e64]:
+      - generic [ref=e65]:
+        - heading "Appointments & Queue" [level=1] [ref=e136]
+        - paragraph [ref=e67]: Appointments and the waiting queue
+      - button "Carol Namono PT-000001-8 Allergy" [ref=e137]:
+        - generic [ref=e138]: Carol Namono
+        - generic [ref=e139]: PT-000001-8
+        - generic [ref=e140]: Allergy
+      - generic [ref=e68]:
+        - status [ref=e69]: Online
+        - button "Notifications" [ref=e71] [cursor=pointer]
+        - button "Account menu for admin" [ref=e73] [cursor=pointer]:
+          - generic [ref=e74]: A
+          - generic [ref=e75]: admin
+    - alert [ref=e143]:
+      - generic [ref=e146]: Failed to fetch
+      - button "Dismiss notification" [ref=e147] [cursor=pointer]
+    - generic [ref=e78]:
+      - generic [ref=e149]:
+        - paragraph [ref=e150]: Carol Namono PT-000001-8 — selected from Patients
+        - button "Use for walk-in & booking" [ref=e151] [cursor=pointer]
+      - generic [ref=e152]:
+        - tablist [ref=e153]:
+          - tab "Queue" [selected] [ref=e154] [cursor=pointer]
+          - tab "Appointments" [ref=e155] [cursor=pointer]
+        - tabpanel "Queue" [ref=e156]:
+          - generic [ref=e157]:
+            - generic [ref=e158]:
+              - generic [ref=e159]:
+                - heading "Today's queue" [level=2] [ref=e160]
+                - generic [ref=e161]: Called first, then EMERGENCY > URGENT > arrival
+                - generic [ref=e162]: Auto-updates
+              - group "Filter queue by status" [ref=e163]:
+                - button "All · 0" [pressed] [ref=e164] [cursor=pointer]
+                - button "Waiting · 0" [ref=e165] [cursor=pointer]
+                - button "Triaged · 0" [ref=e166] [cursor=pointer]
+                - button "Called · 0" [ref=e167] [cursor=pointer]
+                - button "Urgent/ER · 0" [ref=e168] [cursor=pointer]
+              - table [ref=e170]:
+                - rowgroup [ref=e171]:
+                  - row [ref=e172]:
+                    - columnheader "Patient" [ref=e173]
+                    - columnheader "Wait" [ref=e174]
+                    - columnheader "Actions" [ref=e175]
+                - rowgroup [ref=e177]:
+                  - row [ref=e178]:
+                    - cell "Queue is empty. Add a walk-in to get started." [ref=e179]
+            - region [ref=e181]:
+              - heading "Add walk-in" [level=2] [ref=e182]
+              - generic [ref=e183]:
+                - generic [ref=e184]: Patient
+                - generic [ref=e185]:
+                  - generic [ref=e186]:
+                    - text: Carol Namono
+                    - generic [ref=e187]: · PT-000001-8 · F
+                  - generic [ref=e188]: Allergy
+                  - button "Clear patient" [ref=e190] [cursor=pointer]
+              - generic [ref=e192]:
+                - generic [ref=e193]:
+                  - generic [ref=e194]: Department
+                  - combobox "Department" [ref=e195]
+                - generic [ref=e196]:
+                  - generic [ref=e197]: Priority
+                  - group "Priority" [ref=e198]:
+                    - button "Normal" [pressed] [ref=e199] [cursor=pointer]
+                    - button "Urgent" [ref=e200] [cursor=pointer]
+                    - button "Emergency" [ref=e201] [cursor=pointer]
+              - button "Add to queue" [ref=e202] [cursor=pointer]

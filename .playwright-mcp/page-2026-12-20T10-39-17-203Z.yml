@@ -1,0 +1,438 @@
+- generic [ref=f1e1]:
+  - generic [ref=f1e3]:
+    - link "Skip to main content" [ref=f1e4] [cursor=pointer]:
+      - /url: "#main-content"
+    - complementary "Application sidebar" [ref=f1e5]:
+      - generic [ref=f1e11]:
+        - paragraph [ref=f1e12]: Dr Oryx
+        - paragraph [ref=f1e13]: Signed in · Administrator
+      - navigation "Primary" [ref=f1e14]:
+        - button "Overview" [ref=f1e15] [cursor=pointer]
+        - paragraph [ref=f1e18]: Front desk
+        - button "Patients" [ref=f1e19] [cursor=pointer]
+        - button "Queue" [ref=f1e22] [cursor=pointer]
+        - paragraph [ref=f1e25]: Clinical
+        - button "Consultation" [ref=f1e26] [cursor=pointer]
+        - button "Pharmacy" [ref=f1e29] [cursor=pointer]
+        - button "Laboratory & Imaging" [ref=f1e32] [cursor=pointer]
+        - paragraph [ref=f1e35]: Finance
+        - button "Billing & Finance" [ref=f1e36] [cursor=pointer]
+        - button "Accounts" [ref=f1e39] [cursor=pointer]
+        - button "Payroll" [ref=f1e42] [cursor=pointer]
+        - paragraph [ref=f1e45]: Administration
+        - button "Staff" [ref=f1e46] [cursor=pointer]
+        - button "Users" [ref=f1e49] [cursor=pointer]
+        - button "Network" [ref=f1e52] [cursor=pointer]
+        - button "Settings" [ref=f1e55] [cursor=pointer]
+      - generic [ref=f1e58]:
+        - button "Collapse" [ref=f1e59] [cursor=pointer]
+        - button "New Patient" [ref=f1e62] [cursor=pointer]
+        - paragraph [ref=f1e65]: admin
+    - main [ref=f1e66]:
+      - generic [ref=f1e67]:
+        - button "Open navigation" [ref=f1e68] [cursor=pointer]
+        - generic [ref=f1e70]:
+          - heading "Laboratory & Imaging" [level=1] [ref=f1e125]
+          - paragraph [ref=f1e72]: Orders, samples and results
+        - button "Jane Doe PT-000001-8" [ref=f1e178]:
+          - generic [ref=f1e179]: Jane Doe
+          - generic [ref=f1e180]: PT-000001-8
+        - generic [ref=f1e73]:
+          - status [ref=f1e74]: Online
+          - button "Notifications" [ref=f1e76] [cursor=pointer]
+          - button "Account menu for admin" [ref=f1e78] [cursor=pointer]:
+            - generic [ref=f1e79]: A
+            - generic [ref=f1e80]: admin
+      - generic [ref=f1e83]:
+        - generic [ref=f1e126]:
+          - generic [ref=f1e127]:
+            - heading "Orders worklist" [level=3] [ref=f1e128]
+            - paragraph [ref=f1e129]: Pick an order to record its sample, enter results and verify.
+          - button "New order" [ref=f1e130] [cursor=pointer]
+        - generic [ref=f1e132]:
+          - tablist [ref=f1e133]:
+            - tab "Worklist" [ref=f1e134] [cursor=pointer]
+            - tab "Patient results" [selected] [ref=f1e135] [cursor=pointer]
+            - tab "Catalogue & prices" [ref=f1e136] [cursor=pointer]
+          - tabpanel "Patient results" [ref=f1e157]:
+            - generic [ref=f1e158]:
+              - heading "Patient results & trend" [level=4] [ref=f1e159]
+              - button "Load results for Jane Doe" [ref=f1e181] [cursor=pointer]
+              - generic [ref=f1e182]:
+                - generic [ref=f1e183]:
+                  - generic [ref=f1e184]: Trend by test
+                  - generic [ref=f1e185]:
+                    - combobox "Trend by test" [expanded] [active] [ref=f1e186]
+                    - button "Show suggestions" [ref=f1e187] [cursor=pointer]
+                - button "Show trend" [ref=f1e189] [cursor=pointer]
+  - listbox [ref=f1e191]:
+    - generic [ref=f1e192]:
+      - generic [ref=f1e193]: Additional Tests
+      - option "Other / Write-in Test · LAB-OTHER · Other" [ref=f1e194] [cursor=pointer]:
+        - generic [ref=f1e195]:
+          - generic [ref=f1e196]: Other / Write-in Test
+          - generic [ref=f1e197]: · LAB-OTHER · Other
+      - generic [ref=f1e198]: Cardiac Enzymes
+      - option "AST (GOT) · LAB-AST · Serum" [ref=f1e199] [cursor=pointer]:
+        - generic [ref=f1e200]:
+          - generic [ref=f1e201]: AST (GOT)
+          - generic [ref=f1e202]: · LAB-AST · Serum
+      - option "CK-NAC (CPK) · LAB-CK · Serum" [ref=f1e203] [cursor=pointer]:
+        - generic [ref=f1e204]:
+          - generic [ref=f1e205]: CK-NAC (CPK)
+          - generic [ref=f1e206]: · LAB-CK · Serum
+      - option "LDH · LAB-LDH · Serum" [ref=f1e207] [cursor=pointer]:
+        - generic [ref=f1e208]:
+          - generic [ref=f1e209]: LDH
+          - generic [ref=f1e210]: · LAB-LDH · Serum
+      - generic [ref=f1e211]: Clinical Chemistry
+      - option "Blood Sugar (Fasting) · LAB-FBS · Blood" [ref=f1e212] [cursor=pointer]:
+        - generic [ref=f1e213]:
+          - generic [ref=f1e214]: Blood Sugar (Fasting)
+          - generic [ref=f1e215]: · LAB-FBS · Blood
+      - option "Blood Sugar (Post Prandial) · LAB-PPBS · Blood" [ref=f1e216] [cursor=pointer]:
+        - generic [ref=f1e217]:
+          - generic [ref=f1e218]: Blood Sugar (Post Prandial)
+          - generic [ref=f1e219]: · LAB-PPBS · Blood
+      - option "Blood Sugar (Random) · LAB-RBS · Blood" [ref=f1e220] [cursor=pointer]:
+        - generic [ref=f1e221]:
+          - generic [ref=f1e222]: Blood Sugar (Random)
+          - generic [ref=f1e223]: · LAB-RBS · Blood
+      - option "Glucose Tolerance Test (GTT) · LAB-GTT · Blood" [ref=f1e224] [cursor=pointer]:
+        - generic [ref=f1e225]:
+          - generic [ref=f1e226]: Glucose Tolerance Test (GTT)
+          - generic [ref=f1e227]: · LAB-GTT · Blood
+      - option "Se. Calcium · LAB-CA · Serum" [ref=f1e228] [cursor=pointer]:
+        - generic [ref=f1e229]:
+          - generic [ref=f1e230]: Se. Calcium
+          - generic [ref=f1e231]: · LAB-CA · Serum
+      - option "Se. Uric Acid · LAB-URIC · Serum" [ref=f1e232] [cursor=pointer]:
+        - generic [ref=f1e233]:
+          - generic [ref=f1e234]: Se. Uric Acid
+          - generic [ref=f1e235]: · LAB-URIC · Serum
+      - option "Total Protein · LAB-TP · Serum" [ref=f1e236] [cursor=pointer]:
+        - generic [ref=f1e237]:
+          - generic [ref=f1e238]: Total Protein
+          - generic [ref=f1e239]: · LAB-TP · Serum
+      - generic [ref=f1e240]: Cytology
+      - option "Cavity Fluids · LAB-CAV · Other" [ref=f1e241] [cursor=pointer]:
+        - generic [ref=f1e242]:
+          - generic [ref=f1e243]: Cavity Fluids
+          - generic [ref=f1e244]: · LAB-CAV · Other
+      - option "PAP Smear · LAB-PAP · Other" [ref=f1e245] [cursor=pointer]:
+        - generic [ref=f1e246]:
+          - generic [ref=f1e247]: PAP Smear
+          - generic [ref=f1e248]: · LAB-PAP · Other
+      - generic [ref=f1e249]: Panels
+      - option "Executive Check Up Package A · LAB-ECKA · Serum" [ref=f1e250] [cursor=pointer]:
+        - generic [ref=f1e251]:
+          - generic [ref=f1e252]: Executive Check Up Package A
+          - generic [ref=f1e253]: · LAB-ECKA · Serum
+      - option "Executive Check Up Package B · LAB-ECKB · Other" [ref=f1e254] [cursor=pointer]:
+        - generic [ref=f1e255]:
+          - generic [ref=f1e256]: Executive Check Up Package B
+          - generic [ref=f1e257]: · LAB-ECKB · Other
+      - option "Complete Blood Count · LAB-CBC · Blood" [ref=f1e258] [cursor=pointer]:
+        - generic [ref=f1e259]:
+          - generic [ref=f1e260]: Complete Blood Count
+          - generic [ref=f1e261]: · LAB-CBC · Blood
+      - option "Lipid Profile · LAB-LIPID · Serum" [ref=f1e262] [cursor=pointer]:
+        - generic [ref=f1e263]:
+          - generic [ref=f1e264]: Lipid Profile
+          - generic [ref=f1e265]: · LAB-LIPID · Serum
+      - option "Liver Function Tests · LAB-LFT · Serum" [ref=f1e266] [cursor=pointer]:
+        - generic [ref=f1e267]:
+          - generic [ref=f1e268]: Liver Function Tests
+          - generic [ref=f1e269]: · LAB-LFT · Serum
+      - option "Urinalysis · LAB-URO · Urine" [ref=f1e270] [cursor=pointer]:
+        - generic [ref=f1e271]:
+          - generic [ref=f1e272]: Urinalysis
+          - generic [ref=f1e273]: · LAB-URO · Urine
+      - option "Se. Electrolytes (Na+ K+ Cl-) · LAB-ELEC · Serum" [ref=f1e274] [cursor=pointer]:
+        - generic [ref=f1e275]:
+          - generic [ref=f1e276]: Se. Electrolytes (Na+ K+ Cl-)
+          - generic [ref=f1e277]: · LAB-ELEC · Serum
+      - generic [ref=f1e278]: Executive Check Up
+      - option "PSA · LAB-PSA · Serum" [ref=f1e279] [cursor=pointer]:
+        - generic [ref=f1e280]:
+          - generic [ref=f1e281]: PSA
+          - generic [ref=f1e282]: · LAB-PSA · Serum
+      - generic [ref=f1e283]: Hematology
+      - option "ABO + Rh Blood Group · LAB-ABO · Blood" [ref=f1e284] [cursor=pointer]:
+        - generic [ref=f1e285]:
+          - generic [ref=f1e286]: ABO + Rh Blood Group
+          - generic [ref=f1e287]: · LAB-ABO · Blood
+      - option "ESR (Erythrocyte Sedimentation Rate) · LAB-ESR · Blood" [ref=f1e288] [cursor=pointer]:
+        - generic [ref=f1e289]:
+          - generic [ref=f1e290]: ESR (Erythrocyte Sedimentation Rate)
+          - generic [ref=f1e291]: · LAB-ESR · Blood
+      - option "Haemoglobin · LAB-HB · Blood" [ref=f1e292] [cursor=pointer]:
+        - generic [ref=f1e293]:
+          - generic [ref=f1e294]: Haemoglobin
+          - generic [ref=f1e295]: · LAB-HB · Blood
+      - option "Hb Electrophoresis · LAB-HBE · Blood" [ref=f1e296] [cursor=pointer]:
+        - generic [ref=f1e297]:
+          - generic [ref=f1e298]: Hb Electrophoresis
+          - generic [ref=f1e299]: · LAB-HBE · Blood
+      - option "Malaria Parasite (Thick Smear) · LAB-MALARIA · Blood" [ref=f1e300] [cursor=pointer]:
+        - generic [ref=f1e301]:
+          - generic [ref=f1e302]: Malaria Parasite (Thick Smear)
+          - generic [ref=f1e303]: · LAB-MALARIA · Blood
+      - option "Mean Cell Haemoglobin · LAB-MCH · Blood" [ref=f1e304] [cursor=pointer]:
+        - generic [ref=f1e305]:
+          - generic [ref=f1e306]: Mean Cell Haemoglobin
+          - generic [ref=f1e307]: · LAB-MCH · Blood
+      - option "Mean Cell Haemoglobin Concentration · LAB-MCHC · Blood" [ref=f1e308] [cursor=pointer]:
+        - generic [ref=f1e309]:
+          - generic [ref=f1e310]: Mean Cell Haemoglobin Concentration
+          - generic [ref=f1e311]: · LAB-MCHC · Blood
+      - option "Mean Cell Volume · LAB-MCV · Blood" [ref=f1e312] [cursor=pointer]:
+        - generic [ref=f1e313]:
+          - generic [ref=f1e314]: Mean Cell Volume
+          - generic [ref=f1e315]: · LAB-MCV · Blood
+      - option "Packed Cell Volume (Haematocrit) · LAB-PCV · Blood" [ref=f1e316] [cursor=pointer]:
+        - generic [ref=f1e317]:
+          - generic [ref=f1e318]: Packed Cell Volume (Haematocrit)
+          - generic [ref=f1e319]: · LAB-PCV · Blood
+      - option "Platelet Count · LAB-PLT · Blood" [ref=f1e320] [cursor=pointer]:
+        - generic [ref=f1e321]:
+          - generic [ref=f1e322]: Platelet Count
+          - generic [ref=f1e323]: · LAB-PLT · Blood
+      - option "Red Blood Cell Count · LAB-RBC · Blood" [ref=f1e324] [cursor=pointer]:
+        - generic [ref=f1e325]:
+          - generic [ref=f1e326]: Red Blood Cell Count
+          - generic [ref=f1e327]: · LAB-RBC · Blood
+      - option "Sickle Cell Test · LAB-SICKLE · Blood" [ref=f1e328] [cursor=pointer]:
+        - generic [ref=f1e329]:
+          - generic [ref=f1e330]: Sickle Cell Test
+          - generic [ref=f1e331]: · LAB-SICKLE · Blood
+      - option "White Blood Cell Count · LAB-WBC · Blood" [ref=f1e332] [cursor=pointer]:
+        - generic [ref=f1e333]:
+          - generic [ref=f1e334]: White Blood Cell Count
+          - generic [ref=f1e335]: · LAB-WBC · Blood
+      - generic [ref=f1e336]: Histology
+      - option "Histology (specify on request) · LAB-HIST · Other" [ref=f1e337] [cursor=pointer]:
+        - generic [ref=f1e338]:
+          - generic [ref=f1e339]: Histology (specify on request)
+          - generic [ref=f1e340]: · LAB-HIST · Other
+      - generic [ref=f1e341]: Imaging
+      - option "Abdominal Ultrasound · IMG-ABD-US · Imaging" [ref=f1e342] [cursor=pointer]:
+        - generic [ref=f1e343]:
+          - generic [ref=f1e344]: Abdominal Ultrasound
+          - generic [ref=f1e345]: · IMG-ABD-US · Imaging
+      - option "Chest X-ray (PA) · IMG-CXR · Imaging" [ref=f1e346] [cursor=pointer]:
+        - generic [ref=f1e347]:
+          - generic [ref=f1e348]: Chest X-ray (PA)
+          - generic [ref=f1e349]: · IMG-CXR · Imaging
+      - option "Obstetric Ultrasound · IMG-OBS-US · Imaging" [ref=f1e350] [cursor=pointer]:
+        - generic [ref=f1e351]:
+          - generic [ref=f1e352]: Obstetric Ultrasound
+          - generic [ref=f1e353]: · IMG-OBS-US · Imaging
+      - option "Pelvic Ultrasound · IMG-PELV-US · Imaging" [ref=f1e354] [cursor=pointer]:
+        - generic [ref=f1e355]:
+          - generic [ref=f1e356]: Pelvic Ultrasound
+          - generic [ref=f1e357]: · IMG-PELV-US · Imaging
+      - generic [ref=f1e358]: Lipid Profile
+      - option "HDL Cholesterol · LAB-HDL · Serum" [ref=f1e359] [cursor=pointer]:
+        - generic [ref=f1e360]:
+          - generic [ref=f1e361]: HDL Cholesterol
+          - generic [ref=f1e362]: · LAB-HDL · Serum
+      - option "LDL Cholesterol · LAB-LDL · Serum" [ref=f1e363] [cursor=pointer]:
+        - generic [ref=f1e364]:
+          - generic [ref=f1e365]: LDL Cholesterol
+          - generic [ref=f1e366]: · LAB-LDL · Serum
+      - option "Total Cholesterol · LAB-TC · Serum" [ref=f1e367] [cursor=pointer]:
+        - generic [ref=f1e368]:
+          - generic [ref=f1e369]: Total Cholesterol
+          - generic [ref=f1e370]: · LAB-TC · Serum
+      - option "Triglycerides · LAB-TG · Serum" [ref=f1e371] [cursor=pointer]:
+        - generic [ref=f1e372]:
+          - generic [ref=f1e373]: Triglycerides
+          - generic [ref=f1e374]: · LAB-TG · Serum
+      - generic [ref=f1e375]: Liver Function Tests
+      - option "ALT (GPT) · LAB-ALT · Serum" [ref=f1e376] [cursor=pointer]:
+        - generic [ref=f1e377]:
+          - generic [ref=f1e378]: ALT (GPT)
+          - generic [ref=f1e379]: · LAB-ALT · Serum
+      - option "Albumin · LAB-ALB · Serum" [ref=f1e380] [cursor=pointer]:
+        - generic [ref=f1e381]:
+          - generic [ref=f1e382]: Albumin
+          - generic [ref=f1e383]: · LAB-ALB · Serum
+      - option "Alkaline Phosphatase · LAB-ALP · Serum" [ref=f1e384] [cursor=pointer]:
+        - generic [ref=f1e385]:
+          - generic [ref=f1e386]: Alkaline Phosphatase
+          - generic [ref=f1e387]: · LAB-ALP · Serum
+      - option "Bilirubin (Direct) · LAB-BILID · Serum" [ref=f1e388] [cursor=pointer]:
+        - generic [ref=f1e389]:
+          - generic [ref=f1e390]: Bilirubin (Direct)
+          - generic [ref=f1e391]: · LAB-BILID · Serum
+      - option "Bilirubin (Total) · LAB-BILIT · Serum" [ref=f1e392] [cursor=pointer]:
+        - generic [ref=f1e393]:
+          - generic [ref=f1e394]: Bilirubin (Total)
+          - generic [ref=f1e395]: · LAB-BILIT · Serum
+      - option "γ-GT (GGT) · LAB-GGT · Serum" [ref=f1e396] [cursor=pointer]:
+        - generic [ref=f1e397]:
+          - generic [ref=f1e398]: γ-GT (GGT)
+          - generic [ref=f1e399]: · LAB-GGT · Serum
+      - generic [ref=f1e400]: Microbiology
+      - option "Blood Culture · LAB-BCULT · Blood" [ref=f1e401] [cursor=pointer]:
+        - generic [ref=f1e402]:
+          - generic [ref=f1e403]: Blood Culture
+          - generic [ref=f1e404]: · LAB-BCULT · Blood
+      - option "Modified ZN for Cryptosporidium (Stool) · LAB-CRYPTO · Stool" [ref=f1e405] [cursor=pointer]:
+        - generic [ref=f1e406]:
+          - generic [ref=f1e407]: Modified ZN for Cryptosporidium (Stool)
+          - generic [ref=f1e408]: · LAB-CRYPTO · Stool
+      - option "Occult Blood (Stool) · LAB-OCC · Stool" [ref=f1e409] [cursor=pointer]:
+        - generic [ref=f1e410]:
+          - generic [ref=f1e411]: Occult Blood (Stool)
+          - generic [ref=f1e412]: · LAB-OCC · Stool
+      - option "Sputum ZN Stain · LAB-SPUTZN · Sputum" [ref=f1e413] [cursor=pointer]:
+        - generic [ref=f1e414]:
+          - generic [ref=f1e415]: Sputum ZN Stain
+          - generic [ref=f1e416]: · LAB-SPUTZN · Sputum
+      - option "Stool Microscopy (Direct & Concentration) · LAB-STOOLMIC · Stool" [ref=f1e417] [cursor=pointer]:
+        - generic [ref=f1e418]:
+          - generic [ref=f1e419]: Stool Microscopy (Direct & Concentration)
+          - generic [ref=f1e420]: · LAB-STOOLMIC · Stool
+      - option "Stool Microscopy + Culture · LAB-STOOLCS · Stool" [ref=f1e421] [cursor=pointer]:
+        - generic [ref=f1e422]:
+          - generic [ref=f1e423]: Stool Microscopy + Culture
+          - generic [ref=f1e424]: · LAB-STOOLCS · Stool
+      - option "Swab Culture (Pus / Urethral / HVS) · LAB-SWABC · Swab" [ref=f1e425] [cursor=pointer]:
+        - generic [ref=f1e426]:
+          - generic [ref=f1e427]: Swab Culture (Pus / Urethral / HVS)
+          - generic [ref=f1e428]: · LAB-SWABC · Swab
+      - option "Urine Analysis + Microscopy + Culture · LAB-URMICRO · Urine" [ref=f1e429] [cursor=pointer]:
+        - generic [ref=f1e430]:
+          - generic [ref=f1e431]: Urine Analysis + Microscopy + Culture
+          - generic [ref=f1e432]: · LAB-URMICRO · Urine
+      - option "Urine Blood · LAB-UR-BLOOD · Urine" [ref=f1e433] [cursor=pointer]:
+        - generic [ref=f1e434]:
+          - generic [ref=f1e435]: Urine Blood
+          - generic [ref=f1e436]: · LAB-UR-BLOOD · Urine
+      - option "Urine Glucose · LAB-UR-GLU · Urine" [ref=f1e437] [cursor=pointer]:
+        - generic [ref=f1e438]:
+          - generic [ref=f1e439]: Urine Glucose
+          - generic [ref=f1e440]: · LAB-UR-GLU · Urine
+      - option "Urine Leukocytes · LAB-UR-LEU · Urine" [ref=f1e441] [cursor=pointer]:
+        - generic [ref=f1e442]:
+          - generic [ref=f1e443]: Urine Leukocytes
+          - generic [ref=f1e444]: · LAB-UR-LEU · Urine
+      - option "Urine Nitrites · LAB-UR-NIT · Urine" [ref=f1e445] [cursor=pointer]:
+        - generic [ref=f1e446]:
+          - generic [ref=f1e447]: Urine Nitrites
+          - generic [ref=f1e448]: · LAB-UR-NIT · Urine
+      - option "Urine Protein · LAB-UR-PROT · Urine" [ref=f1e449] [cursor=pointer]:
+        - generic [ref=f1e450]:
+          - generic [ref=f1e451]: Urine Protein
+          - generic [ref=f1e452]: · LAB-UR-PROT · Urine
+      - option "Urine Specific Gravity · LAB-UR-SG · Urine" [ref=f1e453] [cursor=pointer]:
+        - generic [ref=f1e454]:
+          - generic [ref=f1e455]: Urine Specific Gravity
+          - generic [ref=f1e456]: · LAB-UR-SG · Urine
+      - option "Urine pH · LAB-UR-PH · Urine" [ref=f1e457] [cursor=pointer]:
+        - generic [ref=f1e458]:
+          - generic [ref=f1e459]: Urine pH
+          - generic [ref=f1e460]: · LAB-UR-PH · Urine
+      - generic [ref=f1e461]: Mycology
+      - option "Scrapings Microscopy & Culture (Skin, Nails, Hair) · LAB-MYCO · Other" [ref=f1e462] [cursor=pointer]:
+        - generic [ref=f1e463]:
+          - generic [ref=f1e464]: Scrapings Microscopy & Culture (Skin, Nails, Hair)
+          - generic [ref=f1e465]: · LAB-MYCO · Other
+      - generic [ref=f1e466]: Other Cardiac Markers
+      - option "CK-MB · LAB-CKMB · Serum" [ref=f1e467] [cursor=pointer]:
+        - generic [ref=f1e468]:
+          - generic [ref=f1e469]: CK-MB
+          - generic [ref=f1e470]: · LAB-CKMB · Serum
+      - option "Troponin (Quantitative) · LAB-TROP · Serum" [ref=f1e471] [cursor=pointer]:
+        - generic [ref=f1e472]:
+          - generic [ref=f1e473]: Troponin (Quantitative)
+          - generic [ref=f1e474]: · LAB-TROP · Serum
+      - generic [ref=f1e475]: Pancreatic Function Tests
+      - option "Amylase (Serum) · LAB-AMYS · Serum" [ref=f1e476] [cursor=pointer]:
+        - generic [ref=f1e477]:
+          - generic [ref=f1e478]: Amylase (Serum)
+          - generic [ref=f1e479]: · LAB-AMYS · Serum
+      - option "Amylase (Urine) · LAB-AMYU · Urine" [ref=f1e480] [cursor=pointer]:
+        - generic [ref=f1e481]:
+          - generic [ref=f1e482]: Amylase (Urine)
+          - generic [ref=f1e483]: · LAB-AMYU · Urine
+      - generic [ref=f1e484]: Renal Function Tests
+      - option "Chloride (Cl-) · LAB-CL · Serum" [ref=f1e485] [cursor=pointer]:
+        - generic [ref=f1e486]:
+          - generic [ref=f1e487]: Chloride (Cl-)
+          - generic [ref=f1e488]: · LAB-CL · Serum
+      - option "Creatinine Clearance · LAB-CRCL · Other" [ref=f1e489] [cursor=pointer]:
+        - generic [ref=f1e490]:
+          - generic [ref=f1e491]: Creatinine Clearance
+          - generic [ref=f1e492]: · LAB-CRCL · Other
+      - option "Potassium (K+) · LAB-K · Serum" [ref=f1e493] [cursor=pointer]:
+        - generic [ref=f1e494]:
+          - generic [ref=f1e495]: Potassium (K+)
+          - generic [ref=f1e496]: · LAB-K · Serum
+      - option "Se. Creatinine · LAB-CREA · Serum" [ref=f1e497] [cursor=pointer]:
+        - generic [ref=f1e498]:
+          - generic [ref=f1e499]: Se. Creatinine
+          - generic [ref=f1e500]: · LAB-CREA · Serum
+      - option "Se. Urea · LAB-UREA · Serum" [ref=f1e501] [cursor=pointer]:
+        - generic [ref=f1e502]:
+          - generic [ref=f1e503]: Se. Urea
+          - generic [ref=f1e504]: · LAB-UREA · Serum
+      - option "Sodium (Na+) · LAB-NA · Serum" [ref=f1e505] [cursor=pointer]:
+        - generic [ref=f1e506]:
+          - generic [ref=f1e507]: Sodium (Na+)
+          - generic [ref=f1e508]: · LAB-NA · Serum
+      - generic [ref=f1e509]: Serology & Immunology
+      - option "Brucella Agglutination · LAB-BRUC · Serum" [ref=f1e510] [cursor=pointer]:
+        - generic [ref=f1e511]:
+          - generic [ref=f1e512]: Brucella Agglutination
+          - generic [ref=f1e513]: · LAB-BRUC · Serum
+      - option "CD4/CD8 Count · LAB-CD4 · Blood" [ref=f1e514] [cursor=pointer]:
+        - generic [ref=f1e515]:
+          - generic [ref=f1e516]: CD4/CD8 Count
+          - generic [ref=f1e517]: · LAB-CD4 · Blood
+      - option "Chlamydia (Discharge) · LAB-CHLAM · Swab" [ref=f1e518] [cursor=pointer]:
+        - generic [ref=f1e519]:
+          - generic [ref=f1e520]: Chlamydia (Discharge)
+          - generic [ref=f1e521]: · LAB-CHLAM · Swab
+      - option "HBsAg (Hepatitis B Surface Antigen) · LAB-HBSAG · Serum" [ref=f1e522] [cursor=pointer]:
+        - generic [ref=f1e523]:
+          - generic [ref=f1e524]: HBsAg (Hepatitis B Surface Antigen)
+          - generic [ref=f1e525]: · LAB-HBSAG · Serum
+      - option "HIV Antibody Screening · LAB-HIV-SCR · Serum" [ref=f1e526] [cursor=pointer]:
+        - generic [ref=f1e527]:
+          - generic [ref=f1e528]: HIV Antibody Screening
+          - generic [ref=f1e529]: · LAB-HIV-SCR · Serum
+      - option "HIV ELISA · LAB-HIV-ELISA · Serum" [ref=f1e530] [cursor=pointer]:
+        - generic [ref=f1e531]:
+          - generic [ref=f1e532]: HIV ELISA
+          - generic [ref=f1e533]: · LAB-HIV-ELISA · Serum
+      - option "Helicobacter Pylori Screen · LAB-HPYL · Serum" [ref=f1e534] [cursor=pointer]:
+        - generic [ref=f1e535]:
+          - generic [ref=f1e536]: Helicobacter Pylori Screen
+          - generic [ref=f1e537]: · LAB-HPYL · Serum
+      - option "Hepatitis C Antibody · LAB-HEPC · Serum" [ref=f1e538] [cursor=pointer]:
+        - generic [ref=f1e539]:
+          - generic [ref=f1e540]: Hepatitis C Antibody
+          - generic [ref=f1e541]: · LAB-HEPC · Serum
+      - option "Pregnancy Test (Urine) · LAB-PREG · Urine" [ref=f1e542] [cursor=pointer]:
+        - generic [ref=f1e543]:
+          - generic [ref=f1e544]: Pregnancy Test (Urine)
+          - generic [ref=f1e545]: · LAB-PREG · Urine
+      - option "RPR (VDRL) · LAB-RPR · Serum" [ref=f1e546] [cursor=pointer]:
+        - generic [ref=f1e547]:
+          - generic [ref=f1e548]: RPR (VDRL)
+          - generic [ref=f1e549]: · LAB-RPR · Serum
+      - option "Rheumatoid Factor · LAB-RF · Serum" [ref=f1e550] [cursor=pointer]:
+        - generic [ref=f1e551]:
+          - generic [ref=f1e552]: Rheumatoid Factor
+          - generic [ref=f1e553]: · LAB-RF · Serum
+      - option "TPHA · LAB-TPHA · Serum" [ref=f1e554] [cursor=pointer]:
+        - generic [ref=f1e555]:
+          - generic [ref=f1e556]: TPHA
+          - generic [ref=f1e557]: · LAB-TPHA · Serum
+      - option "Widal Agglutination (Slide) · LAB-WIDAL · Serum" [ref=f1e558] [cursor=pointer]:
+        - generic [ref=f1e559]:
+          - generic [ref=f1e560]: Widal Agglutination (Slide)
+          - generic [ref=f1e561]: · LAB-WIDAL · Serum

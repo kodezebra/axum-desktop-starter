@@ -1,0 +1,86 @@
+- generic [ref=e27]:
+  - link "Skip to main content" [ref=e28] [cursor=pointer]:
+    - /url: "#main-content"
+  - main [ref=e29]:
+    - generic [ref=e30]:
+      - button "Open navigation" [ref=e31] [cursor=pointer]
+      - heading "Laboratory & Imaging" [level=1] [ref=e84]
+      - generic [ref=e35]:
+        - button "Notifications" [ref=e36] [cursor=pointer]
+        - button "Account menu for admin" [ref=e38] [cursor=pointer]:
+          - generic [ref=e39]: A
+    - generic [ref=e42]:
+      - generic [ref=e85]:
+        - generic [ref=e86]:
+          - heading "Orders worklist" [level=3] [ref=e87]
+          - paragraph [ref=e88]: Pick an order to record its sample, enter results and verify.
+        - button "New order" [ref=e89] [cursor=pointer]
+      - generic [ref=e91]:
+        - tablist [ref=e92]:
+          - tab "Worklist" [selected] [ref=e93] [cursor=pointer]
+          - tab "Patient results" [ref=e94] [cursor=pointer]
+          - tab "Catalogue & prices" [ref=e95] [cursor=pointer]
+        - tabpanel "Worklist" [ref=e96]:
+          - generic [ref=e97]:
+            - generic [ref=e98]:
+              - heading "Orders" [level=3] [ref=e99]
+              - group "Filter orders by status" [ref=e100]:
+                - button "All · 2" [pressed] [ref=e101] [cursor=pointer]
+                - button "Ordered · 0" [ref=e102] [cursor=pointer]
+                - button "In progress · 2" [ref=e103] [cursor=pointer]
+                - button "Completed · 0" [ref=e104] [cursor=pointer]
+                - button "Cancelled · 0" [ref=e105] [cursor=pointer]
+              - generic "Lab orders" [ref=e106]:
+                - button "Repro2 Patient LAB-20261220-0002 IN_PROGRESS" [ref=e107] [cursor=pointer]:
+                  - generic [ref=e108]:
+                    - generic "LAB-20261220-0002 · PT-000002-6" [ref=e109]: Repro2 Patient
+                    - generic [ref=e110]: LAB-20261220-0002
+                  - generic [ref=e111]: IN_PROGRESS
+                - button "Repro2 Patient LAB-20261220-0001 IN_PROGRESS" [active] [ref=e112] [cursor=pointer]:
+                  - generic [ref=e113]:
+                    - generic "LAB-20261220-0001 · PT-000002-6" [ref=e114]: Repro2 Patient
+                    - generic [ref=e115]: LAB-20261220-0001
+                  - generic [ref=e116]: IN_PROGRESS
+            - generic [ref=e125]:
+              - generic [ref=e126]:
+                - button "Orders" [ref=e127] [cursor=pointer]
+                - heading "Repro2 Patient LAB-20261220-0001 · PT-000002-6" [level=3] [ref=e129]
+                - generic [ref=e130]:
+                  - button "Print" [ref=e131] [cursor=pointer]
+                  - generic [ref=e133]: IN_PROGRESS
+                  - generic [ref=e134]: Priority ROUTINE
+              - list "Order progress" [ref=e135]:
+                - listitem [ref=e136]: Ordered
+                - generic [ref=e137]: ›
+                - listitem [ref=e138]: In progress
+                - generic [ref=e139]: ›
+                - listitem [ref=e140]: Completed
+              - generic [ref=e141]:
+                - tablist [ref=e142]:
+                  - tab "Results" [selected] [ref=e143] [cursor=pointer]
+                  - tab "Samples" [ref=e144] [cursor=pointer]
+                  - tab "Summary & verify" [ref=e145] [cursor=pointer]
+                - tabpanel "Results" [ref=e146]:
+                  - table [ref=e148]:
+                    - rowgroup [ref=e149]:
+                      - row [ref=e150]:
+                        - columnheader "Test" [ref=e151]
+                        - columnheader "Ref range" [ref=e152]
+                        - columnheader "Result" [ref=e153]
+                        - columnheader "Flag" [ref=e154]
+                        - columnheader "Status" [ref=e155]
+                        - columnheader "Actions" [ref=e157]
+                    - rowgroup [ref=e159]:
+                      - row [ref=e160]:
+                        - cell "AST (GOT) (U/L)" [ref=e161]
+                        - cell "5–40" [ref=e162]
+                        - cell [ref=e163]:
+                          - textbox "Result for AST (GOT)" [ref=e164]
+                        - cell "Within normal range" [ref=e165]
+                        - cell "PRELIMINARY" [ref=e167]
+                        - cell [ref=e169]:
+                          - button "Save" [disabled] [ref=e170]
+                          - button "Amend" [ref=e171] [cursor=pointer]
+                  - generic [ref=e172]:
+                    - strong [ref=e174]: 1 of 1 entered
+                    - button "Save entered values" [disabled] [ref=e175]

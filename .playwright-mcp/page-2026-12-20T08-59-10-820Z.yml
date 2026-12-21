@@ -1,0 +1,120 @@
+- generic [ref=f1e27]:
+  - link "Skip to main content" [ref=f1e28] [cursor=pointer]:
+    - /url: "#main-content"
+  - main [ref=f1e29]:
+    - generic [ref=f1e30]:
+      - button "Open navigation" [ref=f1e31] [cursor=pointer]
+      - heading "Consultation" [level=1] [ref=f1e146]
+      - generic [ref=f1e35]:
+        - button "Notifications" [ref=f1e36] [cursor=pointer]
+        - button "Account menu for admin" [ref=f1e38] [cursor=pointer]:
+          - generic [ref=f1e39]: A
+    - generic [ref=f1e42]:
+      - generic [ref=f1e168]:
+        - generic [ref=f1e169]:
+          - paragraph [ref=f1e170]:
+            - button "Repro2 Patient, PT-000001-8" [ref=f1e171] [cursor=pointer]: Repro2 Patient
+          - paragraph [ref=f1e172]: F · DOB — · Blood group —
+          - paragraph [ref=f1e173]: IN_PROGRESS · Dec 20, 2026, 11:45 AM · VS-20261220-0001
+        - generic [ref=f1e175]:
+          - generic [ref=f1e176]: Change patient
+          - button "Change patient" [ref=f1e178]:
+            - generic [ref=f1e179]: Search name or patient number…
+        - generic [ref=f1e183]:
+          - generic [ref=f1e184]: Encounter
+          - generic [ref=f1e185]:
+            - button "Encounter" [ref=f1e186]:
+              - generic [ref=f1e187]:
+                - generic [ref=f1e188]: Dec 20, 2026, 11:45 AM · Open
+                - generic [ref=f1e189]: Open · OUTPATIENT
+            - button "Clear encounter" [ref=f1e191] [cursor=pointer]
+        - button "Generate invoice" [ref=f1e193] [cursor=pointer]
+        - button "Close encounter" [disabled] [ref=f1e194]
+      - tablist "Consultation sections" [ref=f1e195]:
+        - tab "Vitals" [ref=f1e196] [cursor=pointer]
+        - tab "Note" [ref=f1e198] [cursor=pointer]
+        - tab "Diagnoses" [ref=f1e200] [cursor=pointer]
+        - tab "Orders 2" [selected] [ref=f1e368] [cursor=pointer]:
+          - text: Orders
+          - generic [ref=f1e204]: "2"
+        - tab "Review" [ref=f1e205] [cursor=pointer]
+      - generic [ref=f1e288]:
+        - generic [ref=f1e289]:
+          - heading "Prescriptions" [level=4] [ref=f1e290]
+          - generic [ref=f1e291]:
+            - generic [ref=f1e292]:
+              - generic [ref=f1e293]: Medicine
+              - button "Medicine" [ref=f1e295]:
+                - generic [ref=f1e296]: Search medicine or code…
+            - generic [ref=f1e299]:
+              - generic [ref=f1e300]:
+                - generic [ref=f1e301]: Dose *
+                - textbox "Dose *" [ref=f1e302]:
+                  - /placeholder: 500mg
+              - generic [ref=f1e303]:
+                - generic [ref=f1e304]: Frequency *
+                - combobox "Frequency *" [ref=f1e305]
+                - generic [ref=f1e306]:
+                  - button "Once daily" [ref=f1e307]
+                  - button "Twice daily" [ref=f1e308]
+                  - button "Three times daily" [ref=f1e309]
+                  - button "Four times daily" [ref=f1e310]
+                  - button "At night" [ref=f1e311]
+                  - button "Stat" [ref=f1e312]
+                  - button "As needed" [ref=f1e313]
+              - generic [ref=f1e314]:
+                - generic [ref=f1e315]: Duration *
+                - textbox "Duration *" [ref=f1e316]:
+                  - /placeholder: 3 days
+                - generic [ref=f1e317]:
+                  - button "3 days" [ref=f1e318]
+                  - button "5 days" [ref=f1e319]
+                  - button "7 days" [ref=f1e320]
+                  - button "2 weeks" [ref=f1e321]
+                  - button "1 month" [ref=f1e322]
+              - generic [ref=f1e323]:
+                - generic [ref=f1e324]: Quantity *
+                - textbox "Quantity *" [ref=f1e325]: "1"
+              - generic [ref=f1e326]:
+                - generic [ref=f1e327]: Route
+                - combobox "Route" [ref=f1e328]: oral
+                - generic [ref=f1e329]:
+                  - button "Oral" [ref=f1e330]
+                  - button "IV" [ref=f1e331]
+                  - button "IM" [ref=f1e332]
+                  - button "SC" [ref=f1e333]
+                  - button "Topical" [ref=f1e334]
+              - generic [ref=f1e335]:
+                - generic [ref=f1e336]: Instructions
+                - textbox "Instructions" [ref=f1e337]
+                - generic [ref=f1e338]:
+                  - button "After food" [ref=f1e339]
+                  - button "Before food" [ref=f1e340]
+                  - button "At night" [ref=f1e341]
+                  - button "When in pain" [ref=f1e342]
+            - button "Add prescription" [ref=f1e343] [cursor=pointer]
+        - generic [ref=f1e345]:
+          - heading "Lab orders" [level=4] [ref=f1e346]
+          - list [ref=f1e347]:
+            - listitem [ref=f1e348]:
+              - text: LAB-20261220-0001 —
+              - generic [ref=f1e349]: ORDERED
+              - generic [ref=f1e350]: · ROUTINE· browser-phase3
+            - listitem [ref=f1e369]:
+              - text: LAB-20261220-0002 —
+              - generic [ref=f1e370]: ORDERED
+              - generic [ref=f1e371]: · ROUTINE· phase3-relevant
+          - generic [ref=f1e351]:
+            - button "Search lab tests" [ref=f1e353]:
+              - generic [ref=f1e354]: Search catalogue e.g. haemoglobin, malaria, FBC…
+            - generic [ref=f1e357]:
+              - generic [ref=f1e358]: Priority
+              - group "Lab priority" [ref=f1e359]:
+                - button "Routine" [pressed] [ref=f1e360] [cursor=pointer]
+                - button "Stat" [ref=f1e361] [cursor=pointer]
+                - button "Urgent" [ref=f1e362] [cursor=pointer]
+            - generic [ref=f1e363]:
+              - generic [ref=f1e364]: Reason (optional)
+              - textbox "Reason (optional)" [ref=f1e365]:
+                - /placeholder: e.g. fever workup
+            - button "Order lab tests" [ref=f1e366] [cursor=pointer]

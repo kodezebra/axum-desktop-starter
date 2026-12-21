@@ -1,0 +1,156 @@
+- generic:
+  - generic:
+    - generic:
+      - link "Skip to main content":
+        - /url: "#main-content"
+      - main:
+        - generic:
+          - button "Open navigation"
+          - generic:
+            - heading "Patients" [level=1]
+          - generic:
+            - button "Notifications"
+            - button "Account menu for admin":
+              - generic: A
+        - generic:
+          - generic:
+            - generic:
+              - generic:
+                - generic:
+                  - textbox "Search name or patient number (e.g. PT-000124)…"
+                  - generic:
+                    - checkbox "Show archived"
+                    - text: Show archived
+                  - button "New patient"
+                - generic:
+                  - table:
+                    - rowgroup:
+                      - row "Name Sex DOB Phone Blood":
+                        - columnheader "Name"
+                        - columnheader "Sex"
+                        - columnheader "DOB"
+                        - columnheader "Phone"
+                        - columnheader "Blood"
+                        - columnheader
+                    - rowgroup:
+                      - row "Repro2 Patient, PT-000001-8 F — — — Open Edit Archive":
+                        - cell "Repro2 Patient, PT-000001-8":
+                          - button "Repro2 Patient, PT-000001-8": Repro2 Patient
+                        - cell "F"
+                        - cell "—"
+                        - cell "—"
+                        - cell "—"
+                        - cell "Open Edit Archive":
+                          - button "Open"
+                          - button "Edit"
+                          - button "Archive"
+  - dialog [ref=f2e155]:
+    - generic [ref=f2e156]:
+      - generic [ref=f2e157]:
+        - heading "Edit Repro2 Patient" [level=2] [ref=f2e158]
+        - generic [ref=f2e159]: Edit Repro2 Patient
+      - button "Close" [ref=f2e160] [cursor=pointer]
+    - generic [ref=f2e164]:
+      - generic [ref=f2e165]:
+        - heading "Identity" [level=4] [ref=f2e166]
+        - generic [ref=f2e167]:
+          - generic [ref=f2e168]:
+            - generic [ref=f2e169]:
+              - generic [ref=f2e170]: First name *
+              - textbox "First name *" [ref=f2e171]: Repro2
+            - generic [ref=f2e172]:
+              - generic [ref=f2e173]: Middle name
+              - textbox "Middle name" [ref=f2e174]
+          - generic [ref=f2e175]:
+            - generic [ref=f2e176]:
+              - generic [ref=f2e177]: Last name *
+              - textbox "Last name *" [ref=f2e178]: Patient
+            - generic [ref=f2e179]:
+              - generic [ref=f2e180]: Sex *
+              - combobox "Sex" [ref=f2e181]:
+                - generic [ref=f2e182]: F
+          - generic [ref=f2e184]:
+            - generic [ref=f2e185]:
+              - generic [ref=f2e186]: Date of birth
+              - button "Date of birth" [ref=f2e188]:
+                - generic [ref=f2e189]: Pick a date
+            - generic [ref=f2e193]:
+              - generic [ref=f2e194]: Phone
+              - textbox "Phone" [ref=f2e195]
+      - generic [ref=f2e196]:
+        - heading "Clinical safety" [level=4] [ref=f2e197]
+        - generic [ref=f2e198]:
+          - generic [ref=f2e199]:
+            - generic [ref=f2e200]: Allergies
+            - button "Allergies" [expanded] [ref=f2e202]:
+              - generic [ref=f2e203]: 1 selected
+            - generic [ref=f2e388]:
+              - generic [ref=f2e389]: "Selected:"
+              - button "Remove Penicillin" [ref=f2e390]: Penicillin
+            - paragraph [ref=f2e206]: Pick from the list or add your own — shown in red on the patient banner everywhere
+          - generic [ref=f2e207]:
+            - generic [ref=f2e208]:
+              - generic [ref=f2e209]: Blood group
+              - combobox "Blood group" [ref=f2e210]:
+                - generic [ref=f2e211]: —
+            - generic [ref=f2e213]:
+              - generic [ref=f2e214]: Chronic conditions
+              - button "Chronic conditions" [ref=f2e216]:
+                - generic [ref=f2e217]: Search conditions…
+      - generic [ref=f2e220]:
+        - heading "Contact & next of kin" [level=4] [ref=f2e221]
+        - generic [ref=f2e222]:
+          - generic [ref=f2e223]:
+            - generic [ref=f2e224]: Address
+            - textbox "Address" [ref=f2e225]
+          - generic [ref=f2e226]:
+            - generic [ref=f2e227]:
+              - generic [ref=f2e228]: Next of kin
+              - textbox "Next of kin" [ref=f2e229]
+            - generic [ref=f2e230]:
+              - generic [ref=f2e231]: Kin phone
+              - textbox "Kin phone" [ref=f2e232]
+    - generic [ref=f2e234]:
+      - button "Cancel" [ref=f2e235] [cursor=pointer]
+      - button "Save changes" [ref=f2e236] [cursor=pointer]
+  - dialog [ref=f2e634]:
+    - application [ref=f2e635]:
+      - combobox "Allergies" [expanded] [active] [ref=f2e639]
+      - listbox "Suggestions..." [ref=f2e640]:
+        - option "Penicillin" [selected] [ref=f2e642] [cursor=pointer]
+        - option "Amoxicillin" [ref=f2e647] [cursor=pointer]
+        - option "Ampicillin" [ref=f2e650] [cursor=pointer]
+        - option "Benzylpenicillin" [ref=f2e653] [cursor=pointer]
+        - option "Cloxacillin" [ref=f2e656] [cursor=pointer]
+        - option "Flucloxacillin" [ref=f2e659] [cursor=pointer]
+        - option "Ceftriaxone" [ref=f2e662] [cursor=pointer]
+        - option "Cefotaxime" [ref=f2e665] [cursor=pointer]
+        - option "Cephalexin" [ref=f2e668] [cursor=pointer]
+        - option "Co-trimoxazole (Septrin)" [ref=f2e671] [cursor=pointer]
+        - option "Sulphonamides" [ref=f2e674] [cursor=pointer]
+        - option "Metronidazole" [ref=f2e677] [cursor=pointer]
+        - option "Ibuprofen" [ref=f2e680] [cursor=pointer]
+        - option "Diclofenac" [ref=f2e683] [cursor=pointer]
+        - option "Aspirin" [ref=f2e686] [cursor=pointer]
+        - option "Naproxen" [ref=f2e689] [cursor=pointer]
+        - option "Paracetamol" [ref=f2e692] [cursor=pointer]
+        - option "Quinine" [ref=f2e695] [cursor=pointer]
+        - option "Chloroquine" [ref=f2e698] [cursor=pointer]
+        - option "Doxycycline" [ref=f2e701] [cursor=pointer]
+        - option "Tetracycline" [ref=f2e704] [cursor=pointer]
+        - option "Erythromycin" [ref=f2e707] [cursor=pointer]
+        - option "Azithromycin" [ref=f2e710] [cursor=pointer]
+        - option "Gentamicin" [ref=f2e713] [cursor=pointer]
+        - option "Ciprofloxacin" [ref=f2e716] [cursor=pointer]
+        - option "Lignocaine" [ref=f2e719] [cursor=pointer]
+        - option "Insulin" [ref=f2e722] [cursor=pointer]
+        - option "Contrast dye" [ref=f2e725] [cursor=pointer]
+        - option "Latex" [ref=f2e728] [cursor=pointer]
+        - option "Peanuts" [ref=f2e731] [cursor=pointer]
+        - option "Eggs" [ref=f2e734] [cursor=pointer]
+        - option "Milk" [ref=f2e737] [cursor=pointer]
+        - option "Fish" [ref=f2e740] [cursor=pointer]
+        - option "Shellfish" [ref=f2e743] [cursor=pointer]
+        - option "Soy" [ref=f2e746] [cursor=pointer]
+        - option "Wheat" [ref=f2e749] [cursor=pointer]
+        - option "Sesame" [ref=f2e752] [cursor=pointer]

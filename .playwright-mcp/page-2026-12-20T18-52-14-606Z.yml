@@ -1,0 +1,42 @@
+- generic [ref=f6e3]:
+  - link "Skip to main content" [ref=f6e4] [cursor=pointer]:
+    - /url: "#main-content"
+  - complementary "Application sidebar" [ref=f6e5]:
+    - generic [ref=f6e11]:
+      - paragraph [ref=f6e12]: Dr Oryx
+      - paragraph [ref=f6e13]: Signed in · Administrator
+    - navigation "Primary" [ref=f6e14]:
+      - button "Overview" [ref=f6e15] [cursor=pointer]
+      - paragraph [ref=f6e18]: Front desk
+      - button "Patients" [ref=f6e19] [cursor=pointer]
+      - button "Queue" [ref=f6e22] [cursor=pointer]
+      - paragraph [ref=f6e25]: Clinical
+      - button "Consultation" [ref=f6e26] [cursor=pointer]
+      - button "Pharmacy" [ref=f6e29] [cursor=pointer]
+      - button "Laboratory & Imaging" [ref=f6e32] [cursor=pointer]
+      - paragraph [ref=f6e35]: Finance
+      - button "Billing & Finance" [ref=f6e36] [cursor=pointer]
+      - button "Accounts" [ref=f6e39] [cursor=pointer]
+      - button "Payroll" [ref=f6e42] [cursor=pointer]
+      - paragraph [ref=f6e45]: Administration
+      - button "Staff" [ref=f6e46] [cursor=pointer]
+      - button "Users" [ref=f6e49] [cursor=pointer]
+      - button "Network" [ref=f6e52] [cursor=pointer]
+      - button "Settings" [ref=f6e55] [cursor=pointer]
+    - generic [ref=f6e58]:
+      - button "Collapse" [ref=f6e59] [cursor=pointer]
+      - button "New Patient" [ref=f6e62] [cursor=pointer]
+      - paragraph [ref=f6e65]: admin
+  - main [ref=f6e66]:
+    - generic [ref=f6e67]:
+      - button "Open navigation" [ref=f6e68] [cursor=pointer]
+      - generic [ref=f6e70]:
+        - heading "Overview" [level=1] [ref=f6e71]
+        - paragraph [ref=f6e72]: Today's activity, queues and exceptions
+      - generic [ref=f6e73]:
+        - status [ref=f6e74]: Online
+        - button "Notifications" [ref=f6e76] [cursor=pointer]
+        - button "Account menu for admin" [ref=f6e78] [cursor=pointer]:
+          - generic [ref=f6e79]: A
+          - generic [ref=f6e80]: admin
+    - paragraph [ref=f6e84]: Loading…

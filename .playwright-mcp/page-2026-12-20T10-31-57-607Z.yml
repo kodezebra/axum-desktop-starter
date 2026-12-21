@@ -1,0 +1,67 @@
+- generic [ref=e39]:
+  - link "Skip to main content" [ref=e40] [cursor=pointer]:
+    - /url: "#main-content"
+  - complementary "Application sidebar" [ref=e97]:
+    - generic [ref=e103]:
+      - paragraph [ref=e104]: Dr Oryx
+      - paragraph [ref=e105]: Signed in · Administrator
+    - navigation "Primary" [ref=e106]:
+      - button "Overview" [ref=e107] [cursor=pointer]
+      - paragraph [ref=e110]: Front desk
+      - button "Patients" [ref=e111] [cursor=pointer]
+      - button "Queue" [ref=e114] [cursor=pointer]
+      - paragraph [ref=e117]: Clinical
+      - button "Consultation" [ref=e118] [cursor=pointer]
+      - button "Pharmacy" [ref=e121] [cursor=pointer]
+      - button "Laboratory & Imaging" [ref=e124] [cursor=pointer]
+      - paragraph [ref=e127]: Finance
+      - button "Billing & Finance" [ref=e128] [cursor=pointer]
+      - button "Accounts" [ref=e131] [cursor=pointer]
+      - button "Payroll" [ref=e134] [cursor=pointer]
+      - paragraph [ref=e137]: Administration
+      - button "Staff" [ref=e138] [cursor=pointer]
+      - button "Users" [ref=e141] [cursor=pointer]
+      - button "Network" [ref=e144] [cursor=pointer]
+      - button "Settings" [ref=e147] [cursor=pointer]
+    - generic [ref=e150]:
+      - button "Collapse" [ref=e151] [cursor=pointer]
+      - button "New Patient" [ref=e154] [cursor=pointer]
+      - paragraph [ref=e157]: admin
+  - main [ref=e41]:
+    - generic [ref=e42]:
+      - button "Open navigation" [ref=e43] [cursor=pointer]
+      - generic [ref=e45]:
+        - heading "Laboratory & Imaging" [level=1] [ref=e1015]
+        - paragraph [ref=e1011]: Orders, samples and results
+      - button "Jane Doe PT-000001-8" [ref=e1016]:
+        - generic [ref=e1017]: Jane Doe
+        - generic [ref=e1018]: PT-000001-8
+      - generic [ref=e47]:
+        - status [ref=e1012]: Online
+        - button "Notifications" [ref=e48] [cursor=pointer]
+        - button "Account menu for admin" [ref=e50] [cursor=pointer]:
+          - generic [ref=e51]: A
+          - generic [ref=e1014]: admin
+    - generic [ref=e54]:
+      - generic [ref=e1019]:
+        - generic [ref=e1020]:
+          - heading "Orders worklist" [level=3] [ref=e1021]
+          - paragraph [ref=e1022]: Pick an order to record its sample, enter results and verify.
+        - button "New order" [ref=e1023] [cursor=pointer]
+      - generic [ref=e1025]:
+        - tablist [ref=e1026]:
+          - tab "Worklist" [ref=e1027] [cursor=pointer]
+          - tab "Patient results" [selected] [ref=e1028] [cursor=pointer]
+          - tab "Catalogue & prices" [ref=e1029] [cursor=pointer]
+        - tabpanel "Patient results" [ref=e1050]:
+          - generic [ref=e1051]:
+            - heading "Patient results & trend" [level=4] [ref=e1052]
+            - button "Load results for Jane Doe" [ref=e1053] [cursor=pointer]
+            - generic [ref=e1054]:
+              - generic [ref=e1055]:
+                - generic [ref=e1056]: Trend by test
+                - generic [ref=e1057]:
+                  - combobox "Trend by test" [active] [ref=e1058]: Malaria Parasite (Thick Smear)
+                  - button "Clear trend by test" [ref=e1436] [cursor=pointer]
+                  - button "Show suggestions" [ref=e1059] [cursor=pointer]
+              - button "Show trend" [ref=e1061] [cursor=pointer]

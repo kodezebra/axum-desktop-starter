@@ -1,0 +1,58 @@
+- generic [ref=e3]:
+  - link "Skip to main content" [ref=e4] [cursor=pointer]:
+    - /url: "#main-content"
+  - complementary "Application sidebar" [ref=e5]:
+    - navigation "Primary" [ref=e11]:
+      - button "Overview" [ref=e12] [cursor=pointer]
+      - button "Patients" [ref=e14] [cursor=pointer]
+      - button "Queue" [ref=e16] [cursor=pointer]
+      - button "Consultation" [ref=e18] [cursor=pointer]
+      - button "Pharmacy" [ref=e20] [cursor=pointer]
+      - button "Laboratory & Imaging" [ref=e22] [cursor=pointer]
+      - button "Billing & Finance" [ref=e24] [cursor=pointer]
+      - button "Accounts" [ref=e26] [cursor=pointer]
+      - button "Payroll" [ref=e28] [cursor=pointer]
+      - button "Staff" [ref=e30] [cursor=pointer]
+      - button "Users" [ref=e32] [cursor=pointer]
+      - button "Network" [ref=e34] [cursor=pointer]
+      - button "Settings" [ref=e36] [cursor=pointer]
+    - button "New Patient" [ref=e39] [cursor=pointer]
+  - main [ref=e41]:
+    - generic [ref=e42]:
+      - heading "Pharmacy" [level=1] [ref=e196]
+      - generic [ref=e45]:
+        - button "Notifications" [ref=e46] [cursor=pointer]
+        - button "Account menu for admin" [ref=e48] [cursor=pointer]:
+          - generic [ref=e49]: A
+    - generic [ref=e197]:
+      - tablist [ref=e198]:
+        - tab "Dispense queue" [ref=e199] [cursor=pointer]
+        - tab "Medicines & stock" [ref=e200] [cursor=pointer]
+        - tab "Receive stock" [active] [selected] [ref=e201] [cursor=pointer]
+      - tabpanel "Receive stock" [ref=e277]:
+        - generic [ref=e279]:
+          - heading "Receive stock" [level=4] [ref=e280]
+          - generic [ref=e281]:
+            - generic [ref=e282]:
+              - generic [ref=e283]: Medicine *
+              - application [ref=e285]:
+                - generic [ref=e286]: Medicine
+                - combobox "Medicine" [expanded] [ref=e287]
+            - generic [ref=e288]:
+              - generic [ref=e289]: Batch *
+              - textbox "Batch *" [ref=e290]
+            - generic [ref=e291]:
+              - generic [ref=e292]: Expiry *
+              - button "Expiry date" [ref=e294]:
+                - generic [ref=e295]: Pick a date
+            - generic [ref=e299]:
+              - generic [ref=e300]: Quantity *
+              - spinbutton "Quantity *" [ref=e301]: "1"
+            - generic [ref=e302]:
+              - generic [ref=e303]: Purchase UGX
+              - spinbutton "Purchase UGX" [ref=e304]: "0"
+            - generic [ref=e305]:
+              - generic [ref=e306]: Selling UGX
+              - spinbutton "Selling UGX" [ref=e307]: "0"
+              - paragraph [ref=e308]: Prefilled from the medicine price — this batch's price is what dispensing charges
+            - button "Receive" [ref=e310] [cursor=pointer]

@@ -1,0 +1,18 @@
+- generic [ref=f1e27]:
+  - link "Skip to main content" [ref=f1e28] [cursor=pointer]:
+    - /url: "#main-content"
+  - main [ref=f1e29]:
+    - generic [ref=f1e30]:
+      - button "Open navigation" [ref=f1e31] [cursor=pointer]
+      - heading "Consultation" [level=1] [ref=f1e146]
+      - generic [ref=f1e35]:
+        - button "Notifications" [ref=f1e36] [cursor=pointer]
+        - button "Account menu for admin" [ref=f1e38] [cursor=pointer]:
+          - generic [ref=f1e39]: A
+    - generic [ref=f1e147]:
+      - heading "Consultation" [level=3] [ref=f1e148]
+      - paragraph [ref=f1e149]: Pick a patient, then an encounter (start one from the Queue if needed).
+      - generic [ref=f1e150]:
+        - generic [ref=f1e151]: Patient
+        - button "Patient" [ref=f1e153]:
+          - generic [ref=f1e154]: Search name or patient number…

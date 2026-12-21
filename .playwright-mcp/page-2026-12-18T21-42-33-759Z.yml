@@ -1,0 +1,65 @@
+- generic [ref=e3]:
+  - link "Skip to main content" [ref=e4] [cursor=pointer]:
+    - /url: "#main-content"
+  - complementary "Application sidebar" [ref=e5]:
+    - navigation "Primary" [ref=e11]:
+      - button "Overview" [ref=e12] [cursor=pointer]
+      - button "Patients" [ref=e14] [cursor=pointer]
+      - button "Queue" [ref=e16] [cursor=pointer]
+      - button "Consultation" [ref=e18] [cursor=pointer]
+      - button "Pharmacy" [ref=e20] [cursor=pointer]
+      - button "Laboratory & Imaging" [ref=e22] [cursor=pointer]
+      - button "Billing & Finance" [ref=e24] [cursor=pointer]
+      - button "Accounts" [ref=e26] [cursor=pointer]
+      - button "Payroll" [ref=e28] [cursor=pointer]
+      - button "Staff" [ref=e30] [cursor=pointer]
+      - button "Users" [ref=e32] [cursor=pointer]
+      - button "Network" [ref=e34] [cursor=pointer]
+      - button "Settings" [ref=e36] [cursor=pointer]
+    - button "New Patient" [ref=e39] [cursor=pointer]
+  - main [ref=e41]:
+    - generic [ref=e42]:
+      - heading "Pharmacy" [level=1] [ref=e196]
+      - generic [ref=e45]:
+        - button "Notifications" [ref=e46] [cursor=pointer]
+        - button "Account menu for admin" [ref=e48] [cursor=pointer]:
+          - generic [ref=e49]: A
+    - generic [ref=e197]:
+      - tablist [ref=e198]:
+        - tab "Dispense queue" [ref=e199] [cursor=pointer]
+        - tab "Medicines & stock" [active] [selected] [ref=e200] [cursor=pointer]
+        - tab "Receive stock" [ref=e201] [cursor=pointer]
+      - tabpanel "Medicines & stock" [ref=e240]:
+        - generic [ref=e241]:
+          - generic [ref=e242]:
+            - heading "Medicines & stock" [level=3] [ref=e243]
+            - table [ref=e244]:
+              - rowgroup [ref=e245]:
+                - row [ref=e246]:
+                  - columnheader "Code" [ref=e247]
+                  - columnheader "Name" [ref=e248]
+                  - columnheader "Price (UGX)" [ref=e249]
+                  - columnheader "Stock" [ref=e250]
+                  - columnheader "Nearest expiry" [ref=e251]
+              - rowgroup [ref=e252]:
+                - row [ref=e253]:
+                  - cell "PAN500" [ref=e254]
+                  - cell "Panadol" [ref=e255]
+                  - cell [ref=e256]:
+                    - generic [ref=e257]:
+                      - spinbutton "Selling price for Panadol" [ref=e258]: "800"
+                      - button "Save" [disabled] [ref=e259]
+                  - cell "0" [ref=e260]
+                  - cell "—" [ref=e262]
+                - row [ref=e263]:
+                  - cell "PCM500" [ref=e264]
+                  - cell "Paracetamol" [ref=e265]
+                  - cell [ref=e266]:
+                    - generic [ref=e267]:
+                      - spinbutton "Selling price for Paracetamol" [ref=e268]: "1000"
+                      - button "Save" [disabled] [ref=e269]
+                  - cell "0" [ref=e270]
+                  - cell "—" [ref=e272]
+          - generic [ref=e274]:
+            - heading "Add medicine" [level=4] [ref=e275]
+            - button "Show form" [ref=e276] [cursor=pointer]

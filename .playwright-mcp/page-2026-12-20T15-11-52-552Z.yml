@@ -1,0 +1,73 @@
+- generic [ref=f4e36]:
+  - link "Skip to main content" [ref=f4e37] [cursor=pointer]:
+    - /url: "#main-content"
+  - complementary "Application sidebar" [ref=f4e38]:
+    - generic [ref=f4e44]:
+      - paragraph [ref=f4e45]: Dr Oryx
+      - paragraph [ref=f4e46]: Signed in · Administrator
+    - navigation "Primary" [ref=f4e47]:
+      - button "Overview" [ref=f4e48] [cursor=pointer]
+      - paragraph [ref=f4e51]: Front desk
+      - button "Patients" [ref=f4e52] [cursor=pointer]
+      - button "Queue" [ref=f4e55] [cursor=pointer]
+      - paragraph [ref=f4e58]: Clinical
+      - button "Consultation" [ref=f4e59] [cursor=pointer]
+      - button "Pharmacy" [ref=f4e62] [cursor=pointer]
+      - button "Laboratory & Imaging" [ref=f4e65] [cursor=pointer]
+      - paragraph [ref=f4e68]: Finance
+      - button "Billing & Finance" [ref=f4e69] [cursor=pointer]
+      - button "Accounts" [ref=f4e72] [cursor=pointer]
+      - button "Payroll" [ref=f4e75] [cursor=pointer]
+      - paragraph [ref=f4e78]: Administration
+      - button "Staff" [ref=f4e79] [cursor=pointer]
+      - button "Users" [ref=f4e82] [cursor=pointer]
+      - button "Network" [ref=f4e85] [cursor=pointer]
+      - button "Settings" [ref=f4e88] [cursor=pointer]
+    - generic [ref=f4e91]:
+      - button "Collapse" [ref=f4e92] [cursor=pointer]
+      - button "New Patient" [ref=f4e95] [cursor=pointer]
+      - paragraph [ref=f4e98]: admin
+  - main [ref=f4e99]:
+    - generic [ref=f4e100]:
+      - button "Open navigation" [ref=f4e101] [cursor=pointer]
+      - generic [ref=f4e103]:
+        - heading "Overview" [level=1] [ref=f4e104]
+        - paragraph [ref=f4e105]: Today's activity, queues and exceptions
+      - generic [ref=f4e106]:
+        - status [ref=f4e107]: Online
+        - button "Notifications" [ref=f4e109] [cursor=pointer]
+        - button "Account menu for admin" [ref=f4e111] [cursor=pointer]:
+          - generic [ref=f4e112]: A
+          - generic [ref=f4e113]: admin
+    - generic [ref=f4e116]:
+      - generic [ref=f4e117]:
+        - button "Waiting today 0" [ref=f4e118]:
+          - generic [ref=f4e119]: Waiting today
+          - generic [ref=f4e122]: "0"
+        - button "In consultation 0" [ref=f4e123]:
+          - generic [ref=f4e124]: In consultation
+          - generic [ref=f4e127]: "0"
+        - button "Encounters today 0" [ref=f4e128]:
+          - generic [ref=f4e129]: Encounters today
+          - generic [ref=f4e132]: "0"
+        - button "Pending prescriptions 0" [ref=f4e133]:
+          - generic [ref=f4e134]: Pending prescriptions
+          - generic [ref=f4e137]: "0"
+        - button "Pending lab orders 0" [ref=f4e138]:
+          - generic [ref=f4e139]: Pending lab orders
+          - generic [ref=f4e142]: "0"
+        - button "Unpaid invoices 0" [ref=f4e143]:
+          - generic [ref=f4e144]: Unpaid invoices
+          - generic [ref=f4e147]: "0"
+      - generic [ref=f4e148]:
+        - heading "Exceptions" [level=3] [ref=f4e149]
+        - list [ref=f4e151]:
+          - listitem [ref=f4e152]:
+            - text: "Outstanding balance owed:"
+            - strong [ref=f4e153]: UGX 0
+          - listitem [ref=f4e154]:
+            - text: "Stock batches expiring within 30 days:"
+            - strong [ref=f4e155]: "0"
+          - listitem [ref=f4e156]:
+            - text: "Medicines low on stock:"
+            - strong [ref=f4e157]: "0"

@@ -1,0 +1,118 @@
+- generic:
+  - generic:
+    - generic:
+      - link "Skip to main content":
+        - /url: "#main-content"
+      - main:
+        - generic:
+          - button "Open navigation"
+          - generic:
+            - heading "Patients" [level=1]
+          - generic:
+            - button "Notifications"
+            - button "Account menu for admin":
+              - generic: A
+        - generic:
+          - generic:
+            - generic:
+              - generic:
+                - generic:
+                  - textbox "Search name or patient number (e.g. PT-000124)…"
+                  - generic:
+                    - checkbox "Show archived"
+                    - text: Show archived
+                  - button "New patient"
+                - generic:
+                  - table:
+                    - rowgroup:
+                      - row "Name Sex DOB Phone Blood":
+                        - columnheader "Name"
+                        - columnheader "Sex"
+                        - columnheader "DOB"
+                        - columnheader "Phone"
+                        - columnheader "Blood"
+                        - columnheader
+                    - rowgroup:
+                      - row "Repro2 Patient, PT-000001-8 F — — — Open Edit Archive":
+                        - cell "Repro2 Patient, PT-000001-8":
+                          - button "Repro2 Patient, PT-000001-8": Repro2 Patient
+                        - cell "F"
+                        - cell "—"
+                        - cell "—"
+                        - cell "—"
+                        - cell "Open Edit Archive":
+                          - button "Open"
+                          - button "Edit"
+                          - button "Archive"
+                      - 'row "Allergy: Penicillin, codeine"':
+                        - 'cell "Allergy: Penicillin, codeine"'
+  - dialog [ref=f2e892]:
+    - generic [ref=f2e893]:
+      - generic [ref=f2e894]:
+        - heading "Edit Repro2 Patient" [level=2] [ref=f2e895]
+        - generic [ref=f2e896]: Edit Repro2 Patient
+      - button "Close" [ref=f2e897] [cursor=pointer]
+    - generic [ref=f2e901]:
+      - generic [ref=f2e902]:
+        - heading "Identity" [level=4] [ref=f2e903]
+        - generic [ref=f2e904]:
+          - generic [ref=f2e905]:
+            - generic [ref=f2e906]:
+              - generic [ref=f2e907]: First name *
+              - textbox "First name *" [active] [ref=f2e908]: Repro2
+            - generic [ref=f2e909]:
+              - generic [ref=f2e910]: Middle name
+              - textbox "Middle name" [ref=f2e911]
+          - generic [ref=f2e912]:
+            - generic [ref=f2e913]:
+              - generic [ref=f2e914]: Last name *
+              - textbox "Last name *" [ref=f2e915]: Patient
+            - generic [ref=f2e916]:
+              - generic [ref=f2e917]: Sex *
+              - combobox "Sex" [ref=f2e918]:
+                - generic [ref=f2e919]: F
+          - generic [ref=f2e921]:
+            - generic [ref=f2e922]:
+              - generic [ref=f2e923]: Date of birth
+              - button "Date of birth" [ref=f2e925]:
+                - generic [ref=f2e926]: Pick a date
+            - generic [ref=f2e930]:
+              - generic [ref=f2e931]: Phone
+              - textbox "Phone" [ref=f2e932]
+      - generic [ref=f2e933]:
+        - heading "Clinical safety" [level=4] [ref=f2e934]
+        - generic [ref=f2e935]:
+          - generic [ref=f2e936]:
+            - generic [ref=f2e937]: Allergies
+            - button "Allergies" [ref=f2e939]:
+              - generic [ref=f2e940]: 2 selected
+            - generic [ref=f2e943]:
+              - generic [ref=f2e944]: "Selected:"
+              - button "Remove Penicillin" [ref=f2e945]: Penicillin
+              - button "Remove codeine" [ref=f2e947]: codeine
+            - paragraph [ref=f2e949]: Pick from the list or add your own — shown in red on the patient banner everywhere
+          - generic [ref=f2e950]:
+            - generic [ref=f2e951]:
+              - generic [ref=f2e952]: Blood group
+              - combobox "Blood group" [ref=f2e953]:
+                - generic [ref=f2e954]: —
+            - generic [ref=f2e956]:
+              - generic [ref=f2e957]: Chronic conditions
+              - button "Chronic conditions" [ref=f2e959]:
+                - generic [ref=f2e960]: Search conditions…
+      - generic [ref=f2e963]:
+        - heading "Contact & next of kin" [level=4] [ref=f2e964]
+        - generic [ref=f2e965]:
+          - generic [ref=f2e966]:
+            - generic [ref=f2e967]: Address
+            - textbox "Address" [ref=f2e968]
+          - generic [ref=f2e969]:
+            - generic [ref=f2e970]:
+              - generic [ref=f2e971]: Next of kin
+              - textbox "Next of kin" [ref=f2e972]
+            - generic [ref=f2e973]:
+              - generic [ref=f2e974]: Kin phone
+              - textbox "Kin phone" [ref=f2e975]
+    - generic [ref=f2e977]:
+      - button "Cancel" [ref=f2e978] [cursor=pointer]
+      - button "Save changes" [ref=f2e979] [cursor=pointer]

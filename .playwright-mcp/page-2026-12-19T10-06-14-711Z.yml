@@ -1,0 +1,77 @@
+- generic [ref=f1e3]:
+  - link "Skip to main content" [ref=f1e4] [cursor=pointer]:
+    - /url: "#main-content"
+  - main [ref=f1e5]:
+    - generic [ref=f1e6]:
+      - button "Open navigation" [ref=f1e7] [cursor=pointer]
+      - heading "Consultation" [level=1] [ref=f1e295]
+      - generic [ref=f1e11]:
+        - button "Notifications" [ref=f1e12] [cursor=pointer]
+        - button "Account menu for admin" [ref=f1e14] [cursor=pointer]:
+          - generic [ref=f1e15]: A
+    - generic [ref=f1e18]:
+      - generic [ref=f1e309]:
+        - generic [ref=f1e310]:
+          - paragraph [ref=f1e311]:
+            - button "Test Patient, PT-000001-8" [ref=f1e312] [cursor=pointer]: Test Patient
+          - paragraph [ref=f1e313]: F · DOB — · Blood group —
+          - paragraph [ref=f1e314]: IN_PROGRESS · Dec 19, 2026, 1:05 PM · VS-20261219-0001
+        - generic [ref=f1e316]:
+          - generic [ref=f1e317]: Change patient
+          - application [ref=f1e319]:
+            - generic [ref=f1e320]: Change patient
+            - combobox "Change patient" [expanded] [ref=f1e321]
+        - generic [ref=f1e323]:
+          - generic [ref=f1e324]: Encounter
+          - application [ref=f1e326]:
+            - generic [ref=f1e327]: Encounter
+            - combobox "Encounter" [expanded] [ref=f1e328]
+        - button "Generate invoice" [ref=f1e329] [cursor=pointer]
+        - button "Close encounter" [disabled] [ref=f1e330]
+      - tablist "Consultation sections" [ref=f1e331]:
+        - tab "Vitals" [ref=f1e332] [cursor=pointer]
+        - tab "Note" [selected] [ref=f1e334] [cursor=pointer]
+        - tab "Diagnoses" [ref=f1e336] [cursor=pointer]
+        - tab "Orders" [ref=f1e338] [cursor=pointer]
+        - tab "Review" [ref=f1e340] [cursor=pointer]
+      - generic [ref=f1e343]:
+        - heading "SOAP note" [level=4] [ref=f1e344]
+        - paragraph [ref=f1e345]: Pre-filled from triage, vitals and diagnoses where available — edit freely before signing.
+        - group [ref=f1e346]:
+          - generic "Phrase shortcuts (.code + space)" [ref=f1e347] [cursor=pointer]
+        - paragraph [ref=f1e348]: Draft saved locally · 1:06:11 PM — restored if you leave and return.
+        - generic [ref=f1e349]:
+          - generic [ref=f1e350]:
+            - generic [ref=f1e351]: Subjective
+            - textbox "Subjective" [ref=f1e352]:
+              - /placeholder: Patient's story — symptoms, duration, what helps or worsens…
+            - generic [ref=f1e353]:
+              - button "Fever" [ref=f1e354]
+              - button "Headache" [ref=f1e355]
+              - button "Cough" [ref=f1e356]
+              - button "Body weakness" [ref=f1e357]
+              - button "Vomiting" [ref=f1e358]
+              - button "Abdominal pain" [ref=f1e359]
+              - button "No appetite" [ref=f1e360]
+          - generic [ref=f1e361]:
+            - generic [ref=f1e362]: Objective
+            - textbox "Objective" [ref=f1e363]:
+              - /placeholder: Examination findings — vitals are pre-filled where recorded…
+              - text: Ht 120 cm
+            - button "Insert latest vitals" [ref=f1e365]
+          - generic [ref=f1e366]:
+            - generic [ref=f1e367]: Assessment
+            - textbox "Assessment" [ref=f1e368]:
+              - /placeholder: Your impression — most likely diagnoses, differentials…
+            - textbox "Search diagnosis catalogue to insert into assessment" [ref=f1e369]:
+              - /placeholder: Search catalogue to insert…
+          - generic [ref=f1e370]:
+            - generic [ref=f1e371]: Plan
+            - textbox "Plan" [ref=f1e372]:
+              - /placeholder: Treatment, tests ordered, follow-up and safety-net advice…
+            - generic [ref=f1e373]:
+              - button "Continue current medication" [ref=f1e374]
+              - button "Review in 3 days" [ref=f1e375]
+              - button "Return if worsening" [ref=f1e376]
+              - button "Rest and fluids" [ref=f1e377]
+          - button "Add note" [ref=f1e378] [cursor=pointer]

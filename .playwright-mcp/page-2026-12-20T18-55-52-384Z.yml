@@ -1,0 +1,111 @@
+- generic [ref=f6e126]:
+  - link "Skip to main content" [ref=f6e127] [cursor=pointer]:
+    - /url: "#main-content"
+  - complementary "Application sidebar" [ref=f6e128]:
+    - generic [ref=f6e134]:
+      - paragraph [ref=f6e135]: Dr Oryx
+      - paragraph [ref=f6e136]: Signed in · Administrator
+    - navigation "Primary" [ref=f6e137]:
+      - button "Overview" [ref=f6e138] [cursor=pointer]
+      - paragraph [ref=f6e141]: Front desk
+      - button "Patients" [ref=f6e142] [cursor=pointer]
+      - button "Queue" [ref=f6e145] [cursor=pointer]
+      - paragraph [ref=f6e148]: Clinical
+      - button "Consultation" [ref=f6e149] [cursor=pointer]
+      - button "Pharmacy" [ref=f6e152] [cursor=pointer]
+      - button "Laboratory & Imaging" [ref=f6e155] [cursor=pointer]
+      - paragraph [ref=f6e158]: Finance
+      - button "Billing & Finance" [ref=f6e159] [cursor=pointer]
+      - button "Accounts" [ref=f6e162] [cursor=pointer]
+      - button "Payroll" [ref=f6e165] [cursor=pointer]
+      - paragraph [ref=f6e168]: Administration
+      - button "Staff" [ref=f6e169] [cursor=pointer]
+      - button "Users" [ref=f6e172] [cursor=pointer]
+      - button "Network" [ref=f6e175] [cursor=pointer]
+      - button "Settings" [ref=f6e178] [cursor=pointer]
+    - generic [ref=f6e181]:
+      - button "Collapse" [ref=f6e182] [cursor=pointer]
+      - button "New Patient" [ref=f6e185] [cursor=pointer]
+      - paragraph [ref=f6e188]: admin
+  - main [ref=f6e189]:
+    - generic [ref=f6e190]:
+      - button "Open navigation" [ref=f6e191] [cursor=pointer]
+      - generic [ref=f6e193]:
+        - heading "Consultation" [level=1] [ref=f6e248]
+        - paragraph [ref=f6e195]: Encounters, vitals, notes and orders
+      - generic [ref=f6e196]:
+        - status [ref=f6e197]: Online
+        - button "Notifications" [ref=f6e199] [cursor=pointer]
+        - button "Account menu for admin" [ref=f6e201] [cursor=pointer]:
+          - generic [ref=f6e202]: A
+          - generic [ref=f6e203]: admin
+    - generic [ref=f6e206]:
+      - generic [ref=f6e266]:
+        - generic [ref=f6e267]:
+          - paragraph [ref=f6e268]:
+            - button "Demo Forty, PT-000001-8" [ref=f6e269] [cursor=pointer]: Demo Forty
+          - paragraph [ref=f6e270]: F · 2016-01-15 · Blood group —
+          - paragraph [ref=f6e271]: IN_PROGRESS · Dec 20, 2026, 9:18 PM · VS-20261220-0001
+        - generic [ref=f6e273]:
+          - generic [ref=f6e274]: Change patient
+          - generic [ref=f6e275]:
+            - combobox "Change patient" [ref=f6e276]
+            - button "Show suggestions" [ref=f6e277] [cursor=pointer]
+        - generic [ref=f6e280]:
+          - generic [ref=f6e281]: Encounter
+          - generic [ref=f6e282]:
+            - combobox "Encounter" [ref=f6e283]: Dec 20, 2026, 9:18 PM · Open
+            - button "Clear encounter" [ref=f6e284] [cursor=pointer]
+            - button "Show suggestions" [ref=f6e286] [cursor=pointer]
+        - button "Generate invoice" [ref=f6e288] [cursor=pointer]
+        - button "Close encounter" [disabled] [ref=f6e289]
+      - tablist "Consultation sections" [ref=f6e290]:
+        - tab "Vitals" [ref=f6e291] [cursor=pointer]
+        - tab "Note" [selected] [ref=f6e293] [cursor=pointer]
+        - tab "Diagnoses 1" [ref=f6e295] [cursor=pointer]:
+          - text: Diagnoses
+          - generic [ref=f6e297]: "1"
+        - tab "Orders" [ref=f6e298] [cursor=pointer]
+        - tab "Review" [ref=f6e300] [cursor=pointer]
+      - generic [ref=f6e303]:
+        - heading "SOAP note" [level=4] [ref=f6e304]
+        - paragraph [ref=f6e305]: Pre-filled from triage, vitals and diagnoses where available — edit freely before signing.
+        - group [ref=f6e306]:
+          - generic "Phrase shortcuts (.code + space)" [ref=f6e307] [cursor=pointer]
+        - paragraph [ref=f6e308]: Draft saved locally · 9:55:51 PM — restored if you leave and return.
+        - generic [ref=f6e309]:
+          - generic [ref=f6e310]:
+            - generic [ref=f6e311]: Subjective
+            - textbox "Subjective" [ref=f6e312]:
+              - /placeholder: Patient's story — symptoms, duration, what helps or worsens…
+            - generic [ref=f6e313]:
+              - button "Fever" [ref=f6e314]
+              - button "Headache" [ref=f6e315]
+              - button "Cough" [ref=f6e316]
+              - button "Body weakness" [ref=f6e317]
+              - button "Vomiting" [ref=f6e318]
+              - button "Abdominal pain" [ref=f6e319]
+              - button "No appetite" [ref=f6e320]
+          - generic [ref=f6e321]:
+            - generic [ref=f6e322]: Objective
+            - textbox "Objective" [ref=f6e323]:
+              - /placeholder: Examination findings — vitals are pre-filled where recorded…
+              - text: Temp 37.5°C, Pulse 88, Wt 40 kg
+            - button "Insert latest vitals" [ref=f6e325]
+          - generic [ref=f6e326]:
+            - generic [ref=f6e327]: Assessment
+            - textbox "Assessment" [ref=f6e328]:
+              - /placeholder: Your impression — most likely diagnoses, differentials…
+              - text: Urinary tract infection
+            - textbox "Search diagnosis catalogue to insert into assessment" [ref=f6e329]:
+              - /placeholder: Search catalogue to insert…
+          - generic [ref=f6e330]:
+            - generic [ref=f6e331]: Plan
+            - textbox "Plan" [ref=f6e332]:
+              - /placeholder: Treatment, tests ordered, follow-up and safety-net advice…
+            - generic [ref=f6e333]:
+              - button "Continue current medication" [ref=f6e334]
+              - button "Review in 3 days" [ref=f6e335]
+              - button "Return if worsening" [ref=f6e336]
+              - button "Rest and fluids" [ref=f6e337]
+          - button "Add note" [ref=f6e338] [cursor=pointer]

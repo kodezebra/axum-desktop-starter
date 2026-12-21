@@ -1,0 +1,42 @@
+- generic [ref=f2e3]:
+  - link "Skip to main content" [ref=f2e4] [cursor=pointer]:
+    - /url: "#main-content"
+  - main [ref=f2e5]:
+    - generic [ref=f2e6]:
+      - button "Open navigation" [ref=f2e7] [cursor=pointer]
+      - heading "Patients" [level=1] [ref=f2e122]
+      - generic [ref=f2e11]:
+        - button "Notifications" [ref=f2e12] [cursor=pointer]
+        - button "Account menu for admin" [ref=f2e14] [cursor=pointer]:
+          - generic [ref=f2e15]: A
+    - status [ref=f2e981]: Disconnected from the host — showing last loaded data. Changes will fail until it reconnects.
+    - generic [ref=f2e124]:
+      - generic [ref=f2e125]:
+        - textbox "Search name or patient number (e.g. PT-000124)…" [ref=f2e126]
+        - generic [ref=f2e127]:
+          - checkbox "Show archived" [ref=f2e128]
+          - text: Show archived
+        - button "New patient" [ref=f2e129] [cursor=pointer]
+      - table [ref=f2e132]:
+        - rowgroup [ref=f2e133]:
+          - row [ref=f2e134]:
+            - columnheader "Name" [ref=f2e135]
+            - columnheader "Sex" [ref=f2e136]
+            - columnheader "DOB" [ref=f2e137]
+            - columnheader "Phone" [ref=f2e138]
+            - columnheader "Blood" [ref=f2e139]
+            - columnheader [ref=f2e140]
+        - rowgroup [ref=f2e141]:
+          - row [ref=f2e142]:
+            - cell [ref=f2e143]:
+              - button "Repro2 Patient, PT-000001-8" [ref=f2e144] [cursor=pointer]: Repro2 Patient
+            - cell "F" [ref=f2e145]
+            - cell "—" [ref=f2e146]
+            - cell "—" [ref=f2e147]
+            - cell "—" [ref=f2e148]
+            - cell [ref=f2e149]:
+              - button "Open" [ref=f2e150] [cursor=pointer]
+              - button "Edit" [active] [ref=f2e151] [cursor=pointer]
+              - button "Archive" [ref=f2e153] [cursor=pointer]
+          - row [ref=f2e889]:
+            - 'cell "Allergy: Penicillin, codeine" [ref=f2e890]'
