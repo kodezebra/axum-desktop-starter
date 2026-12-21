@@ -196,15 +196,25 @@ impl VisitsService {
         if patient.archived_at.is_some() {
             return Err(AppError::validation("patient is archived — restore the patient before queueing a visit"));
         }
-        // Duplicate guard: an active entry for today is returned
-        // as-is (double-clicks/retries/second stations cannot create
-        // a second waiting visit). Completed/cancelled/no-show
-        // entries do not block a later visit the same day.
+        // Duplicate guard: an active entry for today blocks a second
+        // one — said plainly instead of silently returning the old
+        // entry as if a fresh visit had been queued. An IN_PROGRESS
+        // entry means the earlier visit was started but never
+        // closed: finish that encounter first (the queue row links
+        // straight to it), then re-add for a new visit.
+        // Completed/cancelled/no-show entries do not block a later
+        // visit the same day.
         if let Some(existing) = queue_repo::find_active_for_patient_date(
             &tx,
             input.patient_id,
             &support::today_local(),
         )? {
+            let message = if existing.status == QUEUE_IN_PROGRESS {
+                "patient already has an open encounter from today's queue — open it from the queue row, finish and close that visit, then re-add if another visit is needed"
+                    .to_string()
+            } else {
+                format!("patient is already in today's queue ({})", existing.status)
+            };
             support::audit(
                 &tx,
                 actor,
@@ -214,7 +224,7 @@ impl VisitsService {
                 Some(existing.status.clone()),
             )?;
             tx.commit()?;
-            return Ok(existing);
+            return Err(AppError::validation(message));
         }
         let entry = new_queue_entry(
             input.patient_id,

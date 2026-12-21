@@ -361,6 +361,11 @@
         Cancel
       </Button>
     </div>
+  {:else if q.status === 'IN_PROGRESS'}
+    <div class="flex flex-row flex-wrap items-center gap-2">
+      <span class="muted text-sm">In encounter — started, not yet closed</span>
+      <Button size="sm" variant="primary" label={`Open encounter for ${who(q)}`} onclick={() => { if (q.encounter_id) { store.encounterId = q.encounter_id; store.screen = 'consultation'; } }}>Open encounter</Button>
+    </div>
   {:else}
     <span class="muted text-sm">—</span>
   {/if}
