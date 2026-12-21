@@ -1281,3 +1281,47 @@ fn archived_patient_is_hidden_not_deleted_and_cannot_queue() {
         .unwrap();
     assert_eq!(queue.patient_id, patient.id);
 }
+
+#[test]
+fn patient_search_uses_fts_index_name_order_and_number() {
+    let svc = Services::in_memory();
+    let c = &svc.clinic;
+    let admin = c
+        .users
+        .bootstrap_admin(CreateUserInput {
+            staff_id: None,
+            username: "admin".into(),
+            credential: "adminpass1".into(),
+            role: "ADMIN".into(),
+        })
+        .unwrap();
+    let actor = admin.id.to_string();
+
+    let mut input = patient_input();
+    input.phone = Some("0700123456".into());
+    let patient = c.patients.create(input, &actor, None).unwrap();
+
+    let names = |q: &str| -> Vec<String> {
+        c.patients
+            .list(Some(q), false)
+            .unwrap()
+            .iter()
+            .map(|p| p.id.to_string())
+            .collect()
+    };
+    // Name in either order, prefix, patient number, phone.
+    assert_eq!(names("Amina Nakato"), vec![patient.id.to_string()]);
+    assert_eq!(names("Nakato Amina"), vec![patient.id.to_string()]);
+    assert_eq!(names("ami"), vec![patient.id.to_string()]);
+    assert_eq!(names(&patient.patient_number), vec![patient.id.to_string()]);
+    assert_eq!(names("0700123"), vec![patient.id.to_string()]);
+    assert!(names("zebra").is_empty());
+    // FTS operator words from users must not break the query.
+    let _ = c.patients.list(Some("AND OR NOT"), false).unwrap();
+    // Archived patients leave search results; restore brings them back.
+    c.patients.archive(patient.id, &actor).unwrap();
+    assert!(names("Amina").is_empty());
+    assert_eq!(c.patients.list(Some("Amina"), true).unwrap().len(), 1);
+    c.patients.restore(patient.id, &actor).unwrap();
+    assert_eq!(names("Amina"), vec![patient.id.to_string()]);
+}

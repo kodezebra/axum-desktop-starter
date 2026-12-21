@@ -75,35 +75,79 @@ pub fn require(conn: &Connection, id: Uuid) -> Result<Patient> {
     get(conn, id)?.ok_or_else(|| AppError::not_found("patient not found"))
 }
 
-/// Fast lookup by number, name (either order), or phone. Archived
+/// Build an FTS5 MATCH expression from free text: every
+/// alphanumeric run becomes a quoted prefix term, ANDed together
+/// (so "John Smith" and "Smith John" both match, and patient
+/// numbers like PT-000124 split into pt + 000124). Quoting shields
+/// FTS operators typed by users. None when there is nothing
+/// searchable (caller falls back to LIKE).
+fn fts_query(query: &str) -> Option<String> {
+    let mut terms: Vec<String> = Vec::new();
+    let mut cur = String::new();
+    for ch in query.chars() {
+        if ch.is_alphanumeric() {
+            cur.push(ch);
+        } else if !cur.is_empty() {
+            terms.push(format!("\"{cur}\"*"));
+            cur.clear();
+        }
+    }
+    if !cur.is_empty() {
+        terms.push(format!("\"{cur}\"*"));
+    }
+    if terms.is_empty() {
+        None
+    } else {
+        Some(terms.join(" AND "))
+    }
+}
+
+/// Fast lookup by number, name (either order), or phone via the
+/// FTS5 index (patients_fts, kept in sync by triggers). Archived
 /// patients are hidden unless `include_archived` is set (admin views).
 pub fn list(conn: &Connection, search: Option<&str>, include_archived: bool) -> Result<Vec<Patient>> {
-    let archive_filter = if include_archived { "" } else { " AND archived_at IS NULL" };
-    let (sql, pattern) = match search {
-        Some(query) if !query.trim().is_empty() => {
-            let pattern = like_pattern(query);
-            let sql = format!(
-                "SELECT {COLUMNS} FROM patients
-                 WHERE (patient_number LIKE ?1 ESCAPE '\\'
-                    OR first_name LIKE ?1 ESCAPE '\\'
-                    OR last_name LIKE ?1 ESCAPE '\\'
-                    OR (first_name || ' ' || last_name) LIKE ?1 ESCAPE '\\'
-                    OR (last_name || ' ' || first_name) LIKE ?1 ESCAPE '\\'
-                    OR phone LIKE ?1 ESCAPE '\\'){archive_filter}
-                 ORDER BY last_name, first_name LIMIT 200"
-            );
-            (sql, Some(pattern))
+    let (sql, bind): (String, Vec<String>) = match search {
+        Some(query) if !query.trim().is_empty() => match fts_query(query) {
+            Some(match_q) => {
+                let latter = if include_archived { "" } else { " AND p.archived_at IS NULL" };
+                let pcols: Vec<String> = COLUMNS
+                    .split(',')
+                    .map(|c| format!("p.{}", c.trim()))
+                    .collect();
+                let sql = format!(
+                    "SELECT {} FROM patients p
+                     JOIN patients_fts ON patients_fts.rowid = p.rowid
+                     WHERE patients_fts MATCH ?1{latter}
+                     ORDER BY p.last_name, p.first_name LIMIT 200",
+                    pcols.join(", ")
+                );
+                (sql, vec![match_q])
+            }
+            None => {
+                let archive_filter = if include_archived { "" } else { " AND archived_at IS NULL" };
+                let sql = format!(
+                    "SELECT {COLUMNS} FROM patients
+                     WHERE (patient_number LIKE ?1 ESCAPE '\\'
+                        OR first_name LIKE ?1 ESCAPE '\\'
+                        OR last_name LIKE ?1 ESCAPE '\\'
+                        OR (first_name || ' ' || last_name) LIKE ?1 ESCAPE '\\'
+                        OR (last_name || ' ' || first_name) LIKE ?1 ESCAPE '\\'
+                        OR phone LIKE ?1 ESCAPE '\\'){archive_filter}
+                     ORDER BY last_name, first_name LIMIT 200"
+                );
+                (sql, vec![like_pattern(query)])
+            }
+        },
+        _ => {
+            let archive_filter = if include_archived { "" } else { " AND archived_at IS NULL" };
+            (
+                format!("SELECT {COLUMNS} FROM patients WHERE 1 = 1{archive_filter} ORDER BY last_name, first_name LIMIT 200"),
+                Vec::new(),
+            )
         }
-        _ => (
-            format!("SELECT {COLUMNS} FROM patients WHERE 1 = 1{archive_filter} ORDER BY last_name, first_name LIMIT 200"),
-            None,
-        ),
     };
     let mut stmt = conn.prepare_cached(&sql)?;
-    let rows = match &pattern {
-        Some(p) => stmt.query_map(params![p], row_to_patient)?,
-        None => stmt.query_map([], row_to_patient)?,
-    };
+    let rows = stmt.query_map(rusqlite::params_from_iter(bind.iter()), row_to_patient)?;
     let mut out = Vec::new();
     for row in rows {
         out.push(row?);

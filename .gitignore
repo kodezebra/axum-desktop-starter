@@ -7,3 +7,7 @@ web/dist-tauri/
 release-assets/
 *.log
 runtime.json
+
+# test artifacts
+web/test-results/
+web/playwright-report/
