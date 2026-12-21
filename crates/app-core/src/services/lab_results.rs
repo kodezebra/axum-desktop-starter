@@ -73,7 +73,19 @@ impl super::lab_service::LaboratoryService {
                         }
                     }
                 };
-                Ok((None, None, Some(canonical)))
+                // Optional free-text detail alongside the coded value
+                // (e.g. malaria "Positive 2+" + "2-3 mps, Pf
+                // trophozoites"): the code keeps flagging/trending,
+                // the detail carries what a list cannot enumerate.
+                let detail = text.map(str::trim).filter(|s| !s.is_empty());
+                if let Some(d) = detail {
+                    if d.chars().count() > 500 {
+                        return Err(AppError::validation(
+                            "result detail must be at most 500 characters",
+                        ));
+                    }
+                }
+                Ok((None, detail.map(str::to_string), Some(canonical)))
             }
             _ => {
                 let trimmed = text
