@@ -915,6 +915,7 @@ export const receiveStock = (input: Record<string, unknown>) =>
     method: 'POST',
     body: JSON.stringify(input),
   });
+export const nextBatchNumber = () => request<{ batch_number: string }>(`${V1}/stock-batches/next-number`);
 export const receiveStockBulk = (input: { reference?: string | null; supplier?: string | null; lines: ReceiveStockLine[] }, idempotencyKey: string) =>
   request<StockReceiptView>(`${V1}/stock-receipts`, {
     method: 'POST',

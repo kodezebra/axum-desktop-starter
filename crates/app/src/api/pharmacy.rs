@@ -45,6 +45,7 @@ pub fn routes() -> Router<AppState> {
         .route("/api/v1/drugs/suggest", get(suggest_dose))
         .route("/api/v1/drugs/reference", get(search_drug_reference))
         .route("/api/v1/stock-batches", axum::routing::post(receive_stock))
+        .route("/api/v1/stock-batches/next-number", get(next_batch_number))
         .route(
             "/api/v1/stock-receipts",
             axum::routing::post(receive_stock_bulk),
@@ -141,6 +142,23 @@ async fn suggest_dose(
         })
         .await?,
     ))
+}
+
+#[derive(serde::Serialize)]
+struct NextBatchNumber {
+    batch_number: String,
+}
+
+async fn next_batch_number(
+    State(state): State<AppState>,
+    Extension(_user): Extension<CurrentUser>,
+) -> ApiResult<Json<NextBatchNumber>> {
+    Ok(Json(NextBatchNumber {
+        batch_number: crate::api::blocking(state.clinic.clone(), move |c| {
+            c.pharmacy.next_batch_number()
+        })
+        .await?,
+    }))
 }
 
 async fn receive_stock(

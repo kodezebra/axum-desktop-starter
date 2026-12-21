@@ -5,6 +5,7 @@
     getPrescription,
     listMedicines,
     listPendingPrescriptions,
+    nextBatchNumber,
     receiveStockBulk,
     searchDrugReference,
     setMedicinePrice,
@@ -110,6 +111,18 @@
       ? ([...addMedSearch.results, ...medicines].find((m) => m.name.trim().toLowerCase() === med.name.trim().toLowerCase()) ?? null)
       : null,
   );
+  // Suggested medicine code from name + strength ("Amoxicillin 500mg"
+  // → AMOX500): a "use this" chip under the Code field, always editable.
+  const codeSuggestion = $derived.by(() => {
+    const letters = med.name.trim().split(/\s+/)[0]?.replace(/[^a-zA-Z]/g, '').toUpperCase().slice(0, 4) ?? '';
+    if (letters.length < 2) return null;
+    const source = med.strength?.trim() ? med.strength : med.name;
+    const groups = source.match(/\d+/g) ?? [];
+    const digits = !groups.length ? '' : source.toLowerCase().includes('ml') ? groups[0] : groups.join('');
+    const code = letters + digits;
+    const taken = [...addMedSearch.results, ...medicines].some((m) => m.code.toLowerCase() === code.toLowerCase());
+    return { code, taken };
+  });
   let priceDrafts = $state<Record<string, string>>({});
   const priceMutation = createMutation(() => ({
     mutationFn: (v: { id: string; price: number }) => setMedicinePrice(v.id, v.price),
@@ -135,6 +148,12 @@
   let receiptKey = $state(uuid());
   const receiptTotalQty = $derived(receiptLines.reduce((s, l) => s + l.quantity, 0));
   const receiptTotalCost = $derived(receiptLines.reduce((s, l) => s + l.quantity * l.purchase_price, 0));
+  // Generate-button preview: server peek of the next RCV number
+  // (not allocated — posting assigns authoritatively), advanced by
+  // the auto lines already staged so previews stay sequential.
+  let batchSeqBase = $state<number | null>(null);
+  const autoStagedCount = $derived(receiptLines.filter((l) => l.auto_batch_number).length);
+  const currentBatchPreview = $derived(batchSeqBase != null ? `RCV${String(batchSeqBase + autoStagedCount).padStart(4, '0')}` : '');
   const selectedReceiveMed = $derived(medicines.find((m) => m.id === stock.medicine_id) ?? receiveResults.find((m) => m.id === stock.medicine_id) ?? null);
   const expiryOptional = $derived(selectedReceiveMed?.track_expiry === false || stock.no_expiry_on_pack);
   let showAddMed = $state(false);
@@ -298,6 +317,24 @@
     }
   }
 
+  async function generateBatch() {
+    if (batchSeqBase == null) {
+      try {
+        const r = await nextBatchNumber();
+        batchSeqBase = Number(r.batch_number.replace(/\D/g, '')) || 1;
+      } catch (e) {
+        return showToast(e instanceof Error ? e.message : 'Could not generate a batch number', 'err');
+      }
+    }
+    const preview = `RCV${String(batchSeqBase + autoStagedCount).padStart(4, '0')}`;
+    stock = { ...stock, auto_batch_number: true, batch_number: preview };
+  }
+
+  function clearAutoBatch() {
+    stock = { ...stock, auto_batch_number: false, batch_number: '' };
+    document.getElementById('ph-batch')?.focus();
+  }
+
   // Stage the editor's batch as a receipt line (posting happens
   // once, atomically, via Post receipt below).
   function addLine(ev: SubmitEvent) {
@@ -319,7 +356,7 @@
     if (selling === 0 && purchase > 0) {
       return showToast('Selling price is required for stock bought at a cost — set the medicine price first', 'err');
     }
-    const batch = stock.auto_batch_number ? '' : stock.batch_number.trim();
+    const batch = stock.auto_batch_number ? stock.batch_number.trim() || currentBatchPreview : stock.batch_number.trim();
     if (
       batch &&
       receiptLines.some((l) => l.medicine_id === stock.medicine_id && !l.auto_batch_number && l.batch_number === batch)
@@ -377,7 +414,9 @@
           supplier: receiptSupplier.trim() || null,
           lines: receiptLines.map((l) => ({
             medicine_id: l.medicine_id,
-            batch_number: l.batch_number,
+            // Auto lines carry only the preview; the server assigns
+            // the authoritative RCV number at posting.
+            batch_number: l.auto_batch_number ? '' : l.batch_number,
             auto_batch_number: l.auto_batch_number,
             expiry_date: l.expiry_date,
             no_expiry_on_pack: l.no_expiry_on_pack,
@@ -393,6 +432,7 @@
       receiptRef = '';
       receiptSupplier = '';
       receiptKey = uuid();
+      batchSeqBase = null;
       await load();
       document.getElementById('ph-medicine')?.focus();
     } catch (e) {
@@ -647,7 +687,16 @@
         {#if addRefId}
           <p class="muted text-xs @sm:col-span-2">Filled from the drug reference — check the strength and dosage form, then edit anything before adding.</p>
         {/if}
-        <Field label="Code" forId="ph-code" required><input id="ph-code" class="input" required bind:value={med.code} /></Field>
+        <div>
+          <Field label="Code" forId="ph-code" required><input id="ph-code" class="input" required bind:value={med.code} /></Field>
+          {#if codeSuggestion && codeSuggestion.code !== med.code}
+            <p class="mt-1 text-xs">
+              <span class="muted">Suggested:</span>
+              <button type="button" disabled={codeSuggestion.taken} class="ml-1 rounded-full border border-border px-2 py-0.5 font-mono text-xs hover:bg-surface2 disabled:opacity-50" onclick={() => { if (codeSuggestion) med.code = codeSuggestion.code; }}>{codeSuggestion.code} — use this</button>
+              {#if codeSuggestion.taken}<span class="muted ml-1">(already used)</span>{/if}
+            </p>
+          {/if}
+        </div>
         <Field label="Name" forId="ph-name" required><input id="ph-name" class="input" required value={med.name} oninput={(e) => { med.name = e.currentTarget.value; duplicateMed = null; addRefId = null; }} /></Field>
         <Field label="Generic" forId="ph-generic"><input id="ph-generic" class="input" bind:value={med.generic_name} /></Field>
         <Field label="Strength" forId="ph-strength"><input id="ph-strength" class="input" bind:value={med.strength} /></Field>
@@ -706,13 +755,16 @@
             </p>
           {/if}
         </div>
-        <Field label="Batch" forId="ph-batch" required={!stock.auto_batch_number} hint={stock.auto_batch_number ? 'Internal RCV number generated on save — not a manufacturer lot' : 'Type the batch printed on the pack'}>
-          <input id="ph-batch" class="input" required={!stock.auto_batch_number} disabled={stock.auto_batch_number} placeholder={stock.auto_batch_number ? 'Generated on save' : undefined} bind:value={stock.batch_number} />
+        <Field label="Batch" forId="ph-batch" required={!stock.auto_batch_number} hint={stock.auto_batch_number ? 'Suggested internal number — the final RCV number is confirmed when the receipt posts' : 'Type the batch printed on the pack, or generate an internal one'}>
+          <div class="flex items-center gap-1.5">
+            <input id="ph-batch" class="input flex-1" required={!stock.auto_batch_number} disabled={stock.auto_batch_number} placeholder={stock.auto_batch_number ? currentBatchPreview : undefined} bind:value={stock.batch_number} />
+            {#if stock.auto_batch_number}
+              <button type="button" class="btn shrink-0 px-1.5" aria-label="Clear generated batch number" onclick={clearAutoBatch}><X size={14} /></button>
+            {:else}
+              <Button type="button" size="sm" variant="ghost" onclick={generateBatch}>Generate</Button>
+            {/if}
+          </div>
         </Field>
-        <label class="flex items-start gap-2 text-sm @sm:col-span-2">
-          <input type="checkbox" class="mt-0.5" bind:checked={stock.auto_batch_number} />
-          <span>Generate internal batch <span class="muted text-xs">(RCV#### — use only when the pack shows no batch number)</span></span>
-        </label>
         <Field label="Expiry" required={!expiryOptional} hint={selectedReceiveMed && !selectedReceiveMed.track_expiry ? 'Expiry is not tracked for this medicine' : stock.no_expiry_on_pack ? 'Undated stock: flagged in the catalogue and dispensed after dated stock' : 'Enter the date printed on the pack (month/year packs: pick the last day of that month)'}>
           {#if stock.no_expiry_on_pack}
             <p class="muted text-sm">No expiry date will be recorded for this batch.</p>
@@ -740,7 +792,7 @@
               {#each receiptLines as l, i (i)}
                 <tr>
                   <td>{l.medicine_name}</td>
-                  <td>{l.auto_batch_number ? 'RCV#### on save' : l.batch_number}</td>
+                  <td>{l.auto_batch_number ? `${l.batch_number || 'RCV####'} (suggested)` : l.batch_number}</td>
                   <td>{l.no_expiry_on_pack || !l.expiry_date ? 'no date' : l.expiry_date}</td>
                   <td>{l.quantity}</td>
                   <td>{ugx(l.purchase_price)}</td>
