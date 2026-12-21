@@ -106,7 +106,7 @@ pub fn run_for_period(conn: &Connection, period: &str) -> Result<Option<PayrollR
 }
 
 pub fn list_runs(conn: &Connection) -> Result<Vec<PayrollRun>> {
-    let mut stmt = conn.prepare(&format!(
+    let mut stmt = conn.prepare_cached(&format!(
         "SELECT {RUN_COLUMNS} FROM payroll_runs ORDER BY period DESC LIMIT 60"
     ))?;
     let rows = stmt.query_map([], row_to_run)?;
@@ -118,7 +118,7 @@ pub fn list_runs(conn: &Connection) -> Result<Vec<PayrollRun>> {
 }
 
 pub fn list_items(conn: &Connection, run_id: Uuid) -> Result<Vec<PayrollItem>> {
-    let mut stmt = conn.prepare(&format!(
+    let mut stmt = conn.prepare_cached(&format!(
         "SELECT {ITEM_COLUMNS} FROM payroll_items WHERE payroll_run_id = ?1 \
              ORDER BY staff_name LIMIT 500"
     ))?;

@@ -199,7 +199,7 @@ pub fn list_tests(
         " ORDER BY category, display_name LIMIT {}",
         limit.unwrap_or(500).clamp(1, 500)
     ));
-    let mut stmt = conn.prepare(&sql)?;
+    let mut stmt = conn.prepare_cached(&sql)?;
     let refs: Vec<&dyn rusqlite::ToSql> = params_vec
         .iter()
         .map(|p| p as &dyn rusqlite::ToSql)
@@ -236,7 +236,7 @@ pub fn list_panel_components(conn: &Connection, panel_test_id: Uuid) -> Result<V
          WHERE pi.panel_test_id = ?1 ORDER BY pi.sort_order",
         cols.join(", ")
     );
-    let mut stmt = conn.prepare(&sql)?;
+    let mut stmt = conn.prepare_cached(&sql)?;
     let rows = stmt.query_map(params![panel_test_id.to_string()], row_to_test)?;
     let mut out = Vec::new();
     for row in rows {
@@ -307,7 +307,7 @@ pub fn require_order(conn: &Connection, id: Uuid) -> Result<LabOrder> {
 }
 
 pub fn list_orders_for_patient(conn: &Connection, patient_id: Uuid) -> Result<Vec<LabOrder>> {
-    let mut stmt = conn.prepare(&format!(
+    let mut stmt = conn.prepare_cached(&format!(
         "SELECT {ORDER_COLUMNS} FROM lab_orders WHERE patient_id = ?1 ORDER BY created_at"
     ))?;
     let rows = stmt.query_map(params![patient_id.to_string()], row_to_order)?;
@@ -319,7 +319,7 @@ pub fn list_orders_for_patient(conn: &Connection, patient_id: Uuid) -> Result<Ve
 }
 
 pub fn list_orders_for_encounter(conn: &Connection, encounter_id: Uuid) -> Result<Vec<LabOrder>> {
-    let mut stmt = conn.prepare(&format!(
+    let mut stmt = conn.prepare_cached(&format!(
         "SELECT {ORDER_COLUMNS} FROM lab_orders WHERE encounter_id = ?1 ORDER BY created_at"
     ))?;
     let rows = stmt.query_map(params![encounter_id.to_string()], row_to_order)?;
@@ -398,7 +398,7 @@ pub fn insert_order_item(conn: &Connection, item: &LabOrderItem) -> Result<()> {
 }
 
 pub fn list_order_items(conn: &Connection, order_id: Uuid) -> Result<Vec<LabOrderItem>> {
-    let mut stmt = conn.prepare(&format!(
+    let mut stmt = conn.prepare_cached(&format!(
         "SELECT {ITEM_COLUMNS} FROM lab_order_items WHERE order_id = ?1 ORDER BY sort_order, rowid"
     ))?;
     let rows = stmt.query_map(params![order_id.to_string()], row_to_item)?;
@@ -451,7 +451,7 @@ pub fn get_sample(conn: &Connection, id: Uuid) -> Result<Option<LabSample>> {
 }
 
 pub fn list_samples_for_order(conn: &Connection, order_id: Uuid) -> Result<Vec<LabSample>> {
-    let mut stmt = conn.prepare(&format!(
+    let mut stmt = conn.prepare_cached(&format!(
         "SELECT {SAMPLE_COLUMNS} FROM lab_samples WHERE order_id = ?1 ORDER BY created_at"
     ))?;
     let rows = stmt.query_map(params![order_id.to_string()], row_to_sample)?;

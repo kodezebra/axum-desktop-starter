@@ -145,7 +145,7 @@ pub fn list_invoice_views(conn: &Connection, status: Option<&str>) -> Result<Vec
             patient_name: row.get(14)?,
         })
     }
-    let mut stmt = conn.prepare(&sql)?;
+    let mut stmt = conn.prepare_cached(&sql)?;
     let rows = match status {
         Some(s) => stmt.query_map(params![s], row_to_view)?,
         None => stmt.query_map([], row_to_view)?,
@@ -166,7 +166,7 @@ pub fn list_invoices(conn: &Connection, status: Option<&str>) -> Result<Vec<Invo
             "SELECT {INVOICE_COLUMNS} FROM invoices ORDER BY created_at DESC LIMIT 200"
         ),
     };
-    let mut stmt = conn.prepare(&sql)?;
+    let mut stmt = conn.prepare_cached(&sql)?;
     let rows = match status {
         Some(s) => stmt.query_map(params![s], row_to_invoice)?,
         None => stmt.query_map([], row_to_invoice)?,
@@ -196,7 +196,7 @@ pub fn insert_item(conn: &Connection, item: &InvoiceItem) -> Result<()> {
 }
 
 pub fn list_items(conn: &Connection, invoice_id: Uuid) -> Result<Vec<InvoiceItem>> {
-    let mut stmt = conn.prepare(&format!(
+    let mut stmt = conn.prepare_cached(&format!(
         "SELECT {ITEM_COLUMNS} FROM invoice_items WHERE invoice_id = ?1 ORDER BY rowid"
     ))?;
     let rows = stmt.query_map(params![invoice_id.to_string()], row_to_item)?;
@@ -250,7 +250,7 @@ pub fn get_payment(conn: &Connection, id: Uuid) -> Result<Option<Payment>> {
 }
 
 pub fn list_payments(conn: &Connection, invoice_id: Uuid) -> Result<Vec<Payment>> {
-    let mut stmt = conn.prepare(&format!(
+    let mut stmt = conn.prepare_cached(&format!(
         "SELECT {PAYMENT_COLUMNS} FROM payments WHERE invoice_id = ?1 ORDER BY created_at"
     ))?;
     let rows = stmt.query_map(params![invoice_id.to_string()], row_to_payment)?;
@@ -300,7 +300,7 @@ pub fn uncharged_lab_orders(
     conn: &Connection,
 ) -> Result<Vec<crate::domain::billing::UnchargedCharge>> {
     use crate::domain::billing::UnchargedCharge;
-    let mut stmt = conn.prepare(
+    let mut stmt = conn.prepare_cached(
         "SELECT o.id, o.order_number, o.encounter_id, o.created_at, \
                 (p.first_name || ' ' || coalesce(p.middle_name || ' ', '') || p.last_name), \
                 (SELECT coalesce(SUM(price_snapshot), 0) FROM lab_order_items WHERE order_id = o.id) \
@@ -331,7 +331,7 @@ pub fn uncharged_dispensing(
     conn: &Connection,
 ) -> Result<Vec<crate::domain::billing::UnchargedCharge>> {
     use crate::domain::billing::UnchargedCharge;
-    let mut stmt = conn.prepare(
+    let mut stmt = conn.prepare_cached(
         "SELECT r.id, rx.prescription_number, rx.encounter_id, r.dispensed_at, \
                 (p.first_name || ' ' || coalesce(p.middle_name || ' ', '') || p.last_name), \
                 (SELECT coalesce(SUM(di.quantity_dispensed * b.selling_price), 0) \
@@ -368,7 +368,7 @@ pub fn dispensing_charge_rows(
     conn: &Connection,
     record_id: Uuid,
 ) -> Result<Vec<(String, i64, i64)>> {
-    let mut stmt = conn.prepare(
+    let mut stmt = conn.prepare_cached(
         "SELECT m.name, m.code, di.quantity_dispensed, b.selling_price \
          FROM dispensing_items di \
          JOIN stock_batches b ON b.id = di.batch_id \
@@ -441,7 +441,7 @@ pub fn set_due_date(conn: &Connection, invoice_id: Uuid, due_date: &Option<Strin
 /// Open invoices on an account, oldest first — the FIFO order a
 /// lump-sum company payment is allocated in.
 pub fn list_open_account_invoices(conn: &Connection, account_id: Uuid) -> Result<Vec<Invoice>> {
-    let mut stmt = conn.prepare(&format!(
+    let mut stmt = conn.prepare_cached(&format!(
         "SELECT {INVOICE_COLUMNS} FROM invoices \
              WHERE billing_account_id = ?1 AND status != 'PAID' \
              ORDER BY created_at ASC, invoice_number ASC LIMIT 1000"
@@ -475,7 +475,7 @@ pub fn list_account_invoices(
         ));
     }
     sql.push_str(" ORDER BY created_at ASC, invoice_number ASC LIMIT 1000");
-    let mut stmt = conn.prepare(&sql)?;
+    let mut stmt = conn.prepare_cached(&sql)?;
     let mut params_vec: Vec<String> = vec![account_id.to_string()];
     if let Some(f) = from {
         params_vec.push(f.to_string());
@@ -512,7 +512,7 @@ pub fn list_by_account_payment(
     conn: &Connection,
     account_payment_id: Uuid,
 ) -> Result<Vec<Payment>> {
-    let mut stmt = conn.prepare(&format!(
+    let mut stmt = conn.prepare_cached(&format!(
         "SELECT {PAYMENT_COLUMNS} FROM payments \
              WHERE account_payment_id = ?1 ORDER BY created_at, receipt_number"
     ))?;

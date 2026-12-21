@@ -111,7 +111,7 @@ pub fn list_active(
 ) -> Result<Vec<DiagnosisCatalogueEntry>> {
     let mut out = Vec::new();
     if let Some(category) = category.filter(|c| !c.trim().is_empty()) {
-        let mut stmt = conn.prepare(&format!(
+        let mut stmt = conn.prepare_cached(&format!(
             "SELECT {COLUMNS} FROM diagnosis_catalogue \
              WHERE is_active = 1 AND category = ?1 ORDER BY description"
         ))?;
@@ -120,7 +120,7 @@ pub fn list_active(
             out.push(row?);
         }
     } else {
-        let mut stmt = conn.prepare(&format!(
+        let mut stmt = conn.prepare_cached(&format!(
             "SELECT {COLUMNS} FROM diagnosis_catalogue \
              WHERE is_active = 1 ORDER BY category, description"
         ))?;

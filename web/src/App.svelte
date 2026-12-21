@@ -19,19 +19,50 @@
   import { applyTheme, dismissToast, go, roleCan, roleLabel, showToast, store, type Screen } from './lib/store.svelte';
   import Menu from './lib/components/ui/Menu.svelte';
   import Logo from './lib/components/Logo.svelte';
-  import Dashboard from './screens/Dashboard.svelte';
-  import Patients from './screens/Patients.svelte';
-  import Queue from './screens/Queue.svelte';
-  import Consultation from './screens/Consultation.svelte';
-  import Pharmacy from './screens/Pharmacy.svelte';
-  import Laboratory from './screens/Laboratory.svelte';
-  import Billing from './screens/Billing.svelte';
-  import Accounts from './screens/Accounts.svelte';
-  import Staff from './screens/Staff.svelte';
-  import Payroll from './screens/Payroll.svelte';
-  import Users from './screens/Users.svelte';
-  import Network from './screens/Network.svelte';
-  import Settings from './screens/Settings.svelte';
+  // Screens load lazily (one chunk each): the shell stays small so
+  // first paint on modest clinic hardware isn't gated on every
+  // workspace's code. Chunks are cached after first load; a failed
+  // chunk (e.g. stale index after a redeploy) offers a reload, which
+  // refetches the no-cache index.html.
+  import type { Component } from 'svelte';
+  const SCREEN_LOADERS: Record<Screen, () => Promise<{ default: Component }>> = {
+    dashboard: () => import('./screens/Dashboard.svelte'),
+    patients: () => import('./screens/Patients.svelte'),
+    queue: () => import('./screens/Queue.svelte'),
+    consultation: () => import('./screens/Consultation.svelte'),
+    pharmacy: () => import('./screens/Pharmacy.svelte'),
+    laboratory: () => import('./screens/Laboratory.svelte'),
+    billing: () => import('./screens/Billing.svelte'),
+    accounts: () => import('./screens/Accounts.svelte'),
+    staff: () => import('./screens/Staff.svelte'),
+    payroll: () => import('./screens/Payroll.svelte'),
+    users: () => import('./screens/Users.svelte'),
+    network: () => import('./screens/Network.svelte'),
+    settings: () => import('./screens/Settings.svelte'),
+  };
+  const screenCache = new Map<Screen, Promise<{ default: Component }>>();
+  function loadScreenComponent(screen: Screen) {
+    let pending = screenCache.get(screen);
+    if (!pending) {
+      pending = SCREEN_LOADERS[screen]();
+      screenCache.set(screen, pending);
+    }
+    return pending;
+  }
+  let activeScreen = $state<{ screen: Screen; component: Component } | null>(null);
+  let screenError = $state(false);
+  $effect(() => {
+    const screen = store.screen;
+    screenError = false;
+    void loadScreenComponent(screen)
+      .then((mod) => {
+        if (store.screen === screen) activeScreen = { screen, component: mod.default };
+      })
+      .catch(() => {
+        screenCache.delete(screen);
+        if (store.screen === screen) screenError = true;
+      });
+  });
   import {
     Activity, Bell, Building2, ChevronDown, CircleCheck, FlaskConical, IdCard, KeyRound,
     LayoutGrid, ListOrdered, LogIn, LogOut, Menu as MenuIcon, Network as NetworkIcon, PanelLeft, Pill, Plus, Receipt,
@@ -419,14 +450,14 @@
       </div>
       <nav class="flex-1 overflow-y-auto px-2 pb-2" aria-label="Primary">
         {#each visibleNav.filter((n) => n.group === '') as item (item.screen)}
-          <button class="navitem" class:active={store.screen === item.screen} aria-current={store.screen === item.screen ? 'page' : undefined} title={item.label} onclick={() => go(item.screen)}>
+          <button class="navitem" class:active={store.screen === item.screen} aria-current={store.screen === item.screen ? 'page' : undefined} title={item.label} onmouseenter={() => void loadScreenComponent(item.screen)} onfocus={() => void loadScreenComponent(item.screen)} onclick={() => go(item.screen)}>
             <item.icon size={17} aria-hidden="true" /> <span class="nav-label">{item.label}</span>
           </button>
         {/each}
         {#each visibleGroups as group (group.label)}
           <p class="navgroup">{group.label}</p>
           {#each group.items as item (item.screen)}
-            <button class="navitem" class:active={store.screen === item.screen} aria-current={store.screen === item.screen ? 'page' : undefined} title={item.label} onclick={() => go(item.screen)}>
+            <button class="navitem" class:active={store.screen === item.screen} aria-current={store.screen === item.screen ? 'page' : undefined} title={item.label} onmouseenter={() => void loadScreenComponent(item.screen)} onfocus={() => void loadScreenComponent(item.screen)} onclick={() => go(item.screen)}>
               <item.icon size={17} aria-hidden="true" /> <span class="nav-label">{item.label}</span>
             </button>
           {/each}
@@ -545,19 +576,16 @@
       <div id="main-content" tabindex="-1" class="min-h-0 flex-1 overflow-y-auto overflow-x-clip p-4 xl:p-6">
         <div class="mx-auto w-full max-w-[1600px] @container/main">
         {#key store.screen}
-          {#if store.screen === 'dashboard'}<Dashboard />
-          {:else if store.screen === 'patients'}<Patients />
-          {:else if store.screen === 'queue'}<Queue />
-          {:else if store.screen === 'consultation'}<Consultation />
-          {:else if store.screen === 'pharmacy'}<Pharmacy />
-          {:else if store.screen === 'laboratory'}<Laboratory />
-          {:else if store.screen === 'billing'}<Billing />
-          {:else if store.screen === 'accounts'}<Accounts />
-          {:else if store.screen === 'staff'}<Staff />
-          {:else if store.screen === 'payroll'}<Payroll />
-          {:else if store.screen === 'users'}<Users />
-          {:else if store.screen === 'network'}<Network />
-          {:else if store.screen === 'settings'}<Settings />
+          {#if screenError}
+            <div class="card text-danger">
+              <p>Couldn’t load this screen — the app may have been updated.</p>
+              <Button class="mt-2" onclick={() => window.location.reload()}>Reload app</Button>
+            </div>
+          {:else if activeScreen?.screen === store.screen}
+            {@const ScreenComponent = activeScreen.component}
+            <ScreenComponent />
+          {:else}
+            <p class="muted">Loading…</p>
           {/if}
         {/key}
         </div>

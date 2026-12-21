@@ -18,6 +18,8 @@
   "devDependencies": {
     "@sveltejs/vite-plugin-svelte": "^7.3.3",
     "@tailwindcss/vite": "^4.3.5",
+    "@tanstack/svelte-query-devtools": "^6.4.12",
+    "rollup-plugin-visualizer": "^7.3.0",
     "svelte-check": "^4.8.1",
     "tailwindcss": "^4.3.5",
     "typescript": "^6",

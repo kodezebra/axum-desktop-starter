@@ -29,7 +29,7 @@ pub struct LabCharge {
 }
 
 pub fn charges_for_encounter(conn: &Connection, encounter_id: Uuid) -> Result<Vec<LabCharge>> {
-    let mut stmt = conn.prepare(
+    let mut stmt = conn.prepare_cached(
         "SELECT i.display_name_snapshot, i.local_code_snapshot, i.price_snapshot, \
                 o.order_number, o.id \
          FROM lab_order_items i \
@@ -56,7 +56,7 @@ pub fn charges_for_encounter(conn: &Connection, encounter_id: Uuid) -> Result<Ve
 /// Charges for one completed order (verify path stamps charged_at
 /// before posting, so this intentionally ignores charged_at).
 pub fn charges_for_order(conn: &Connection, order_id: Uuid) -> Result<Vec<LabCharge>> {
-    let mut stmt = conn.prepare(
+    let mut stmt = conn.prepare_cached(
         "SELECT i.display_name_snapshot, i.local_code_snapshot, i.price_snapshot, \
                 o.order_number, o.id \
          FROM lab_order_items i \
@@ -180,7 +180,7 @@ pub fn list_order_views(
         sql.push_str(&format!(" AND patient_id = ?{}", params_vec.len()));
     }
     sql.push_str(" ORDER BY created_at DESC LIMIT 200");
-    let mut stmt = conn.prepare(&sql)?;
+    let mut stmt = conn.prepare_cached(&sql)?;
     let refs: Vec<&dyn rusqlite::ToSql> = params_vec
         .iter()
         .map(|p| p as &dyn rusqlite::ToSql)
@@ -239,7 +239,7 @@ pub fn list_order_summaries(
         sql.push_str(&format!(" AND o.patient_id = ?{}", params_vec.len()));
     }
     sql.push_str(" ORDER BY o.created_at DESC LIMIT 200");
-    let mut stmt = conn.prepare(&sql)?;
+    let mut stmt = conn.prepare_cached(&sql)?;
     let refs: Vec<&dyn rusqlite::ToSql> = params_vec
         .iter()
         .map(|p| p as &dyn rusqlite::ToSql)
@@ -280,7 +280,7 @@ pub fn list_order_summaries(
 
 /// Pending worklist: ordered/in-progress orders, oldest first.
 pub fn list_pending_views(conn: &Connection) -> Result<Vec<LabOrderView>> {
-    let mut stmt = conn.prepare(
+    let mut stmt = conn.prepare_cached(
         "SELECT id FROM lab_orders WHERE status IN ('ORDERED', 'IN_PROGRESS') \
          ORDER BY created_at",
     )?;

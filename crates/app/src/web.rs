@@ -31,6 +31,13 @@ pub async fn serve(uri: Uri) -> Response {
                 CACHE_CONTROL,
                 HeaderValue::from_static("no-cache"),
             );
+        } else if path.starts_with("assets/") {
+            // Vite content-hashes filenames: the URL changes whenever
+            // the bytes do, so these can be cached forever.
+            response.headers_mut().insert(
+                CACHE_CONTROL,
+                HeaderValue::from_static("public, max-age=31536000, immutable"),
+            );
         }
         return response;
     }
