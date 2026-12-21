@@ -249,6 +249,49 @@ impl LaboratoryService {
         Ok(detail)
     }
 
+    /// Remove a catalogue test created by mistake (soft-hide, never
+    /// delete): it vanishes from the catalogue and ordering, while
+    /// existing orders, results, and invoice snapshots stay intact.
+    pub fn archive_test(&self, id: Uuid, actor: &str) -> Result<LabTestDetail> {
+        self.set_test_active(id, actor, false)
+    }
+
+    /// Undo a removal (mistaken archive): the test returns to the
+    /// catalogue and ordering exactly as it was.
+    pub fn restore_test(&self, id: Uuid, actor: &str) -> Result<LabTestDetail> {
+        self.set_test_active(id, actor, true)
+    }
+
+    fn set_test_active(&self, id: Uuid, actor: &str, active: bool) -> Result<LabTestDetail> {
+        let mut db = self.db.lock().expect("db lock poisoned");
+        let tx = db.transaction()?;
+        let existing = lab_repo::require_test(&tx, id)?;
+        if existing.is_active == active {
+            return Err(AppError::validation(if active {
+                "test is not removed"
+            } else {
+                "test is already removed"
+            }));
+        }
+        lab_repo::set_test_active(&tx, id, active)?;
+        support::audit(
+            &tx,
+            actor,
+            if active {
+                "LAB_TEST_RESTORED"
+            } else {
+                "LAB_TEST_ARCHIVED"
+            },
+            "lab_test",
+            &id.to_string(),
+            Some(existing.local_code.clone()),
+        )?;
+        let detail = lab_repo::get_test_detail(&tx, id)?
+            .ok_or_else(|| AppError::not_found("lab test not found"))?;
+        tx.commit()?;
+        Ok(detail)
+    }
+
     pub fn list_tests(
         &self,
         active_only: bool,

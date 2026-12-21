@@ -181,6 +181,27 @@ pub fn set_medicine_price(conn: &Connection, id: Uuid, selling_price: i64) -> Re
     Ok(())
 }
 
+/// Soft-remove/restore a medicine (hide, never delete): the row,
+/// its stock batches, and every prescription/dispensing record stay
+/// intact for audit; inactive medicines vanish from lists/pickers
+/// and cannot be prescribed until restored.
+pub fn set_medicine_active(conn: &Connection, id: Uuid, active: bool) -> Result<()> {
+    conn.execute(
+        "UPDATE medicines SET is_active = ?2 WHERE id = ?1",
+        params![id.to_string(), if active { 1 } else { 0 }],
+    )?;
+    Ok(())
+}
+
+/// Total units still on the shelf, across all batches.
+pub fn medicine_stock_remaining(conn: &Connection, id: Uuid) -> Result<i64> {
+    Ok(conn.query_row(
+        "SELECT COALESCE(SUM(quantity_remaining), 0) FROM stock_batches WHERE medicine_id = ?1",
+        params![id.to_string()],
+        |row| row.get(0),
+    )?)
+}
+
 pub fn insert_batch(conn: &Connection, batch: &StockBatch) -> Result<()> {
     conn.execute(
         &format!("INSERT INTO stock_batches ({BATCH_COLUMNS}) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)"),

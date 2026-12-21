@@ -906,6 +906,10 @@ export const createMedicine = (input: Record<string, unknown>) =>
     method: 'POST',
     body: JSON.stringify(input),
   });
+export const archiveMedicine = (id: string) =>
+  request<Medicine>(`${V1}/medicines/${enc(id)}/archive`, { method: 'POST', body: JSON.stringify({}) });
+export const restoreMedicine = (id: string) =>
+  request<Medicine>(`${V1}/medicines/${enc(id)}/restore`, { method: 'POST', body: JSON.stringify({}) });
 export const setMedicinePrice = (id: string, priceUgx: number) =>
   request<Medicine>(`${V1}/medicines/${enc(id)}/price`, {
     method: 'PUT',
@@ -1055,6 +1059,10 @@ export const createLabTest = (input: Record<string, unknown>) =>
     method: 'POST',
     body: JSON.stringify(input),
   });
+export const archiveLabTest = (id: string) =>
+  request<LabTestDetail>(`${V1}/lab-tests/${enc(id)}/archive`, { method: 'POST', body: JSON.stringify({}) });
+export const restoreLabTest = (id: string) =>
+  request<LabTestDetail>(`${V1}/lab-tests/${enc(id)}/restore`, { method: 'POST', body: JSON.stringify({}) });
 export const setLabTestPrice = (id: string, priceUgx: number) =>
   request<LabTestDetail>(`${V1}/lab-tests/${enc(id)}/price`, {
     method: 'PUT',

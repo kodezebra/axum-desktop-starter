@@ -141,6 +141,18 @@ pub fn set_test_price(conn: &Connection, id: Uuid, price_ugx: i64) -> Result<()>
     Ok(())
 }
 
+/// Soft-remove/restore a catalogue test (hide, never delete): the
+/// row, its panel items, and every order/result snapshot stay intact
+/// for audit; inactive tests vanish from lists/pickers and cannot be
+/// ordered until restored.
+pub fn set_test_active(conn: &Connection, id: Uuid, active: bool) -> Result<()> {
+    conn.execute(
+        "UPDATE lab_tests SET is_active = ?2 WHERE id = ?1",
+        params![id.to_string(), if active { 1 } else { 0 }],
+    )?;
+    Ok(())
+}
+
 pub fn delete_panel_items(conn: &Connection, panel_test_id: Uuid) -> Result<()> {
     conn.execute(
         "DELETE FROM lab_panel_items WHERE panel_test_id = ?1",

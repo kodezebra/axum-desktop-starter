@@ -1,5 +1,6 @@
 <script lang="ts">
   import {
+    archiveMedicine,
     createMedicine,
     dispensePrescription,
     getPrescription,
@@ -7,6 +8,7 @@
     listPendingPrescriptions,
     nextBatchNumber,
     receiveStockBulk,
+    restoreMedicine,
     searchDrugReference,
     setMedicinePrice,
     ugx,
@@ -28,15 +30,20 @@
   import { createQuery, createMutation, useQueryClient } from '@tanstack/svelte-query';
 
   const qc = useQueryClient();
+  // The admin catalogue loads every medicine (active + removed);
+  // removed ones are hidden from this table and from pickers unless
+  // "Show removed" is ticked, so they can be restored if a mistake.
+  let showRemovedMedicines = $state(false);
   const medicinesQuery = createQuery(() => ({
     queryKey: ['medicines-admin'],
     queryFn: () => listMedicines(false, '', 500),
     staleTime: 30_000,
   }));
   const medicines = $derived(medicinesQuery.data ?? []);
+  const visibleMedicines = $derived(showRemovedMedicines ? medicines : medicines.filter((m) => m.is_active));
   // Receive-stock picker: server-side search (50/page, debounced) — rendering
   // every medicine as a picker item froze typing on large catalogues.
-  const receiveSearch = createPickerSearch<MedicineStock>('medicines-search-admin', (q) => listMedicines(false, q, 50));
+  const receiveSearch = createPickerSearch<MedicineStock>('medicines-search-admin', (q) => listMedicines(true, q, 50));
   const receiveResults = $derived(receiveSearch.results);
   const receiveLoading = $derived(receiveSearch.loading);
   const receiveError = $derived(receiveSearch.error);
@@ -234,8 +241,8 @@
     const n = Number(d);
     return !Number.isFinite(n) || n < 0 || !Number.isInteger(n);
   };
-  const changedMedCount = $derived(medicines.filter(medPriceChanged).length);
-  const anyMedPriceInvalid = $derived(medicines.some(medPriceInvalid));
+  const changedMedCount = $derived(visibleMedicines.filter(medPriceChanged).length);
+  const anyMedPriceInvalid = $derived(visibleMedicines.some(medPriceInvalid));
 
   async function saveMedicinePrice(m: MedicineStock): Promise<boolean> {
     const price = Number(priceDrafts[m.id] ?? m.selling_price);
@@ -260,8 +267,8 @@
   async function saveMedPriceAndAdvance(m: MedicineStock) {
     if (!medPriceChanged(m) || medPriceInvalid(m)) return;
     if (!(await saveMedicinePrice(m))) return;
-    const idx = medicines.findIndex((x) => x.id === m.id);
-    const next = medicines[idx + 1];
+    const idx = visibleMedicines.findIndex((x) => x.id === m.id);
+    const next = visibleMedicines[idx + 1];
     if (next) {
       requestAnimationFrame(() => {
         const el = document.getElementById(`ph-price-${next.id}`) as HTMLInputElement | null;
@@ -273,7 +280,7 @@
   }
 
   async function saveAllMedPrices() {
-    const changed = medicines.filter((m) => medPriceChanged(m) && !medPriceInvalid(m));
+    const changed = visibleMedicines.filter((m) => medPriceChanged(m) && !medPriceInvalid(m));
     if (!changed.length) return;
     let ok = 0;
     let failed = 0;
@@ -285,6 +292,38 @@
       failed ? `Saved ${ok}, ${failed} failed — remaining values kept` : `Saved ${ok} price${ok === 1 ? '' : 's'}`,
       failed && !ok ? 'err' : 'ok',
     );
+  }
+
+  // Remove = soft-hide (archive): the medicine vanishes from the
+  // catalogue and prescribing, but batches and prescription history
+  // stay intact, and it can be restored here if it was a mistake.
+  // The server refuses while stock remains, so units never vanish.
+  let removeMedFor = $state<MedicineStock | null>(null);
+  let removeMedOpen = $state(false);
+  let removingMed = $state(false);
+  async function submitRemoveMedicine() {
+    const m = removeMedFor;
+    if (!m || removingMed) return;
+    removingMed = true;
+    try {
+      await archiveMedicine(m.id);
+      showToast(`${m.name} removed from catalogue`);
+      removeMedFor = null;
+      await load();
+    } catch (e) {
+      showToast(e instanceof Error ? e.message : 'Remove failed', 'err');
+    } finally {
+      removingMed = false;
+    }
+  }
+  async function submitRestoreMedicine(m: MedicineStock) {
+    try {
+      await restoreMedicine(m.id);
+      showToast(`${m.name} restored to catalogue`);
+      await load();
+    } catch (e) {
+      showToast(e instanceof Error ? e.message : 'Restore failed', 'err');
+    }
   }
 
   // Dispense quantities: live validation (dot + blocked confirm).
@@ -581,17 +620,21 @@
 {#snippet cataloguePanel()}
   <div class="space-y-4">
     <section class="card">
-      <h3 class="mb-3 font-semibold">Medicines & stock</h3>
+      <div class="mb-3 flex flex-wrap items-center gap-2">
+        <h3 class="font-semibold">Medicines & stock</h3>
+        <label class="ml-auto flex shrink-0 items-center gap-1.5 text-sm"><input type="checkbox" bind:checked={showRemovedMedicines} /> Show removed</label>
+      </div>
+      <p class="muted mb-2 text-xs">Remove hides a medicine from the catalogue and prescribing — its stock batches and prescription history stay intact, and removed medicines can be restored. A medicine with stock on the shelf cannot be removed until the stock is written off.</p>
       <div class="table-wrap">
       <table class="tbl">
-        <thead><tr><th>Code</th><th>Name</th><th>Price (UGX)</th><th class="w-10"><span class="sr-only">Status</span></th><th>Stock</th><th>Nearest expiry</th></tr></thead>
+        <thead><tr><th>Code</th><th>Name</th><th>Price (UGX)</th><th class="w-10"><span class="sr-only">Status</span></th><th>Stock</th><th>Nearest expiry</th><th><span class="sr-only">Actions</span></th></tr></thead>
         <tbody>
-          {#each medicines as m (m.id)}
+          {#each visibleMedicines as m (m.id)}
             {@const draft = priceDrafts[m.id]}
             {@const changed = medPriceChanged(m)}
             {@const invalid = medPriceInvalid(m)}
             <tr class={changed ? 'bg-accent-soft' : ''}>
-              <td>{m.code}</td><td>{m.name}</td>
+              <td>{m.code}</td><td>{m.name}{#if !m.is_active}<span class="muted ml-1 text-xs font-semibold">Removed</span>{/if}</td>
               <td>
                 <div class="flex items-center gap-1.5">
                   <input
@@ -600,6 +643,7 @@
                     type="text"
                     inputmode="numeric"
                     aria-label={`Selling price for ${m.name}`}
+                    disabled={!m.is_active}
                     value={draft ?? String(m.selling_price)}
                     oninput={(e) => (priceDrafts = { ...priceDrafts, [m.id]: (e.currentTarget as HTMLInputElement).value })}
                     onkeydown={(e) => {
@@ -612,7 +656,7 @@
                   <Button
                     size="sm"
                     loading={savingPriceId === m.id}
-                    disabled={!changed || invalid}
+                    disabled={!m.is_active || !changed || invalid}
                     onclick={() => saveMedicinePrice(m)}
                   >Save</Button>
                 </div>
@@ -626,9 +670,16 @@
               </td>
               <td><Badge variant={m.quantity_remaining <= 10 ? 'bad' : 'neutral'}>{m.quantity_remaining}</Badge></td>
               <td>{m.nearest_expiry ?? '—'}{#if m.undated_quantity > 0}<span class="ml-1 font-semibold text-danger" title="Batches received with no expiry date">· {m.undated_quantity} no date</span>{/if}</td>
+              <td class="whitespace-nowrap">
+                {#if m.is_active}
+                  <Button size="sm" variant="ghost" onclick={() => { removeMedFor = m; removeMedOpen = true; }}>Remove</Button>
+                {:else}
+                  <Button size="sm" onclick={() => void submitRestoreMedicine(m)}>Restore</Button>
+                {/if}
+              </td>
             </tr>
           {/each}
-          {#if !medicines.length}<tr><td colspan="6" class="muted">No medicines yet.</td></tr>{/if}
+          {#if !visibleMedicines.length}<tr><td colspan="7" class="muted">No medicines yet.</td></tr>{/if}
         </tbody>
       </table>
       </div>
@@ -832,6 +883,15 @@
     { value: 'receive', label: 'Receive stock' },
   ]}
   panels={{ dispense: dispensePanel, catalogue: cataloguePanel, receive: receivePanel }}
+/>
+
+<AlertDialog
+  bind:open={removeMedOpen}
+  danger
+  title="Remove this medicine?"
+  description={removeMedFor ? `Remove ${removeMedFor.name} (${removeMedFor.code}) from the catalogue? It will no longer be offered for prescribing or restocking. Its batches and prescription history stay intact, and it can be restored from here if this was a mistake.` : ''}
+  confirmLabel={removingMed ? 'Removing…' : 'Remove medicine'}
+  onConfirm={() => void submitRemoveMedicine()}
 />
 
 {#if selected}
