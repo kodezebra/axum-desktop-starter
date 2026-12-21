@@ -105,6 +105,9 @@
   const savingSample = $derived(sampleMutation.isPending);
   // Batch result entry: one value per component test id, typed by value_type.
   let resultValues = $state<Record<string, string>>({});
+  // Optional free-text detail riding alongside a CODED value (e.g.
+  // malaria "Positive 2+" + "2-3 mps, Pf trophozoites").
+  let resultDetails = $state<Record<string, string>>({});
   const resultMutation = createMutation(() => ({
     mutationFn: (v: { orderId: string; input: Parameters<typeof enterLabResult>[1] }) => enterLabResult(v.orderId, v.input),
   }));
@@ -116,7 +119,7 @@
   const savingVerify = $derived(verifyMutation.isPending);
   let verifyConfirmOpen = $state(false);
   let verifyKey = $state('');
-  let amend = $state({ result_id: '', reason: '', value_numeric: '', value_text: '' });
+  let amend = $state({ result_id: '', reason: '', value_numeric: '', value_text: '', value_code: '' });
   let amendOpenFor = $state<string | null>(null);
 
   // Latest entered result per component (amendments append rows).
@@ -126,6 +129,13 @@
       (best, r) => (!best || r.created_at > best.created_at ? r : best),
       undefined,
     );
+  }
+  // Display text for a stored result: numeric wins, else coded value
+  // with its detail ("Positive 2+ — 2-3 mps, Pf trophozoites").
+  function formatResult(r: { value_numeric: number | null; value_text: string | null; value_code: string | null; unit_snapshot?: string | null }) {
+    if (r.value_numeric != null) return `${r.value_numeric}${r.unit_snapshot ? ` ${r.unit_snapshot}` : ''}`;
+    const parts = [r.value_code, r.value_text].filter(Boolean);
+    return parts.length ? parts.join(' — ') : '—';
   }
   const enteredCount = $derived(view ? view.tests.filter((t) => latestResult(t.id)).length : 0);
   // Results require an acceptable sample first (enforced server-side too).
@@ -176,13 +186,16 @@
           component_test_id: t.id,
           sample_id: activeSample?.id ?? null,
           value_numeric: t.value_type === 'NUMERIC' ? Number(raw) : null,
-          value_text: t.value_type === 'TEXT' ? raw : null,
+          value_text: t.value_type === 'TEXT' ? raw : t.value_type === 'CODED' ? String(resultDetails[t.id] ?? '').trim() || null : null,
           value_code: t.value_type === 'CODED' ? raw : null,
         },
       });
       const next = { ...resultValues };
       delete next[t.id];
       resultValues = next;
+      const nextDetails = { ...resultDetails };
+      delete nextDetails[t.id];
+      resultDetails = nextDetails;
       await reloadView(view.order.id);
       showToast(`${t.display_name} result saved`);
       focusNextUnentered();
@@ -314,8 +327,10 @@
     // Autosave batch-entered values per order (bench interruptions, screen switches).
     if (view && !savingResults) {
       const key = resultDraftKey(view.order.id);
-      const dirty = Object.values(resultValues).some((v) => String(v).trim() !== '');
-      if (dirty) localStorage.setItem(key, JSON.stringify(resultValues));
+      const dirty =
+        Object.values(resultValues).some((v) => String(v).trim() !== '') ||
+        Object.values(resultDetails).some((v) => String(v).trim() !== '');
+      if (dirty) localStorage.setItem(key, JSON.stringify({ v: resultValues, d: resultDetails }));
       else localStorage.removeItem(key);
     }
   });
@@ -366,20 +381,34 @@
     sample = { specimen_type: v.tests[0]?.specimen_type ?? '', tube_type: tubeSel.tube_type, condition: 'ACCEPTABLE' };
     sampleOtherTube = tubeSel.other;
     verify = { comment: '', critical_notified_to: '' };
-    amend = { result_id: '', reason: '', value_numeric: '', value_text: '' };
+    amend = { result_id: '', reason: '', value_numeric: '', value_text: '', value_code: '' };
     amendOpenFor = null;
     let restored: Record<string, string> = {};
+    let restoredDetails: Record<string, string> = {};
     try {
       const raw = localStorage.getItem(resultDraftKey(v.order.id));
-      if (raw) restored = JSON.parse(raw) as Record<string, string>;
+      if (raw) {
+        const parsed = JSON.parse(raw) as Record<string, unknown>;
+        // Current shape {v, d}; legacy shape was the values map alone.
+        if (parsed && typeof parsed === 'object' && 'v' in parsed) {
+          restored = (parsed.v as Record<string, string>) ?? {};
+          restoredDetails = (parsed.d as Record<string, string>) ?? {};
+        } else {
+          restored = parsed as Record<string, string>;
+        }
+      }
     } catch {
       // ignore corrupt draft
     }
     // Every test needs an entry: binding `resultValues[t.id]` (undefined
     // for untouched tests) into Select's $bindable('') throws
     // props_invalid_value on CODED rows.
-    for (const t of v.tests) restored[t.id] ??= '';
+    for (const t of v.tests) {
+      restored[t.id] ??= '';
+      restoredDetails[t.id] ??= '';
+    }
     resultValues = restored;
+    resultDetails = restoredDetails;
     // Stacked layout: bring the detail to the reader instead of
     // leaving it far below the worklist. (Side-by-side panes on
     // desktop already show it; no jump needed there.)
@@ -491,7 +520,7 @@
               component_test_id: t.id,
               sample_id: sampleId,
               value_numeric: t.value_type === 'NUMERIC' ? Number(raw) : null,
-              value_text: t.value_type === 'TEXT' ? raw : null,
+              value_text: t.value_type === 'TEXT' ? raw : t.value_type === 'CODED' ? String(resultDetails[t.id] ?? '').trim() || null : null,
               value_code: t.value_type === 'CODED' ? raw : null,
             },
           });
@@ -499,6 +528,9 @@
           const next = { ...resultValues };
           delete next[t.id];
           resultValues = next;
+          const nextDetails = { ...resultDetails };
+          delete nextDetails[t.id];
+          resultDetails = nextDetails;
         } catch {
           failed += 1;
         }
@@ -540,6 +572,7 @@
       showToast('Order verified and charged to invoice');
       localStorage.removeItem(resultDraftKey(verified.order.id));
       resultValues = {};
+      resultDetails = {};
       await load();
     } catch (e) {
       showToast(e instanceof Error ? e.message : 'Verify failed', 'err');
@@ -555,11 +588,11 @@
         reason: amend.reason,
         sample_id: null,
         value_numeric: test?.value_type === 'NUMERIC' ? Number(amend.value_numeric) : null,
-        value_text: test?.value_type === 'TEXT' ? amend.value_text || null : null,
-        value_code: test?.value_type === 'CODED' ? amend.value_text || null : null,
+        value_text: test?.value_type === 'TEXT' || test?.value_type === 'CODED' ? amend.value_text.trim() || null : null,
+        value_code: test?.value_type === 'CODED' ? amend.value_code || null : null,
       });
       showToast('Amendment saved as a new result row');
-      amend = { result_id: '', reason: '', value_numeric: '', value_text: '' };
+      amend = { result_id: '', reason: '', value_numeric: '', value_text: '', value_code: '' };
       amendOpenFor = null;
       if (view) await reloadView(view.order.id);
     } catch (e) {
@@ -585,9 +618,7 @@
     const rows = v.tests
       .map((t) => {
         const entered = v.results.filter((r) => r.component_test_id === t.id).sort((a, b) => b.created_at.localeCompare(a.created_at))[0];
-        const value = entered
-          ? `${entered.value_numeric ?? entered.value_text ?? entered.value_code ?? '—'}${entered.unit_snapshot ? ` ${entered.unit_snapshot}` : ''}`
-          : 'Not entered';
+        const value = entered ? formatResult(entered) : 'Not entered';
         const refLow = entered?.ref_low_snapshot ?? t.ref_low;
         const refHigh = entered?.ref_high_snapshot ?? t.ref_high;
         const ref = refLow != null || refHigh != null ? `${refLow ?? '—'}–${refHigh ?? '—'}` : (entered?.ref_text_snapshot ?? t.ref_text ?? '—');
@@ -715,7 +746,26 @@
                           onkeydown={(e) => onResultKeydown(e, t)}
                         />
                       {:else if t.value_type === 'CODED' && t.allowed_values.length}
-                        <Select ariaLabel={`Result for ${t.display_name}`} allowEmpty disabled={!activeSample || locked} bind:value={resultValues[t.id]} placeholder="— select —" options={[{ value: '', label: '— select —' }, ...t.allowed_values.map((v) => ({ value: v, label: v }))]} />
+                        <div class="space-y-1">
+                          <Select ariaLabel={`Result for ${t.display_name}`} allowEmpty disabled={!activeSample || locked} bind:value={resultValues[t.id]} placeholder="— select —" options={[{ value: '', label: '— select —' }, ...t.allowed_values.map((v) => ({ value: v, label: v }))]} />
+                          <input
+                            id={`la-detail-${t.id}`}
+                            class="input w-44 font-mono text-xs"
+                            type="text"
+                            placeholder="Detail e.g. 2-3 mps (optional)"
+                            aria-label={`Result detail for ${t.display_name}`}
+                            disabled={locked || savingResults || !activeSample}
+                            bind:value={resultDetails[t.id]}
+                            onkeydown={(e) => onResultKeydown(e, t)}
+                          />
+                          {#if t.quick_comments?.length}
+                            <div class="flex max-w-56 flex-wrap gap-1">
+                              {#each t.quick_comments as qc (qc)}
+                                <button type="button" class="rounded-full border border-border px-2 py-0.5 text-[11px] hover:bg-surface2" disabled={locked || !activeSample} onclick={() => { const cur = String(resultDetails[t.id] ?? '').trim(); resultDetails[t.id] = cur && !cur.includes(qc) ? `${cur} ${qc}` : qc; }}>{qc}</button>
+                              {/each}
+                            </div>
+                          {/if}
+                        </div>
                       {:else}
                         <input
                           id={`la-result-${t.id}`}
@@ -755,7 +805,7 @@
                           size="sm"
                           variant="ghost"
                           onclick={() => {
-                            amend = { result_id: entered.id, reason: '', value_numeric: '', value_text: '' };
+                            amend = { result_id: entered.id, reason: '', value_numeric: '', value_text: entered.value_text ?? '', value_code: entered.value_code ?? '' };
                             amendOpenFor = amendOpenFor === entered.id ? null : entered.id;
                           }}
                         >
@@ -770,12 +820,17 @@
                         <form onsubmit={submitAmend} class="space-y-2">
                           <p class="label">Amend {entered.display_name_snapshot} (creates a new row)</p>
                           <p class="muted text-sm">
-                            Current: <strong>{entered.value_numeric ?? entered.value_text ?? entered.value_code ?? '—'} {entered.unit_snapshot ?? ''}</strong> ({entered.flag_label})
+                            Current: <strong>{formatResult(entered)}</strong> ({entered.flag_label})
                           </p>
                           <div class="grid grid-cols-1 @sm:grid-cols-2 gap-2">
                             <Field label="Reason" forId={`la-reason-${entered.id}`} required><input id={`la-reason-${entered.id}`} class="input" required bind:value={amend.reason} /></Field>
                             {#if t.value_type === 'NUMERIC'}
                               <Field label="New numeric" forId={`la-new-numeric-${entered.id}`} required><input id={`la-new-numeric-${entered.id}`} class="input font-mono" type="text" inputmode="decimal" required bind:value={amend.value_numeric} /></Field>
+                            {:else if t.value_type === 'CODED' && t.allowed_values.length}
+                              <Field label="New result" required>
+                                <Select ariaLabel={`Amended result for ${t.display_name}`} allowEmpty bind:value={amend.value_code} placeholder="— select —" options={[{ value: '', label: '— select —' }, ...t.allowed_values.map((v) => ({ value: v, label: v }))]} />
+                              </Field>
+                              <Field label="Detail (optional)" forId={`la-new-detail-${entered.id}`} hint="e.g. 2-3 mps, Pf trophozoites"><input id={`la-new-detail-${entered.id}`} class="input font-mono" bind:value={amend.value_text} /></Field>
                             {:else}
                               <Field label="New text" forId={`la-new-text-${entered.id}`} required><input id={`la-new-text-${entered.id}`} class="input font-mono" required bind:value={amend.value_text} /></Field>
                             {/if}
@@ -918,7 +973,7 @@
             <thead><tr><th>Test</th><th>Value</th><th>Flag</th><th>Status</th><th>Date</th></tr></thead>
             <tbody>
               {#each patientResults as r (r.id)}
-                <tr><td>{r.display_name_snapshot}</td><td class="font-mono">{r.value_numeric ?? r.value_text ?? '—'} {r.unit_snapshot ?? ''}</td>
+                <tr><td>{r.display_name_snapshot}</td><td class="font-mono">{formatResult(r)}</td>
                 <td><Badge variant={badgeVariant(r.flag)}>{r.flag_label}</Badge></td>
                 <td>{r.status}</td><td>{fmtDate(r.created_at)}</td></tr>
               {/each}
@@ -944,7 +999,7 @@
           <div class="mt-2 overflow-x-auto">
             <table class="tbl">
               <thead><tr><th>Date</th><th>Value</th><th>Flag</th></tr></thead>
-              <tbody>{#each trend as r (r.id)}<tr><td>{fmtDate(r.created_at)}</td><td>{r.value_numeric ?? r.value_text ?? '—'}</td><td>{r.flag_label}</td></tr>{/each}</tbody>
+              <tbody>{#each trend as r (r.id)}<tr><td>{fmtDate(r.created_at)}</td><td>{formatResult(r)}</td><td>{r.flag_label}</td></tr>{/each}</tbody>
             </table>
           </div>
         {/if}

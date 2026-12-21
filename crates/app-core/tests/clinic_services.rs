@@ -1482,6 +1482,88 @@ fn bulk_receipt_is_atomic_and_idempotent() {
 }
 
 #[test]
+fn coded_result_accepts_detail_text() {
+    let (svc, actor, invoice) = setup_invoice();
+    let c = &svc.clinic;
+    let encounter_id = invoice.invoice.encounter_id.unwrap();
+    let malaria = c
+        .laboratory
+        .list_tests(true, None, Some("Malaria Parasite"), None)
+        .unwrap()
+        .into_iter()
+        .find(|t| t.local_code == "LAB-MALARIA")
+        .unwrap();
+    c.laboratory
+        .set_test_price(malaria.id, 3_000, &actor)
+        .unwrap();
+    let order = c
+        .laboratory
+        .create_order(
+            CreateLabOrderInput {
+                patient_id: invoice.invoice.patient_id,
+                encounter_id: Some(encounter_id),
+                test_ids: vec![malaria.id],
+                priority: None,
+                reason: None,
+            },
+            &actor,
+            None,
+        )
+        .unwrap();
+    let sample = c
+        .laboratory
+        .record_sample(
+            order.id,
+            SampleInput {
+                specimen_type: Some("Blood".into()),
+                tube_type: None,
+                collected_at: None,
+                received_at: None,
+                condition: Some("ACCEPTABLE".into()),
+            },
+            &actor,
+        )
+        .unwrap();
+    let enter = |code: &str, detail: Option<&str>| ResultInput {
+        component_test_id: malaria.id,
+        sample_id: Some(sample.id),
+        value_numeric: None,
+        value_text: detail.map(str::to_string),
+        value_code: Some(code.into()),
+    };
+
+    // Coded value + free-text detail: code flags, detail rides along.
+    let result = c
+        .laboratory
+        .enter_result(
+            order.id,
+            enter("Positive 2+", Some("2-3 mps, Pf trophozoites")),
+            &actor,
+        )
+        .unwrap();
+    assert_eq!(result.value_code.as_deref(), Some("Positive 2+"));
+    assert_eq!(
+        result.value_text.as_deref(),
+        Some("2-3 mps, Pf trophozoites")
+    );
+    assert_eq!(result.flag_label, "Positive");
+
+    // Detail is capped; the coded value itself stays list-enforced.
+    assert!(c
+        .laboratory
+        .enter_result(
+            order.id,
+            enter("Positive 2+", Some(&"x".repeat(501))),
+            &actor
+        )
+        .is_err());
+    assert!(c
+        .laboratory
+        .enter_result(order.id, enter("2-3 mps", None), &actor)
+        .is_err());
+}
+
+#[test]
 fn lab_rejected_sample_blocks_results_and_paid_invoice_is_not_charged() {
     let (svc, actor, invoice) = setup_invoice();
     let c = &svc.clinic;
