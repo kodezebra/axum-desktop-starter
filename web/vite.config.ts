@@ -18,7 +18,8 @@ export default defineConfig({
     proxy: {
       // Preserve the dev-server Host (5173) so it matches the browser
       // Origin; the backend's Host/Origin guard rejects mismatches.
-      '/api': { target: 'http://127.0.0.1:8899', changeOrigin: false },
+      // E2E runs use DRORYX_BACKEND_PORT to point at their own backend.
+      '/api': { target: `http://127.0.0.1:${process.env.DRORYX_BACKEND_PORT ?? '8899'}`, changeOrigin: false },
     },
   },
 });
