@@ -23,7 +23,7 @@ export function roleCan(role: string | undefined, area: string): boolean {
     case 'RECEPTION':
       return ['patients', 'queue', 'billing'].includes(area);
     case 'CLINICIAN':
-      return ['patients', 'consultation', 'laboratory'].includes(area);
+      return ['patients', 'queue', 'consultation', 'laboratory'].includes(area);
     case 'NURSE':
       return ['queue', 'consultation'].includes(area);
     case 'PHARMACY':

@@ -15,6 +15,7 @@ describe('roleCan', () => {
   it('matches the fixed workspace matrix', () => {
     expect(roleCan('RECEPTION', 'queue')).toBe(true);
     expect(roleCan('RECEPTION', 'consultation')).toBe(false);
+    expect(roleCan('CLINICIAN', 'queue')).toBe(true);
     expect(roleCan('CLINICIAN', 'consultation')).toBe(true);
     expect(roleCan('CLINICIAN', 'pharmacy')).toBe(false);
     expect(roleCan('NURSE', 'queue')).toBe(true);
