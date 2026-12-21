@@ -137,12 +137,27 @@
     const parts = [r.value_code, r.value_text].filter(Boolean);
     return parts.length ? parts.join(' — ') : '—';
   }
+  // The raw entry-field text corresponding to a saved result, so
+  // fields can be prefilled from (and diffed against) entered rows.
+  function enteredRaw(t: { value_type: string }, r?: { value_numeric: number | null; value_text: string | null; value_code: string | null }) {
+    if (!r) return '';
+    return t.value_type === 'NUMERIC' ? String(r.value_numeric ?? '') : t.value_type === 'TEXT' ? (r.value_text ?? '') : (r.value_code ?? '');
+  }
   const enteredCount = $derived(view ? view.tests.filter((t) => latestResult(t.id)).length : 0);
   // Results require an acceptable sample first (enforced server-side too).
   const activeSample = $derived(
     view?.samples.filter((sm) => sm.condition !== 'REJECTED' && sm.status !== 'REJECTED').at(-1) ?? null,
   );
-  const typedCount = $derived(Object.values(resultValues).filter((v) => String(v).trim() !== '').length);
+  // Typed-but-unsaved = differs from what is already entered (fields
+  // are prefilled from saved results, so presence alone means nothing).
+  const typedCount = $derived(
+    view
+      ? view.tests.filter((t) => {
+          const raw = String(resultValues[t.id] ?? '').trim();
+          return raw !== '' && raw !== enteredRaw(t, latestResult(t.id)).trim();
+        }).length
+      : 0,
+  );
 
   type FlagInfo = { label: string; variant: BadgeVariant; bar: string };
   function liveFlag(t: {
@@ -190,12 +205,8 @@
           value_code: t.value_type === 'CODED' ? raw : null,
         },
       });
-      const next = { ...resultValues };
-      delete next[t.id];
-      resultValues = next;
-      const nextDetails = { ...resultDetails };
-      delete nextDetails[t.id];
-      resultDetails = nextDetails;
+      // Keep the saved value + detail in the fields (prefilled):
+      // re-saving before verification edits the preliminary row.
       await reloadView(view.order.id);
       showToast(`${t.display_name} result saved`);
       focusNextUnentered();
@@ -406,6 +417,12 @@
     for (const t of v.tests) {
       restored[t.id] ??= '';
       restoredDetails[t.id] ??= '';
+      // Prefill from the latest saved result (draft above wins when
+      // present): reopening an order shows exactly what was entered,
+      // detail included, ready to correct before verification.
+      const entered = latestResult(t.id);
+      if (entered && !restored[t.id].trim()) restored[t.id] = enteredRaw(t, entered);
+      if (entered && t.value_type === 'CODED' && !restoredDetails[t.id].trim()) restoredDetails[t.id] = entered.value_text ?? '';
     }
     resultValues = restored;
     resultDetails = restoredDetails;
@@ -506,7 +523,10 @@
     if (!view || savingResults) return;
     const orderId = view.order.id;
     const sampleId = activeSample?.id ?? null;
-    const entries = view.tests.filter((t) => String(resultValues[t.id] ?? '').trim() !== '');
+    const entries = view.tests.filter((t) => {
+      const raw = String(resultValues[t.id] ?? '').trim();
+      return raw !== '' && raw !== enteredRaw(t, latestResult(t.id)).trim();
+    });
     if (!entries.length) return showToast('Enter at least one result', 'err');
     let ok = 0;
     let failed = 0;
@@ -525,12 +545,7 @@
             },
           });
           ok += 1;
-          const next = { ...resultValues };
-          delete next[t.id];
-          resultValues = next;
-          const nextDetails = { ...resultDetails };
-          delete nextDetails[t.id];
-          resultDetails = nextDetails;
+          // Fields stay populated with what was saved (see saveOne).
         } catch {
           failed += 1;
         }
