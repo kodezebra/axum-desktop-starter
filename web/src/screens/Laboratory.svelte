@@ -118,6 +118,10 @@
   // Panel custom tests bundle existing tests as coupled values
   // (e.g. a 10-parameter urine panel ordered and filled together).
   let newPanelComponents = $state<string[]>([]);
+  // Free-form new panel values, one per line: created as Words
+  // tests at submit and bundled into the panel (existing catalogue
+  // names are reused instead of duplicated).
+  let newPanelValues = $state('');
   let sample = $state({ specimen_type: '', tube_type: '', condition: 'ACCEPTABLE' });
   let sampleOtherTube = $state('');
   const sampleMutation = createMutation(() => ({
@@ -503,9 +507,34 @@
     const isPanel = newTest.value_type === 'PANEL';
     const quick = newTest.value_type === 'TEXT' ? parseLineList(newTestQuick) : [];
     if (quick.length > 12) return showToast('At most 12 quick phrases', 'err');
-    if (isPanel && !newPanelComponents.length) return showToast('Pick at least one test to include in the panel', 'err');
+    const newValues = isPanel ? parseLineList(newPanelValues) : [];
+    if (isPanel && !newPanelComponents.length && !newValues.length) return showToast('Pick existing tests or type new values to include in the panel', 'err');
     if (isPanel && newPanelComponents.some((id) => tests.find((t) => t.id === id)?.is_panel)) return showToast('A panel cannot contain another panel — remove it and include its tests directly', 'err');
     try {
+      // Free-form panel values: create each as a Words test first
+      // (reusing a catalogue test with the same name when one
+      // exists), then bundle everything into the panel.
+      const resolvedPanelIds = [...newPanelComponents];
+      for (const name of newValues) {
+        const existing = tests.find((t) => !t.is_panel && t.display_name.toLowerCase() === name.toLowerCase());
+        if (existing) {
+          if (!resolvedPanelIds.includes(existing.id)) resolvedPanelIds.push(existing.id);
+          continue;
+        }
+        const created = await createLabTest({
+          display_name: name,
+          category: newTest.category || null,
+          specimen_type: newTest.specimen_type || null,
+          unit: null, ref_low: null, ref_high: null,
+          price_ugx: 0,
+          value_type: 'TEXT',
+          synonyms: null, tube_type: resolveTube(newTest.tube_type, newTestOtherTube), loinc_code: null,
+          critical_low: null, critical_high: null, ref_text: null,
+          allowed_values: [], normal_values: [], plain_explanation: null,
+          quick_comments: [], component_ids: [],
+        });
+        resolvedPanelIds.push(created.id);
+      }
       await createLabTest({
         display_name: newTest.display_name,
         category: newTest.category || null,
@@ -519,13 +548,14 @@
         critical_low: null, critical_high: null, ref_text: null,
         allowed_values: [], normal_values: [],
         plain_explanation: null,
-        quick_comments: quick, component_ids: isPanel ? newPanelComponents : [],
+        quick_comments: quick, component_ids: isPanel ? [...new Set(resolvedPanelIds)] : [],
       });
       showToast('Test added to catalogue');
       newTest = { display_name: '', category: '', specimen_type: '', tube_type: '', unit: '', ref_low: '', ref_high: '', price_ugx: '0', value_type: 'NUMERIC' };
       newTestOtherTube = '';
       newTestQuick = '';
       newPanelComponents = [];
+      newPanelValues = '';
       await load();
     } catch (e) {
       showToast(e instanceof Error ? e.message : 'Save failed', 'err');
@@ -1225,8 +1255,9 @@
           <Field label="Ref low" forId="la-ref-low"><input id="la-ref-low" class="input" type="text" inputmode="decimal" bind:value={newTest.ref_low} /></Field>
           <Field label="Ref high" forId="la-ref-high"><input id="la-ref-high" class="input" type="text" inputmode="decimal" bind:value={newTest.ref_high} /></Field>
         {:else if newTest.value_type === 'PANEL'}
-          <Field label="Panel values" required hint="Pick the existing tests bundled in this panel (e.g. 10 urine parameters). They are ordered together and result entry shows one row each. Panels cannot contain other panels." class="@sm:col-span-2">
-            <LabTestPicker bind:picked={newPanelComponents} inputId="la-panel-components" placeholder="Search tests to add to panel…" excludePanels />
+          <Field label="Panel values" required hint="Pick existing tests and/or type new values below (one per line). Ordered together; result entry shows one free-text row each for new values. Panels cannot contain other panels." class="@sm:col-span-2">
+            <LabTestPicker bind:picked={newPanelComponents} inputId="la-panel-components" placeholder="Search existing tests to add to panel…" excludePanels />
+            <textarea id="la-panel-new-values" class="input mt-2" rows="3" aria-label="New panel values, one per line" bind:value={newPanelValues} placeholder={"Or type new values, one per line:\nUrine Ketones\nUrine Bilirubin\nUrine Urobilinogen"}></textarea>
           </Field>
         {:else}
           <Field label="Quick phrases (optional)" forId="la-quick-phrases" hint="One phrase per line — shown under the result box as tap-to-insert prompts. Staff can still type anything instead, e.g. Positive, mps seen, Done." class="@sm:col-span-2">
