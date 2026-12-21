@@ -17,6 +17,9 @@ pub struct LabTestsQuery {
     pub category: Option<String>,
     pub active: Option<String>,
     pub limit: Option<usize>,
+    /// `priced=true` offers only tests with a price
+    /// (clinician-facing search; catalogue screens omit it).
+    pub priced: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -103,12 +106,19 @@ async fn list_lab_tests(
     Query(q): Query<LabTestsQuery>,
 ) -> ApiResult<Json<Vec<LabTest>>> {
     let active_only = q.active.as_deref() != Some("false");
-    Ok(Json(crate::api::blocking(state.clinic.clone(), move |c| c.laboratory.list_tests(
-        active_only,
-        q.category.as_deref(),
-        q.q.as_deref(),
-        q.limit,
-    )).await?))
+    let priced_only = q.priced.as_deref() == Some("true");
+    Ok(Json(
+        crate::api::blocking(state.clinic.clone(), move |c| {
+            c.laboratory.list_tests(
+                active_only,
+                q.category.as_deref(),
+                q.q.as_deref(),
+                q.limit,
+                priced_only,
+            )
+        })
+        .await?,
+    ))
 }
 
 async fn update_lab_test(
@@ -117,11 +127,13 @@ async fn update_lab_test(
     Path(id): Path<Uuid>,
     Json(input): Json<LabTestInput>,
 ) -> ApiResult<Json<LabTestDetail>> {
-    Ok(Json(crate::api::blocking(state.clinic.clone(), move |c| c.laboratory.update_test(
-        id,
-        input,
-        &user.user_id.to_string(),
-    )).await?))
+    Ok(Json(
+        crate::api::blocking(state.clinic.clone(), move |c| {
+            c.laboratory
+                .update_test(id, input, &user.user_id.to_string())
+        })
+        .await?,
+    ))
 }
 
 async fn set_lab_test_price(
@@ -130,10 +142,13 @@ async fn set_lab_test_price(
     Path(id): Path<Uuid>,
     Json(input): Json<PriceInput>,
 ) -> ApiResult<Json<LabTestDetail>> {
-    Ok(Json(crate::api::blocking(state.clinic.clone(), move |c| {
-        c.laboratory.set_test_price(id, input.price_ugx, &user.user_id.to_string())
-    })
-    .await?))
+    Ok(Json(
+        crate::api::blocking(state.clinic.clone(), move |c| {
+            c.laboratory
+                .set_test_price(id, input.price_ugx, &user.user_id.to_string())
+        })
+        .await?,
+    ))
 }
 
 async fn get_lab_test(
@@ -141,7 +156,9 @@ async fn get_lab_test(
     Extension(_user): Extension<CurrentUser>,
     Path(id): Path<Uuid>,
 ) -> ApiResult<Json<LabTestDetail>> {
-    Ok(Json(crate::api::blocking(state.clinic.clone(), move |c| c.laboratory.get_test(id)).await?))
+    Ok(Json(
+        crate::api::blocking(state.clinic.clone(), move |c| c.laboratory.get_test(id)).await?,
+    ))
 }
 
 async fn create_lab_order(
@@ -153,11 +170,13 @@ async fn create_lab_order(
     let key = idempotency_key(&headers);
     Ok((
         StatusCode::CREATED,
-        Json(crate::api::blocking(state.clinic.clone(), move |c| c.laboratory.create_order(
-            input,
-            &user.user_id.to_string(),
-            key.as_deref(),
-        )).await?),
+        Json(
+            crate::api::blocking(state.clinic.clone(), move |c| {
+                c.laboratory
+                    .create_order(input, &user.user_id.to_string(), key.as_deref())
+            })
+            .await?,
+        ),
     ))
 }
 
@@ -179,7 +198,9 @@ async fn get_lab_order(
     Extension(_user): Extension<CurrentUser>,
     Path(id): Path<Uuid>,
 ) -> ApiResult<Json<LabOrderView>> {
-    Ok(Json(crate::api::blocking(state.clinic.clone(), move |c| c.laboratory.get_view(id)).await?))
+    Ok(Json(
+        crate::api::blocking(state.clinic.clone(), move |c| c.laboratory.get_view(id)).await?,
+    ))
 }
 
 async fn record_sample(
@@ -226,12 +247,13 @@ async fn verify_order(
     Json(input): Json<VerifyLabOrderInput>,
 ) -> ApiResult<Json<LabOrderView>> {
     let key = idempotency_key(&headers);
-    Ok(Json(crate::api::blocking(state.clinic.clone(), move |c| c.laboratory.verify_order(
-        id,
-        input,
-        &user.user_id.to_string(),
-        key.as_deref(),
-    )).await?))
+    Ok(Json(
+        crate::api::blocking(state.clinic.clone(), move |c| {
+            c.laboratory
+                .verify_order(id, input, &user.user_id.to_string(), key.as_deref())
+        })
+        .await?,
+    ))
 }
 
 async fn amend_result(
@@ -240,11 +262,13 @@ async fn amend_result(
     Path(id): Path<Uuid>,
     Json(input): Json<AmendResultInput>,
 ) -> ApiResult<Json<LabResult>> {
-    Ok(Json(crate::api::blocking(state.clinic.clone(), move |c| c.laboratory.amend_result(
-        id,
-        input,
-        &user.user_id.to_string(),
-    )).await?))
+    Ok(Json(
+        crate::api::blocking(state.clinic.clone(), move |c| {
+            c.laboratory
+                .amend_result(id, input, &user.user_id.to_string())
+        })
+        .await?,
+    ))
 }
 
 async fn patient_lab_results(
@@ -255,7 +279,10 @@ async fn patient_lab_results(
 ) -> ApiResult<Json<Vec<LabResult>>> {
     let verified_only = q.verified_only.as_deref() != Some("false");
     Ok(Json(
-        crate::api::blocking(state.clinic.clone(), move |c| c.laboratory.patient_results(id, verified_only)).await?,
+        crate::api::blocking(state.clinic.clone(), move |c| {
+            c.laboratory.patient_results(id, verified_only)
+        })
+        .await?,
     ))
 }
 
@@ -265,5 +292,10 @@ async fn patient_lab_trend(
     Path(id): Path<Uuid>,
     Query(q): Query<TrendQuery>,
 ) -> ApiResult<Json<Vec<LabResult>>> {
-    Ok(Json(crate::api::blocking(state.clinic.clone(), move |c| c.laboratory.trend(id, q.test_id)).await?))
+    Ok(Json(
+        crate::api::blocking(state.clinic.clone(), move |c| {
+            c.laboratory.trend(id, q.test_id)
+        })
+        .await?,
+    ))
 }

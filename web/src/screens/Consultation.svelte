@@ -452,7 +452,9 @@
   // picker item froze typing on large catalogues. `medicines` (full
   // list, lazy-loaded for suggestion rules) and `medResults` back the
   // selectedMed/stock displays.
-  const medSearch = createPickerSearch<MedicineStock>('medicines-search', (q) => listMedicines(true, q, 50));
+  // Clinician-facing search offers only priced medicines (what the
+  // clinic actually sells); catalogue screens keep the full list.
+  const medSearch = createPickerSearch<MedicineStock>('medicines-search', (q) => listMedicines(true, q, 50, true));
   const medResults = $derived(medSearch.results);
   const medLoading = $derived(medSearch.loading);
   const medError = $derived(medSearch.error);
@@ -616,12 +618,13 @@
 
   function resolveLab(search: string) {
     const q = search.toLowerCase();
-    return labTests.find((t) => t.display_name.toLowerCase().includes(q) || (t.synonyms ?? '').toLowerCase().includes(q));
+    // Suggestions follow the same rule as the pickers: priced only.
+    return labTests.find((t) => t.price_ugx > 0 && (t.display_name.toLowerCase().includes(q) || (t.synonyms ?? '').toLowerCase().includes(q)));
   }
   function resolveMed(search: string) {
     const q = search.toLowerCase();
     return medicines.find(
-      (m) => m.name.toLowerCase().includes(q) || m.code.toLowerCase().includes(q) || (m.generic_name ?? '').toLowerCase().includes(q),
+      (m) => m.selling_price > 0 && (m.name.toLowerCase().includes(q) || m.code.toLowerCase().includes(q) || (m.generic_name ?? '').toLowerCase().includes(q)),
     );
   }
   function applyRxTemplate(med: MedicineStock, tpl: RxTemplate) {
@@ -1094,7 +1097,7 @@
                 loading={medLoading}
                 error={medError}
                 onRetry={() => medSearch.retry()}
-                emptyText="No medicines match your search."
+                emptyText="No priced medicines match your search."
                 onQueryChange={(q) => searchMedicines(q)}
                 onFocusInput={() => searchMedicines('')}
                 onSelectOption={chooseMedWithDefaults}
@@ -1199,7 +1202,7 @@
         {#if canOrderLab && detail.encounter.status === 'IN_PROGRESS'}
           <form onsubmit={submitLabOrder} class="space-y-2">
             {#key detail.encounter.id}
-              <LabTestPicker bind:picked={pickedLabTests} inputId="co-lab-search" />
+              <LabTestPicker bind:picked={pickedLabTests} inputId="co-lab-search" pricedOnly />
             {/key}
             <div>
               <span class="label">Priority</span>

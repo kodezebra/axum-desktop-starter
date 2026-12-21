@@ -111,6 +111,7 @@ pub fn list_medicines(
     active_only: bool,
     query: Option<&str>,
     limit: Option<usize>,
+    priced_only: bool,
 ) -> Result<Vec<MedicineStock>> {
     let mut sql = format!(
         "SELECT {MEDICINE_COLUMNS},
@@ -127,9 +128,12 @@ pub fn list_medicines(
                  WHERE b4.medicine_id = m.id AND b4.expiry_date IS NULL
                    AND b4.quantity_remaining > 0)
          FROM medicines m
-         WHERE (?1 = 0 OR m.is_active = 1)"
+         WHERE (CAST(?1 AS INTEGER) = 0 OR m.is_active = 1) AND (CAST(?2 AS INTEGER) = 0 OR m.selling_price > 0)"
     );
-    let mut params_vec: Vec<String> = vec![if active_only { "1" } else { "0" }.to_string()];
+    let mut params_vec: Vec<String> = vec![
+        if active_only { "1" } else { "0" }.to_string(),
+        if priced_only { "1" } else { "0" }.to_string(),
+    ];
     if let Some(q) = query.map(str::trim).filter(|s| !s.is_empty()) {
         let pat = like_pattern(q);
         sql.push_str(&format!(

@@ -92,9 +92,10 @@ impl PharmacyService {
         active_only: bool,
         query: Option<&str>,
         limit: Option<usize>,
+        priced_only: bool,
     ) -> Result<Vec<MedicineStock>> {
         let db = self.db.lock().expect("db lock poisoned");
-        pharmacy_repo::list_medicines(&db, active_only, query, limit)
+        pharmacy_repo::list_medicines(&db, active_only, query, limit, priced_only)
     }
 
     /// Sourced dose guide for a stocked medicine (see
