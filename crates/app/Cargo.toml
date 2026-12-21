@@ -26,3 +26,7 @@ webbrowser = "0.8"
 
 [dev-dependencies]
 tower = { version = "0.5", features = ["util"] }
+
+# Windows-only: embeds app-icon.ico into app-server.exe (see build.rs).
+[target.'cfg(windows)'.build-dependencies]
+winres = "0.1"
