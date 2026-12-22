@@ -40,9 +40,8 @@
     wasOpen = open;
   });
 
-  const footerRef = $derived(`${title} · ${facility?.name?.trim() ? facility.name : 'Dr Oryx'}`);
   const srcdoc = $derived(
-    open ? buildPrintDocument(title, bodyHtml, watermark || undefined, paper, footerRef) : '',
+    open ? buildPrintDocument(title, bodyHtml, watermark || undefined, paper) : '',
   );
 
   function onFrameLoad() {

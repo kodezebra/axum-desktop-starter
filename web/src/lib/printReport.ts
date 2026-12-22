@@ -49,13 +49,16 @@ function paperCss(paper: PrintPaper): string {
       return `
   @page { size: A5; margin: 10mm; }
   @media screen { .sheet { max-width: 560px; padding: 28px 30px; } }
-  body { font-size: 11.5px; }`;
+  body { font-size: 11.5px; }
+  .letterhead .brand { font-size: 22px; }`;
     case 'thermal80':
       return `
   @page { size: 80mm auto; margin: 3mm; }
   @media screen { .sheet { max-width: 300px; padding: 18px 14px; } }
   body { font-size: 11px; }
   .sheet { max-width: 72mm; }
+  .letterhead img.logo { height: 44px; }
+  .letterhead .brand { font-size: 20px; }
   .letterhead { flex-wrap: wrap; }
   .letterhead .sub { margin-left: 0; width: 100%; text-align: left; }
   .meta .item { min-width: 42%; }
@@ -69,7 +72,8 @@ function paperCss(paper: PrintPaper): string {
   .sheet { max-width: 50mm; }
   .letterhead { flex-wrap: wrap; }
   .letterhead .sub { margin-left: 0; width: 100%; text-align: left; }
-  .letterhead .brand { font-size: 16px; }
+  .letterhead img.logo { height: 36px; }
+  .letterhead .brand { font-size: 19px; }
   .meta .item { min-width: 100%; }
   table.report th, table.report td { padding: 3px 4px; font-size: 9.5px; }
   .totals { width: 100%; }`;
@@ -111,12 +115,12 @@ function printCss(origin: string, paper: PrintPaper = 'a4'): string {
     .sheet { padding: 0; }
     .no-print { display: none !important; }
   }
-  .letterhead { display: flex; align-items: center; gap: 12px; border-bottom: 3px solid #c75109; padding-bottom: 12px; }
-  .letterhead img.logo { height: 42px; width: auto; max-width: 140px; object-fit: contain; }
-  .letterhead .contacts { color: #52525b; font-size: 11px; line-height: 1.5; }
-  .letterhead .brand { font-size: 21px; font-weight: 800; letter-spacing: .2px; }
+  .letterhead { display: flex; align-items: center; gap: 14px; border-bottom: 3px solid #c75109; padding-bottom: 14px; }
+  .letterhead img.logo { height: 54px; width: auto; max-width: 170px; object-fit: contain; }
+  .letterhead .contacts { color: #3f3f46; font-size: 12.5px; font-weight: 600; line-height: 1.55; }
+  .letterhead .brand { font-size: 26px; font-weight: 800; line-height: 1.15; letter-spacing: .2px; }
   .letterhead .brand .accent { color: #c75109; }
-  .letterhead .sub { margin-left: auto; text-align: right; color: #52525b; font-size: 12px; font-family: 'IBM Plex Mono', ui-monospace, monospace; }
+  .letterhead .sub { margin-left: auto; text-align: right; color: #3f3f46; font-size: 13px; font-weight: 600; font-family: 'IBM Plex Mono', ui-monospace, monospace; }
   .doc-title { font-size: 19px; font-weight: 800; margin: 18px 0 2px; }
   .doc-sub { color: #52525b; margin: 0 0 14px; font-family: 'IBM Plex Mono', ui-monospace, monospace; }
   .mono, .num, .totals { font-family: 'IBM Plex Mono', ui-monospace, monospace; }
@@ -141,10 +145,6 @@ function printCss(origin: string, paper: PrintPaper = 'a4'): string {
   .watermark span { transform: rotate(-28deg); font-size: 92px; font-weight: 800; letter-spacing: .04em; color: rgba(180, 35, 24, 0.07); }
   ${paperCss(paper)}
   .footer { margin-top: 28px; border-top: 1px solid #d9d9de; padding-top: 10px; color: #71717a; font-size: 11px; display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
-  .repeat-footer { display: none; }
-  @media print {
-    .repeat-footer { display: block; position: fixed; bottom: 0; left: 0; right: 0; border-top: 1px solid #d9d9de; padding-top: 4px; font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 9px; color: #71717a; }
-  }
 `;
 }
 
@@ -192,11 +192,9 @@ export function buildPrintDocument(
   bodyHtml: string,
   watermark: string | undefined,
   paper: PrintPaper,
-  footerRef: string,
 ): string {
   const wm = watermark ? `<div class="watermark" aria-hidden="true"><span>${escapeHtml(watermark)}</span></div>` : '';
-  const rf = footerRef ? `<div class="repeat-footer">${escapeHtml(footerRef)}</div>` : '';
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${escapeHtml(title)}</title><style>${printCss(window.location.origin, paper)}</style></head><body>${wm}<div class="sheet">${bodyHtml}</div>${rf}</body></html>`;
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${escapeHtml(title)}</title><style>${printCss(window.location.origin, paper)}</style></head><body>${wm}<div class="sheet">${bodyHtml}</div></body></html>`;
 }
 
 /** Wait for a print document's images and fonts, then print its window. */
