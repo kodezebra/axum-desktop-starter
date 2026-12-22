@@ -246,6 +246,28 @@ textarea.input {
   outline: 2px solid var(--accent);
   outline-offset: 0;
 }
+.input:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+/* Lab bench entry cells (touchscreen + keyboard): resting state must read
+   as editable at a glance — tinted fill, strong border, 44px touch height,
+   15px text so caret/tap precision stays comfortable. Scoped to Lab tables
+   and detail forms; the shared .input look elsewhere is unchanged. */
+.input.cell-input {
+  background: var(--surface2);
+  border: 1px solid var(--border-strong);
+  min-height: 44px;
+  padding: 8px 12px;
+  font-size: 15px;
+}
+.input.cell-input:hover {
+  border-color: var(--accent-ink-text);
+}
+.input.cell-input:disabled {
+  background: var(--surface);
+  border-style: dashed;
+}
 /* Width lives in the components layer so width utilities (w-44, w-full, …)
    win over it; plain .input elements still stretch to their field. */
 @layer components {
@@ -303,6 +325,25 @@ html[data-density='large'] table.tbl th {
   padding: 10px 14px;
 }
 table.tbl tbody tr[data-selected='true'] {
+  background: var(--accent-soft);
+}
+/* Lab entry tables: comfortable floor. Tighter cell padding compensates for
+   the 44px entry inputs so rows stay ~56px (not generous); the Compact
+   density setting is clamped up to this floor here, Large still applies.
+   Placed after the density rules so these win at equal specificity. */
+table.tbl-entry {
+  font-size: 14px;
+}
+table.tbl-entry td {
+  padding: 6px 12px;
+}
+html[data-density='compact'] table.tbl-entry td {
+  padding: 6px 12px;
+}
+table.tbl-entry tbody tr:hover {
+  background: var(--surface2);
+}
+table.tbl-entry tbody tr:focus-within {
   background: var(--accent-soft);
 }
 /* Internal horizontal scroll for wide tables so the page never scrolls
