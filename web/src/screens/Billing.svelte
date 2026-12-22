@@ -348,12 +348,6 @@
           `<tr><td><strong>${escapeHtml(it.description)}</strong> <span class="muted">· ${escapeHtml(it.item_type)}</span></td><td class="num">${it.quantity}</td><td class="num">${escapeHtml(ugx(it.unit_price))}</td><td class="num">${escapeHtml(ugx(it.total))}</td></tr>`,
       )
       .join('');
-    const paymentRows = detail.payments.filter((p) => !p.voided_at)
-      .map(
-        (p) =>
-          `<tr><td>${escapeHtml(p.receipt_number)}</td><td>${escapeHtml(fmtDate(p.created_at))}</td><td>${escapeHtml(p.payment_method)}${p.reference_number ? ` · ${escapeHtml(p.reference_number)}` : ''}</td><td class="num">${escapeHtml(ugx(p.amount))}</td></tr>`,
-      )
-      .join('');
     const stamp =
       inv.status === 'PAID' ? `<span class="stamp">PAID</span>` : '';
     const docLabel = inv.status === 'PAID' ? 'Receipt' : 'Invoice';
@@ -381,11 +375,7 @@
          <div class="row"><span>Paid</span><span>${escapeHtml(ugx(detail.paid_total))}</span></div>
          <div class="row" style="font-weight:800;"><span>Balance due</span><span>${escapeHtml(ugx(detail.balance))}</span></div>
        </div>` +
-      (detail.payments.some((p) => !p.voided_at)
-        ? `<h3 class="section">Payments</h3>
-       <table class="report"><thead><tr><th>Receipt</th><th>Date</th><th>Method</th><th class="num">Amount</th></tr></thead><tbody>${paymentRows}</tbody></table>`
-        : '') +
-      `<div class="footer"><span>${escapeHtml(facility?.receipt_footer?.trim() ? facility.receipt_footer : 'Thank you.')}</span><span>Printed ${escapeHtml(new Date().toLocaleString())} · ${escapeHtml(inv.invoice_number)}</span></div>`;
+      `<div class="footer"><span>${escapeHtml(facility?.receipt_footer?.trim() ? facility.receipt_footer : 'Thank you.')}</span></div>`;
     printTitle = `${docLabel} ${inv.invoice_number}`;
     printBody = body;
     printWatermark = inv.status === 'PAID' ? '' : inv.status.replace('_', ' ');

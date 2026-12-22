@@ -191,7 +191,7 @@
       `<div class="doc-title">Note phrase reference</div>` +
       `<p class="doc-sub">Type the trigger followed by Space or Enter in a SOAP note field.</p>` +
       `<table class="report"><thead><tr><th>Trigger</th><th>Expands to</th><th>Source</th></tr></thead><tbody>${rows}</tbody></table>` +
-      `<div class="footer"><span>Keep this by the workstation — your phrases are also listed in Settings.</span><span>Printed ${escapeHtml(new Date().toLocaleString())}</span></div>`;
+      `<div class="footer"><span>Keep this by the workstation — your phrases are also listed in Settings.</span></div>`;
     printOpen = true;
   }
 

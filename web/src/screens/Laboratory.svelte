@@ -1289,7 +1289,7 @@
       `<h3 class="section">Results</h3>
        ${rows}
        ${v.samples.length ? `<h3 class="section">${isImaging ? 'Study' : 'Samples'}</h3><p style="margin:0;">${samples}</p>` : ''}
-       <div class="footer"><span>${escapeHtml(verifiedLine)}</span><span>Printed ${escapeHtml(new Date().toLocaleString())} · ${escapeHtml(v.order.order_number)}</span></div>`;
+       <div class="footer"><span>${escapeHtml(verifiedLine)}</span></div>`;
     printTitle = `Lab result ${v.order.order_number}`;
     printBody = body;
     printWatermark = preliminary ? 'PRELIMINARY' : '';
