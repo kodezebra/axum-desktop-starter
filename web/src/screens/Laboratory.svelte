@@ -287,6 +287,8 @@
     if (t.critical_high != null && n > t.critical_high) return { label: 'Critical high', variant: 'bad', bar: 'bg-danger' };
     if (t.ref_low != null && n < t.ref_low) return { label: 'Low', variant: 'warn', bar: 'bg-warning' };
     if (t.ref_high != null && n > t.ref_high) return { label: 'High', variant: 'warn', bar: 'bg-warning' };
+    // No reference range given: make no claim (mirrors the server flag).
+    if (t.ref_low == null && t.ref_high == null) return null;
     return { label: 'Normal', variant: 'ok', bar: 'bg-success' };
   }
 
@@ -303,7 +305,7 @@
       const el = entryEl(t);
       if (!el) return;
       el.scrollIntoView({ block: 'center' });
-      el.focus();
+      ;(el as HTMLElement).focus();
       if (el instanceof HTMLInputElement && el.type === 'text') el.select();
     });
   }
@@ -575,6 +577,7 @@
           ? 1
           : 2,
   );
+  const isImaging = $derived(view?.items.some((i) => i.category_snapshot === 'Imaging') ?? false);
   const stepDefs = $derived([
     { key: 'sample', label: isImaging ? 'Study' : 'Sample', done: !!activeSample },
     {
@@ -584,7 +587,6 @@
     },
     { key: 'verify', label: 'Verify', done: view?.order.status === 'COMPLETED' },
   ]);
-  const isImaging = $derived(view?.items.some((i) => i.category_snapshot === 'Imaging') ?? false);
 
   // Editable catalogue prices (rail card): drafts keyed by test id,
   // falling back to the catalogue price until edited.
@@ -1249,6 +1251,10 @@
         return entered?.ref_text_snapshot ?? t.ref_text ?? '';
       };
       const hasRef = components.some((t) => refOf(t) !== '');
+      const hasFlag = components.some((t) => {
+        const entered = v.results.filter((r) => r.component_test_id === t.id).sort((a, b) => b.created_at.localeCompare(a.created_at))[0];
+        return !!entered?.flag_label;
+      });
       const compRows = components
         .map((t) => {
           const entered = v.results.filter((r) => r.component_test_id === t.id).sort((a, b) => b.created_at.localeCompare(a.created_at))[0];
@@ -1256,14 +1262,14 @@
           const flag = entered
             ? `<span class="${entered.flag === 'HH' || entered.flag === 'LL' ? 'flag-critical' : ['H', 'L', 'A'].includes(entered.flag) ? 'flag-abnormal' : ''}">${escapeHtml(entered.flag_label)}</span>`
             : '';
-          return `<tr><td><strong>${escapeHtml(t.display_name)}</strong>${t.unit ? ` <span class="muted">(${escapeHtml(t.unit)})</span>` : ''}</td><td class="mono">${escapeHtml(value)}</td>${hasRef ? `<td class="mono">${escapeHtml(refOf(t))}</td>` : ''}<td>${flag}</td></tr>`;
+          return `<tr><td><strong>${escapeHtml(t.display_name)}</strong>${t.unit ? ` <span class="muted">(${escapeHtml(t.unit)})</span>` : ''}</td><td class="mono">${escapeHtml(value)}</td>${hasRef ? `<td class="mono">${escapeHtml(refOf(t))}</td>` : ''}${hasFlag ? `<td>${flag}</td>` : ''}</tr>`;
         })
         .join('');
       const itemComment = itemTest?.plain_explanation;
       blocks.push(
         `<h3 class="section">${escapeHtml(item.display_name_snapshot)}</h3>` +
         (itemComment ? `<p class="muted" style="margin:0 0 4px;">${escapeHtml(itemComment)}</p>` : '') +
-        `<table class="report"><thead><tr><th>Test</th><th>Result</th>${hasRef ? '<th>Reference</th>' : ''}<th>Flag</th></tr></thead><tbody>${compRows || `<tr><td colspan="${hasRef ? 4 : 3}" class="muted">No components</td></tr>`}</tbody></table>`,
+        `<table class="report"><thead><tr><th>Test</th><th>Result</th>${hasRef ? '<th>Reference</th>' : ''}${hasFlag ? '<th>Flag</th>' : ''}</tr></thead><tbody>${compRows || `<tr><td colspan="${2 + (hasRef ? 1 : 0) + (hasFlag ? 1 : 0)}" class="muted">No components</td></tr>`}</tbody></table>`,
       );
     }
     const rows = blocks.join('');
@@ -1323,14 +1329,14 @@
           <datalist id="la-specimen-list">{#each specimenOptions as s (s)}<option value={s}></option>{/each}</datalist>
           {#if !isImaging}
             <Field label="Tube">
-              <Select ariaLabel="Tube type" allowEmpty triggerClass="cell-input" bind:value={sample.tube_type} placeholder="— select —" options={[{ value: '', label: '— select —' }, ...TUBE_TYPES.map((v) => ({ value: v, label: v }))]} />
+              <Select ariaLabel="Tube type" allowEmpty class="cell-input" bind:value={sample.tube_type} placeholder="— select —" options={[{ value: '', label: '— select —' }, ...TUBE_TYPES.map((v) => ({ value: v, label: v }))]} />
               {#if sample.tube_type === 'Other'}
                 <input class="input cell-input mt-1" aria-label="Other tube type" bind:value={sampleOtherTube} placeholder="e.g. Heparin - Green Top" />
               {/if}
             </Field>
           {/if}
           <Field label="Condition">
-            <Select ariaLabel="Condition" triggerClass="cell-input" bind:value={sample.condition} options={['ACCEPTABLE', 'REJECTED'].map((v) => ({ value: v, label: v }))} />
+            <Select ariaLabel="Condition" class="cell-input" bind:value={sample.condition} options={['ACCEPTABLE', 'REJECTED'].map((v) => ({ value: v, label: v }))} />
           </Field>
           <div><Button type="submit" class="min-h-11" loading={savingSample}><TestTubeDiagonal size={14} aria-hidden="true" /> {savingSample ? 'Recording…' : isImaging ? 'Mark study performed' : 'Record sample'}</Button></div>
         </form>
@@ -1413,7 +1419,7 @@
                         </label>
                       {:else if t.value_type === 'CODED' && t.allowed_values.length}
                         <div class="space-y-2">
-                          <Select ariaLabel={`Result for ${t.display_name}`} allowEmpty triggerClass="cell-input w-52" disabled={!activeSample || locked} bind:value={resultValues[t.id]} placeholder="— select —" options={[{ value: '', label: '— select —' }, ...t.allowed_values.map((v) => ({ value: v, label: v }))]} />
+                          <Select ariaLabel={`Result for ${t.display_name}`} allowEmpty class="cell-input w-52" disabled={!activeSample || locked} bind:value={resultValues[t.id]} placeholder="— select —" options={[{ value: '', label: '— select —' }, ...t.allowed_values.map((v) => ({ value: v, label: v }))]} />
                           <input
                             id={`la-detail-${t.id}`}
                             class="input cell-input w-52 font-mono"
@@ -1466,9 +1472,9 @@
                       <span class="flex flex-col items-start gap-1">
                         {#if flag}
                           <Badge variant={flag.variant}>{flag.label}</Badge>
-                        {:else if entered}
+                        {:else if entered?.flag_label}
                           <Badge variant={badgeVariant(entered.flag)}>{entered.flag_label}</Badge>
-                        {:else}
+                        {:else if !entered}
                           <span class="muted">—</span>
                         {/if}
                         {#if entered}
@@ -1499,7 +1505,7 @@
                         <form onsubmit={submitAmend} class="space-y-2">
                           <p class="label">Amend {entered.display_name_snapshot} (creates a new row)</p>
                           <p class="muted text-sm">
-                            Current: <strong>{formatResult(entered)}</strong> ({entered.flag_label})
+                            Current: <strong>{formatResult(entered)}</strong>{#if entered.flag_label} ({entered.flag_label}){/if}
                           </p>
                           <div class="grid grid-cols-1 @sm:grid-cols-2 gap-2">
                             <Field label="Reason" forId={`la-reason-${entered.id}`} required><input id={`la-reason-${entered.id}`} class="input" required bind:value={amend.reason} /></Field>
