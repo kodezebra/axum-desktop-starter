@@ -16,6 +16,14 @@ pub struct InvoicesQuery {
     pub status: Option<String>,
 }
 
+#[derive(Debug, Deserialize)]
+pub struct PaymentsQuery {
+    pub from: Option<String>,
+    pub to: Option<String>,
+    pub q: Option<String>,
+    pub method: Option<String>,
+}
+
 pub fn routes() -> Router<AppState> {
     Router::new()
         .route(
@@ -23,6 +31,7 @@ pub fn routes() -> Router<AppState> {
             axum::routing::post(ensure_invoice),
         )
         .route("/api/v1/invoices", get(list_invoices))
+        .route("/api/v1/payments", get(list_payments))
         .route("/api/v1/invoices/{id}", get(get_invoice))
         .route(
             "/api/v1/invoices/{id}/payments",
@@ -237,6 +246,19 @@ async fn list_invoices(
 ) -> ApiResult<Json<Vec<InvoiceView>>> {
     Ok(Json(
         crate::api::blocking(state.clinic.clone(), move |c| c.billing.list_invoice_views(q.status.as_deref())).await?,
+    ))
+}
+
+async fn list_payments(
+    State(state): State<AppState>,
+    Extension(_user): Extension<CurrentUser>,
+    Query(q): Query<PaymentsQuery>,
+) -> ApiResult<Json<Vec<PaymentView>>> {
+    Ok(Json(
+        crate::api::blocking(state.clinic.clone(), move |c| {
+            c.billing.list_payments(q.from.as_deref(), q.to.as_deref(), q.method.as_deref(), q.q.as_deref())
+        })
+        .await?,
     ))
 }
 

@@ -255,7 +255,7 @@ fn areas_for_path(path: &str, method: &axum::http::Method) -> Option<&'static [&
         "encounters" | "clinical-notes" | "diagnoses" => &["consultation"][..],
         "medicines" | "prescriptions" | "stock-batches" | "stock-receipts" => &["pharmacy"][..],
         "lab-tests" | "lab-orders" => &["laboratory"][..],
-        "invoices" => &["billing"][..],
+        "invoices" | "payments" => &["billing"][..],
         "accounts" => &["accounts"][..],
         "staff" => &["staff"][..],
         "payroll" => &["payroll"][..],

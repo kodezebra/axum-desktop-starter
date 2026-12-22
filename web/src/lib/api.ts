@@ -345,6 +345,24 @@ export interface Payment {
   voided_by: string | null;
 }
 
+/** Server flattens `payment`: identity fields sit at top level. */
+export interface PaymentView extends Payment {
+  invoice_number: string;
+  invoice_status: string;
+  patient_number: string;
+  patient_name: string;
+  received_by_name: string | null;
+}
+export const listPayments = (params: { from?: string; to?: string; q?: string; method?: string } = {}) => {
+  const qs = new URLSearchParams();
+  if (params.from) qs.set('from', params.from);
+  if (params.to) qs.set('to', params.to);
+  if (params.q) qs.set('q', params.q);
+  if (params.method) qs.set('method', params.method);
+  const suffix = qs.toString();
+  return request<PaymentView[]>(`${V1}/payments${suffix ? `?${suffix}` : ''}`);
+};
+
 export interface UnchargedCharge {
   kind: string;
   ref_id: string;
