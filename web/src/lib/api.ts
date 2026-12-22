@@ -1013,6 +1013,7 @@ export interface FacilityProfile {
   receipt_footer: string;
   invoice_paper: string;
   lab_paper: string;
+  show_icd_refs: boolean;
   logo_data_url: string | null;
 }
 export const getFacility = () => request<FacilityProfile>(`${V1}/settings/facility`);

@@ -80,6 +80,10 @@ pub struct InvoiceView {
     pub balance: i64,
 }
 
+fn default_show_icd_refs() -> bool {
+    true
+}
+
 /// Facility identity printed on invoices/receipts and lab results.
 /// Stored as individual `app_settings` keys; empty fields are hidden.
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
@@ -97,6 +101,11 @@ pub struct FacilityProfile {
     /// Paper format for printed lab results; same values as above.
     #[serde(default)]
     pub lab_paper: String,
+    /// Show ICD-10 references in consultation forms and printed
+    /// documents. Display-only: codes are still stored and still drive
+    /// order/dose suggestions. Absent in older payloads means shown.
+    #[serde(default = "default_show_icd_refs")]
+    pub show_icd_refs: bool,
     /// Uploaded logo as a data URL (admin-supplied, size-capped on save).
     #[serde(default)]
     pub logo_data_url: Option<String>,

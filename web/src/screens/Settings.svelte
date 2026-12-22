@@ -91,7 +91,7 @@
   });
 
   let facility = $state<FacilityProfile>({
-    name: 'DrOryx', phone: '', address: '', email: '', website: '', tax_id: '', receipt_footer: '', invoice_paper: 'a4', lab_paper: 'a4', logo_data_url: null,
+    name: 'DrOryx', phone: '', address: '', email: '', website: '', tax_id: '', receipt_footer: '', invoice_paper: 'a4', lab_paper: 'a4', show_icd_refs: true, logo_data_url: null,
   });
   let savingFacility = $state(false);
   const facilityQuery = createQuery(() => ({
@@ -581,6 +581,10 @@
             </div>
             <p class="muted mt-1 text-[11px]">Letterhead preview</p>
           </div>
+          <label class="mt-3 flex min-h-11 items-center gap-2 text-sm">
+            <input type="checkbox" class="h-5 w-5 shrink-0" bind:checked={facility.show_icd_refs} />
+            <span>Show ICD-10 references <span class="muted text-xs">(in consultation diagnoses and printed documents; codes are still stored and used for suggestions)</span></span>
+          </label>
           <Button variant="primary" type="submit" class="mt-3" loading={savingFacility}>Save facility details</Button>
         </form>
       </section>
