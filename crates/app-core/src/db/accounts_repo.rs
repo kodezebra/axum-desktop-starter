@@ -48,8 +48,10 @@ fn row_to_account_payment(row: &rusqlite::Row<'_>) -> rusqlite::Result<AccountPa
 
 pub fn insert_account(conn: &Connection, account: &BillingAccount) -> Result<()> {
     conn.execute(
-        "INSERT INTO billing_accounts ({ACCOUNT_COLUMNS}) \
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)",
+        &format!(
+            "INSERT INTO billing_accounts ({ACCOUNT_COLUMNS}) \
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)"
+        ),
         params![
             account.id.to_string(),
             account.account_number,
