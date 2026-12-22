@@ -372,6 +372,206 @@
     }
   }
 
+  // Quick import: paste or CSV rows -> preview -> loop-create (the
+  // Settings patient-import pattern, with per-row preview instead of a
+  // blind confirm). Duplicates are detected against the loaded
+  // catalogue by code or name and skipped unless re-ticked after a fix.
+  type ImportRow = {
+    key: string;
+    name: string;
+    strength: string;
+    dosageForm: string;
+    unit: string;
+    generic: string;
+    code: string;
+    price: string;
+    include: boolean;
+    status: 'new' | 'exists' | 'invalid' | 'done' | 'failed';
+    reason: string;
+  };
+  let importOpen = $state(false);
+  let importMode = $state('paste');
+  let importText = $state('');
+  let importFileText = $state('');
+  let importFileName = $state('');
+  let importRows = $state<ImportRow[]>([]);
+  let importing = $state(false);
+  let importDoneCount = $state(0);
+  let importTotalCount = $state(0);
+  const importIncludedCount = $derived(importRows.filter((r) => r.include && r.status === 'new').length);
+
+  function parseCsvLine(line: string, delim: string): string[] {
+    const out: string[] = [];
+    let cur = '';
+    let quoted = false;
+    for (let i = 0; i < line.length; i++) {
+      const ch = line[i];
+      if (quoted) {
+        if (ch === '"') {
+          if (line[i + 1] === '"') {
+            cur += '"';
+            i++;
+          } else quoted = false;
+        } else cur += ch;
+      } else if (ch === '"') {
+        quoted = true;
+      } else if (ch === delim) {
+        out.push(cur.trim());
+        cur = '';
+      } else cur += ch;
+    }
+    out.push(cur.trim());
+    return out;
+  }
+  function suggestImportCode(name: string, strength: string) {
+    const letters = name.trim().split(/\s+/)[0]?.replace(/[^a-zA-Z]/g, '').toUpperCase().slice(0, 4) ?? '';
+    if (letters.length < 2) return '';
+    const source = strength.trim() ? strength : name;
+    const groups = source.match(/\d+/g) ?? [];
+    const digits = !groups.length ? '' : source.toLowerCase().includes('ml') ? groups[0] : groups.join('');
+    return letters + digits;
+  }
+  function cleanImportPrice(raw: string): number | null {
+    const cleaned = raw.replace(/ugx/gi, '').replace(/,/g, '').trim();
+    if (cleaned === '') return 0;
+    const n = Number(cleaned);
+    return Number.isFinite(n) && n >= 0 ? n : null;
+  }
+  function checkImportRows() {
+    const text = importMode === 'file' ? importFileText : importText;
+    const lines = text.split(/\r?\n/).filter((l) => l.trim() !== '');
+    if (!lines.length) return showToast('Paste rows or choose a CSV file first', 'err');
+    const delim = lines[0].includes('\t') ? '\t' : ',';
+    const parsed = lines.map((l) => parseCsvLine(l, delim));
+    const headerKeys: Record<string, keyof ImportRow> = {
+      name: 'name', medicine: 'name', drug: 'name', product: 'name',
+      code: 'code', sku: 'code',
+      generic: 'generic', genericname: 'generic',
+      strength: 'strength',
+      dosageform: 'dosageForm', form: 'dosageForm', dosage: 'dosageForm',
+      unit: 'unit',
+      price: 'price', sellingprice: 'price', priceugx: 'price',
+    };
+    const norm = (v: string) => v.toLowerCase().replace(/[^a-z]/g, '');
+    let colMap: Partial<Record<keyof ImportRow, number>> = { name: 0, strength: 1, dosageForm: 2, unit: 3, price: 4, code: 5, generic: 6 };
+    let dataLines = parsed;
+    const firstTokens = parsed[0].map(norm);
+    if (firstTokens.some((t) => t in headerKeys) && firstTokens.some((t) => headerKeys[t] === 'name')) {
+      colMap = {};
+      parsed[0].forEach((tok, idx) => {
+        const key = headerKeys[norm(tok)];
+        if (key && colMap[key] === undefined) colMap[key] = idx;
+      });
+      dataLines = parsed.slice(1);
+    }
+    const catalogueCodes = new Set(medicines.map((m) => m.code.toLowerCase()));
+    const catalogueNames = new Set(medicines.map((m) => m.name.trim().toLowerCase()));
+    const usedCodes = new Set<string>();
+    importRows = dataLines.map((cells, i) => {
+      const get = (k: keyof ImportRow) => (colMap[k] !== undefined ? (cells[colMap[k]!] ?? '') : '');
+      const name = get('name').trim();
+      const strength = get('strength').trim();
+      let code = get('code').trim();
+      const providedCode = code !== '';
+      if (!code) code = suggestImportCode(name, strength);
+      if (code && !providedCode) {
+        let candidate = code;
+        let suffix = 2;
+        while (catalogueCodes.has(candidate.toLowerCase()) || usedCodes.has(candidate.toLowerCase())) {
+          candidate = `${code}${suffix++}`;
+        }
+        code = candidate;
+      }
+      const priceRaw = get('price');
+      const price = cleanImportPrice(priceRaw);
+      let status: ImportRow['status'] = 'new';
+      let reason = '';
+      if (!name) {
+        status = 'invalid';
+        reason = 'Name is missing';
+      } else if (price === null) {
+        status = 'invalid';
+        reason = 'Price is not a number';
+      } else if (code && usedCodes.has(code.toLowerCase())) {
+        status = 'invalid';
+        reason = 'Same code twice in this list';
+      } else if ((code && catalogueCodes.has(code.toLowerCase())) || catalogueNames.has(name.toLowerCase())) {
+        status = 'exists';
+        reason = 'Already in catalogue';
+      }
+      if (code) usedCodes.add(code.toLowerCase());
+      return {
+        key: `${i}-${name}-${code}`,
+        name,
+        strength,
+        dosageForm: get('dosageForm'),
+        unit: get('unit'),
+        generic: get('generic'),
+        code,
+        price: price === null ? priceRaw : String(price),
+        include: status === 'new',
+        status,
+        reason,
+      };
+    });
+    if (!importRows.length) showToast('No data rows found in that text', 'err');
+  }
+  function updateImportPrice(key: string, raw: string) {
+    importRows = importRows.map((r) => {
+      if (r.key !== key) return r;
+      const price = cleanImportPrice(raw);
+      if (r.status === 'invalid' && r.name && price !== null && !r.reason.includes('twice')) {
+        return { ...r, price: raw, status: 'new' as const, reason: '', include: true };
+      }
+      return { ...r, price: raw };
+    });
+  }
+  async function onImportFile(ev: Event) {
+    const input = ev.target as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = '';
+    if (!file) return;
+    importFileText = await file.text();
+    importFileName = file.name;
+  }
+  async function runImport() {
+    const todo = importRows.filter((r) => (r.status === 'new' || r.status === 'failed') && r.include);
+    if (!todo.length || importing) return;
+    importing = true;
+    importTotalCount = todo.length;
+    importDoneCount = 0;
+    let ok = 0;
+    let failed = 0;
+    for (const row of todo) {
+      try {
+        await createMedicine({
+          code: row.code || suggestImportCode(row.name, row.strength),
+          name: row.name,
+          generic_name: row.generic || null,
+          strength: row.strength || null,
+          dosage_form: row.dosageForm || null,
+          unit: row.unit || null,
+          selling_price: cleanImportPrice(row.price) ?? 0,
+          track_expiry: true,
+        });
+        ok++;
+        importRows = importRows.map((r) => (r.key === row.key ? { ...r, status: 'done' as const, include: false, reason: '' } : r));
+      } catch (e) {
+        failed++;
+        importRows = importRows.map((r) =>
+          r.key === row.key ? { ...r, status: 'failed' as const, reason: e instanceof Error ? e.message : 'Failed' } : r,
+        );
+      }
+      importDoneCount++;
+    }
+    importing = false;
+    await load();
+    showToast(
+      `Import complete: ${ok} created, ${importRows.filter((r) => r.status === 'exists').length} skipped (already exists)${failed ? `, ${failed} failed — see list` : ''}`,
+      failed && !ok ? 'err' : 'ok',
+    );
+  }
+
   // Edit catalogue medicine (row Edit): same fields as Add, prefilled.
   // The drug-reference link and archive flag are server-preserved.
   let editMedFor = $state<MedicineStock | null>(null);
@@ -767,7 +967,8 @@
     <section class="card">
       <div class="mb-3 flex flex-wrap items-center gap-2">
         <h3 class="font-semibold">Medicines & stock</h3>
-        <Button variant="primary" class="ml-auto min-h-11" onclick={() => (addMedOpen = true)}><Plus size={14} aria-hidden="true" /> Add medicine</Button>
+        <Button class="ml-auto min-h-11" onclick={() => (importOpen = true)}>Import</Button>
+        <Button variant="primary" class="min-h-11" onclick={() => (addMedOpen = true)}><Plus size={14} aria-hidden="true" /> Add medicine</Button>
       </div>
       {#if justCreated}
         <div class="mb-3 flex flex-wrap items-center gap-2 rounded-lg border border-border bg-accent-soft px-3 py-2 text-sm" role="status">
@@ -918,8 +1119,8 @@
           <div class="@sm:col-span-2">
             <p class="label">Expiry (month &amp; year on the pack)</p>
             <div class="grid grid-cols-2 gap-2">
-              <Select ariaLabel="Expiry month" triggerClass="cell-input" allowEmpty bind:value={expMonth} placeholder="Month" options={[{ value: '', label: 'Month' }, ...EXP_MONTHS]} onchange={(v) => setExpiryMonthYear(v, expYear)} />
-              <Select ariaLabel="Expiry year" triggerClass="cell-input" allowEmpty bind:value={expYear} placeholder="Year" options={[{ value: '', label: 'Year' }, ...EXP_YEARS]} onchange={(v) => setExpiryMonthYear(expMonth, v)} />
+              <Select ariaLabel="Expiry month" class="cell-input" allowEmpty bind:value={expMonth} placeholder="Month" options={[{ value: '', label: 'Month' }, ...EXP_MONTHS]} onchange={(v) => setExpiryMonthYear(v, expYear)} />
+              <Select ariaLabel="Expiry year" class="cell-input" allowEmpty bind:value={expYear} placeholder="Year" options={[{ value: '', label: 'Year' }, ...EXP_YEARS]} onchange={(v) => setExpiryMonthYear(expMonth, v)} />
             </div>
             <div class="mt-1 flex flex-wrap items-center gap-2">
               {#if stock.expiry_date}<span class="text-sm">Records <strong>{stock.expiry_date}</strong> (last day of the month)</span>{/if}
@@ -1110,6 +1311,76 @@
       <span>Track expiry date <span class="muted text-xs">(on for medicines; turn off only for non-perishable items)</span></span>
     </label>
   </form>
+</Dialog>
+
+{#snippet importFooter(requestClose: () => void)}
+  <div class="flex justify-end gap-2">
+    <Button type="button" class="min-h-11" onclick={requestClose}>Cancel</Button>
+    <Button variant="primary" class="min-h-11" loading={importing} disabled={importIncludedCount === 0} onclick={() => void runImport()}>
+      {importing ? `Importing ${importDoneCount}/${importTotalCount}…` : `Import ${importIncludedCount} medicine${importIncludedCount === 1 ? '' : 's'}`}
+    </Button>
+  </div>
+{/snippet}
+
+<Dialog bind:open={importOpen} placement="right" title="Import medicines" footer={importFooter} dirty={importText.trim() !== '' || importFileText !== ''}>
+  <div class="space-y-3">
+    <SegmentedControl ariaLabel="Import source" bind:value={importMode} options={[{ value: 'paste', label: 'Paste rows' }, { value: 'file', label: 'CSV file' }]} />
+    {#if importMode === 'paste'}
+      <Field label="Rows" forId="ph-import-text" hint="One medicine per line: Name, Strength, Dosage form, Unit, Selling price — then optional Code, Generic. A header row using those names is recognised too.">
+        <textarea id="ph-import-text" class="input" rows="8" bind:value={importText} placeholder={"Amoxicillin\t500mg\tCapsule\tcapsule\t2500\nParacetamol\t500mg\tTablet\ttablet\t300"}></textarea>
+      </Field>
+    {:else}
+      <div>
+        <span class="label">CSV file</span>
+        <div class="flex flex-wrap items-center gap-2">
+          <label class="btn min-h-11">
+            Choose CSV file…
+            <input type="file" accept=".csv,text/csv" class="hidden" onchange={onImportFile} />
+          </label>
+          <span class="muted text-sm">{importFileName || 'No file chosen'}</span>
+        </div>
+        <p class="muted mt-1 text-xs">Save supplier lists as CSV in Excel/Sheets first. Same column order as paste.</p>
+      </div>
+    {/if}
+    <div class="flex flex-wrap items-center gap-2">
+      <Button class="min-h-11" onclick={checkImportRows}>Check rows</Button>
+      <span class="muted text-sm">Nothing is added until you press Import.</span>
+    </div>
+    {#if importRows.length}
+      <div class="space-y-2">
+        <p class="label">Preview — {importRows.filter((r) => r.status === 'new').length} new · {importRows.filter((r) => r.status === 'exists').length} already exists · {importRows.filter((r) => r.status === 'invalid').length} invalid</p>
+        {#each importRows as row (row.key)}
+          <div class="flex flex-wrap items-center gap-2 rounded-lg border border-border p-2">
+            <input
+              type="checkbox"
+              class="h-5 w-5 shrink-0"
+              checked={row.include}
+              disabled={row.status === 'exists' || row.status === 'done'}
+              aria-label={`Include ${row.name || 'unnamed row'}`}
+              onchange={(e) => (importRows = importRows.map((r) => (r.key === row.key ? { ...r, include: e.currentTarget.checked } : r)))}
+            />
+            <div class="min-w-40 flex-1">
+              <span class="block font-semibold">{row.name || '(no name)'}</span>
+              <span class="muted block text-xs">{[row.strength, row.dosageForm, row.unit].filter(Boolean).join(' · ')}{#if row.code} · <span class="font-mono">{row.code}</span>{/if}</span>
+              {#if row.reason}<span class="block text-xs {row.status === 'failed' || row.status === 'invalid' ? 'font-semibold text-danger' : 'muted'}">{row.reason}</span>{/if}
+            </div>
+            <Badge variant={row.status === 'new' || row.status === 'done' ? 'ok' : row.status === 'exists' ? 'neutral' : 'bad'}>
+              {row.status === 'new' ? 'New' : row.status === 'exists' ? 'Already exists' : row.status === 'invalid' ? 'Invalid' : row.status === 'done' ? 'Imported' : 'Failed'}
+            </Badge>
+            <input
+              class="input cell-input w-32 text-right font-mono"
+              type="text"
+              inputmode="numeric"
+              value={row.price}
+              aria-label={`Price for ${row.name || 'unnamed row'}`}
+              disabled={row.status === 'done'}
+              oninput={(e) => updateImportPrice(row.key, e.currentTarget.value)}
+            />
+          </div>
+        {/each}
+      </div>
+    {/if}
+  </div>
 </Dialog>
 
 <AlertDialog
