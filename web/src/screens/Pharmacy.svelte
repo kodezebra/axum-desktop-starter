@@ -254,10 +254,7 @@
         patient_name: v.patient_name,
         allergies: v.allergies,
         encounter_number: v.encounter_number,
-        items: v.items.map((it) => ({
-          ...it,
-          strength_mg: medicines.find((m) => m.id === it.medicine_id)?.strength_mg ?? null,
-        })),
+        items: v.items,
       },
       medicineName: (id) => medicines.find((m) => m.id === id)?.name ?? 'Unknown medicine',
       diagnoses: enc?.diagnoses.map((d) => d.description) ?? [],

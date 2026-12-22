@@ -160,10 +160,7 @@
         patient_name: rxView.patient_name,
         allergies: rxView.allergies,
         encounter_number: rxView.encounter_number,
-        items: rxView.items.map((it) => ({
-          ...it,
-          strength_mg: medicines.find((m) => m.id === it.medicine_id)?.strength_mg ?? null,
-        })),
+        items: rxView.items,
       },
       medicineName: medName,
       diagnoses: detail?.diagnoses.map((d) => d.description) ?? [],
