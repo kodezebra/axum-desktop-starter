@@ -2,7 +2,7 @@
 //! appointments, queue, vitals, SOAP notes, diagnoses.
 
 use crate::domain::patients::Patient;
-use crate::domain::pharmacy::Prescription;
+use crate::domain::pharmacy::PrescriptionView;
 use crate::error::{AppError, Result};
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
@@ -421,10 +421,13 @@ pub struct EncounterDetail {
     pub vitals: Vec<Vitals>,
     pub notes: Vec<ClinicalNote>,
     pub diagnoses: Vec<Diagnosis>,
-    pub prescriptions: Vec<Prescription>,
-    /// Laboratory orders placed on this encounter (may be empty).
+    /// Full prescription views (items included) so the workspace can
+    /// show medicine names/doses instead of bare prescription numbers.
+    pub prescriptions: Vec<PrescriptionView>,
+    /// Laboratory order views placed on this encounter (test name
+    /// snapshots included; may be empty).
     #[serde(default)]
-    pub lab_orders: Vec<crate::domain::laboratory::LabOrder>,
+    pub lab_orders: Vec<crate::domain::laboratory::LabOrderView>,
     /// Latest chief complaint captured at triage for this visit.
     #[serde(default)]
     pub triage_complaint: Option<String>,

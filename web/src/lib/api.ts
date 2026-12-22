@@ -611,8 +611,8 @@ export interface EncounterDetail {
   vitals: Vitals[];
   notes: ClinicalNote[];
   diagnoses: Diagnosis[];
-  prescriptions: Prescription[];
-  lab_orders: LabOrder[];
+  prescriptions: PrescriptionView[];
+  lab_orders: LabOrderView[];
   triage_complaint: string | null;
 }
 

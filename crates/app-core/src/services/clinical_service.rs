@@ -3,8 +3,8 @@
 //! Status rules are enforced here on the host.
 
 use crate::db::{
-    diagnosis_catalog_repo, lab_repo, note_phrases_repo, patients_repo, prescriptions_repo,
-    queue_repo, support, visits_repo,
+    diagnosis_catalog_repo, lab_repo, lab_views_repo, note_phrases_repo, patients_repo,
+    prescriptions_repo, queue_repo, support, visits_repo,
 };
 use crate::domain::clinical::*;
 use crate::domain::diagnosis_catalog::{
@@ -192,12 +192,24 @@ impl ClinicalService {
         let db = self.db.lock().expect("db lock poisoned");
         let encounter = visits_repo::require_encounter(&db, encounter_id)?;
         let patient = patients_repo::require(&db, encounter.patient_id)?;
+        let mut prescription_views = Vec::new();
+        for header in prescriptions_repo::list_for_encounter(&db, encounter_id)? {
+            if let Some(view) = prescriptions_repo::get_view(&db, header.id)? {
+                prescription_views.push(view);
+            }
+        }
+        let mut lab_order_views = Vec::new();
+        for header in lab_repo::list_orders_for_encounter(&db, encounter_id)? {
+            if let Some(view) = lab_views_repo::get_view(&db, header.id)? {
+                lab_order_views.push(view);
+            }
+        }
         Ok(EncounterDetail {
             vitals: visits_repo::list_vitals(&db, encounter_id)?,
             notes: visits_repo::list_notes(&db, encounter_id)?,
             diagnoses: visits_repo::list_diagnoses(&db, encounter_id)?,
-            prescriptions: prescriptions_repo::list_for_encounter(&db, encounter_id)?,
-            lab_orders: lab_repo::list_orders_for_encounter(&db, encounter_id)?,
+            prescriptions: prescription_views,
+            lab_orders: lab_order_views,
             triage_complaint: visits_repo::latest_triage_complaint(&db, encounter_id)?,
             encounter,
             patient,
