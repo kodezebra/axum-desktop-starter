@@ -651,9 +651,38 @@
     return u.startsWith('w') ? n * 7 : u.startsWith('mo') ? n * 30 : n;
   }
   const isPrn = $derived(/prn|as needed/i.test(rx.frequency));
+  // Normalize the dose to dispensable units: a mg dose on a medicine
+  // with a known strength converts to tablets ("1,000 mg → 2 tablets"),
+  // so quantity maths and the printed slip agree.
+  const normalizedDose = $derived.by(() => {
+    const raw = rx.dose.trim();
+    if (!raw) return { amount: '', unit: rx.doseUnit };
+    const mgInText = raw.match(/^([\d.]+)\s*mg$/i);
+    if (mgInText && selectedMed?.strength_mg) {
+      const units = Math.round((Number(mgInText[1]) / selectedMed.strength_mg) * 100) / 100;
+      return { amount: String(units), unit: unitForMed(selectedMed) };
+    }
+    if (!Number.isFinite(Number(raw))) return { amount: raw, unit: '' };
+    if (rx.doseUnit === 'mg' && selectedMed?.strength_mg) {
+      const units = Math.round((Number(raw) / selectedMed.strength_mg) * 100) / 100;
+      return { amount: String(units), unit: unitForMed(selectedMed) };
+    }
+    return { amount: raw, unit: rx.doseUnit };
+  });
+  // "1,000 mg" typed in the dose box (or unit mg) reads back as tablets.
+  const doseConversionHint = $derived.by(() => {
+    if (!selectedMed?.strength_mg) return null;
+    const raw = rx.dose.trim();
+    const m = raw.match(/^([\d.]+)\s*mg$/i);
+    const mg = m ? Number(m[1]) : rx.doseUnit === 'mg' ? Number(raw) : null;
+    if (mg == null || !Number.isFinite(mg) || mg <= 0) return null;
+    const units = Math.round((mg / selectedMed.strength_mg) * 100) / 100;
+    return `= ${units} ${pluralUnit(unitForMed(selectedMed))} (${mg.toLocaleString('en-US')} mg)`;
+  });
+  const qtyUnit = $derived(normalizedDose.unit || rx.doseUnit);
   const suggestedQty = $derived.by(() => {
     const days = durationDays(rx.duration);
-    const perDose = Number(rx.dose) || 1;
+    const perDose = Number(normalizedDose.amount) || 1;
     const perDay = isPrn ? Number(rx.maxPerDay) || null : dosesPerDay(rx.frequency);
     if (!days || !perDay) return null;
     return Math.ceil(perDose * perDay * days);
@@ -661,6 +690,7 @@
   // Keep quantity in step with the maths unless the prescriber typed
   // their own number (then it stays pinned until re-synced).
   let qtyPinned = $state(false);
+  let qtyEditable = $state(false);
   $effect(() => {
     const n = suggestedQty;
     if (n == null || qtyPinned) return;
@@ -689,7 +719,7 @@
     { value: 'SC', label: 'SC' },
     { value: 'topical', label: 'Topical' },
   ];
-  const DURATION_CHIPS = ['3 days', '5 days', '7 days', '2 weeks', '1 month'];
+  const DURATION_CHIPS = ['1 day', '3 days', '5 days', '7 days', '2 weeks', '1 month'];
   const INSTRUCTION_CHIPS = ['After food', 'Before food', 'At night', 'When in pain'];
 
   // Diagnosis-driven suggestions (deterministic, offline): catalogue
@@ -807,6 +837,7 @@
       maxPerDay: '',
     };
     qtyPinned = false;
+    qtyEditable = false;
     requestAnimationFrame(() => document.getElementById('co-frequency')?.focus());
   }
 
@@ -860,12 +891,14 @@
   function submitPrescription(ev: SubmitEvent) {
     ev.preventDefault();
     if (!rx.medicine_id) return showToast('Pick a medicine', 'err');
+    if (!rx.frequency.trim()) return showToast('Pick how often it is taken', 'err');
+    if (!rx.duration.trim()) return showToast('Pick how long it is taken', 'err');
     const qty = Number(rx.quantity);
     if (!Number.isInteger(qty) || qty <= 0) return showToast('Quantity must be a whole number above 0', 'err');
     const line: RxLine = {
       medicine_id: rx.medicine_id,
       medicine_name: selectedMed?.name ?? medName(rx.medicine_id),
-      dose: rx.dose.trim() ? `${rx.dose.trim()} ${rx.doseUnit}` : '',
+      dose: rx.dose.trim() ? `${normalizedDose.amount} ${normalizedDose.unit}`.trim() : '',
       route: rx.route,
       frequency: rx.frequency,
       duration: rx.duration,
@@ -877,6 +910,7 @@
     editingRxIndex = null;
     rx = blankRx();
     qtyPinned = false;
+    qtyEditable = false;
     requestAnimationFrame(() => document.getElementById('co-medicine')?.focus());
   }
 
@@ -897,6 +931,7 @@
       maxPerDay: '',
     };
     qtyPinned = true;
+    qtyEditable = true;
     requestAnimationFrame(() => document.getElementById('co-dose')?.focus());
   }
 
@@ -1358,83 +1393,109 @@
               <TriangleAlert size={14} aria-hidden="true" /> No diagnosis captured yet for this visit.
             </p>
           {/if}
-          <div class="grid grid-cols-1 @md:grid-cols-3 gap-2">
+                    <div class="grid grid-cols-1 @md:grid-cols-3 gap-2">
             <Field label="Dose" forId="co-dose" required>
-              <div class="flex gap-1">
+              <div class="flex items-center gap-1.5">
                 <input id="co-dose" class="input cell-input min-w-0 flex-1" required inputmode="decimal" bind:value={rx.dose} placeholder="1" />
-                <Select
-                  class="w-32 shrink-0"
-                  options={DOSE_UNITS.map((u) => ({ value: u, label: pluralUnit(u) }))}
-                  bind:value={rx.doseUnit}
-                  ariaLabel="Dose unit"
-                />
+                <span class="muted shrink-0 text-sm">{pluralUnit(rx.doseUnit)}</span>
               </div>
-              {#if selectedMed?.strength}
+              {#if doseConversionHint}
+                <span class="muted mt-1 block text-xs">{doseConversionHint}</span>
+              {:else if selectedMed?.strength}
                 <span class="muted mt-1 block text-xs">{selectedMed.strength} each</span>
               {/if}
+              {#if selectedMed?.strength_mg && rx.doseUnit !== 'mg' && !/mg$/i.test(rx.dose.trim()) && Number(rx.dose) >= 20}
+                <span class="mt-1 block text-xs text-warning">That's {rx.dose} {pluralUnit(rx.doseUnit)} per dose — if you meant mg, set the dose unit to mg under More details.</span>
+              {/if}
             </Field>
-            <Field label="Frequency" forId="co-frequency" required>
-              <input id="co-frequency" class="input cell-input" list="rx-freq-list" required bind:value={rx.frequency} placeholder="BD" />
-              <div class="mt-1 flex flex-wrap gap-1">
+            <Field label="How often" required>
+              <div class="flex flex-wrap gap-1">
                 {#each FREQ_CHIPS as f (f.value)}
                   <button type="button" class="rounded-full border border-border min-h-9 px-3 text-xs hover:bg-surface2 {rx.frequency === f.value ? 'bg-accent-soft font-semibold' : ''}" onclick={() => (rx.frequency = f.value)}>{f.label}</button>
                 {/each}
               </div>
+              {#if rx.frequency && !FREQ_CHIPS.some((f) => f.value === rx.frequency)}
+                <span class="muted mt-1 block text-xs">Using “{rx.frequency}”</span>
+              {/if}
             </Field>
-            <datalist id="rx-freq-list">
-              {#each FREQ_CHIPS as f (f.value)}<option value={f.value}>{f.label}</option>{/each}
-            </datalist>
             {#if isPrn}
               <Field label="Max doses per day" forId="co-max-per-day" hint="Sizes the dispense for as-needed medicines.">
                 <input id="co-max-per-day" class="input cell-input" inputmode="numeric" bind:value={rx.maxPerDay} placeholder="4" />
               </Field>
             {/if}
-            <Field label="Duration" forId="co-duration" required>
-              <input id="co-duration" class="input cell-input" required bind:value={rx.duration} placeholder="3 days" />
-              <div class="mt-1 flex flex-wrap gap-1">
+            <Field label="For how long" required>
+              <div class="flex flex-wrap gap-1">
                 {#each DURATION_CHIPS as d (d)}
                   <button type="button" class="rounded-full border border-border min-h-9 px-3 text-xs hover:bg-surface2 {rx.duration === d ? 'bg-accent-soft font-semibold' : ''}" onclick={() => (rx.duration = d)}>{d}</button>
                 {/each}
               </div>
+              {#if rx.duration && !DURATION_CHIPS.includes(rx.duration)}
+                <span class="muted mt-1 block text-xs">Using “{rx.duration}”</span>
+              {/if}
             </Field>
-            <Field label="Quantity" forId="co-quantity" required>
+            <Field label="Dispense" forId="co-quantity" required>
               <div class="flex items-center gap-1">
-                <input id="co-quantity" class="input cell-input font-mono" type="text" inputmode="numeric" required bind:value={rx.quantity} oninput={() => (qtyPinned = true)} />
-                <span class="muted shrink-0 text-xs">{pluralUnit(rx.doseUnit)}</span>
+                <input id="co-quantity" class="input cell-input font-mono" type="text" inputmode="numeric" required readonly={!qtyEditable} bind:value={rx.quantity} oninput={() => (qtyPinned = true)} />
+                <span class="muted shrink-0 text-xs">{pluralUnit(qtyUnit)}</span>
+                {#if !qtyEditable}
+                  <button type="button" class="btn min-h-9 shrink-0 px-2" title="Override the calculated quantity" aria-label="Override the calculated quantity" onclick={() => { qtyEditable = true; qtyPinned = true; requestAnimationFrame(() => document.getElementById('co-quantity')?.focus()); }}><SettingsIcon size={13} aria-hidden="true" /></button>
+                {/if}
               </div>
               {#if suggestedQty != null}
                 <p class="muted mt-1 text-xs">
-                  {rx.dose || 1} × {isPrn ? `max ${rx.maxPerDay || '?'}/day` : `${dosesPerDay(rx.frequency) ?? '?'}/day`} × {durationDays(rx.duration) ?? '?'} days = {suggestedQty}
+                  {normalizedDose.amount || 1} × {isPrn ? `max ${rx.maxPerDay || '?'}/day` : `${dosesPerDay(rx.frequency) ?? '?'}/day`} × {durationDays(rx.duration) ?? '?'} days = {suggestedQty}
                 </p>
                 {#if Number(rx.quantity) !== suggestedQty}
-                  <button type="button" class="mt-1 rounded-full border border-border min-h-9 px-3 text-xs hover:bg-surface2" onclick={() => { qtyPinned = false; rx.quantity = String(suggestedQty); }}>
+                  <button type="button" class="mt-1 rounded-full border border-border min-h-9 px-3 text-xs hover:bg-surface2" onclick={() => { qtyPinned = false; qtyEditable = false; rx.quantity = String(suggestedQty); }}>
                     Use {suggestedQty}
                   </button>
                 {/if}
               {:else if rx.frequency || rx.duration}
-                <p class="muted mt-1 text-xs">Can't calculate from “{rx.dose || 1} · {rx.frequency || '?'} · {rx.duration || '?'}”{isPrn ? ' without a max/day' : ''} — quantity stays manual.</p>
+                <p class="muted mt-1 text-xs">Can't calculate from “{normalizedDose.amount || 1} · {rx.frequency || '?'} · {rx.duration || '?'}”{isPrn ? ' without a max/day' : ''}.</p>
               {/if}
             </Field>
-            <Field label="Route" forId="co-route">
-              <input id="co-route" class="input cell-input" list="rx-route-list" bind:value={rx.route} />
-              <div class="mt-1 flex flex-wrap gap-1">
-                {#each ROUTE_CHIPS as r (r.value)}
-                  <button type="button" class="rounded-full border border-border min-h-9 px-3 text-xs hover:bg-surface2 {rx.route === r.value ? 'bg-accent-soft font-semibold' : ''}" onclick={() => (rx.route = r.value)}>{r.label}</button>
-                {/each}
-              </div>
-            </Field>
-            <datalist id="rx-route-list">
-              {#each ROUTE_CHIPS as r (r.value)}<option value={r.value}></option>{/each}
-            </datalist>
-            <Field label="Instructions" forId="co-instructions">
-              <input id="co-instructions" class="input cell-input" bind:value={rx.instructions} />
-              <div class="mt-1 flex flex-wrap gap-1">
-                {#each INSTRUCTION_CHIPS as chip (chip)}
-                  <button type="button" class="rounded-full border border-border min-h-9 px-3 text-xs hover:bg-surface2" onclick={() => appendInstruction(chip)}>{chip}</button>
-                {/each}
-              </div>
-            </Field>
           </div>
+          <details class="mt-1" open={Boolean(editingRxIndex)}>
+            <summary class="muted cursor-pointer text-xs">More details (custom frequency or duration, dose unit, route, instructions)</summary>
+            <div class="mt-2 grid grid-cols-1 @md:grid-cols-3 gap-2">
+              <Field label="Frequency (custom)" forId="co-frequency">
+                <input id="co-frequency" class="input cell-input" list="rx-freq-list" bind:value={rx.frequency} placeholder="BD" />
+              </Field>
+              <Field label="Duration (custom)" forId="co-duration">
+                <input id="co-duration" class="input cell-input" bind:value={rx.duration} placeholder="3 days" />
+              </Field>
+              <Field label="Dose unit">
+                <Select
+                  class="w-full"
+                  options={DOSE_UNITS.map((u) => ({ value: u, label: pluralUnit(u) }))}
+                  bind:value={rx.doseUnit}
+                  ariaLabel="Dose unit"
+                />
+              </Field>
+              <datalist id="rx-freq-list">
+                {#each FREQ_CHIPS as f (f.value)}<option value={f.value}>{f.label}</option>{/each}
+              </datalist>
+              <Field label="Route" forId="co-route">
+                <input id="co-route" class="input cell-input" list="rx-route-list" bind:value={rx.route} />
+                <div class="mt-1 flex flex-wrap gap-1">
+                  {#each ROUTE_CHIPS as r (r.value)}
+                    <button type="button" class="rounded-full border border-border min-h-9 px-3 text-xs hover:bg-surface2 {rx.route === r.value ? 'bg-accent-soft font-semibold' : ''}" onclick={() => (rx.route = r.value)}>{r.label}</button>
+                  {/each}
+                </div>
+              </Field>
+              <datalist id="rx-route-list">
+                {#each ROUTE_CHIPS as r (r.value)}<option value={r.value}></option>{/each}
+              </datalist>
+              <Field label="Instructions" forId="co-instructions">
+                <input id="co-instructions" class="input cell-input" bind:value={rx.instructions} />
+                <div class="mt-1 flex flex-wrap gap-1">
+                  {#each INSTRUCTION_CHIPS as chip (chip)}
+                    <button type="button" class="rounded-full border border-border min-h-9 px-3 text-xs hover:bg-surface2" onclick={() => appendInstruction(chip)}>{chip}</button>
+                  {/each}
+                </div>
+              </Field>
+            </div>
+          </details>
           <div class="flex flex-wrap gap-2">
             <Button type="submit" variant="primary" class="min-h-11"><Pill size={14} aria-hidden="true" /> {editingRxIndex !== null ? 'Save line changes' : 'Add to prescription'}</Button>
             {#if editingRxIndex !== null}<Button type="button" class="min-h-11" onclick={cancelEditRxLine}>Cancel editing</Button>{/if}
