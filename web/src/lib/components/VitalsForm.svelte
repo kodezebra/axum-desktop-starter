@@ -230,7 +230,7 @@
 {/if}
 {#if showComplaint}
   <Field label="Chief complaint (optional)" forId="{idPrefix}-complaint">
-    <input id="{idPrefix}-complaint" class="input" list="{idPrefix}-complaint-list" bind:value={complaint} placeholder="e.g. fever two days, abdominal pain…" />
+    <input id="{idPrefix}-complaint" class="input cell-input" list="{idPrefix}-complaint-list" bind:value={complaint} placeholder="e.g. fever two days, abdominal pain…" />
     <datalist id="{idPrefix}-complaint-list">
       {#each COMPLAINTS as c (c)}<option value={c}></option>{/each}
     </datalist>
@@ -238,7 +238,7 @@
 {/if}
 <form class="{showComplaint ? 'mt-2' : ''}" onsubmit={submit}>
   <div class="overflow-x-auto">
-    <table class="tbl">
+    <table class="tbl tbl-entry">
       <thead>
         <tr>
           <th scope="col">Vital</th>
@@ -256,7 +256,7 @@
             <td>
               <input
                 id={`${idPrefix}-${row.suffix}`}
-                class="input font-mono tabular-nums w-32"
+                class="input cell-input font-mono tabular-nums w-36"
                 type="text"
                 inputmode="decimal"
                 aria-label={row.label}
@@ -275,7 +275,7 @@
       </tbody>
     </table>
   </div>
-  <div class="sticky bottom-0 mt-2 flex flex-wrap items-center gap-2 border-t border-border bg-surface py-2">
+  <div class="mt-2 flex flex-wrap items-center gap-2 border-t border-border pt-2">
     <span class="text-sm"><strong>{enteredCount} of {ROWS.length} entered</strong></span>
     <span class="muted ml-auto hidden text-xs sm:inline">Enter moves to the next vital.</span>
     <Button variant="primary" type="submit" loading={saving}><Activity size={14} aria-hidden="true" /> {saving ? 'Recording…' : submitLabel}</Button>
