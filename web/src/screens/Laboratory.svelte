@@ -75,7 +75,8 @@
     enabled: !!view?.order.encounter_id,
   }));
   const visitBill = $derived(billQuery.data ?? null);
-  let statusFilter = $state('');
+  // Default queue is work-to-do only; Completed/Cancelled stay one tap away.
+  let statusFilter = $state('OPEN');
   let orderSearch = $state('');
   let labTab = $state('worklist');
   let printOpen = $state(false);
@@ -84,13 +85,15 @@
   let printWatermark = $state('');
   let printFacility = $state<FacilityProfile | null>(null);
   const STATUS_FILTERS = [
-    { value: '', label: 'All' },
+    { value: 'OPEN', label: 'To do' },
     { value: 'ORDERED', label: 'Ordered' },
     { value: 'IN_PROGRESS', label: 'In progress' },
     { value: 'COMPLETED', label: 'Completed' },
     { value: 'CANCELLED', label: 'Cancelled' },
+    { value: '', label: 'All' },
   ];
   const statusCounts = $derived({
+    OPEN: orders.filter((o) => o.order.status === 'ORDERED' || o.order.status === 'IN_PROGRESS').length,
     '': orders.length,
     ORDERED: orders.filter((o) => o.order.status === 'ORDERED').length,
     IN_PROGRESS: orders.filter((o) => o.order.status === 'IN_PROGRESS').length,
@@ -101,7 +104,9 @@
     const q = orderSearch.trim().toLowerCase();
     return orders.filter(
       (o) =>
-        (!statusFilter || o.order.status === statusFilter) &&
+        (statusFilter === 'OPEN'
+          ? o.order.status === 'ORDERED' || o.order.status === 'IN_PROGRESS'
+          : !statusFilter || o.order.status === statusFilter) &&
         (!q || `${o.patient_name} ${o.patient_number} ${o.order.order_number}`.toLowerCase().includes(q)),
     );
   });

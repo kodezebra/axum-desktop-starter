@@ -768,7 +768,7 @@ fn payments_list_filters_and_open_invoices_exclude_paid() {
     let voided = all.iter().find(|p| p.payment.id == momo.id).unwrap();
     assert!(voided.payment.voided_at.is_some());
     assert_eq!(voided.received_by_name.as_deref(), Some("admin"));
-    assert_eq!(voided.patient_name.is_empty(), false);
+    assert!(!voided.patient_name.is_empty());
 
     let cash = c.billing.list_payments(None, None, Some("CASH"), None).unwrap();
     assert_eq!(cash.len(), 1);
