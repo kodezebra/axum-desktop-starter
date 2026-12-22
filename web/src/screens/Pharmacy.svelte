@@ -3,6 +3,7 @@
     archiveMedicine,
     createMedicine,
     dispensePrescription,
+    encounterDetail,
     getPrescription,
     listMedicines,
     listPendingPrescriptions,
@@ -16,6 +17,8 @@
     uuid,
     type DrugReferenceHit,
     type MedicineStock,
+    type PrescriptionView,
+    type FacilityProfile,
   } from '../lib/api';
   import { showToast } from '../lib/store.svelte';
   import Button from '../lib/components/ui/Button.svelte';
@@ -23,6 +26,8 @@
   import { ArrowLeft, Plus, TriangleAlert, X } from 'lucide-svelte';
   import AlertDialog from '../lib/components/ui/AlertDialog.svelte';
   import Dialog from '../lib/components/ui/Dialog.svelte';
+  import PrintPreview from '../lib/components/PrintPreview.svelte';
+  import { loadFacility, prescriptionBody } from '../lib/printReport';
   import SegmentedControl from '../lib/components/ui/SegmentedControl.svelte';
   import DatePicker from '../lib/components/ui/DatePicker.svelte';
   import Select from '../lib/components/ui/Select.svelte';
@@ -232,6 +237,34 @@
   let dispenseQty = $state<Record<string, string>>({});
   let dispenseConfirmOpen = $state(false);
   let dispenseKey = $state('');
+  let printOpen = $state(false);
+  let printTitle = $state('');
+  let printBody = $state('');
+  let printFacility = $state<FacilityProfile | null>(null);
+  async function printPrescriptionFor(v: PrescriptionView) {
+    const facility = await loadFacility().catch(() => null);
+    const enc = await encounterDetail(v.prescription.encounter_id).catch(() => null);
+    const signed = enc?.notes.filter((n) => n.status === 'SIGNED').at(-1);
+    printBody = prescriptionBody({
+      rx: {
+        prescription_number: v.prescription.prescription_number,
+        created_at: v.prescription.created_at,
+        prescribed_by_name: v.prescribed_by_name,
+        patient_number: v.patient_number,
+        patient_name: v.patient_name,
+        allergies: v.allergies,
+        encounter_number: v.encounter_number,
+        items: v.items,
+      },
+      medicineName: (id) => medicines.find((m) => m.id === id)?.name ?? 'Unknown medicine',
+      diagnoses: enc?.diagnoses.map((d) => d.description) ?? [],
+      advice: signed?.plan ?? null,
+      facility,
+    });
+    printTitle = `Prescription ${v.prescription.prescription_number}`;
+    printFacility = facility;
+    printOpen = true;
+  }
 
   // Refresh = invalidate the two queries (SSE also invalidates
   // these keys centrally); kept as `load()` for existing call sites.
@@ -868,6 +901,7 @@
         <h3 class="font-semibold">
           {selected.patient_name} <span class="muted text-sm font-normal">{selected.prescription.prescription_number} · {selected.patient_number}</span>
         </h3>
+        <Button class="min-h-10" onclick={() => void printPrescriptionFor(selected)}>Print prescription</Button>
         <span class="ml-auto"><Badge variant={badgeVariant(selected.prescription.status)}>{selected.prescription.status}</Badge></span>
       </div>
       {#if selected.allergies}
@@ -1382,6 +1416,8 @@
     {/if}
   </div>
 </Dialog>
+
+<PrintPreview bind:open={printOpen} title={printTitle} bodyHtml={printBody} docKind="invoice" facility={printFacility} />
 
 <AlertDialog
   bind:open={removeMedOpen}

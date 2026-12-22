@@ -24,6 +24,8 @@
     type LabTest,
     type MedicineStock,
     type DoseSuggestion,
+    type FacilityProfile,
+    type PrescriptionView,
   } from '../lib/api';
   import PatientPicker from '../lib/components/PatientPicker.svelte';
   import LabTestPicker from '../lib/components/LabTestPicker.svelte';
@@ -41,6 +43,8 @@
   import { FlaskConical, Pill, Plus, Settings as SettingsIcon, X, TriangleAlert } from 'lucide-svelte';
   import AlertDialog from '../lib/components/ui/AlertDialog.svelte';
   import Badge, { badgeVariant } from '../lib/components/ui/Badge.svelte';
+  import PrintPreview from '../lib/components/PrintPreview.svelte';
+  import { loadFacility, prescriptionBody } from '../lib/printReport';
   import { createQuery, createMutation, useQueryClient } from '@tanstack/svelte-query';
 
   const qc = useQueryClient();
@@ -106,6 +110,47 @@
       addDiagnosis(store.encounterId, input),
   }));
   let rxSavedAt = $state('');
+  // Staged prescription lines (multi-item basket): lines are collected
+  // first, then sent as ONE prescription with all items.
+  type RxLine = {
+    medicine_id: string;
+    medicine_name: string;
+    dose: string;
+    route: string;
+    frequency: string;
+    duration: string;
+    quantity: string;
+    instructions: string;
+  };
+  let stagedRxLines = $state<RxLine[]>([]);
+  let editingRxIndex = $state<number | null>(null);
+  let printOpen = $state(false);
+  let printTitle = $state('');
+  let printBody = $state('');
+  let printFacility = $state<FacilityProfile | null>(null);
+  async function printPrescriptionView(rxView: PrescriptionView) {
+    const facility = await loadFacility().catch(() => null);
+    const signed = detail?.notes.filter((n) => n.status === 'SIGNED').at(-1);
+    printBody = prescriptionBody({
+      rx: {
+        prescription_number: rxView.prescription.prescription_number,
+        created_at: rxView.prescription.created_at,
+        prescribed_by_name: rxView.prescribed_by_name,
+        patient_number: rxView.patient_number,
+        patient_name: rxView.patient_name,
+        allergies: rxView.allergies,
+        encounter_number: rxView.encounter_number,
+        items: rxView.items,
+      },
+      medicineName: medName,
+      diagnoses: detail?.diagnoses.map((d) => d.description) ?? [],
+      advice: signed?.plan ?? null,
+      facility,
+    });
+    printTitle = `Prescription ${rxView.prescription.prescription_number}`;
+    printFacility = facility;
+    printOpen = true;
+  }
   const rxDirty = $derived(Boolean(rx.medicine_id || rx.dose || rx.frequency || rx.duration || rx.instructions));
 
   // Lab ordering from the consultation (clinician workspace).
@@ -219,6 +264,17 @@
     }
   });
 
+  $effect(() => {
+    // Autosave staged prescription lines per encounter, like the Rx draft.
+    if (store.encounterId && draftsLoadedFor === store.encounterId) {
+      if (stagedRxLines.length) {
+        localStorage.setItem(`rx-lines-draft-${store.encounterId}`, JSON.stringify(stagedRxLines));
+      } else {
+        localStorage.removeItem(`rx-lines-draft-${store.encounterId}`);
+      }
+    }
+  });
+
   // Post-mutation refresh: invalidate the detail query (the query
   // refetches; overlapping invalidations dedupe in the client).
   async function loadDetail(id: string) {
@@ -279,6 +335,14 @@
       if (raw) rx = { ...blankRx(), ...(JSON.parse(raw) as typeof rx) };
     } catch {
       // ignore corrupt draft
+    }
+    editingRxIndex = null;
+    try {
+      const raw = localStorage.getItem(`rx-lines-draft-${id}`);
+      const parsed = raw ? (JSON.parse(raw) as unknown) : null;
+      stagedRxLines = Array.isArray(parsed) ? (parsed as RxLine[]) : [];
+    } catch {
+      stagedRxLines = [];
     }
   }
 
@@ -774,25 +838,106 @@
     }
   }
 
-  async function submitPrescription(ev: SubmitEvent) {
+  // Stage the form line into the basket (or save it back over the line
+  // being edited). Nothing is prescribed until Send.
+  function submitPrescription(ev: SubmitEvent) {
     ev.preventDefault();
-    if (!store.encounterId || savingRx) return;
     if (!rx.medicine_id) return showToast('Pick a medicine', 'err');
+    const qty = Number(rx.quantity);
+    if (!Number.isInteger(qty) || qty <= 0) return showToast('Quantity must be a whole number above 0', 'err');
+    const line: RxLine = {
+      medicine_id: rx.medicine_id,
+      medicine_name: selectedMed?.name ?? medName(rx.medicine_id),
+      dose: rx.dose,
+      route: rx.route,
+      frequency: rx.frequency,
+      duration: rx.duration,
+      quantity: rx.quantity,
+      instructions: rx.instructions,
+    };
+    stagedRxLines =
+      editingRxIndex === null ? [...stagedRxLines, line] : stagedRxLines.map((l, i) => (i === editingRxIndex ? line : l));
+    editingRxIndex = null;
+    rx = blankRx();
+    requestAnimationFrame(() => document.getElementById('co-medicine')?.focus());
+  }
+
+  function editRxLine(idx: number) {
+    const line = stagedRxLines[idx];
+    if (!line || editingRxIndex !== null) return;
+    editingRxIndex = idx;
+    rx = {
+      medicine_id: line.medicine_id,
+      dose: line.dose,
+      route: line.route,
+      frequency: line.frequency,
+      duration: line.duration,
+      quantity: line.quantity,
+      instructions: line.instructions,
+    };
+    requestAnimationFrame(() => document.getElementById('co-dose')?.focus());
+  }
+
+  function cancelEditRxLine() {
+    editingRxIndex = null;
+    rx = blankRx();
+    requestAnimationFrame(() => document.getElementById('co-medicine')?.focus());
+  }
+
+  function removeRxLine(idx: number) {
+    stagedRxLines = stagedRxLines.filter((_, i) => i !== idx);
+    if (editingRxIndex === idx) {
+      editingRxIndex = null;
+      rx = blankRx();
+    } else if (editingRxIndex !== null && idx < editingRxIndex) {
+      editingRxIndex -= 1;
+    }
+  }
+
+  // Send the whole basket as ONE multi-item prescription.
+  async function sendPrescription() {
+    if (!store.encounterId || savingRx || !stagedRxLines.length) return;
+    const lines = stagedRxLines;
     try {
-      await rxMutation.mutateAsync({
-        items: [{
-          medicine_id: rx.medicine_id,
-          dose: rx.dose,
-          route: rx.route,
-          frequency: rx.frequency,
-          duration: rx.duration,
-          quantity: Number(rx.quantity),
-          instructions: rx.instructions || null,
-        }],
+      const created = await rxMutation.mutateAsync({
+        items: lines.map((l) => ({
+          medicine_id: l.medicine_id,
+          dose: l.dose,
+          route: l.route,
+          frequency: l.frequency,
+          duration: l.duration,
+          quantity: Number(l.quantity),
+          instructions: l.instructions || null,
+        })),
       });
-      showToast('Prescription created — send to pharmacy');
+      showToast(
+        `Prescription ${created.prescription_number} sent to pharmacy (${lines.length} medicine${lines.length === 1 ? '' : 's'})`,
+      );
+      stagedRxLines = [];
+      editingRxIndex = null;
       rx = blankRx();
       await loadDetail(store.encounterId);
+      const rxView: PrescriptionView = {
+        prescription: created,
+        prescribed_by_name: null,
+        patient_number: detail?.patient.patient_number ?? '',
+        patient_name: detail ? `${detail.patient.first_name} ${detail.patient.last_name}` : '',
+        allergies: detail?.patient.allergies ?? null,
+        encounter_number: detail?.encounter.encounter_number ?? '',
+        items: lines.map((l, i) => ({
+          id: `new-${i}`,
+          prescription_id: created.id,
+          medicine_id: l.medicine_id,
+          dose: l.dose,
+          route: l.route,
+          frequency: l.frequency,
+          duration: l.duration,
+          quantity: Number(l.quantity),
+          instructions: l.instructions || null,
+          quantity_dispensed: 0,
+        })),
+      };
+      void printPrescriptionView(rxView);
     } catch (e) {
       showToast(e instanceof Error ? e.message : 'Prescription failed', 'err');
     }
@@ -1123,17 +1268,41 @@
           <ul class="mb-3 space-y-1.5 text-sm">
             {#each detail.prescriptions as p (p.prescription.id)}
               <li>
-                <span class="font-mono text-xs text-muted">{p.prescription.prescription_number}</span> <Badge variant={badgeVariant(p.prescription.status)}>{p.prescription.status}</Badge>
+                <span class="font-mono text-xs text-muted">{p.prescription.prescription_number}</span> <Badge variant={badgeVariant(p.prescription.status)}>{p.prescription.status}</Badge> <Button class="min-h-10" variant="ghost" onclick={() => void printPrescriptionView(p)}>Print</Button>
                 {#each p.items as it (it.id)}<span class="block"><strong>{medName(it.medicine_id)}</strong> {it.dose} · {it.frequency} · qty {it.quantity} <span class="muted">({it.quantity_dispensed} given)</span></span>{/each}
               </li>
             {/each}
           </ul>
         {/if}
+        {#if stagedRxLines.length}
+          <div class="mb-3 rounded-lg border border-border p-2">
+            <p class="label">Prescription for pharmacy — not sent yet</p>
+            <ul class="space-y-1.5 text-sm">
+              {#each stagedRxLines as line, i (i)}
+                <li class="flex flex-wrap items-center gap-2 {i === editingRxIndex ? 'rounded bg-accent-soft px-1' : ''}">
+                  <span class="min-w-0 flex-1">
+                    <strong>{line.medicine_name}</strong> {line.dose} · {line.frequency} · {line.duration} · qty {line.quantity}
+                    {#if line.instructions}<span class="muted block text-xs">{line.instructions}</span>{/if}
+                  </span>
+                  {#if i === editingRxIndex}<Badge variant="neutral">Editing</Badge>{/if}
+                  <Button class="min-h-10" disabled={editingRxIndex !== null} onclick={() => editRxLine(i)}>Edit</Button>
+                  <button type="button" class="btn min-h-10 min-w-10 px-2" aria-label={`Remove ${line.medicine_name}`} disabled={editingRxIndex !== null} onclick={() => removeRxLine(i)}><X size={16} aria-hidden="true" /></button>
+                </li>
+              {/each}
+            </ul>
+            <Button variant="primary" class="mt-2 min-h-11 w-full justify-center" loading={savingRx} onclick={() => void sendPrescription()}>
+              <Pill size={14} aria-hidden="true" /> Send to pharmacy ({stagedRxLines.length} medicine{stagedRxLines.length === 1 ? '' : 's'})
+            </Button>
+          </div>
+        {/if}
+        {#if editingRxIndex !== null}
+          <p class="mb-2 text-sm" role="status">Editing line {editingRxIndex + 1} in the basket above — Save line changes below, or Cancel editing.</p>
+        {/if}
         <form class="space-y-2" onsubmit={submitPrescription}>
           <Field label="Medicine" class="relative">
             {#if rx.medicine_id}
               <div class="input flex items-center gap-2">
-                <span class="min-w-0 truncate font-medium">{selectedMed?.name ?? 'Selected medicine'}</span>
+                <span class="min-w-0 truncate font-medium">{selectedMed?.name ?? medName(rx.medicine_id)}</span>
                 {#if selectedMed}<span class={`shrink-0 text-xs ${selectedMed.quantity_remaining === 0 ? 'font-semibold text-danger' : 'muted'}`}>stock {selectedMed.quantity_remaining}</span>{/if}
                 <button type="button" class="btn min-h-10 min-w-10 ml-auto shrink-0 px-2" aria-label="Clear medicine" onclick={clearMed}><X size={14} /></button>
               </div>
@@ -1236,7 +1405,10 @@
               </div>
             </Field>
           </div>
-          <Button type="submit" loading={savingRx}><Pill size={14} aria-hidden="true" /> {savingRx ? 'Adding…' : 'Add prescription'}</Button>
+          <div class="flex flex-wrap gap-2">
+            <Button type="submit" variant="primary" class="min-h-11"><Pill size={14} aria-hidden="true" /> {editingRxIndex !== null ? 'Save line changes' : 'Add to prescription'}</Button>
+            {#if editingRxIndex !== null}<Button type="button" class="min-h-11" onclick={cancelEditRxLine}>Cancel editing</Button>{/if}
+          </div>
         </form>
       </section>
 
@@ -1363,6 +1535,8 @@
 {:else if store.patient}
   <p class="muted">Start an encounter from the Queue (Call → Start), then it appears here.</p>
 {/if}
+
+<PrintPreview bind:open={printOpen} title={printTitle} bodyHtml={printBody} docKind="invoice" facility={printFacility} />
 
 {#if detail}
   <AlertDialog

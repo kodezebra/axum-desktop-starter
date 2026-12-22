@@ -254,10 +254,13 @@ pub fn get_view(conn: &Connection, prescription_id: Uuid) -> Result<Option<Presc
                     r.prescribed_by, r.status, r.created_at, \
                     p.patient_number, \
                     (p.first_name || ' ' || coalesce(p.middle_name || ' ', '') || p.last_name), \
-                    e.encounter_number, p.allergies \
+                    e.encounter_number, p.allergies, \
+                    coalesce(s.full_name, u.username) \
              FROM prescriptions r \
              JOIN patients p ON p.id = r.patient_id \
              JOIN encounters e ON e.id = r.encounter_id \
+             LEFT JOIN app_users u ON u.id = r.prescribed_by \
+             LEFT JOIN staff s ON s.id = u.staff_id \
              WHERE r.id = ?1",
             params![prescription_id.to_string()],
             |row| {
@@ -275,15 +278,17 @@ pub fn get_view(conn: &Connection, prescription_id: Uuid) -> Result<Option<Presc
                     row.get::<_, String>(8)?,
                     row.get::<_, String>(9)?,
                     row.get::<_, Option<String>>(10)?,
+                    row.get::<_, Option<String>>(11)?,
                 ))
             },
         )
         .optional()?;
     match row {
-        Some((prescription, patient_number, patient_name, encounter_number, allergies)) => {
+        Some((prescription, patient_number, patient_name, encounter_number, allergies, prescribed_by_name)) => {
             let items = list_items(conn, prescription.id)?;
             Ok(Some(PrescriptionView {
                 prescription,
+                prescribed_by_name,
                 patient_number,
                 patient_name,
                 allergies,

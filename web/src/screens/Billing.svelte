@@ -342,11 +342,19 @@
     const patient = await getPatient(inv.patient_id).catch(() => null);
     const facility = await loadFacility();
     const account = accounts.find((a) => a.account.id === inv.billing_account_id)?.account.name ?? '';
-    const itemRows = detail.items
-      .map(
-        (it) =>
-          `<tr><td><strong>${escapeHtml(it.description)}</strong> <span class="muted">· ${escapeHtml(it.item_type)}</span></td><td class="num">${it.quantity}</td><td class="num">${escapeHtml(ugx(it.unit_price))}</td><td class="num">${escapeHtml(ugx(it.total))}</td></tr>`,
-      )
+    // Grouped by visit step (consultation / each lab order / each
+    // dispensing), mirroring the on-screen charges list.
+    const groupHtml = billSteps(detail)
+      .map((step) => {
+        const title = step.type === 'LABORATORY' ? 'Laboratory' : step.type === 'MEDICINE' ? 'Medicines' : step.label;
+        const rows = step.items
+          .map(
+            (it) =>
+              `<tr><td><strong>${escapeHtml(it.description)}</strong> <span class="muted">· ${escapeHtml(it.item_type)}</span></td><td class="num">${it.quantity}</td><td class="num">${escapeHtml(ugx(it.unit_price))}</td><td class="num">${escapeHtml(ugx(it.total))}</td></tr>`,
+          )
+          .join('');
+        return `<div class="bill-group"><div class="bill-group-head"><span class="bill-group-title">${escapeHtml(title)}</span><span class="bill-group-total">${escapeHtml(ugx(step.total))}</span></div><table class="report"><tbody>${rows}</tbody></table></div>`;
+      })
       .join('');
     const stamp =
       inv.status === 'PAID' ? `<span class="stamp">PAID</span>` : '';
@@ -357,15 +365,14 @@
       `<p class="doc-sub">${escapeHtml(inv.invoice_number)} · ${escapeHtml(inv.status.replace('_', ' '))}</p>` +
       metaStrip([
         ['Patient', patient ? `${patient.patient_number} — ${patient.first_name} ${patient.last_name}` : ''],
-        ['Sex / DOB', patient ? `${patient.sex} · ${patient.date_of_birth ?? '—'}` : ''],
+        ['Sex / DOB', patient ? [patient.sex, patient.date_of_birth].filter(Boolean).join(' · ') : ''],
         ['Blood group', patient?.blood_group ?? ''],
         ['Issued', fmtDate(inv.created_at)],
         ['Due date', inv.due_date ?? ''],
         ['Billed to', account],
         ['Tax ID', facility?.tax_id ?? '', true],
       ]) +
-      `<h3 class="section">Charges</h3>
-       <table class="report"><thead><tr><th>Item</th><th class="num">Qty</th><th class="num">Unit</th><th class="num">Total</th></tr></thead><tbody>${itemRows}</tbody></table>
+      `<h3 class="section">Charges</h3>${groupHtml}
        <div class="totals">
          <div class="row"><span>Subtotal</span><span>${escapeHtml(ugx(inv.subtotal))}</span></div>` +
       (inv.discount
