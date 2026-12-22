@@ -60,6 +60,7 @@ impl PatientsService {
             last_name: cleaned.last_name,
             sex: cleaned.sex,
             date_of_birth: cleaned.date_of_birth,
+            dob_estimated: cleaned.dob_estimated,
             phone: cleaned.phone,
             address: cleaned.address,
             next_of_kin: cleaned.next_of_kin,
@@ -109,6 +110,7 @@ impl PatientsService {
         patient.last_name = cleaned.last_name;
         patient.sex = cleaned.sex;
         patient.date_of_birth = cleaned.date_of_birth;
+        patient.dob_estimated = cleaned.dob_estimated;
         patient.phone = cleaned.phone;
         patient.address = cleaned.address;
         patient.next_of_kin = cleaned.next_of_kin;

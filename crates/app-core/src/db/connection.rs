@@ -145,6 +145,7 @@ pub fn init_schema(conn: &Connection) -> Result<()> {
     crate::db::drug_seed::seed_drugs(conn)?;
     add_column_if_missing(conn, "patients", "billing_account_id")?;
     add_column_if_missing(conn, "patients", "archived_at")?;
+    add_int_column_if_missing(conn, "patients", "dob_estimated")?;
     add_column_if_missing(conn, "invoices", "discount_reason")?;
     add_column_if_missing(conn, "invoices", "billing_account_id")?;
     add_column_if_missing(conn, "invoices", "due_date")?;
