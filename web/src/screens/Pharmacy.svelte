@@ -726,9 +726,6 @@
   function addLine(ev: SubmitEvent) {
     ev.preventDefault();
     if (!stock.medicine_id) return showToast('Pick a medicine', 'err');
-    if (!stock.auto_batch_number && !stock.batch_number.trim()) {
-      return showToast('Enter the batch printed on the pack — or generate an internal batch number', 'err');
-    }
     if (!expiryOptional && !stock.expiry_date) {
       return showToast('Enter the expiry date printed on the pack — or tick “no expiry date on pack” if it has none', 'err');
     }
@@ -742,7 +739,11 @@
     if (selling === 0 && purchase > 0) {
       return showToast('Selling price is required for stock bought at a cost — set the medicine price first', 'err');
     }
-    const batch = stock.auto_batch_number ? stock.batch_number.trim() || currentBatchPreview : stock.batch_number.trim();
+    // No pack batch typed? Fall back to an internal RCV lot instead of
+    // blocking the line — the server allocates the final number at post.
+    const typedBatch = stock.batch_number.trim();
+    const autoBatch = stock.auto_batch_number || !typedBatch;
+    const batch = autoBatch ? typedBatch || currentBatchPreview : typedBatch;
     if (
       batch &&
       receiptLines.some(
@@ -755,7 +756,7 @@
       medicine_id: stock.medicine_id,
       medicine_name: selectedReceiveMed?.name ?? 'Medicine',
       batch_number: batch,
-      auto_batch_number: stock.auto_batch_number,
+      auto_batch_number: autoBatch,
       expiry_date: stock.no_expiry_on_pack ? null : stock.expiry_date || null,
       no_expiry_on_pack: stock.no_expiry_on_pack,
       purchase_price: purchase,
@@ -1130,9 +1131,9 @@
             </p>
           {/if}
         </div>
-        <Field label="Batch" forId="ph-batch" required={!stock.auto_batch_number} hint={stock.auto_batch_number ? 'Suggested internal number — the final RCV number is confirmed when the receipt posts' : 'Type the batch printed on the pack, or generate an internal one'}>
+        <Field label="Batch" forId="ph-batch" hint={stock.auto_batch_number ? 'Suggested internal number — the final RCV number is confirmed when the receipt posts' : 'Type the batch printed on the pack, or leave blank for an internal RCV number'}>
           <div class="flex items-center gap-1.5">
-            <input id="ph-batch" class="input cell-input flex-1" required={!stock.auto_batch_number} disabled={stock.auto_batch_number} placeholder={stock.auto_batch_number ? currentBatchPreview : undefined} bind:value={stock.batch_number} />
+            <input id="ph-batch" class="input cell-input flex-1" disabled={stock.auto_batch_number} placeholder={stock.auto_batch_number ? currentBatchPreview : 'Pack batch (optional)'} bind:value={stock.batch_number} />
             {#if stock.auto_batch_number}
               <button type="button" class="btn min-h-10 min-w-10 shrink-0 px-2" aria-label="Clear generated batch number" onclick={clearAutoBatch}><X size={16} aria-hidden="true" /></button>
             {:else}
