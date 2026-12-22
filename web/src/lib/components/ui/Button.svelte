@@ -7,6 +7,7 @@
     size = 'md',
     type = 'button',
     form,
+    value,
     disabled = false,
     loading = false,
     onclick,
@@ -22,6 +23,8 @@
     type?: 'button' | 'submit';
     /** When set, submits the form with this id (used by Dialog footers outside the <form>). */
     form?: string;
+    /** Submitter value for forms that branch on which button was pressed. */
+    value?: string;
     disabled?: boolean;
     loading?: boolean;
     onclick?: (e: MouseEvent) => void;
@@ -55,6 +58,7 @@
   class="btn {variantClass} {sizeClass} {extra}"
   {type}
   {form}
+  {value}
   disabled={disabled || loading}
   aria-busy={loading || undefined}
   aria-pressed={pressed}

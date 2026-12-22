@@ -1,7 +1,6 @@
 <script lang="ts">
   import {
     addDiagnosis,
-    addVitals,
     closeEncounter,
     createClinicalNote,
     listNotePhrases,
@@ -36,7 +35,6 @@
   import Button from '../lib/components/ui/Button.svelte';
   import Field from '../lib/components/ui/Field.svelte';
   import EncounterPicker from '../lib/components/EncounterPicker.svelte';
-  import VitalsForm from '../lib/components/VitalsForm.svelte';
   import Select from '../lib/components/ui/Select.svelte';
   import SegmentedControl from '../lib/components/ui/SegmentedControl.svelte';
   import { go, roleCan, selectPatient, showToast, store } from '../lib/store.svelte';
@@ -113,11 +111,12 @@
     const unit = (DOSE_UNITS as readonly string[]).find((u) => rest.startsWith(u)) ?? 'unit';
     return { amount: m[1], unit };
   };
-  let savingVitals = $state(false);
+  let savingNote = $state(false);
   let note = $state(blankNote());
   let editingNoteId = $state('');
   let noteBackup = $state<{ subjective: string; objective: string; assessment: string; plan: string } | null>(null);
   let draftSavedAt = $state('');
+  let allNotesShown = $state(false);
   const noteDirty = $derived(Boolean(note.subjective || note.objective || note.assessment || note.plan));
   let diagnosis = $state({ icd10_code: '', description: '', diagnosis_type: 'PROVISIONAL', catalogue_id: '' });
   let rx = $state(blankRx());
@@ -203,14 +202,13 @@
   // Landing section auto-advances to the first incomplete step until
   // the clinician picks a tab manually (per encounter).
   const SECTIONS = [
-    { id: 'vitals', label: 'Vitals' },
     { id: 'note', label: 'Note' },
     { id: 'diagnoses', label: 'Diagnoses' },
     { id: 'orders', label: 'Orders' },
     { id: 'review', label: 'Review' },
   ] as const;
   type SectionId = (typeof SECTIONS)[number]['id'];
-  let section = $state<SectionId>('vitals');
+  let section = $state<SectionId>('note');
   let sectionManual = $state(false);
 
   function goSection(id: SectionId) {
@@ -220,15 +218,13 @@
 
   $effect(() => {
     if (!detail || sectionManual) return;
-    section = !detail.vitals.length
-      ? 'vitals'
-      : !detail.notes.some((n) => n.status === 'SIGNED')
-        ? 'note'
-        : !detail.diagnoses.length
-          ? 'diagnoses'
-          : detail.prescriptions.length + detail.lab_orders.length === 0
-            ? 'orders'
-            : 'review';
+    section = !detail.notes.some((n) => n.status === 'SIGNED')
+      ? 'note'
+      : !detail.diagnoses.length
+        ? 'diagnoses'
+        : detail.prescriptions.length + detail.lab_orders.length === 0
+          ? 'orders'
+          : 'review';
   });
 
   $effect(() => {
@@ -276,7 +272,7 @@
 
   $effect(() => {
     // Autosave the prescription draft per encounter, like the SOAP draft.
-    // (Vitals drafts are owned by VitalsForm under the same key scheme.)
+    // (Triage vitals drafts are owned by VitalsForm on the Queue screen.)
     if (store.encounterId && draftsLoadedFor === store.encounterId) {
       if (rxDirty) {
         localStorage.setItem(`rx-draft-${store.encounterId}`, JSON.stringify(rx));
@@ -370,22 +366,8 @@
     }
   }
 
-  // VitalsForm hands over numeric values; on failure we toast and
-  // rethrow so the form keeps its entries for a retry.
-  async function saveVitals(values: Record<string, unknown>) {
-    if (!store.encounterId || savingVitals) return;
-    savingVitals = true;
-    try {
-      await addVitals(store.encounterId, values);
-      showToast('Vitals recorded');
-      await loadDetail(store.encounterId);
-    } catch (e) {
-      showToast(e instanceof Error ? e.message : 'Vitals failed', 'err');
-      throw e;
-    } finally {
-      savingVitals = false;
-    }
-  }
+  // Vitals are captured at triage (Queue); the consultation page only
+  // displays them.
 
   function startEditNote(n: { id: string; subjective: string; objective: string; assessment: string; plan: string }) {
     // Preserve any in-progress new-note draft while editing a saved note.
@@ -400,25 +382,38 @@
     noteBackup = null;
   }
 
-  async function submitNote(ev: SubmitEvent) {
-    ev.preventDefault();
-    if (!store.encounterId) return;
+  async function submitNote(ev: SubmitEvent | null, signAfter = false) {
+    ev?.preventDefault();
+    if (!store.encounterId || savingNote) return;
+    savingNote = true;
+    const wasEditing = Boolean(editingNoteId);
     try {
+      let noteId: string;
       if (editingNoteId) {
-        await updateClinicalNote(editingNoteId, note);
-        showToast('Note updated');
+        noteId = editingNoteId;
+        await updateClinicalNote(noteId, note);
         editingNoteId = '';
         note = noteBackup ?? blankNote();
         noteBackup = null;
       } else {
-        await createClinicalNote(store.encounterId, note);
-        showToast('Note added');
+        const created = await createClinicalNote(store.encounterId, note);
+        noteId = created.id;
         localStorage.removeItem(`soap-draft-${store.encounterId}`);
         note = blankNote();
       }
+      if (signAfter) {
+        await signClinicalNote(noteId);
+        showToast('Note signed');
+        await loadDetail(store.encounterId);
+        goSection('orders');
+        return;
+      }
+      showToast(wasEditing ? 'Note updated' : 'Note added');
       await loadDetail(store.encounterId);
     } catch (e) {
       showToast(e instanceof Error ? e.message : 'Note failed', 'err');
+    } finally {
+      savingNote = false;
     }
   }
 
@@ -1094,15 +1089,13 @@
   <div class="sticky top-0 z-20 mb-4 flex flex-wrap gap-1 rounded-lg border border-border bg-surface p-1" role="tablist" aria-label="Consultation sections">
     {#each SECTIONS as s, i (s.id)}
       {@const done =
-        s.id === 'vitals'
-          ? detail.vitals.length > 0
-          : s.id === 'note'
-            ? detail.notes.some((n) => n.status === 'SIGNED')
-            : s.id === 'diagnoses'
-              ? detail.diagnoses.length > 0
-              : s.id === 'orders'
-                ? detail.prescriptions.length + detail.lab_orders.length > 0
-                : false}
+        s.id === 'note'
+          ? detail.notes.some((n) => n.status === 'SIGNED')
+          : s.id === 'diagnoses'
+            ? detail.diagnoses.length > 0
+            : s.id === 'orders'
+              ? detail.prescriptions.length + detail.lab_orders.length > 0
+              : false}
       <button
         type="button"
         role="tab"
@@ -1125,45 +1118,6 @@
   </div>
 
   <div class="pb-16">
-    <div class:hidden={section !== 'vitals'}>
-      <section class="card">
-        <h4 class="mb-2 font-semibold">Vitals</h4>
-        {#if detail.triage_complaint}
-          <p class="mb-2 text-sm">Triage complaint: <span class="font-medium">“{detail.triage_complaint}”</span></p>
-        {/if}
-        {#if !detail.vitals.length}
-          <p class="muted mb-2 text-xs">No triage vitals yet — recording here is optional.</p>
-        {/if}
-        {#if detail.vitals.length}
-          <div class="table-wrap">
-          <table class="tbl mb-3">
-            <thead><tr><th>Time</th><th>Temp</th><th>BP</th><th>Pulse</th><th>SpO₂</th><th>Wt</th></tr></thead>
-            <tbody>
-              {#each detail.vitals as v (v.id)}
-                <tr>
-                  <td>{fmtDate(v.recorded_at)}</td><td>{v.temperature ?? '—'}</td>
-                  <td>{v.blood_pressure_systolic ?? '—'}/{v.blood_pressure_diastolic ?? '—'}</td>
-                  <td>{v.pulse ?? '—'}</td><td>{v.spo2 ?? '—'}</td><td>{v.weight ?? '—'}</td>
-                </tr>
-              {/each}
-            </tbody>
-          </table>
-          </div>
-        {/if}
-        {#key store.encounterId}
-          <VitalsForm
-            draftKey={store.encounterId ? `vitals-draft-${store.encounterId}` : ''}
-            copyForward={{
-              weight: detail.vitals[detail.vitals.length - 1]?.weight ?? null,
-              height: detail.vitals[detail.vitals.length - 1]?.height ?? null,
-            }}
-            saving={savingVitals}
-            onsubmit={saveVitals}
-          />
-        {/key}
-      </section>
-    </div>
-
     <div class:hidden={section !== 'diagnoses'}>
       <section class="card">
         <h4 class="mb-2 font-semibold">Diagnoses</h4>
@@ -1203,7 +1157,9 @@
     <div class:hidden={section !== 'note'}>
       <section class="card">
         <h4 class="mb-2 font-semibold">SOAP note {editingNoteId ? '(editing)' : ''}</h4>
-        <p class="muted mb-2 text-xs">Pre-filled from triage, vitals and diagnoses where available — edit freely before signing.</p>
+        <div class="mb-2 rounded-lg border border-border bg-surface2 px-3 py-2 text-xs">
+          {#if latestVitalsText}<span class="muted">Triage vitals:</span> {latestVitalsText}{:else}<span class="muted">No vitals recorded at triage.</span>{/if}
+        </div>
         <details class="mb-2">
           <summary class="muted cursor-pointer list-none text-xs underline decoration-dotted underline-offset-4">Phrase shortcuts (.code + space)</summary>
           <ul class="mt-1 max-h-40 space-y-0.5 overflow-y-auto text-xs">
@@ -1217,7 +1173,10 @@
         {:else if noteDirty}
           <p class="muted mb-2 text-xs">Draft saved locally{draftSavedAt ? ` · ${draftSavedAt}` : ''} — restored if you leave and return.</p>
         {/if}
-        <form class="space-y-2" onsubmit={submitNote}>
+        <form class="space-y-2" onsubmit={(e) => void submitNote(e, (e.submitter as HTMLButtonElement | null)?.value === 'sign')} onkeydown={(e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); void submitNote(null, true); } }}>
+          <details class="rounded-lg border border-border px-3 py-2">
+            <summary class="cursor-pointer text-sm font-semibold">History &amp; examination <span class="muted font-normal">(from triage)</span></summary>
+            <div class="mt-2 space-y-2">
           <Field label="Subjective" forId="co-subjective" hint="Tap a chip below, or type .code + space to insert a phrase.">
             <textarea id="co-subjective" class="input cell-input" rows="2" placeholder="Patient's story — symptoms, duration, what helps or worsens…" bind:value={note.subjective} onkeydown={(e) => onNoteKeydown(e, 'subjective')}></textarea>
             <div class="mt-1 flex flex-wrap gap-1">
@@ -1232,6 +1191,8 @@
               <button type="button" class="rounded-full border border-border min-h-9 px-3 text-xs hover:bg-surface2 disabled:opacity-50" disabled={!latestVitalsText} onclick={() => appendNote('objective', latestVitalsText)}>Insert latest vitals</button>
             </div>
           </Field>
+            </div>
+          </details>
           <Field label="Assessment" forId="co-assessment">
             <textarea id="co-assessment" class="input cell-input" rows="2" placeholder="Your impression — most likely diagnoses, differentials…" bind:value={note.assessment} onkeydown={(e) => onNoteKeydown(e, 'assessment')}></textarea>
             <input class="input cell-input mt-1" placeholder="Search catalogue to insert…" aria-label="Search diagnosis catalogue to insert into assessment" bind:value={assessQuery} oninput={() => searchAssess(assessQuery)} />
@@ -1251,10 +1212,13 @@
               {/each}
             </div>
           </Field>
-          <Button variant="primary" type="submit">{editingNoteId ? 'Save note' : 'Add note'}</Button>
-          {#if editingNoteId}<Button type="button" onclick={cancelEditNote}>Cancel edit</Button>{/if}
+          <div class="flex flex-wrap gap-2">
+            <Button type="submit" value="draft" loading={savingNote}>Save draft</Button>
+            <Button type="submit" value="sign" variant="primary" loading={savingNote}>Sign note</Button>
+            {#if editingNoteId}<Button type="button" onclick={cancelEditNote}>Cancel edit</Button>{/if}
+          </div>
         </form>
-        {#each detail.notes as n (n.id)}
+        {#each (allNotesShown ? detail.notes : detail.notes.slice(-1)) as n (n.id)}
           <div class="mt-3 border-t pt-2 border-border">
             <p class="text-sm">
               <Badge variant={badgeVariant(n.status)}>{n.status}</Badge>
@@ -1272,6 +1236,11 @@
             {/if}
           </div>
         {/each}
+        {#if detail.notes.length > 1}
+          <button type="button" class="muted mt-2 text-xs underline" onclick={() => (allNotesShown = !allNotesShown)}>
+            {allNotesShown ? 'Show latest only' : `Show all ${detail.notes.length} notes`}
+          </button>
+        {/if}
       </section>
     </div>
 
@@ -1548,7 +1517,6 @@
           <div class="flex flex-wrap items-center gap-2">
             <strong class="w-28 shrink-0">Vitals</strong>
             <span class="min-w-0 flex-1">{latestVitalsText || 'Not recorded'}</span>
-            <Button class="min-h-10" variant="ghost" onclick={() => goSection('vitals')}>Open</Button>
           </div>
           <div class="flex flex-wrap items-center gap-2">
             <strong class="w-28 shrink-0">Note</strong>
@@ -1599,15 +1567,12 @@
   {#if detail.encounter.status === 'IN_PROGRESS'}
     <div class="sticky bottom-0 z-10 mt-3 flex items-center gap-2 rounded-lg border border-border bg-surface px-3 py-2 shadow-[0_-2px_8px_rgba(0,0,0,0.06)]" role="region" aria-label="Next step">
       <span class="min-w-0 flex-1 truncate text-sm">
-        {#if section === 'vitals'}<strong>Step 1 of 5 · Vitals</strong> <span class="muted">· triage vitals are optional</span>
-        {:else if section === 'note'}{#if signedNote}<strong>Note signed ✓</strong> <span class="muted">· next: diagnoses</span>{:else if unsignedNote}<strong>Note saved — unsigned</strong> <span class="muted">· sign it to continue</span>{:else}<strong>Step 2 of 5 · Note</strong> <span class="muted">· write the SOAP note, then Add note</span>{/if}
-        {:else if section === 'diagnoses'}<strong>Step 3 of 5 · Diagnoses</strong> <span class="muted">· {detail.diagnoses.length} recorded</span>
-        {:else if section === 'orders'}<strong>Step 4 of 5 · Orders</strong> <span class="muted">· {detail.prescriptions.length + detail.lab_orders.length} placed</span>
-        {:else}<strong>Step 5 of 5 · Review &amp; close</strong> <span class="muted">· {signedNote ? 'ready to close when you are' : 'sign a note before closing'}</span>{/if}
+        {#if section === 'note'}{#if signedNote}<strong>Note signed ✓</strong> <span class="muted">· next: diagnoses</span>{:else if unsignedNote}<strong>Note saved — unsigned</strong> <span class="muted">· sign it to continue</span>{:else}<strong>Step 1 of 4 · Note</strong> <span class="muted">· assessment &amp; plan, history from triage</span>{/if}
+        {:else if section === 'diagnoses'}<strong>Step 2 of 4 · Diagnoses</strong> <span class="muted">· {detail.diagnoses.length} recorded</span>
+        {:else if section === 'orders'}<strong>Step 3 of 4 · Orders</strong> <span class="muted">· {detail.prescriptions.length + detail.lab_orders.length} placed</span>
+        {:else}<strong>Step 4 of 4 · Review &amp; close</strong> <span class="muted">· {signedNote ? 'ready to close when you are' : 'sign a note before closing'}</span>{/if}
       </span>
-      {#if section === 'vitals'}
-        <Button class="min-h-10 shrink-0" onclick={() => goSection('note')}>Next: Note</Button>
-      {:else if section === 'note'}
+      {#if section === 'note'}
         {#if unsignedNote && !signedNote}
           <Button variant="primary" class="min-h-10 shrink-0" loading={signingNote} onclick={() => void signUnsignedNote()}>Sign note</Button>
         {:else}
