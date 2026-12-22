@@ -411,6 +411,7 @@ impl BillingService {
                 let v = get("facility_lab_paper");
                 if v.is_empty() { "a4".to_string() } else { v }
             },
+            show_icd_refs: get("facility_show_icd_refs") != "false",
             logo_data_url: if logo.is_empty() { None } else { Some(logo) },
         })
     }
@@ -447,6 +448,7 @@ impl BillingService {
             receipt_footer: clean("receipt footer", &profile.receipt_footer, 500)?,
             invoice_paper: clean_paper("invoice paper", &profile.invoice_paper)?,
             lab_paper: clean_paper("lab paper", &profile.lab_paper)?,
+            show_icd_refs: profile.show_icd_refs,
             logo_data_url: match &profile.logo_data_url {
                 Some(logo) if !logo.trim().is_empty() => {
                     let logo = logo.trim();
@@ -459,9 +461,11 @@ impl BillingService {
             },
         };
         let logo = cleaned.logo_data_url.clone().unwrap_or_default();
+        let show_icd = if cleaned.show_icd_refs { "true".to_string() } else { "false".to_string() };
         let mut db = self.db.lock().expect("db lock poisoned");
         let tx = db.transaction()?;
         for (key, value) in [
+            ("facility_show_icd_refs", &show_icd),
             ("facility_name", &cleaned.name),
             ("facility_phone", &cleaned.phone),
             ("facility_address", &cleaned.address),
