@@ -25,6 +25,7 @@ fn patient_input() -> PatientInput {
         last_name: "Nakato".into(),
         sex: "F".into(),
         date_of_birth: Some("1990-05-01".into()),
+        dob_estimated: false,
         phone: None,
         address: None,
         next_of_kin: None,

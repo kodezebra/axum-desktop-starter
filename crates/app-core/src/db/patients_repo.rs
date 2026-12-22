@@ -6,7 +6,8 @@ use uuid::Uuid;
 
 const COLUMNS: &str = "id, patient_number, first_name, middle_name, last_name, sex, \
     date_of_birth, phone, address, next_of_kin, next_of_kin_phone, allergies, \
-    blood_group, chronic_conditions, created_at, updated_at, billing_account_id, archived_at";
+    blood_group, chronic_conditions, created_at, updated_at, billing_account_id, archived_at, \
+    dob_estimated";
 
 fn row_to_patient(row: &rusqlite::Row<'_>) -> rusqlite::Result<Patient> {
     Ok(Patient {
@@ -30,12 +31,13 @@ fn row_to_patient(row: &rusqlite::Row<'_>) -> rusqlite::Result<Patient> {
             .get::<_, Option<String>>(16)?
             .and_then(|s| Uuid::parse_str(&s).ok()),
         archived_at: row.get::<_, Option<String>>(17)?.map(parse_time),
+        dob_estimated: row.get::<_, i64>(18)? != 0,
     })
 }
 
 pub fn insert(conn: &Connection, patient: &Patient) -> Result<()> {
     conn.execute(
-        &format!("INSERT INTO patients ({COLUMNS}) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18)"),
+        &format!("INSERT INTO patients ({COLUMNS}) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19)"),
         params![
             patient.id.to_string(),
             patient.patient_number,
@@ -55,6 +57,7 @@ pub fn insert(conn: &Connection, patient: &Patient) -> Result<()> {
             patient.updated_at.to_rfc3339(),
             patient.billing_account_id.map(|u| u.to_string()),
             patient.archived_at.map(|t| t.to_rfc3339()),
+            i64::from(patient.dob_estimated),
         ],
     )?;
     Ok(())
@@ -174,7 +177,8 @@ pub fn update(conn: &Connection, patient: &Patient) -> Result<bool> {
         "UPDATE patients SET first_name = ?2, middle_name = ?3, last_name = ?4, sex = ?5, \
          date_of_birth = ?6, phone = ?7, address = ?8, next_of_kin = ?9, \
          next_of_kin_phone = ?10, allergies = ?11, blood_group = ?12, \
-         chronic_conditions = ?13, updated_at = ?14, billing_account_id = ?15 WHERE id = ?1",
+         chronic_conditions = ?13, updated_at = ?14, billing_account_id = ?15, \
+         dob_estimated = ?16 WHERE id = ?1",
         params![
             patient.id.to_string(),
             patient.first_name,
@@ -191,6 +195,7 @@ pub fn update(conn: &Connection, patient: &Patient) -> Result<bool> {
             patient.chronic_conditions,
             patient.updated_at.to_rfc3339(),
             patient.billing_account_id.map(|u| u.to_string()),
+            i64::from(patient.dob_estimated),
         ],
     )?;
     Ok(changed > 0)

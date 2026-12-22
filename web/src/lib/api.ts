@@ -40,6 +40,8 @@ export interface Patient {
   last_name: string;
   sex: string;
   date_of_birth: string | null;
+  /** True when the date of birth was derived from a stated age. */
+  dob_estimated?: boolean;
   phone: string | null;
   address: string | null;
   next_of_kin: string | null;

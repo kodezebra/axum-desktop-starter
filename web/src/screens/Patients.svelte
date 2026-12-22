@@ -56,6 +56,7 @@
     last_name: '',
     sex: 'F',
     date_of_birth: '',
+    dob_estimated: false,
     phone: '',
     address: '',
     next_of_kin: '',
@@ -66,6 +67,26 @@
   });
   let form = $state(blankForm());
   let initialForm = $state(blankForm());
+  let ageYears = $state('');
+  let ageMonths = $state('');
+  const ageFromDob = $derived.by(() => {
+    const dob = form.date_of_birth;
+    if (!dob) return '';
+    const d = new Date(dob);
+    if (Number.isNaN(d.getTime())) return '';
+    const now = new Date();
+    let months = (now.getFullYear() - d.getFullYear()) * 12 + (now.getMonth() - d.getMonth());
+    if (now.getDate() < d.getDate()) months -= 1;
+    if (months < 0) return '';
+    return `${Math.floor(months / 12)} yr ${months % 12} mo`;
+  });
+  function dobFromAge(years: number, months: number): string {
+    const now = new Date();
+    const d = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    d.setMonth(d.getMonth() - months);
+    d.setFullYear(d.getFullYear() - years);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  }
   const isDirty = $derived(JSON.stringify(form) !== JSON.stringify(initialForm));
 
   // Allergies/chronic conditions: CommandPicker multi-select (same
@@ -139,6 +160,8 @@
     editing = null;
     form = blankForm();
     initialForm = blankForm();
+    ageYears = '';
+    ageMonths = '';
     allergyPicked = [];
     chronicPicked = [];
     dialogOpen = true;
@@ -152,6 +175,7 @@
       last_name: p.last_name,
       sex: p.sex,
       date_of_birth: p.date_of_birth ?? '',
+      dob_estimated: p.dob_estimated ?? false,
       phone: p.phone ?? '',
       address: p.address ?? '',
       next_of_kin: p.next_of_kin ?? '',
@@ -162,18 +186,36 @@
     };
     allergyPicked = parseList(p.allergies);
     chronicPicked = parseList(p.chronic_conditions);
+    ageYears = '';
+    ageMonths = '';
     initialForm = { ...form, allergies: allergyPicked.join(', '), chronic_conditions: chronicPicked.join(', ') };
     dialogOpen = true;
   }
 
   async function submit(ev: SubmitEvent) {
     ev.preventDefault();
+    // DOB wins when given; otherwise a stated age becomes an estimated
+    // date of birth so every age-dependent screen keeps working.
+    let dateOfBirth = opt(form.date_of_birth);
+    let dobEstimated = false;
+    if (!dateOfBirth) {
+      const years = Number(ageYears) || 0;
+      const months = Number(ageMonths) || 0;
+      if (years > 0 || months > 0) {
+        dateOfBirth = dobFromAge(years, months);
+        dobEstimated = true;
+      }
+    } else if (form.dob_estimated && editing?.date_of_birth === dateOfBirth) {
+      // Unchanged estimated date stays estimated; a newly picked one is exact.
+      dobEstimated = true;
+    }
     const input = {
       first_name: form.first_name,
       middle_name: opt(form.middle_name),
       last_name: form.last_name,
       sex: form.sex,
-      date_of_birth: opt(form.date_of_birth),
+      date_of_birth: dateOfBirth,
+      dob_estimated: dobEstimated,
       phone: opt(form.phone),
       address: opt(form.address),
       next_of_kin: opt(form.next_of_kin),
@@ -254,7 +296,7 @@
                   name={`${p.first_name} ${p.middle_name ?? ''} ${p.last_name}`}
                   id={p.patient_number}
                   facts={[
-                    `${p.sex}${p.date_of_birth ? ` · DOB ${p.date_of_birth}` : ''}`,
+                    `${p.sex}${p.date_of_birth ? ` · DOB ${p.dob_estimated ? '~' : ''}${p.date_of_birth}` : ''}`,
                     p.phone ? `Phone ${p.phone}` : null,
                     p.blood_group ? `Blood group ${p.blood_group}` : null,
                     p.allergies ? `Allergy: ${p.allergies}` : null,
@@ -262,7 +304,7 @@
                 />
               </td>
               <td>{p.sex}</td>
-              <td>{p.date_of_birth ?? '—'}</td>
+              <td>{p.date_of_birth ? `${p.dob_estimated ? '~' : ''}${p.date_of_birth}` : '—'}</td>
               <td>{p.phone ?? '—'}</td>
               <td>{p.blood_group ?? '—'}</td>
               <td class="whitespace-nowrap">
@@ -342,6 +384,18 @@
           </div>
           <div class="grid grid-cols-1 @sm:grid-cols-2 gap-2">
             <Field label="Date of birth"><DatePicker bind:value={form.date_of_birth} label="Date of birth" maxValue={new Date().toISOString().slice(0, 10)} /></Field>
+            <Field label="Age" forId="pf-age" hint={form.date_of_birth ? 'Calculated from the date of birth' : 'Use when the date of birth is unknown'}>
+              {#if form.date_of_birth}
+                <input id="pf-age" class="input" disabled value={ageFromDob} />
+              {:else}
+                <div class="flex gap-2">
+                  <input class="input" inputmode="numeric" placeholder="Years" aria-label="Age in years" bind:value={ageYears} />
+                  <input class="input" inputmode="numeric" placeholder="Months" aria-label="Age in months" bind:value={ageMonths} />
+                </div>
+              {/if}
+            </Field>
+          </div>
+          <div class="grid grid-cols-1 @sm:grid-cols-2 gap-2">
             <Field label="Phone" forId="pf-phone"><input id="pf-phone" class="input" bind:value={form.phone} /></Field>
           </div>
         </div>

@@ -17,6 +17,10 @@ pub struct Patient {
     pub last_name: String,
     pub sex: String,
     pub date_of_birth: Option<String>,
+    /// True when date_of_birth was derived from a stated age because the
+    /// real date is unknown (shown with a "~" and never treated as exact).
+    #[serde(default)]
+    pub dob_estimated: bool,
     pub phone: Option<String>,
     pub address: Option<String>,
     pub next_of_kin: Option<String>,
@@ -45,6 +49,9 @@ pub struct PatientInput {
     pub sex: String,
     #[serde(default)]
     pub date_of_birth: Option<String>,
+    /// Set by the form when the date was derived from a stated age.
+    #[serde(default)]
+    pub dob_estimated: bool,
     #[serde(default)]
     pub phone: Option<String>,
     #[serde(default)]
@@ -120,6 +127,8 @@ pub fn validate(input: &PatientInput) -> Result<PatientInput> {
         last_name: required(&input.last_name, "last name", 100)?,
         sex: required(&input.sex, "sex", 20)?,
         date_of_birth: dob,
+        // An estimate only makes sense alongside a date.
+        dob_estimated: input.dob_estimated && input.date_of_birth.is_some(),
         phone: clean(&input.phone, "phone", 30)?,
         address: clean(&input.address, "address", 300)?,
         next_of_kin: clean(&input.next_of_kin, "next of kin", 100)?,
