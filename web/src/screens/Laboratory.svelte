@@ -34,7 +34,7 @@
   import EncounterPicker from '../lib/components/EncounterPicker.svelte';
   import CommandPicker, { type CommandOption } from '../lib/components/CommandPicker.svelte';
   import { selectPatient, showToast, store } from '../lib/store.svelte';
-  import { ArrowLeft, Check, FlaskConical, Plus, Printer, TestTubeDiagonal, X } from 'lucide-svelte';
+  import { ArrowLeft, Check, FlaskConical, Layers, Plus, Printer, TestTubeDiagonal, X } from 'lucide-svelte';
   import { escapeHtml, letterhead, loadFacility, metaStrip } from '../lib/printReport';
   import PrintPreview from '../lib/components/PrintPreview.svelte';
   import Badge, { badgeVariant, type BadgeVariant } from '../lib/components/ui/Badge.svelte';
@@ -151,6 +151,30 @@
   // names are reused instead of duplicated).
   let newPanelValues = $state('');
 
+  // Add-drawer builder: one unified parts list for groups. Existing parts
+  // keep their catalogue definition (existingId); typed parts default to
+  // Words and can be switched to Number/Pick on their row.
+  type BuilderPart = {
+    key: string;
+    name: string;
+    existingId?: string;
+    valueType: string;
+    unit: string;
+    quick: string[];
+    refLow: string;
+    refHigh: string;
+    codedText: string;
+  };
+  let addParts = $state<BuilderPart[]>([]);
+  let partNameInput = $state('');
+  let detailsOpen = $state(false);
+  let newCodedValues = $state('');
+  let newCodedNormal = $state<string[]>([]);
+  // Edit-drawer group parts: loaded components (removable) + typed new parts.
+  let editParts = $state<{ id: string; name: string }[]>([]);
+  let editPartNameInput = $state('');
+  let editNewParts = $state<BuilderPart[]>([]);
+
   // Edit catalogue test (Catalogue & prices -> Edit): same fields as
   // create, prefilled from the test detail. Choice (CODED) lists are
   // preserved as-is — this screen does not edit choice lists.
@@ -169,7 +193,8 @@
   let editSnapshot = $state('');
   const editDirty = $derived(
     editOpen &&
-      JSON.stringify({ editTest, editOtherTube, editQuick, editPanelValues, editPanelComponents }) !== editSnapshot,
+      JSON.stringify({ editTest, editOtherTube, editQuick, editPanelValues, editPanelComponents, editParts, editNewParts }) !==
+        editSnapshot,
   );
   let sample = $state({ specimen_type: '', tube_type: '', condition: 'ACCEPTABLE' });
   let sampleOtherTube = $state('');
@@ -341,6 +366,175 @@
         focusEntry(next);
       })();
     }
+  }
+
+  // One-tap starter groups: fill the builder only (nothing seeded).
+  // Number parts carry a preset unit; no reference ranges are imposed.
+  const GROUP_TEMPLATES: { name: string; parts: { name: string; type: string; unit?: string; quick?: string[] }[] }[] = [
+    {
+      name: 'Urinalysis',
+      parts: [
+        { name: 'Leukocyte esterase', type: 'TEXT', quick: ['Negative', 'Trace', '+', '++', '+++'] },
+        { name: 'Nitrite', type: 'TEXT', quick: ['Negative', 'Trace', '+', '++', '+++'] },
+        { name: 'Protein', type: 'TEXT', quick: ['Negative', 'Trace', '+', '++', '+++'] },
+        { name: 'Glucose', type: 'TEXT', quick: ['Negative', 'Trace', '+', '++', '+++'] },
+        { name: 'Ketones', type: 'TEXT', quick: ['Negative', 'Trace', '+', '++', '+++'] },
+        { name: 'Bilirubin', type: 'TEXT', quick: ['Negative', 'Trace', '+', '++', '+++'] },
+        { name: 'Urobilinogen', type: 'TEXT', quick: ['Negative', 'Normal', '+', '++'] },
+        { name: 'Blood', type: 'TEXT', quick: ['Negative', 'Trace', '+', '++', '+++'] },
+        { name: 'pH', type: 'NUMERIC' },
+        { name: 'Specific gravity', type: 'NUMERIC' },
+      ],
+    },
+    {
+      name: 'Full blood count',
+      parts: [
+        { name: 'Hemoglobin', type: 'NUMERIC', unit: 'g/dL' },
+        { name: 'White cell count', type: 'NUMERIC', unit: '×10⁹/L' },
+        { name: 'Platelets', type: 'NUMERIC', unit: '×10⁹/L' },
+        { name: 'Red cell count', type: 'NUMERIC', unit: '×10⁹/L' },
+        { name: 'Packed cell volume', type: 'NUMERIC', unit: '%' },
+        { name: 'MCV', type: 'NUMERIC', unit: 'fL' },
+        { name: 'MCH', type: 'NUMERIC', unit: 'pg' },
+        { name: 'MCHC', type: 'NUMERIC', unit: 'g/dL' },
+      ],
+    },
+    {
+      name: 'Kidney tests',
+      parts: [
+        { name: 'Urea', type: 'NUMERIC', unit: 'mmol/L' },
+        { name: 'Creatinine', type: 'NUMERIC', unit: 'µmol/L' },
+        { name: 'Sodium', type: 'NUMERIC', unit: 'mmol/L' },
+        { name: 'Potassium', type: 'NUMERIC', unit: 'mmol/L' },
+        { name: 'Chloride', type: 'NUMERIC', unit: 'mmol/L' },
+        { name: 'Bicarbonate', type: 'NUMERIC', unit: 'mmol/L' },
+      ],
+    },
+    {
+      name: 'Liver tests',
+      parts: [
+        { name: 'Total bilirubin', type: 'NUMERIC', unit: 'µmol/L' },
+        { name: 'ALT', type: 'NUMERIC', unit: 'IU/L' },
+        { name: 'AST', type: 'NUMERIC', unit: 'IU/L' },
+        { name: 'ALP', type: 'NUMERIC', unit: 'IU/L' },
+        { name: 'Albumin', type: 'NUMERIC', unit: 'g/L' },
+        { name: 'Total protein', type: 'NUMERIC', unit: 'g/L' },
+      ],
+    },
+    {
+      name: 'Lipid profile',
+      parts: [
+        { name: 'Total cholesterol', type: 'NUMERIC', unit: 'mmol/L' },
+        { name: 'Triglyceride', type: 'NUMERIC', unit: 'mmol/L' },
+        { name: 'HDL cholesterol', type: 'NUMERIC', unit: 'mmol/L' },
+        { name: 'LDL cholesterol', type: 'NUMERIC', unit: 'mmol/L' },
+      ],
+    },
+  ];
+  const UNIT_CHIPS = ['g/dL', 'mg/dL', 'mmol/L', 'µmol/L', 'IU/L', 'mEq/L', 'g/L', '%', '×10⁹/L', 'fL', 'pg'];
+  const QUICK_PRESETS = ['Positive', 'Negative', 'Present', 'Absent', 'Done', 'Normal', 'Trace', '+', '++', '+++'];
+
+  function typeLabel(v: string) {
+    return v === 'NUMERIC' ? 'Number' : v === 'CODED' ? 'Pick' : 'Words';
+  }
+  function applyTemplate(tpl: (typeof GROUP_TEMPLATES)[number]) {
+    addParts = tpl.parts.map((p) => ({
+      key: uuid(),
+      name: p.name,
+      valueType: p.type,
+      unit: p.unit ?? '',
+      quick: p.quick ?? [],
+      refLow: '',
+      refHigh: '',
+      codedText: '',
+    }));
+    newTest.value_type = 'PANEL';
+    if (!newTest.display_name.trim()) newTest.display_name = tpl.name;
+  }
+  const partSuggestions = $derived(
+    partNameInput.trim()
+      ? tests
+          .filter(
+            (t) =>
+              !t.is_panel &&
+              !addParts.some((p) => p.existingId === t.id || p.name.toLowerCase() === t.display_name.toLowerCase()) &&
+              t.display_name.toLowerCase().includes(partNameInput.trim().toLowerCase()),
+          )
+          .slice(0, 6)
+      : [],
+  );
+  const editPartSuggestions = $derived(
+    editPartNameInput.trim()
+      ? tests
+          .filter(
+            (t) =>
+              !t.is_panel &&
+              !editParts.some((p) => p.id === t.id || p.name.toLowerCase() === t.display_name.toLowerCase()) &&
+              !editNewParts.some((p) => p.name.toLowerCase() === t.display_name.toLowerCase()) &&
+              t.display_name.toLowerCase().includes(editPartNameInput.trim().toLowerCase()),
+          )
+          .slice(0, 6)
+      : [],
+  );
+  function addPartFromTest(t: LabTest) {
+    if (addParts.some((p) => p.existingId === t.id)) return;
+    addParts = [
+      ...addParts,
+      {
+        key: uuid(),
+        name: t.display_name,
+        existingId: t.id,
+        valueType: t.value_type,
+        unit: t.unit ?? '',
+        quick: t.quick_comments ?? [],
+        refLow: '',
+        refHigh: '',
+        codedText: '',
+      },
+    ];
+    partNameInput = '';
+  }
+  function addTypedPart() {
+    const name = partNameInput.trim();
+    if (!name) return;
+    const ex = tests.find((t) => !t.is_panel && t.display_name.toLowerCase() === name.toLowerCase());
+    if (ex) return addPartFromTest(ex);
+    if (addParts.some((p) => p.name.toLowerCase() === name.toLowerCase())) {
+      partNameInput = '';
+      return;
+    }
+    addParts = [
+      ...addParts,
+      { key: uuid(), name, valueType: 'TEXT', unit: '', quick: [], refLow: '', refHigh: '', codedText: '' },
+    ];
+    partNameInput = '';
+  }
+  function editAddPartFromTest(t: LabTest) {
+    if (editParts.some((p) => p.id === t.id)) return;
+    editParts = [...editParts, { id: t.id, name: t.display_name }];
+    editPartNameInput = '';
+  }
+  function editAddTypedPart() {
+    const name = editPartNameInput.trim();
+    if (!name) return;
+    const ex = tests.find((t) => !t.is_panel && t.display_name.toLowerCase() === name.toLowerCase());
+    if (ex) return editAddPartFromTest(ex);
+    if (
+      editParts.some((p) => p.name.toLowerCase() === name.toLowerCase()) ||
+      editNewParts.some((p) => p.name.toLowerCase() === name.toLowerCase())
+    ) {
+      editPartNameInput = '';
+      return;
+    }
+    editNewParts = [
+      ...editNewParts,
+      { key: uuid(), name, valueType: 'TEXT', unit: '', quick: [], refLow: '', refHigh: '', codedText: '' },
+    ];
+    editPartNameInput = '';
+  }
+  function toggleQuickIn(text: string, q: string) {
+    const cur = parseLineList(text);
+    return (cur.includes(q) ? cur.filter((x) => x !== q) : [...cur, q]).join('\n');
   }
 
   // Mirrors TUBE_TYPES in crates/app-core/src/domain/laboratory.rs.
@@ -605,35 +799,43 @@
     }
   });
 
-  // Free-form panel values: create each name as a Words test first
-  // (reusing a catalogue test with the same name when one exists),
-  // then bundle everything into the panel.
-  async function resolvePanelIds(
-    newValues: string[],
-    picked: string[],
+  // Builder parts -> component ids: existing parts keep their definition;
+  // a typed name matching the catalogue reuses that test; anything else is
+  // created with the type shown on its row (Words default, switchable),
+  // price 0, inheriting the group's category/specimen/tube.
+  async function resolveBuilderParts(
+    parts: BuilderPart[],
     base: { category: string; specimen_type: string; tube_type: string },
     otherTube: string,
   ): Promise<string[]> {
-    const ids = [...picked];
-    for (const name of newValues) {
-      const existing = tests.find((t) => !t.is_panel && t.display_name.toLowerCase() === name.toLowerCase());
+    const ids: string[] = [];
+    for (const part of parts) {
+      if (part.existingId) {
+        if (!ids.includes(part.existingId)) ids.push(part.existingId);
+        continue;
+      }
+      const existing = tests.find((t) => !t.is_panel && t.display_name.toLowerCase() === part.name.toLowerCase());
       if (existing) {
         if (!ids.includes(existing.id)) ids.push(existing.id);
         continue;
       }
+      const isNum = part.valueType === 'NUMERIC';
       const created = await createLabTest({
-        display_name: name,
+        display_name: part.name,
         category: base.category || null,
         specimen_type: base.specimen_type || null,
-        unit: null, ref_low: null, ref_high: null,
+        unit: isNum && part.unit ? part.unit : null,
+        ref_low: isNum && part.refLow ? Number(part.refLow) : null,
+        ref_high: isNum && part.refHigh ? Number(part.refHigh) : null,
         price_ugx: 0,
-        value_type: 'TEXT',
+        value_type: part.valueType,
         synonyms: null, tube_type: resolveTube(base.tube_type, otherTube), loinc_code: null,
         critical_low: null, critical_high: null, ref_text: null,
-        allowed_values: [], normal_values: [], plain_explanation: null,
-        quick_comments: [], component_ids: [],
+        allowed_values: part.valueType === 'CODED' ? parseLineList(part.codedText) : [],
+        normal_values: [], plain_explanation: null,
+        quick_comments: part.quick, component_ids: [],
       });
-      ids.push(created.id);
+      if (!ids.includes(created.id)) ids.push(created.id);
     }
     return ids;
   }
@@ -668,8 +870,11 @@
         plain_explanation: detail.plain_explanation,
       };
       editComponentNames = detail.components.map((c) => c.display_name);
+      editParts = detail.components.map((c) => ({ id: c.id, name: c.display_name }));
+      editNewParts = [];
+      editPartNameInput = '';
       editFor = t;
-      editSnapshot = JSON.stringify({ editTest, editOtherTube, editQuick, editPanelValues, editPanelComponents });
+      editSnapshot = JSON.stringify({ editTest, editOtherTube, editQuick, editPanelValues, editPanelComponents, editParts, editNewParts });
       editOpen = true;
     } catch (e) {
       showToast(e instanceof Error ? e.message : 'Could not load test', 'err');
@@ -683,14 +888,15 @@
     const isNumeric = editTest.value_type === 'NUMERIC';
     const isPanel = editTest.value_type === 'PANEL';
     const isCoded = editTest.value_type === 'CODED';
-    const newValues = isPanel ? parseLineList(editPanelValues) : [];
-    if (isPanel && !editPanelComponents.length && !newValues.length) return showToast('Pick existing tests or type new values to include in the panel', 'err');
-    if (isPanel && editPanelComponents.some((id) => tests.find((x) => x.id === id)?.is_panel)) return showToast('A panel cannot contain another panel — remove it and include its tests directly', 'err');
+    if (isPanel && !editParts.length && !editNewParts.length) return showToast('Add at least one part inside the group', 'err');
+    if (isPanel && editParts.some((p) => tests.find((x) => x.id === p.id)?.is_panel)) return showToast('A group cannot contain another group — remove it and include its parts directly', 'err');
     const quick = editTest.value_type === 'TEXT' || isCoded ? parseLineList(editQuick) : [];
     if (quick.length > 12) return showToast('At most 12 quick phrases', 'err');
     editSaving = true;
     try {
-      const resolvedPanelIds = await resolvePanelIds(newValues, editPanelComponents, editTest, editOtherTube);
+      const resolvedPanelIds = isPanel
+        ? [...new Set([...editParts.map((p) => p.id), ...(await resolveBuilderParts(editNewParts, editTest, editOtherTube))])]
+        : [];
       await updateLabTest(t.id, {
         display_name: editTest.display_name,
         category: editTest.category || null,
@@ -727,13 +933,14 @@
     ev.preventDefault();
     const isNumeric = newTest.value_type === 'NUMERIC';
     const isPanel = newTest.value_type === 'PANEL';
+    const isCoded = newTest.value_type === 'CODED';
     const quick = newTest.value_type === 'TEXT' ? parseLineList(newTestQuick) : [];
     if (quick.length > 12) return showToast('At most 12 quick phrases', 'err');
-    const newValues = isPanel ? [...newPanelRows, ...parseLineList(newPanelValues)] : [];
-    if (isPanel && !newPanelComponents.length && !newValues.length) return showToast('Add at least one value to the panel', 'err');
-    if (isPanel && newPanelComponents.some((id) => tests.find((t) => t.id === id)?.is_panel)) return showToast('A panel cannot contain another panel — remove it and include its tests directly', 'err');
+    const codedOptions = isCoded ? parseLineList(newCodedValues) : [];
+    if (isCoded && !codedOptions.length) return showToast('Add at least one choice for “Pick one”', 'err');
+    if (isPanel && !addParts.length) return showToast('Add at least one part inside the group', 'err');
     try {
-      const resolvedPanelIds = await resolvePanelIds(newValues, newPanelComponents, newTest, newTestOtherTube);
+      const resolvedPanelIds = isPanel ? await resolveBuilderParts(addParts, newTest, newTestOtherTube) : [];
       await createLabTest({
         display_name: newTest.display_name,
         category: newTest.category || null,
@@ -745,7 +952,8 @@
         value_type: newTest.value_type,
         synonyms: null, tube_type: resolveTube(newTest.tube_type, newTestOtherTube), loinc_code: null,
         critical_low: null, critical_high: null, ref_text: null,
-        allowed_values: [], normal_values: [],
+        allowed_values: codedOptions,
+        normal_values: newCodedNormal.filter((v) => codedOptions.includes(v)),
         plain_explanation: null,
         quick_comments: quick, component_ids: isPanel ? [...new Set(resolvedPanelIds)] : [],
       });
@@ -758,6 +966,11 @@
       newPanelRows = [];
       newPanelRowPlaceholder = '';
       newPanelValues = '';
+      addParts = [];
+      partNameInput = '';
+      detailsOpen = false;
+      newCodedValues = '';
+      newCodedNormal = [];
       await load();
     } catch (e) {
       showToast(e instanceof Error ? e.message : 'Save failed', 'err');
@@ -1681,73 +1894,220 @@
   </form>
 </Dialog>
 
-<Dialog bind:open={addTestOpen} placement="right" title="Add test" footer={addTestFooter} dirty={newTest.display_name.trim() !== '' || newPanelRows.length > 0 || newPanelValues.trim() !== ''}>
+<Dialog bind:open={addTestOpen} placement="right" title="Add test" footer={addTestFooter} dirty={newTest.display_name.trim() !== '' || addParts.length > 0 || partNameInput.trim() !== '' || newCodedValues.trim() !== ''}>
   <form id="lab-add-test-form" class="grid grid-cols-1 gap-2 @sm:grid-cols-2" onsubmit={submitTest}>
-    <Field label="Display name" forId="la-display-name" required class="@sm:col-span-2"><input id="la-display-name" class="input" required bind:value={newTest.display_name} /></Field>
-    <Field label="Result type" class="@sm:col-span-2" hint="Number = measured value (Hb). Words = staff type the result (MRDT: Positive, BS: mps seen, CBC: Done). Panel = bundle existing tests ordered together (e.g. 10 urine values).">
-      <SegmentedControl ariaLabel="Result type for new test" bind:value={newTest.value_type} options={[{ value: 'NUMERIC', label: 'Number' }, { value: 'TEXT', label: 'Words' }, { value: 'PANEL', label: 'Panel' }]} />
-    </Field>
-    <Field label="Category" forId="la-category"><input id="la-category" class="input" list="la-category-list" bind:value={newTest.category} /></Field>
-    <datalist id="la-category-list">{#each categoryOptions as c (c)}<option value={c}></option>{/each}</datalist>
-    <Field label="Specimen" forId="la-specimen"><input id="la-specimen" class="input" list="la-custom-specimen-list" bind:value={newTest.specimen_type} placeholder="Serum, Whole blood…" /></Field>
-    <datalist id="la-custom-specimen-list">{#each specimenOptions as s (s)}<option value={s}></option>{/each}</datalist>
-    {#if newTest.value_type === 'NUMERIC'}
-      <Field label="Unit" forId="la-unit"><input id="la-unit" class="input" list="la-unit-list" bind:value={newTest.unit} /></Field>
-      <datalist id="la-unit-list">{#each unitOptions as u (u)}<option value={u}></option>{/each}</datalist>
-    {/if}
-    <Field label="Tube">
-      <Select ariaLabel="Tube type for new test" allowEmpty bind:value={newTest.tube_type} placeholder="— select —" options={[{ value: '', label: '— select —' }, ...TUBE_TYPES.map((v) => ({ value: v, label: v }))]} />
-      {#if newTest.tube_type === 'Other'}
-        <input class="input mt-1" aria-label="Other tube type for new test" bind:value={newTestOtherTube} placeholder="e.g. Heparin - Green Top" />
-      {/if}
-    </Field>
+    <Field label="Name" forId="la-display-name" required class="@sm:col-span-2"><input id="la-display-name" class="input" required placeholder="e.g. Urinalysis, Hemoglobin, Malaria slide" bind:value={newTest.display_name} /></Field>
     <Field label="Price UGX" forId="la-price-ugx"><input id="la-price-ugx" class="input" type="text" inputmode="numeric" bind:value={newTest.price_ugx} /></Field>
-    {#if newTest.value_type === 'NUMERIC'}
-      <Field label="Ref low" forId="la-ref-low"><input id="la-ref-low" class="input" type="text" inputmode="decimal" bind:value={newTest.ref_low} /></Field>
-      <Field label="Ref high" forId="la-ref-high"><input id="la-ref-high" class="input" type="text" inputmode="decimal" bind:value={newTest.ref_high} /></Field>
-    {:else if newTest.value_type === 'PANEL'}
-      <Field label="Panel values" required hint="Type each test on its own line (e.g. Leukocyte, Nitrite). Ordered together; result entry shows one free-text row each. Panels cannot contain other panels." class="@sm:col-span-2">
-        <div class="space-y-2">
-          {#each newPanelRows as row (row)}
-            <div class="flex items-center gap-2">
-              <input
-                class="input flex-1 font-mono"
-                value={row}
-                aria-label="Panel value"
-                oninput={(e) => {
-                  const rows = [...newPanelRows];
-                  rows[newPanelRows.indexOf(row)] = e.currentTarget.value;
-                  newPanelRows = rows;
-                }}
-              />
-              <Button variant="ghost" class="min-h-10" onclick={() => (newPanelRows = newPanelRows.filter((r) => r !== row))} label="Remove this panel value"><X size={14} aria-hidden="true" /></Button>
+    <div class="@sm:col-span-2">
+      <p class="label">Is this…</p>
+      <div class="grid grid-cols-2 gap-2" role="group" aria-label="Single test or group">
+        <button
+          type="button"
+          aria-pressed={newTest.value_type !== 'PANEL'}
+          class="min-h-[64px] rounded-lg border p-3 text-left {newTest.value_type !== 'PANEL' ? 'border-accent bg-accent-soft' : 'border-border'}"
+          onclick={() => { if (newTest.value_type === 'PANEL') newTest.value_type = 'NUMERIC'; }}
+        >
+          <span class="flex items-center gap-2 font-semibold"><FlaskConical size={16} aria-hidden="true" /> One result</span>
+          <span class="muted mt-1 block text-xs">Lab types ONE answer (Hb, Malaria slide)</span>
+        </button>
+        <button
+          type="button"
+          aria-pressed={newTest.value_type === 'PANEL'}
+          class="min-h-[64px] rounded-lg border p-3 text-left {newTest.value_type === 'PANEL' ? 'border-accent bg-accent-soft' : 'border-border'}"
+          onclick={() => (newTest.value_type = 'PANEL')}
+        >
+          <span class="flex items-center gap-2 font-semibold"><Layers size={16} aria-hidden="true" /> Group of results</span>
+          <span class="muted mt-1 block text-xs">Many answers, one price (Urinalysis)</span>
+        </button>
+      </div>
+    </div>
+
+    {#if newTest.value_type === 'PANEL'}
+      <div class="@sm:col-span-2">
+        <p class="label">Start fast (optional)</p>
+        <div class="flex flex-wrap gap-2">
+          {#each GROUP_TEMPLATES as tpl (tpl.name)}
+            <Button class="min-h-11" onclick={() => applyTemplate(tpl)}>{tpl.name}</Button>
+          {/each}
+        </div>
+      </div>
+      <div class="@sm:col-span-2">
+        <p class="label">What's inside?</p>
+        {#if !addParts.length}<p class="muted mb-2 text-sm">No parts yet — tap a template above or add below.</p>{/if}
+        <div class="mb-2 space-y-2">
+          {#each addParts as part (part.key)}
+            <div class="space-y-2 rounded-lg border border-border p-2">
+              <div class="flex items-center gap-2">
+                <span class="min-w-0 flex-1 font-semibold">{part.name}</span>
+                {#if part.existingId}
+                  <Badge variant="neutral">{typeLabel(part.valueType)}</Badge>
+                {:else}
+                  <span class="flex shrink-0 gap-1" role="group" aria-label={`Result type for ${part.name}`}>
+                    <button type="button" aria-pressed={part.valueType === 'NUMERIC'} class="min-h-10 min-w-10 rounded border px-2 font-mono text-sm {part.valueType === 'NUMERIC' ? 'border-accent bg-accent text-accent-ink' : 'border-border'}" onclick={() => (addParts = addParts.map((p) => (p.key === part.key ? { ...p, valueType: 'NUMERIC' } : p)))}>123</button>
+                    <button type="button" aria-pressed={part.valueType === 'TEXT'} class="min-h-10 min-w-10 rounded border px-2 text-sm {part.valueType === 'TEXT' ? 'border-accent bg-accent text-accent-ink' : 'border-border'}" onclick={() => (addParts = addParts.map((p) => (p.key === part.key ? { ...p, valueType: 'TEXT' } : p)))}>Abc</button>
+                    <button type="button" aria-pressed={part.valueType === 'CODED'} class="min-h-10 min-w-12 rounded border px-2 text-sm {part.valueType === 'CODED' ? 'border-accent bg-accent text-accent-ink' : 'border-border'}" onclick={() => (addParts = addParts.map((p) => (p.key === part.key ? { ...p, valueType: 'CODED' } : p)))}>Pick</button>
+                  </span>
+                {/if}
+                <Button variant="ghost" class="min-h-10 shrink-0" label={`Remove ${part.name}`} onclick={() => (addParts = addParts.filter((p) => p.key !== part.key))}><X size={16} aria-hidden="true" /></Button>
+              </div>
+              {#if !part.existingId && part.valueType === 'NUMERIC'}
+                <div class="flex flex-wrap items-center gap-1">
+                  {#each UNIT_CHIPS as u (u)}
+                    <button type="button" aria-pressed={part.unit === u} class="min-h-9 rounded-full border border-border px-3 text-xs {part.unit === u ? 'border-accent bg-accent text-accent-ink' : ''}" onclick={() => (addParts = addParts.map((p) => (p.key === part.key ? { ...p, unit: u } : p)))}>{u}</button>
+                  {/each}
+                  <input class="input w-24" value={part.unit} aria-label={`Unit for ${part.name}`} placeholder="Unit" oninput={(e) => (addParts = addParts.map((p) => (p.key === part.key ? { ...p, unit: e.currentTarget.value } : p)))} />
+                </div>
+                <div class="flex gap-2">
+                  <input class="input flex-1 font-mono" type="text" inputmode="decimal" value={part.refLow} aria-label={`Normal from for ${part.name}`} placeholder="Normal from (optional)" oninput={(e) => (addParts = addParts.map((p) => (p.key === part.key ? { ...p, refLow: e.currentTarget.value } : p)))} />
+                  <input class="input flex-1 font-mono" type="text" inputmode="decimal" value={part.refHigh} aria-label={`Normal to for ${part.name}`} placeholder="to (optional)" oninput={(e) => (addParts = addParts.map((p) => (p.key === part.key ? { ...p, refHigh: e.currentTarget.value } : p)))} />
+                </div>
+              {:else if !part.existingId && part.valueType === 'TEXT'}
+                <div class="flex flex-wrap gap-1">
+                  {#each QUICK_PRESETS as q (q)}
+                    <button type="button" aria-pressed={part.quick.includes(q)} class="min-h-9 rounded-full border border-border px-3 text-xs {part.quick.includes(q) ? 'border-accent bg-accent text-accent-ink' : ''}" onclick={() => (addParts = addParts.map((p) => (p.key === part.key ? { ...p, quick: p.quick.includes(q) ? p.quick.filter((x) => x !== q) : [...p.quick, q] } : p)))}>{q}</button>
+                  {/each}
+                </div>
+              {:else if !part.existingId && part.valueType === 'CODED'}
+                <textarea class="input" rows="2" value={part.codedText} aria-label={`Choices for ${part.name}`} placeholder={"Choices, one per line\nPositive\nNegative"} oninput={(e) => (addParts = addParts.map((p) => (p.key === part.key ? { ...p, codedText: e.currentTarget.value } : p)))}></textarea>
+              {/if}
             </div>
           {/each}
-          <div class="flex items-center gap-2">
-            <input
-              class="input flex-1 font-mono"
-              bind:value={newPanelRowPlaceholder}
-              aria-label="New panel value"
-              placeholder="Type a test name…"
-              onkeydown={(e) => {
-                if (e.key === 'Enter' && newPanelRowPlaceholder.trim()) {
-                  e.preventDefault();
-                  const v = newPanelRowPlaceholder.trim();
-                  newPanelRows = [...newPanelRows, v];
-                  newPanelRowPlaceholder = '';
-                }
-              }}
-            />
-            <Button variant="ghost" class="min-h-10" disabled={newPanelRowPlaceholder.trim() === ''} onclick={() => { const v = newPanelRowPlaceholder.trim(); if (v) { newPanelRows = [...newPanelRows, v]; newPanelRowPlaceholder = ''; } }}>Add</Button>
+        </div>
+        {#if partSuggestions.length}
+          <div class="mb-2 flex flex-wrap gap-2">
+            {#each partSuggestions as t (t.id)}
+              <Button class="min-h-10" onclick={() => addPartFromTest(t)}>{t.display_name} · {typeLabel(t.value_type)}</Button>
+            {/each}
+          </div>
+        {/if}
+        <div class="flex gap-2">
+          <input
+            class="input min-w-0 flex-1"
+            bind:value={partNameInput}
+            aria-label="Search existing tests or type a new part"
+            placeholder="Search existing or type a new part…"
+            onkeydown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addTypedPart(); } }}
+          />
+          <Button class="min-h-11 shrink-0" disabled={partNameInput.trim() === ''} onclick={addTypedPart}>Add part</Button>
+        </div>
+      </div>
+      <div class="@sm:col-span-2">
+        <p class="label">Preview — how lab will enter it</p>
+        <div class="space-y-1 rounded-lg border border-border bg-surface2 p-3">
+          <p class="text-sm font-semibold">{newTest.display_name.trim() || 'Group'} · {ugx(Number(newTest.price_ugx) || 0)} <span class="muted font-normal">(charged once)</span></p>
+          {#each addParts as part (part.key)}
+            <div class="flex items-center gap-2 text-sm">
+              <span class="min-w-0 flex-1 truncate">{part.name}</span>
+              {#if part.valueType === 'NUMERIC'}
+                <span class="inline-block min-w-28 rounded border border-border bg-surface px-2 py-1 text-right font-mono text-xs">12.5{part.unit ? ` ${part.unit}` : ''}</span>
+              {:else if part.valueType === 'CODED'}
+                <span class="inline-block min-w-28 rounded border border-border bg-surface px-2 py-1 text-xs">{parseLineList(part.codedText)[0] ?? 'Pick…'}</span>
+              {:else}
+                <span class="inline-block min-w-28 rounded border border-border bg-surface px-2 py-1 text-xs">Type…</span>
+              {/if}
+            </div>
+          {/each}
+          {#if !addParts.length}<p class="muted text-xs">No parts yet.</p>{/if}
+        </div>
+      </div>
+    {:else}
+      <div class="@sm:col-span-2">
+        <p class="label">How will lab type the answer?</p>
+        <div class="grid grid-cols-3 gap-2" role="group" aria-label="Result type">
+          <button type="button" aria-pressed={newTest.value_type === 'NUMERIC'} class="min-h-[76px] rounded-lg border p-3 text-center {newTest.value_type === 'NUMERIC' ? 'border-accent bg-accent-soft' : 'border-border'}" onclick={() => (newTest.value_type = 'NUMERIC')}>
+            <span class="inline-block rounded border border-border-strong bg-surface2 px-2 py-1 font-mono text-sm">13.5</span>
+            <span class="mt-1 block font-semibold">A number</span>
+          </button>
+          <button type="button" aria-pressed={newTest.value_type === 'TEXT'} class="min-h-[76px] rounded-lg border p-3 text-center {newTest.value_type === 'TEXT' ? 'border-accent bg-accent-soft' : 'border-border'}" onclick={() => (newTest.value_type = 'TEXT')}>
+            <span class="inline-block rounded border border-border-strong bg-surface2 px-2 py-1 text-sm">Positive</span>
+            <span class="mt-1 block font-semibold">Words</span>
+          </button>
+          <button type="button" aria-pressed={newTest.value_type === 'CODED'} class="min-h-[76px] rounded-lg border p-3 text-center {newTest.value_type === 'CODED' ? 'border-accent bg-accent-soft' : 'border-border'}" onclick={() => (newTest.value_type = 'CODED')}>
+            <span class="inline-block rounded border border-border-strong bg-surface2 px-2 py-1 text-sm">Positive ▾</span>
+            <span class="mt-1 block font-semibold">Pick one</span>
+          </button>
+        </div>
+      </div>
+      {#if newTest.value_type === 'NUMERIC'}
+        <div class="@sm:col-span-2">
+          <p class="label">Unit</p>
+          <div class="flex flex-wrap gap-1">
+            {#each UNIT_CHIPS as u (u)}
+              <button type="button" aria-pressed={newTest.unit === u} class="min-h-9 rounded-full border border-border px-3 text-xs {newTest.unit === u ? 'border-accent bg-accent text-accent-ink' : ''}" onclick={() => (newTest.unit = u)}>{u}</button>
+            {/each}
+            <button type="button" aria-pressed={newTest.unit === ''} class="min-h-9 rounded-full border border-border px-3 text-xs {newTest.unit === '' ? 'border-accent bg-accent text-accent-ink' : ''}" onclick={() => (newTest.unit = '')}>none</button>
           </div>
         </div>
-        <textarea id="la-panel-new-values" class="input mt-2" rows="2" aria-label="Or paste multiple panel values, one per line" bind:value={newPanelValues} placeholder={"Or paste multiple, one per line:\nUrine Ketones\nUrine Bilirubin"}></textarea>
-      </Field>
-    {:else}
-      <Field label="Quick phrases (optional)" forId="la-quick-phrases" hint="One phrase per line — shown under the result box as tap-to-insert prompts. Staff can still type anything instead, e.g. Positive, mps seen, Done." class="@sm:col-span-2">
-        <textarea id="la-quick-phrases" class="input" rows="2" bind:value={newTestQuick} placeholder={"Positive\nmps seen\nDone"}></textarea>
-      </Field>
+        <Field label="Unit (or type your own)" forId="la-unit" class="@sm:col-span-2"><input id="la-unit" class="input" list="la-unit-list" bind:value={newTest.unit} /></Field>
+        <datalist id="la-unit-list">{#each unitOptions as u (u)}<option value={u}></option>{/each}</datalist>
+        <Field label="Normal from (optional)" forId="la-ref-low"><input id="la-ref-low" class="input font-mono" type="text" inputmode="decimal" placeholder="Leave blank if unsure" bind:value={newTest.ref_low} /></Field>
+        <Field label="Normal to (optional)" forId="la-ref-high"><input id="la-ref-high" class="input font-mono" type="text" inputmode="decimal" placeholder="Leave blank if unsure" bind:value={newTest.ref_high} /></Field>
+      {:else if newTest.value_type === 'TEXT'}
+        <div class="@sm:col-span-2">
+          <p class="label">Quick words lab can tap (optional)</p>
+          <div class="flex flex-wrap gap-1">
+            {#each QUICK_PRESETS as q (q)}
+              <button type="button" aria-pressed={parseLineList(newTestQuick).includes(q)} class="min-h-9 rounded-full border border-border px-3 text-xs {parseLineList(newTestQuick).includes(q) ? 'border-accent bg-accent text-accent-ink' : ''}" onclick={() => (newTestQuick = toggleQuickIn(newTestQuick, q))}>{q}</button>
+            {/each}
+          </div>
+        </div>
+        <Field label="Or type your own, one per line" forId="la-quick-phrases" class="@sm:col-span-2">
+          <textarea id="la-quick-phrases" class="input" rows="2" bind:value={newTestQuick} placeholder={"Positive\nmps seen\nDone"}></textarea>
+        </Field>
+      {:else}
+        <div class="@sm:col-span-2">
+          <p class="label">Choices lab can pick</p>
+          <div class="mb-2 flex flex-wrap gap-2">
+            <Button class="min-h-10" onclick={() => (newCodedValues = [...new Set([...parseLineList(newCodedValues), 'Positive', 'Negative'])].join('\n'))}>Positive / Negative</Button>
+            <Button class="min-h-10" onclick={() => (newCodedValues = [...new Set([...parseLineList(newCodedValues), 'Present', 'Absent'])].join('\n'))}>Present / Absent</Button>
+            <Button class="min-h-10" onclick={() => (newCodedValues = [...new Set([...parseLineList(newCodedValues), 'Reactive', 'Non-reactive'])].join('\n'))}>Reactive / Non-reactive</Button>
+          </div>
+          <textarea id="la-coded-values" class="input" rows="3" aria-label="Choices, one per line" bind:value={newCodedValues} placeholder={"One choice per line\nPositive\nNegative"}></textarea>
+          {#if parseLineList(newCodedValues).length}
+            <p class="label mt-2">Normal answers (optional — tap)</p>
+            <div class="flex flex-wrap gap-1">
+              {#each parseLineList(newCodedValues) as opt (opt)}
+                <button type="button" aria-pressed={newCodedNormal.includes(opt)} class="min-h-9 rounded-full border border-border px-3 text-xs {newCodedNormal.includes(opt) ? 'border-accent bg-accent text-accent-ink' : ''}" onclick={() => (newCodedNormal = newCodedNormal.includes(opt) ? newCodedNormal.filter((x) => x !== opt) : [...newCodedNormal, opt])}>{opt}</button>
+              {/each}
+            </div>
+          {/if}
+        </div>
+      {/if}
+      <div class="@sm:col-span-2">
+        <p class="label">Preview — how lab will enter it</p>
+        <div class="flex items-center gap-2 rounded-lg border border-border bg-surface2 p-3 text-sm">
+          <span class="min-w-0 flex-1 truncate font-semibold">{newTest.display_name.trim() || 'New test'}</span>
+          {#if newTest.value_type === 'NUMERIC'}
+            <span class="inline-block min-w-28 rounded border border-border bg-surface px-2 py-1 text-right font-mono text-xs">12.5{newTest.unit ? ` ${newTest.unit}` : ''}</span>
+          {:else if newTest.value_type === 'CODED'}
+            <span class="inline-block min-w-28 rounded border border-border bg-surface px-2 py-1 text-xs">{parseLineList(newCodedValues)[0] ?? 'Pick…'}</span>
+          {:else}
+            <span class="inline-block min-w-28 rounded border border-border bg-surface px-2 py-1 text-xs">Type…</span>
+          {/if}
+          <span class="muted text-xs">{ugx(Number(newTest.price_ugx) || 0)}</span>
+        </div>
+      </div>
     {/if}
+
+    <div class="@sm:col-span-2">
+      <button type="button" class="min-h-11 text-sm font-semibold text-accent-ink-text" aria-expanded={detailsOpen} onclick={() => (detailsOpen = !detailsOpen)}>
+        {detailsOpen ? 'Hide details' : 'More details'} (optional): specimen &amp; tube
+      </button>
+      <datalist id="la-category-list">{#each categoryOptions as c (c)}<option value={c}></option>{/each}</datalist>
+      <datalist id="la-custom-specimen-list">{#each specimenOptions as s (s)}<option value={s}></option>{/each}</datalist>
+      {#if detailsOpen}
+        <div class="mt-2 grid grid-cols-1 gap-2 @sm:grid-cols-2">
+          <Field label="Category" forId="la-category"><input id="la-category" class="input" list="la-category-list" bind:value={newTest.category} /></Field>
+          <Field label="Specimen" forId="la-specimen"><input id="la-specimen" class="input" list="la-custom-specimen-list" bind:value={newTest.specimen_type} placeholder="Serum, Whole blood…" /></Field>
+          <Field label="Tube" class="@sm:col-span-2">
+            <Select ariaLabel="Tube type for new test" allowEmpty bind:value={newTest.tube_type} placeholder="— select —" options={[{ value: '', label: '— select —' }, ...TUBE_TYPES.map((v) => ({ value: v, label: v }))]} />
+            {#if newTest.tube_type === 'Other'}
+              <input class="input mt-1" aria-label="Other tube type for new test" bind:value={newTestOtherTube} placeholder="e.g. Heparin - Green Top" />
+            {/if}
+          </Field>
+        </div>
+      {/if}
+    </div>
   </form>
 </Dialog>
 
@@ -1773,10 +2133,62 @@
       <Field label="Ref low" forId="la-edit-ref-low"><input id="la-edit-ref-low" class="input" type="text" inputmode="decimal" bind:value={editTest.ref_low} /></Field>
       <Field label="Ref high" forId="la-edit-ref-high"><input id="la-edit-ref-high" class="input" type="text" inputmode="decimal" bind:value={editTest.ref_high} /></Field>
     {:else if editTest.value_type === 'PANEL'}
-      <Field label="Panel values" hint="Add new values, one per line — existing values are kept. Panels cannot contain other panels." class="@sm:col-span-2">
-        {#if editComponentNames.length}<p class="muted mb-1 text-sm">Current: {editComponentNames.join(' · ')}</p>{/if}
-        <textarea id="la-edit-panel-values" class="input" rows="2" aria-label="New panel values, one per line" bind:value={editPanelValues} placeholder={"Add more, one per line:\nUrine Ketones"}></textarea>
-      </Field>
+      <div class="@sm:col-span-2">
+        <p class="label">What's inside?</p>
+        {#if !editParts.length && !editNewParts.length}<p class="muted mb-2 text-sm">No parts yet — add below.</p>{/if}
+        <div class="mb-2 space-y-2">
+          {#each editParts as part (part.id)}
+            <div class="flex min-h-11 items-center gap-2 rounded-lg border border-border px-2">
+              <span class="min-w-0 flex-1 font-semibold">{part.name}</span>
+              <Button variant="ghost" class="min-h-10 shrink-0" label={`Remove ${part.name}`} onclick={() => (editParts = editParts.filter((p) => p.id !== part.id))}><X size={16} aria-hidden="true" /></Button>
+            </div>
+          {/each}
+          {#each editNewParts as part (part.key)}
+            <div class="space-y-2 rounded-lg border border-border p-2">
+              <div class="flex items-center gap-2">
+                <span class="min-w-0 flex-1 font-semibold">{part.name}</span>
+                <span class="flex shrink-0 gap-1" role="group" aria-label={`Result type for ${part.name}`}>
+                  <button type="button" aria-pressed={part.valueType === 'NUMERIC'} class="min-h-10 min-w-10 rounded border px-2 font-mono text-sm {part.valueType === 'NUMERIC' ? 'border-accent bg-accent text-accent-ink' : 'border-border'}" onclick={() => (editNewParts = editNewParts.map((p) => (p.key === part.key ? { ...p, valueType: 'NUMERIC' } : p)))}>123</button>
+                  <button type="button" aria-pressed={part.valueType === 'TEXT'} class="min-h-10 min-w-10 rounded border px-2 text-sm {part.valueType === 'TEXT' ? 'border-accent bg-accent text-accent-ink' : 'border-border'}" onclick={() => (editNewParts = editNewParts.map((p) => (p.key === part.key ? { ...p, valueType: 'TEXT' } : p)))}>Abc</button>
+                  <button type="button" aria-pressed={part.valueType === 'CODED'} class="min-h-10 min-w-12 rounded border px-2 text-sm {part.valueType === 'CODED' ? 'border-accent bg-accent text-accent-ink' : 'border-border'}" onclick={() => (editNewParts = editNewParts.map((p) => (p.key === part.key ? { ...p, valueType: 'CODED' } : p)))}>Pick</button>
+                </span>
+                <Button variant="ghost" class="min-h-10 shrink-0" label={`Remove ${part.name}`} onclick={() => (editNewParts = editNewParts.filter((p) => p.key !== part.key))}><X size={16} aria-hidden="true" /></Button>
+              </div>
+              {#if part.valueType === 'NUMERIC'}
+                <div class="flex flex-wrap items-center gap-1">
+                  {#each UNIT_CHIPS as u (u)}
+                    <button type="button" aria-pressed={part.unit === u} class="min-h-9 rounded-full border border-border px-3 text-xs {part.unit === u ? 'border-accent bg-accent text-accent-ink' : ''}" onclick={() => (editNewParts = editNewParts.map((p) => (p.key === part.key ? { ...p, unit: u } : p)))}>{u}</button>
+                  {/each}
+                  <input class="input w-24" value={part.unit} aria-label={`Unit for ${part.name}`} placeholder="Unit" oninput={(e) => (editNewParts = editNewParts.map((p) => (p.key === part.key ? { ...p, unit: e.currentTarget.value } : p)))} />
+                </div>
+                <div class="flex gap-2">
+                  <input class="input flex-1 font-mono" type="text" inputmode="decimal" value={part.refLow} aria-label={`Normal from for ${part.name}`} placeholder="Normal from (optional)" oninput={(e) => (editNewParts = editNewParts.map((p) => (p.key === part.key ? { ...p, refLow: e.currentTarget.value } : p)))} />
+                  <input class="input flex-1 font-mono" type="text" inputmode="decimal" value={part.refHigh} aria-label={`Normal to for ${part.name}`} placeholder="to (optional)" oninput={(e) => (editNewParts = editNewParts.map((p) => (p.key === part.key ? { ...p, refHigh: e.currentTarget.value } : p)))} />
+                </div>
+              {:else if part.valueType === 'CODED'}
+                <textarea class="input" rows="2" value={part.codedText} aria-label={`Choices for ${part.name}`} placeholder={"Choices, one per line\nPositive\nNegative"} oninput={(e) => (editNewParts = editNewParts.map((p) => (p.key === part.key ? { ...p, codedText: e.currentTarget.value } : p)))}></textarea>
+              {/if}
+            </div>
+          {/each}
+        </div>
+        {#if editPartSuggestions.length}
+          <div class="mb-2 flex flex-wrap gap-2">
+            {#each editPartSuggestions as t (t.id)}
+              <Button class="min-h-10" onclick={() => editAddPartFromTest(t)}>{t.display_name} · {typeLabel(t.value_type)}</Button>
+            {/each}
+          </div>
+        {/if}
+        <div class="flex gap-2">
+          <input
+            class="input min-w-0 flex-1"
+            bind:value={editPartNameInput}
+            aria-label="Search existing tests or type a new part"
+            placeholder="Search existing or type a new part…"
+            onkeydown={(e) => { if (e.key === 'Enter') { e.preventDefault(); editAddTypedPart(); } }}
+          />
+          <Button class="min-h-11 shrink-0" disabled={editPartNameInput.trim() === ''} onclick={editAddTypedPart}>Add part</Button>
+        </div>
+      </div>
     {:else if editTest.value_type === 'CODED'}
       <Field label="Saved choices" hint="This form does not change the choice list." class="@sm:col-span-2">
         <p class="text-sm">{editCodedAllowed.length ? editCodedAllowed.join(' · ') : '—'}</p>
