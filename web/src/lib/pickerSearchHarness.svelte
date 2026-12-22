@@ -14,7 +14,7 @@
     minLength?: number;
   } = $props();
 
-  const search = createPickerSearch<string>('test-picker-search', fetchFn, 10, { minLength });
+  const search = createPickerSearch<string>('test-picker-search', fetchFn, 10, { minLength: minLength ?? 0 });
 </script>
 
 <input
