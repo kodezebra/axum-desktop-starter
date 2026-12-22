@@ -181,6 +181,38 @@ pub fn set_medicine_price(conn: &Connection, id: Uuid, selling_price: i64) -> Re
     Ok(())
 }
 
+/// Catalogue-detail update (name/code/strength/form/unit/price/expiry
+/// tracking). Identity fields (id, is_active, created_at,
+/// drug_product_id) are never touched here.
+pub fn update_medicine(conn: &Connection, medicine: &Medicine) -> Result<()> {
+    match conn.execute(
+        "UPDATE medicines SET code = ?2, name = ?3, generic_name = ?4, strength = ?5, \
+         dosage_form = ?6, unit = ?7, selling_price = ?8, strength_mg = ?9, \
+         aliases = ?10, track_expiry = ?11 WHERE id = ?1",
+        params![
+            medicine.id.to_string(),
+            medicine.code,
+            medicine.name,
+            medicine.generic_name,
+            medicine.strength,
+            medicine.dosage_form,
+            medicine.unit,
+            medicine.selling_price,
+            medicine.strength_mg,
+            medicine.aliases,
+            if medicine.track_expiry { 1 } else { 0 }
+        ],
+    ) {
+        Ok(_) => Ok(()),
+        Err(rusqlite::Error::SqliteFailure(err, _))
+            if err.extended_code == rusqlite::ffi::SQLITE_CONSTRAINT_UNIQUE =>
+        {
+            Err(AppError::validation("medicine code already exists"))
+        }
+        Err(e) => Err(e.into()),
+    }
+}
+
 /// Soft-remove/restore a medicine (hide, never delete): the row,
 /// its stock batches, and every prescription/dispensing record stay
 /// intact for audit; inactive medicines vanish from lists/pickers

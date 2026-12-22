@@ -906,6 +906,11 @@ export const createMedicine = (input: Record<string, unknown>) =>
     method: 'POST',
     body: JSON.stringify(input),
   });
+export const updateMedicine = (id: string, input: Record<string, unknown>) =>
+  request<Medicine>(`${V1}/medicines/${enc(id)}`, {
+    method: 'PUT',
+    body: JSON.stringify(input),
+  });
 export const archiveMedicine = (id: string) =>
   request<Medicine>(`${V1}/medicines/${enc(id)}/archive`, { method: 'POST', body: JSON.stringify({}) });
 export const restoreMedicine = (id: string) =>
