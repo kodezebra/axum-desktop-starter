@@ -65,19 +65,11 @@ jobs:
             Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue
           }
 
-      - name: Build desktop shell (no bundle; Inno packages it)
-        shell: pwsh
-        run: |
-          bun install --frozen-lockfile
-          bunx tauri build --no-bundle
-
       - name: Stage package contents
         shell: pwsh
         run: |
-          New-Item -ItemType Directory -Force release-assets\staging, release-assets\staging-desktop | Out-Null
+          New-Item -ItemType Directory -Force release-assets\staging | Out-Null
           Copy-Item target\release\app-server.exe release-assets\staging\
-          Copy-Item target\release\app-ui.exe release-assets\staging-desktop\
-          Copy-Item target\release\app-server.exe release-assets\staging-desktop\
           $version = "${{ github.ref_name }}".TrimStart('v')
           Compress-Archive -Path release-assets\staging\app-server.exe -DestinationPath "release-assets\DrOryx-Portable-v$version.zip"
 
@@ -93,9 +85,7 @@ jobs:
           $version = "${{ github.ref_name }}".TrimStart('v')
           ISCC.exe "/DAppVersion=$version" installer\windows-server.iss
           if ($LASTEXITCODE -ne 0) { throw "windows-server.iss compile failed" }
-          ISCC.exe "/DAppVersion=$version" installer\windows-desktop.iss
-          if ($LASTEXITCODE -ne 0) { throw "windows-desktop.iss compile failed" }
-          foreach ($f in @("DrOryx-Setup-v$version.exe", "DrOryxDesktop-Setup-v$version.exe")) {
+          foreach ($f in @("DrOryx-Setup-v$version.exe")) {
             if (-not (Test-Path "release-assets\$f")) { throw "missing installer asset: $f" }
           }
 

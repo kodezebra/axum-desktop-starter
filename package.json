@@ -1,11 +1,5 @@
 {
-  "name": "app-shell-tools",
+  "name": "app-server-tools",
   "private": true,
-  "version": "0.0.16",
-  "scripts": {
-    "desktop": "tauri dev"
-  },
-  "devDependencies": {
-    "@tauri-apps/cli": "^2"
-  }
+  "version": "0.0.17"
 }
