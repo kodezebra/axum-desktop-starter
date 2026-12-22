@@ -12,7 +12,6 @@
     listDiagnosisCatalogue,
     listLabTests,
     listMedicines,
-    suggestDose,
     signClinicalNote,
     updateClinicalNote,
     fmtDate,
@@ -92,7 +91,28 @@
   let error = $state('');
 
   const blankNote = () => ({ subjective: '', objective: '', assessment: '', plan: '' });
-  const blankRx = () => ({ medicine_id: '', dose: '', route: 'oral', frequency: '', duration: '', quantity: '1', instructions: '' });
+  const blankRx = () => ({ medicine_id: '', dose: '', doseUnit: 'tablet', route: 'oral', frequency: '', duration: '', quantity: '1', instructions: '' });
+  const DOSE_UNITS = ['tablet', 'capsule', 'ml', 'mg', 'sachet', 'puff', 'drop', 'unit'] as const;
+  const unitForMed = (m: { unit?: string; dosage_form?: string | null }): string => {
+    const u = (m.unit ?? '').toLowerCase();
+    if ((DOSE_UNITS as readonly string[]).includes(u)) return u;
+    const f = (m.dosage_form ?? '').toLowerCase();
+    if (f.includes('tablet')) return 'tablet';
+    if (f.includes('capsule')) return 'capsule';
+    if (f.includes('syrup') || f.includes('liquid') || f.includes('susp')) return 'ml';
+    if (f.includes('inhal')) return 'puff';
+    if (f.includes('drop')) return 'drop';
+    if (f.includes('sachet')) return 'sachet';
+    return 'unit';
+  };
+  const pluralUnit = (u: string) => (u === 'ml' || u === 'mg' ? u : u === 'unit' ? 'units' : `${u}s`);
+  const parseDose = (s: string): { amount: string; unit: string } => {
+    const m = s.trim().match(/^([\d.]+)\s*(.*)$/);
+    if (!m) return { amount: '', unit: 'tablet' };
+    const rest = m[2].toLowerCase();
+    const unit = (DOSE_UNITS as readonly string[]).find((u) => rest.startsWith(u)) ?? 'unit';
+    return { amount: m[1], unit };
+  };
   let savingVitals = $state(false);
   let note = $state(blankNote());
   let editingNoteId = $state('');
@@ -593,20 +613,21 @@
       ...rx,
       medicine_id: med.id,
       route: routeForForm(med.dosage_form) ?? rx.route,
-      dose: rx.dose || med.strength || '',
+      doseUnit: unitForMed(med),
     };
   }
 
   const FREQ_PER_DAY: Record<string, number> = { OD: 1, BD: 2, TDS: 3, QDS: 4, Nocte: 1, STAT: 1 };
   const suggestedQty = $derived.by(() => {
     const perDay = FREQ_PER_DAY[rx.frequency];
+    const perDose = Number(rx.dose) || 1;
     if (!perDay) return null;
     const m = rx.duration.trim().match(/^(\d+)\s*(day|days|week|weeks|month|months)?$/i);
     if (!m) return null;
     const n = Number(m[1]);
     const unit = (m[2] ?? 'days').toLowerCase();
     const days = unit.startsWith('week') ? n * 7 : unit.startsWith('month') ? n * 30 : n;
-    return days > 0 ? perDay * days : null;
+    return days > 0 ? Math.ceil(perDose * perDay * days) : null;
   });
 
   // Friendly single-select chips over the free-text Rx fields: clicking
@@ -737,7 +758,8 @@
     const days = dm ? Number(dm[1]) * ((dm[2] ?? 'days').toLowerCase().startsWith('week') ? 7 : (dm[2] ?? '').toLowerCase().startsWith('month') ? 30 : 1) : 0;
     rx = {
       medicine_id: med.id,
-      dose: tpl.dose ?? med.strength ?? '',
+      dose: tpl.dose ?? '',
+      doseUnit: unitForMed(med),
       route: routeForForm(med.dosage_form) ?? rx.route,
       frequency: tpl.frequency,
       duration: tpl.duration,
@@ -757,60 +779,6 @@
     const hit = tokens.find((t) => hay.includes(t));
     return hit ? allergies : null;
   });
-
-  // Common-drug dose guide: sourced, weight/age/indication-aware
-  // suggestion from the server reference. Prefill only — the
-  // prescriber checks the working and decides.
-  const latestWeight = $derived.by(() => {
-    const vs = detail?.vitals ?? [];
-    for (let i = vs.length - 1; i >= 0; i--) if (vs[i].weight != null) return vs[i].weight;
-    return null;
-  });
-  const ageMonths = $derived.by(() => {
-    const dob = store.patient?.date_of_birth;
-    if (!dob) return null;
-    const d = new Date(dob);
-    if (Number.isNaN(d.getTime())) return null;
-    const now = new Date();
-    let m = (now.getFullYear() - d.getFullYear()) * 12 + (now.getMonth() - d.getMonth());
-    if (now.getDate() < d.getDate()) m -= 1;
-    return m >= 0 ? m : null;
-  });
-  // Dose guide as a query: inputs are the key, the library owns
-  // fetching/cancellation/caching — no hand-rolled fetch effect.
-  const doseQuery = createQuery(() => ({
-    queryKey: [
-      'dose-guide',
-      rx.medicine_id,
-      latestWeight,
-      ageMonths,
-      (detail?.diagnoses ?? []).map((d) => d.icd10_code ?? '').join(','),
-    ],
-    queryFn: () =>
-      suggestDose({
-        medicineId: rx.medicine_id,
-        weightKg: latestWeight,
-        ageMonths,
-        icd10: (detail?.diagnoses ?? []).map((d) => d.icd10_code ?? '').filter(Boolean),
-      }),
-    enabled: !!rx.medicine_id,
-    staleTime: 30_000,
-  }));
-  const drugSuggestion = $derived(doseQuery.data ?? null);
-  function applyDrugSuggestion() {
-    const s = drugSuggestion;
-    if (!s) return;
-    const isPrn = s.duration_text.startsWith('PRN');
-    rx = {
-      ...rx,
-      dose: s.dose_text,
-      frequency: s.frequency,
-      route: s.route || rx.route,
-      duration: isPrn ? rx.duration || '3 days' : s.duration_text,
-      quantity: s.quantity ? String(s.quantity) : rx.quantity,
-      instructions: rx.instructions || s.instructions,
-    };
-  }
 
   function appendInstruction(text: string) {
     const cur = rx.instructions.trim();
@@ -856,7 +824,7 @@
     const line: RxLine = {
       medicine_id: rx.medicine_id,
       medicine_name: selectedMed?.name ?? medName(rx.medicine_id),
-      dose: rx.dose,
+      dose: rx.dose.trim() ? `${rx.dose.trim()} ${rx.doseUnit}` : '',
       route: rx.route,
       frequency: rx.frequency,
       duration: rx.duration,
@@ -874,9 +842,11 @@
     const line = stagedRxLines[idx];
     if (!line || editingRxIndex !== null) return;
     editingRxIndex = idx;
+    const parsedDose = parseDose(line.dose);
     rx = {
       medicine_id: line.medicine_id,
-      dose: line.dose,
+      dose: parsedDose.amount,
+      doseUnit: parsedDose.unit,
       route: line.route,
       frequency: line.frequency,
       duration: line.duration,
@@ -1338,22 +1308,6 @@
               <TriangleAlert size={14} aria-hidden="true" /> Possible allergy match ({allergyMatch}) — check before prescribing {selectedMed?.name}.
             </p>
           {/if}
-          {#if drugSuggestion}
-            <div class="rounded-lg border border-border bg-surface2 p-2 text-sm" role="status" aria-label="Dose guide">
-              <div class="flex flex-wrap items-center gap-1.5">
-                <span class="font-medium">Dose guide — {drugSuggestion.indication}</span>
-                {#if drugSuggestion.aware_class}
-                  <span class="rounded-full border border-border min-h-9 px-3 text-xs font-medium" title="WHO AWaRe antibiotic group">{drugSuggestion.aware_class}</span>
-                {/if}
-                <button type="button" class="btn min-h-10 ml-auto px-3" onclick={applyDrugSuggestion}>Use guide dose</button>
-              </div>
-              <p class="mt-1">{drugSuggestion.calculation}</p>
-              {#each drugSuggestion.warnings as w (w)}
-                <p class="mt-0.5 flex items-center gap-1 text-warning"><TriangleAlert size={13} aria-hidden="true" /> {w}</p>
-              {/each}
-              <p class="muted mt-1 text-xs">Source: {drugSuggestion.source}. Guide only — verify against your local formulary; the prescriber's decision prevails.</p>
-            </div>
-          {/if}
           {#if rx.medicine_id && detail && detail.diagnoses.length === 0}
             <p class="flex items-center gap-1 text-sm text-warning" role="status">
               <TriangleAlert size={14} aria-hidden="true" /> No diagnosis captured yet for this visit.
@@ -1361,11 +1315,17 @@
           {/if}
           <div class="grid grid-cols-1 @md:grid-cols-3 gap-2">
             <Field label="Dose" forId="co-dose" required>
-              <input id="co-dose" class="input cell-input" required bind:value={rx.dose} placeholder="500mg" />
+              <div class="flex gap-1">
+                <input id="co-dose" class="input cell-input min-w-0 flex-1" required inputmode="decimal" bind:value={rx.dose} placeholder="1" />
+                <Select
+                  class="w-32 shrink-0"
+                  options={DOSE_UNITS.map((u) => ({ value: u, label: pluralUnit(u) }))}
+                  bind:value={rx.doseUnit}
+                  ariaLabel="Dose unit"
+                />
+              </div>
               {#if selectedMed?.strength}
-                <div class="mt-1 flex flex-wrap gap-1">
-                  <button type="button" title="Use the medicine strength as the dose" class="rounded-full border border-border min-h-9 px-3 text-xs hover:bg-surface2 {rx.dose === selectedMed.strength ? 'bg-accent-soft font-semibold' : ''}" onclick={() => (rx.dose = selectedMed.strength ?? '')}>{selectedMed.strength}</button>
-                </div>
+                <span class="muted mt-1 block text-xs">{selectedMed.strength} each</span>
               {/if}
             </Field>
             <Field label="Frequency" forId="co-frequency" required>
@@ -1388,10 +1348,13 @@
               </div>
             </Field>
             <Field label="Quantity" forId="co-quantity" required>
-              <input id="co-quantity" class="input cell-input font-mono" type="text" inputmode="numeric" required bind:value={rx.quantity} />
+              <div class="flex items-center gap-1">
+                <input id="co-quantity" class="input cell-input font-mono" type="text" inputmode="numeric" required bind:value={rx.quantity} />
+                <span class="muted shrink-0 text-xs">{pluralUnit(rx.doseUnit)}</span>
+              </div>
               {#if suggestedQty && Number(rx.quantity) !== suggestedQty}
                 <button type="button" class="mt-1 rounded-full border border-border min-h-9 px-3 text-xs hover:bg-surface2" onclick={() => (rx.quantity = String(suggestedQty))}>
-                  Use suggested {suggestedQty} ({rx.frequency} × {rx.duration})
+                  Use suggested {suggestedQty} ({rx.dose || 1} × {rx.frequency} × {rx.duration})
                 </button>
               {/if}
             </Field>

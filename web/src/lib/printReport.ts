@@ -229,8 +229,8 @@ export function prescriptionBody(args: {
   const { rx, medicineName, diagnoses, advice, facility } = args;
   const rows = rx.items
     .map((it, i) => {
-      const directions = [it.dose, it.route, it.frequency, it.duration].filter(Boolean).join(' · ');
-      return `<tr><td>${i + 1}</td><td><strong>${escapeHtml(medicineName(it.medicine_id))}</strong>${it.instructions ? `<span class="muted block">${escapeHtml(it.instructions)}</span>` : ''}</td><td>${escapeHtml(directions)}</td><td class="num">${it.quantity}</td></tr>`;
+      const cells = [it.dose, it.route, it.frequency, it.duration].map((v) => (v?.trim() ? escapeHtml(v) : '—'));
+      return `<tr><td>${i + 1}</td><td><strong>${escapeHtml(medicineName(it.medicine_id))}</strong>${it.instructions ? `<span class="muted block">${escapeHtml(it.instructions)}</span>` : ''}</td><td>${cells[0]}</td><td>${cells[1]}</td><td>${cells[2]}</td><td>${cells[3]}</td><td class="num">${it.quantity}</td></tr>`;
     })
     .join('');
   return (
@@ -246,7 +246,7 @@ export function prescriptionBody(args: {
       : '') +
     (diagnoses.length ? `<p><strong>Diagnosis:</strong> ${escapeHtml(diagnoses.join(', '))}</p>` : '') +
     `<h3 class="section">Medicines</h3>` +
-    `<table class="report"><thead><tr><th>#</th><th>Medicine</th><th>Directions</th><th class="num">Qty</th></tr></thead><tbody>${rows}</tbody></table>` +
+    `<table class="report"><thead><tr><th>#</th><th>Medicine</th><th>Dose</th><th>Route</th><th>Freq</th><th>Duration</th><th class="num">Qty</th></tr></thead><tbody>${rows}</tbody></table>` +
     (advice?.trim() ? `<h3 class="section">Advice</h3><p>${escapeHtml(advice.trim()).replaceAll('\n', '<br/>')}</p>` : '') +
     `<div class="sig"><div class="line">${rx.prescribed_by_name ? escapeHtml(rx.prescribed_by_name) : '&nbsp;'}</div><div class="muted">Prescriber signature</div></div>` +
     `<div class="footer"><span>Please bring this prescription to the pharmacy.</span></div>`
