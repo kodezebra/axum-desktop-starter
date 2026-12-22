@@ -144,8 +144,8 @@ function printCss(origin: string, paper: PrintPaper = 'a4'): string {
   .bill-group-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; border-bottom: 1px solid #d9d9de; padding-bottom: 4px; margin-bottom: 6px; }
   .bill-group-title { font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: .06em; color: #3f3f46; }
   .bill-group-total { font-family: 'IBM Plex Mono', ui-monospace, monospace; font-weight: 700; }
-  .sig { margin-top: 30px; text-align: right; }
-  .sig .line { display: inline-block; min-width: 190px; border-top: 1px solid #16161a; padding-top: 4px; font-weight: 600; }
+  .sig { margin-top: 64px; text-align: right; }
+  .sig .line { display: inline-block; min-width: 240px; border-top: 1px solid #16161a; padding-top: 8px; font-weight: 600; }
   tr.row-critical td { background: #fdecea; }
   tr.row-abnormal td { background: #fef6e5; }
   .stamp { display: inline-block; border: 2px solid #067647; color: #067647; border-radius: 6px; padding: 2px 10px; font-weight: 800; letter-spacing: .08em; transform: rotate(-4deg); }
@@ -213,24 +213,7 @@ export interface PrescriptionPrintData {
     quantity: number;
     quantity_dispensed: number;
     instructions: string | null;
-    /** Numeric strength of one dosage unit (mg), when known. */
-    strength_mg?: number | null;
   }[];
-}
-
-/** Dose cell: units per intake, plus the total strength when the
- * medicine has a numeric strength and the unit is countable
- * ("2 tablets (1,000 mg)"). Liquids/puffs/legacy text print as-is. */
-function doseCell(it: { dose: string; strength_mg?: number | null }): string {
-  const dose = (it.dose ?? '').trim();
-  if (!dose) return '—';
-  const m = dose.match(/^([\d.]+)\s*(tablet|capsule|sachet)s?$/i);
-  if (m && it.strength_mg && it.strength_mg > 0) {
-    const total = Math.round(Number(m[1]) * it.strength_mg * 100) / 100;
-    const mg = `${total.toLocaleString('en-US', { maximumFractionDigits: 2 })} mg`;
-    return `${escapeHtml(dose)} <span class="muted">(${escapeHtml(mg)})</span>`;
-  }
-  return escapeHtml(dose);
 }
 
 /** Patient-carried prescription slip (Practo-style): letterhead,
@@ -247,7 +230,7 @@ export function prescriptionBody(args: {
   const cell = (v: string | null | undefined) => (v?.trim() ? escapeHtml(v) : '—');
   const rows = rx.items
     .map((it, i) => {
-      return `<tr><td>${i + 1}</td><td><strong>${escapeHtml(medicineName(it.medicine_id))}</strong>${it.instructions ? `<span class="muted block">${escapeHtml(it.instructions)}</span>` : ''}</td><td>${doseCell(it)}</td><td>${cell(it.route)}</td><td>${cell(it.frequency)}</td><td>${cell(it.duration)}</td><td class="num">${it.quantity}</td></tr>`;
+      return `<tr><td>${i + 1}</td><td><strong>${escapeHtml(medicineName(it.medicine_id))}</strong>${it.instructions ? `<span class="muted block">${escapeHtml(it.instructions)}</span>` : ''}</td><td>${cell(it.dose)}</td><td>${cell(it.frequency)}</td><td>${cell(it.duration)}</td><td>${cell(it.route)}</td><td class="num">${it.quantity}</td></tr>`;
     })
     .join('');
   return (
@@ -263,7 +246,7 @@ export function prescriptionBody(args: {
       : '') +
     (diagnoses.length ? `<p><strong>Diagnosis:</strong> ${escapeHtml(diagnoses.join(', '))}</p>` : '') +
     `<h3 class="section">Medicines</h3>` +
-    `<table class="report"><thead><tr><th>#</th><th>Medicine</th><th>Dose</th><th>Route</th><th>Freq</th><th>Duration</th><th class="num">Qty</th></tr></thead><tbody>${rows}</tbody></table>` +
+    `<table class="report"><thead><tr><th>#</th><th>Medicine</th><th>Dose</th><th>Freq</th><th>Duration</th><th>Route</th><th class="num">Qty</th></tr></thead><tbody>${rows}</tbody></table>` +
     (advice?.trim() ? `<h3 class="section">Advice</h3><p>${escapeHtml(advice.trim()).replaceAll('\n', '<br/>')}</p>` : '') +
     `<div class="sig"><div class="line">${rx.prescribed_by_name ? escapeHtml(rx.prescribed_by_name) : '&nbsp;'}</div><div class="muted">Prescriber signature</div></div>` +
     `<div class="footer"><span>Please bring this prescription to the pharmacy.</span></div>`
