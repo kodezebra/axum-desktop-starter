@@ -7,9 +7,7 @@ product identity surface changes:
 
   crates/app-core/src/identity.rs   APP_NAME, APP_SLUG, QUALIFIER,
                                     ORGANIZATION, DEFAULT_PORT
-  src-tauri/discovery/discovery.html  DEFAULT_PORT
   installer/windows-server.iss      DefaultPort ([Code] const)
-  src-tauri/tauri.conf.json         productName, identifier, window title
   web/package.json                  package name
   README.md                         heading
 
@@ -74,29 +72,9 @@ def replacements(name: str, slug: str, app_id: str, port: int) -> list[tuple[str
             f"pub const DEFAULT_PORT: u16 = {port};",
         ),
         (
-            "src-tauri/discovery/discovery.html",
-            r"const DEFAULT_PORT = \d+;",
-            f"const DEFAULT_PORT = {port};",
-        ),
-        (
             "installer/windows-server.iss",
             r"DefaultPort = '\d+';",
             f"DefaultPort = '{port}';",
-        ),
-        (
-            "src-tauri/tauri.conf.json",
-            r'"productName": ".*"',
-            f'"productName": "{name}"',
-        ),
-        (
-            "src-tauri/tauri.conf.json",
-            r'"identifier": ".*"',
-            f'"identifier": "{app_id}"',
-        ),
-        (
-            "src-tauri/tauri.conf.json",
-            r'"title": ".*"',
-            f'"title": "{name}"',
         ),
         (
             "web/package.json",

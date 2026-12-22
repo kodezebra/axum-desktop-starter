@@ -14,20 +14,8 @@
   Desktop DrOryx egui product, foundations only; HTTP handlers live in
   `crates/app`). It is synchronous and must not depend on Axum or Tokio.
   `crates/app` is the server binary
-  (HTTP, static assets, process lifecycle). The `src-tauri` desktop shell is
-  a stored-URL client: its bundled connect page (plain static HTML in
-  `src-tauri/discovery/`, no web build) asks for the host address once, saves
-  it via `get_saved_url`/`set_saved_url` commands, auto-connects when the
-  saved host is reachable (`check_url`), and navigates the webview to the
-  host's Axum UI. Remote (LAN host) content gets no Tauri permissions. The
-  shell must not depend on app-core, the web build, or call business logic.
-  Desktop fallback: when the saved host is unreachable the connect page can
-  start the bundled `app-server` sidecar (`--offline-local`, separate local
-  data dir, loopback only). That local DB is staging, never a second master:
-  changes rejoin the host only via reviewed import (`/api/import/preview` →
-  confirm → `/api/import/apply`, backup first, tombstones carry deletes,
-  newer host copies win and are reported as conflicts). The
-  platform seam is `src-tauri/src/local_server.rs` (mobile stub for now).
+  (HTTP, static assets, process lifecycle). This product ships the app server
+  only; there is no desktop shell.
 - Database: one `rusqlite::Connection` behind `Arc<Mutex<Connection>>` owned
   by `Services` (the dropped-in clinic services lock it per call). Never hold
   it across an `.await`: server handlers call services via `spawn_blocking`
@@ -56,7 +44,7 @@
   Mutations stay online-only; server creates accept idempotency keys
   (patients, dispensing, payments) so retries are safe. No full edit-sync or
   local servers without a fresh decision — that complexity is deferred. The
-  desktop `--offline-local` sidecar remains staging-only via reviewed import.
+  (No desktop sidecar; the app server is the only runtime.)
 - Keep it simple: minimal, well-maintained crates only; no new dependency
   without a concrete need; no repository/controller/manager abstraction layers;
   no Docker/Redis/PostgreSQL/microservices/message brokers; client server
@@ -85,8 +73,7 @@
 
 - Internal names stay generic (`app-core`, `app`, `app-ui`) in every clone.
 - Product identity lives in `crates/app-core/src/identity.rs` constants
-  (name, slug, default port). Renaming a clone = edit those constants (and
-  the `DEFAULT_PORT` in `src-tauri/discovery/discovery.html`).
+  (name, slug, default port). Renaming a clone = edit those constants.
 - The clinic feature (replacing the former notes demo) spans
   `crates/app-core/src/domain/`, `db/`, `services/`, migrations in
   `crates/app-core/src/db/migrations/`, REST handlers in

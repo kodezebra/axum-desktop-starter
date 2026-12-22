@@ -34,7 +34,7 @@ smoke-test dir `/tmp/opencode/droryx-smoke` (account `admin` /
 | `--data-dir PATH` | Data folder (database, config, logs, backups) |
 | `--port N` | Listen port (default 8899) |
 | `--lan` | Also bind `0.0.0.0` for trusted-LAN access from other machines |
-| `--offline-local` | Loopback-only staging mode (desktop sidecar fallback) |
+| `--offline-local` | Loopback-only staging mode |
 | `--no-browser` | Don't auto-open a browser window |
 
 ## Terminal 2 — frontend (hot reload)

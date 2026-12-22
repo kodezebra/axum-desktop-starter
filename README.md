@@ -5,9 +5,7 @@ SPA, with a sync `app-core` crate for clinic domain/DB/services (dropped in
 from the Desktop egui product; REST handlers in `crates/app`). Works fully
 offline on loopback. Add `--lan` to also bind all interfaces for trusted-LAN
 access — app-user auth (fixed roles, PIN/password) is the gate; there is
-deliberately no device-pairing layer. The Tauri desktop shell
-(`src-tauri/`) is a separate client app: on first run it asks for the host's
-address, remembers it, and loads the host's UI in its webview.
+deliberately no device-pairing layer.
 
 ## Run (development)
 
@@ -28,11 +26,6 @@ online-only, with idempotency keys on creates (patients, dispensing,
 payments) so retries are safe. See `AGENTS.md`.
 
 Useful flags: `--no-browser`, `--port N`, `--data-dir PATH`, `--lan`.
-
-Desktop shell (development): `bun install` at the repo root (installs the
-Tauri CLI), then `bun run desktop`. Run a host with `--lan` and enter its
-address on the shell's first-run page — `127.0.0.1` when the shell runs on
-the same machine as the server, the server's LAN IP from other machines.
 
 ### Windows host (install and go)
 
@@ -75,14 +68,12 @@ The host database is the only source of truth. Protect it above convenience:
 Push a tag matching the workspace version in `Cargo.toml`
 (e.g. `git tag v0.0.0 && git push origin v0.0.0`) and the release workflow
 builds everything on a Windows runner — frontend, server exe (UI embedded),
-desktop shell, both Inno installers, checksums — and opens a **draft**
-GitHub Release with versioned assets (`Notes-Setup-v<version>.exe`,
-`NotesDesktop-Setup-v<version>.exe`, a portable
+the Inno installer, checksums — and opens a **draft**
+GitHub Release with versioned assets (`DrOryx-Setup-v<version>.exe`, a portable
 server zip, and `SHA256SUMS.txt`. Test the draft assets, then publish.
 Ordinary pushes/PRs run CI (tests, clippy, frontend check/build, Windows
 build) but never release. Version sources that must agree: `[workspace.package]`
-in `Cargo.toml`, `web/package.json`, root `package.json`,
-`src-tauri/tauri.conf.json`.
+in `Cargo.toml`, `web/package.json`, root `package.json`.
 
 ## Create a new app from this template
 
@@ -92,10 +83,10 @@ python3 scripts/clone_app.py --name Clinic --slug clinic \
 ```
 
 The script (stdlib only, no downloads) copies the tree without build
-artifacts and renames the identity surface: `identity.rs` constants, the
-desktop connect page default port, Tauri product/identifier/title, web
-package name, and this heading. Internal crate/folder names stay generic
-(`app-core`, `app`, `app-ui`) in every clone by design.
+artifacts and renames the identity surface: `identity.rs` constants,
+the Inno installer default port, web package name, and this heading.
+Internal crate/folder names stay generic (`app-core`, `app`, `app-ui`) in
+every clone by design.
 
 Then, in the clone (manual steps the script prints for you):
 

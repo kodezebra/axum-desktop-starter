@@ -1,6 +1,5 @@
-//! Product identity. This plus the `DEFAULT_PORT` mirror in the desktop
-//! shell's connect page is the whole rebrand surface for a clone
-//! (`scripts/clone_app.py` rewrites both).
+//! Product identity. This is the whole rebrand surface for a clone
+//! (`scripts/clone_app.py` rewrites this file).
 
 pub const APP_NAME: &str = "Dr Oryx";
 pub const APP_SLUG: &str = "droryx";

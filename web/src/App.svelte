@@ -83,12 +83,15 @@
   let bootstrapName = $state('');
   let bootstrapCred = $state('');
   let navOpen = $state(false);
-  let navCollapsed = $state(localStorage.getItem('droryx-sidebar') === 'collapsed');
 
-  function toggleNavCollapsed() {
-    navCollapsed = !navCollapsed;
-    localStorage.setItem('droryx-sidebar', navCollapsed ? 'collapsed' : 'expanded');
-  }
+  $effect(() => {
+    if (!navOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') navOpen = false;
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  });
 
   const NAV: { screen: Screen; label: string; icon: typeof Activity; area?: string; group: string }[] = [
     { screen: 'dashboard', label: 'Overview', icon: LayoutGrid, group: '' },
@@ -277,10 +280,12 @@
 {/snippet}
 
 <style>
-  /* Sidebar modes: below lg it is an off-canvas drawer (visibility keeps
-     the closed drawer out of the tab order); at lg+ the persisted
-     collapse preference switches between the 15rem panel and 68px rail. */
-  @media (max-width: 1023px) {
+  /* Sidebar modes (Gemini-style): at md+ the sidebar rests as a 68px
+     icon rail; its menu button opens the labelled panel as a temporary
+     overlay that never pushes content. Below md there is no rail —
+     the header hamburger opens the same panel as an off-canvas drawer
+     (visibility keeps the closed drawer out of the tab order). */
+  @media (max-width: 767px) {
     .app-sidebar {
       position: fixed;
       top: 0;
@@ -299,23 +304,30 @@
       transition: transform 0.2s ease;
     }
   }
-  @media (min-width: 1024px) {
+  @media (min-width: 768px) {
     .app-sidebar {
-      width: 15rem;
-    }
-    .app-sidebar.collapsed {
       width: 68px;
     }
-    .app-sidebar.collapsed .nav-label,
-    .app-sidebar.collapsed .sidebar-word,
-    .app-sidebar.collapsed .sidebar-user,
-    .app-sidebar.collapsed .navgroup {
+    .app-sidebar.open {
+      position: fixed;
+      top: 0;
+      bottom: 0;
+      left: 0;
+      z-index: 40;
+      width: 15rem;
+      box-shadow: 0 0 40px rgb(0 0 0 / 0.25);
+    }
+    .app-sidebar:not(.open) .nav-label,
+    .app-sidebar:not(.open) .sidebar-word,
+    .app-sidebar:not(.open) .sidebar-user,
+    .app-sidebar:not(.open) .navgroup {
       display: none !important;
     }
-    .app-sidebar.collapsed .navitem {
+    .app-sidebar:not(.open) .navitem {
       justify-content: center;
     }
-    .app-sidebar.collapsed .sidebar-head {
+    .app-sidebar:not(.open) .sidebar-head {
+      flex-direction: column;
       justify-content: center;
       padding-right: 0;
       padding-left: 0;
@@ -443,9 +455,10 @@
 {:else}
   <div class="flex h-full">
     <a href="#main-content" class="skip-link">Skip to main content</a>
-    {#if navOpen}<button type="button" class="fixed inset-0 z-30 bg-black/50 lg:hidden" aria-label="Close navigation" onclick={() => (navOpen = false)}></button>{/if}
-    <aside class="app-sidebar {navOpen ? 'open' : ''} {navCollapsed ? 'collapsed' : ''} flex shrink-0 flex-col border-r bg-surface border-border" aria-label="Application sidebar">
+    {#if navOpen}<button type="button" class="fixed inset-0 z-30 bg-black/50 md:bg-transparent" aria-label="Close navigation" onclick={() => (navOpen = false)}></button>{/if}
+    <aside class="app-sidebar {navOpen ? 'open' : ''} flex shrink-0 flex-col border-r bg-surface border-border" aria-label="Application sidebar">
       <div class="sidebar-head flex items-center gap-2.5 px-3 pt-4 pb-3 lg:px-4">
+        <button type="button" class="btn min-h-10 min-w-10 shrink-0 px-2" aria-label={navOpen ? 'Close navigation' : 'Open navigation'} aria-expanded={navOpen} onclick={() => (navOpen = !navOpen)}><MenuIcon size={18} aria-hidden="true" /></button>
         <Logo size={36} />
         <div class="sidebar-word min-w-0">
           <p class="truncate font-semibold">{@render wordmark()}</p>
@@ -468,7 +481,6 @@
         {/each}
       </nav>
       <div class="border-t px-2 py-3 lg:px-3 border-border">
-        <button type="button" class="btn mb-2 hidden w-full justify-center lg:flex" onclick={toggleNavCollapsed} aria-pressed={navCollapsed} title={navCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}><PanelLeft size={16} aria-hidden="true" /> <span class="nav-label">{navCollapsed ? 'Expand' : 'Collapse'}</span></button>
         {#if roleCan(store.user.role, 'patients')}
           <Button variant="primary" label="New Patient" title="New Patient" onclick={() => go('patients')} class="w-full justify-center"><Plus size={15} aria-hidden="true" /> <span class="nav-label">New Patient</span></Button>
         {/if}
@@ -480,7 +492,7 @@
       <header
         class="flex h-14 shrink-0 items-center gap-3 border-b px-3 lg:px-4 bg-surface border-border"
       >
-        <button type="button" class="btn shrink-0 px-2 lg:hidden" aria-label="Open navigation" onclick={() => (navOpen = true)}><MenuIcon size={18} aria-hidden="true" /></button>
+        <button type="button" class="btn shrink-0 px-2 md:hidden" aria-label="Open navigation" onclick={() => (navOpen = true)}><MenuIcon size={18} aria-hidden="true" /></button>
         <div class="min-w-0">
           <h1 class="truncate text-base font-semibold">{TITLES[store.screen]}</h1>
           <p class="muted hidden truncate text-xs md:block">{SUBTITLES[store.screen]}</p>

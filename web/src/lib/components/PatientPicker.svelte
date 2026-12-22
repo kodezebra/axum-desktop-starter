@@ -20,7 +20,7 @@
     inputId?: string;
   } = $props();
 
-  let selected = $state<Patient | null>(initial);
+  let selected = $state<Patient | null>(initial ?? null);
 
   // Debounced + sequence-guarded shared search (keeps previous results on
   // failure and surfaces an error with Retry instead of a false empty list).
