@@ -92,15 +92,17 @@
   const blankRx = () => ({ medicine_id: '', dose: '', doseUnit: 'tablet', route: 'oral', frequency: '', duration: '', quantity: '1', instructions: '', maxPerDay: '' });
   const DOSE_UNITS = ['tablet', 'capsule', 'ml', 'mg', 'sachet', 'puff', 'drop', 'unit'] as const;
   const unitForMed = (m: { unit?: string; dosage_form?: string | null }): string => {
-    const u = (m.unit ?? '').toLowerCase();
-    if ((DOSE_UNITS as readonly string[]).includes(u)) return u;
+    // The dosage form wins over the stock unit: a capsule medicine must
+    // never read "tablets" just because its unit field says tablet.
     const f = (m.dosage_form ?? '').toLowerCase();
     if (f.includes('tablet')) return 'tablet';
     if (f.includes('capsule')) return 'capsule';
-    if (f.includes('syrup') || f.includes('liquid') || f.includes('susp')) return 'ml';
+    if (f.includes('sachet')) return 'sachet';
     if (f.includes('inhal')) return 'puff';
     if (f.includes('drop')) return 'drop';
-    if (f.includes('sachet')) return 'sachet';
+    const u = (m.unit ?? '').toLowerCase();
+    if ((DOSE_UNITS as readonly string[]).includes(u)) return u;
+    if (f.includes('syrup') || f.includes('liquid') || f.includes('susp')) return 'ml';
     return 'unit';
   };
   const pluralUnit = (u: string) => (u === 'ml' || u === 'mg' ? u : u === 'unit' ? 'units' : `${u}s`);
@@ -108,7 +110,21 @@
     const m = s.trim().match(/^([\d.]+)\s*(.*)$/);
     if (!m) return { amount: '', unit: 'tablet' };
     const rest = m[2].toLowerCase();
-    const unit = (DOSE_UNITS as readonly string[]).find((u) => rest.startsWith(u)) ?? 'unit';
+    const unit = rest.startsWith('tab')
+      ? 'tablet'
+      : rest.startsWith('cap')
+        ? 'capsule'
+        : rest.startsWith('sachet')
+          ? 'sachet'
+          : rest.startsWith('puff')
+            ? 'puff'
+            : rest.startsWith('drop')
+              ? 'drop'
+              : rest.startsWith('ml')
+                ? 'ml'
+                : rest.startsWith('mg')
+                  ? 'mg'
+                  : (DOSE_UNITS as readonly string[]).find((u) => rest.startsWith(u)) ?? 'unit';
     return { amount: m[1], unit };
   };
   let savingNote = $state(false);
