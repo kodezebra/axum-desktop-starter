@@ -16,6 +16,7 @@
     signClinicalNote,
     updateClinicalNote,
     fmtDate,
+    getFacility,
     ugx,
     uuid,
     type DiagnosisCatalogueEntry,
@@ -431,10 +432,17 @@
   }
 
   function insertAssessment(h: DiagnosisCatalogueEntry) {
-    appendNote('assessment', h.icd10_code ? `${h.description} (${h.icd10_code})` : h.description);
+    appendNote('assessment', showIcdRefs && h.icd10_code ? `${h.description} (${h.icd10_code})` : h.description);
     assessQuery = '';
     assessSearch.invalidate();
   }
+
+  const facilityQuery = createQuery(() => ({
+    queryKey: ['facility'],
+    queryFn: () => getFacility(),
+    staleTime: 120_000,
+  }));
+  const showIcdRefs = $derived(facilityQuery.data?.show_icd_refs ?? true);
 
   const signedNote = $derived(detail?.notes.some((n) => n.status === 'SIGNED') ?? false);
   const unsignedNote = $derived(detail?.notes.find((n) => n.status !== 'SIGNED') ?? null);
@@ -967,7 +975,7 @@
         {#if detail.diagnoses.length}
           <ul class="mb-3 space-y-1 text-sm">
             {#each detail.diagnoses as d (d.id)}
-              <li><span class="font-medium">{d.description}</span> <span class="muted font-mono text-xs">{d.icd10_code ?? 'uncoded'}</span> <span class="muted">({d.diagnosis_type})</span></li>
+              <li><span class="font-medium">{d.description}</span>{#if showIcdRefs} <span class="muted font-mono text-xs">{d.icd10_code ?? 'uncoded'}</span>{/if} <span class="muted">({d.diagnosis_type})</span></li>
             {/each}
           </ul>
         {/if}
@@ -978,14 +986,16 @@
           {#if catalogueHits.length}
             <div class="max-h-40 overflow-auto rounded-lg border border-border" role="listbox" aria-label="Diagnosis catalogue">
               {#each catalogueHits.slice(0, 8) as h, i (h.id)}
-                <button type="button" class="block w-full px-3 py-1.5 text-left hover:opacity-80 {i === diagHighlight ? 'bg-accent-soft' : ''}" onmouseenter={() => (diagHighlight = i)} onclick={() => pickCatalogue(h)}>
-                  <span class="font-medium">{h.description}</span> <span class="muted font-mono text-xs">{h.icd10_code ?? '—'}</span> <span class="muted">{h.category}</span>
+                <button type="button" class="block min-h-10 w-full px-3 py-2 text-left hover:opacity-80 {i === diagHighlight ? 'bg-accent-soft' : ''}" onmouseenter={() => (diagHighlight = i)} onclick={() => pickCatalogue(h)}>
+                  <span class="font-medium">{h.description}</span>{#if showIcdRefs} <span class="muted font-mono text-xs">{h.icd10_code ?? '—'}</span>{/if} <span class="muted">{h.category}</span>
                 </button>
               {/each}
             </div>
           {/if}
           <div class="grid grid-cols-1 @sm:grid-cols-2 gap-2">
-            <Field label="ICD-10 code" forId="co-icd-10-code" hint={diagnosis.catalogue_id ? 'Auto-filled from catalogue — wording above stays editable' : 'Optional — fills in when you pick a catalogue match'}><input id="co-icd-10-code" class="input cell-input font-mono" bind:value={diagnosis.icd10_code} /></Field>
+            {#if showIcdRefs}
+              <Field label="ICD-10 code" forId="co-icd-10-code" hint={diagnosis.catalogue_id ? 'Auto-filled from catalogue — wording above stays editable' : 'Optional — fills in when you pick a catalogue match'}><input id="co-icd-10-code" class="input cell-input font-mono" bind:value={diagnosis.icd10_code} /></Field>
+            {/if}
             <Field label="Type">
               <Select ariaLabel="Type" bind:value={diagnosis.diagnosis_type} options={['PROVISIONAL', 'CONFIRMED', 'DIFFERENTIAL'].map((v) => ({ value: v, label: v }))} />
             </Field>
@@ -1033,7 +1043,7 @@
             {#if assessHits.length}
               <div class="mt-1 flex flex-wrap gap-1">
                 {#each assessHits.slice(0, 6) as h (h.id)}
-                  <button type="button" class="rounded-full border border-border min-h-9 px-3 text-xs hover:bg-surface2" onclick={() => insertAssessment(h)}>{h.description}{h.icd10_code ? ` (${h.icd10_code})` : ''}</button>
+                  <button type="button" class="rounded-full border border-border min-h-9 px-3 text-xs hover:bg-surface2" onclick={() => insertAssessment(h)}>{h.description}{showIcdRefs && h.icd10_code ? ` (${h.icd10_code})` : ''}</button>
                 {/each}
               </div>
             {/if}

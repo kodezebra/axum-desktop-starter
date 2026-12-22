@@ -608,6 +608,7 @@ fn facility_profile_roundtrips_and_validates_logo() {
                 receipt_footer: "Thank you for visiting.".into(),
                 invoice_paper: "thermal80".into(),
                 lab_paper: "a5".into(),
+                show_icd_refs: false,
                 logo_data_url: Some("data:image/png;base64,iVBORw0KGgo=".into()),
             },
             &actor,
@@ -615,6 +616,7 @@ fn facility_profile_roundtrips_and_validates_logo() {
         .unwrap();
     assert_eq!(saved.name, "Sunrise Clinic");
     let loaded = c.billing.facility_profile().unwrap();
+    assert!(!loaded.show_icd_refs);
     assert_eq!(loaded.tax_id, "1001234567");
     assert_eq!(loaded.receipt_footer, "Thank you for visiting.");
     assert_eq!(loaded.invoice_paper, "thermal80");
