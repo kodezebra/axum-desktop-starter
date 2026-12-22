@@ -24,6 +24,8 @@
     type LabTest,
     type MedicineStock,
     type DoseSuggestion,
+    type FacilityProfile,
+    type PrescriptionView,
   } from '../lib/api';
   import PatientPicker from '../lib/components/PatientPicker.svelte';
   import LabTestPicker from '../lib/components/LabTestPicker.svelte';
@@ -41,6 +43,8 @@
   import { FlaskConical, Pill, Plus, Settings as SettingsIcon, X, TriangleAlert } from 'lucide-svelte';
   import AlertDialog from '../lib/components/ui/AlertDialog.svelte';
   import Badge, { badgeVariant } from '../lib/components/ui/Badge.svelte';
+  import PrintPreview from '../lib/components/PrintPreview.svelte';
+  import { loadFacility, prescriptionBody } from '../lib/printReport';
   import { createQuery, createMutation, useQueryClient } from '@tanstack/svelte-query';
 
   const qc = useQueryClient();
@@ -120,6 +124,33 @@
   };
   let stagedRxLines = $state<RxLine[]>([]);
   let editingRxIndex = $state<number | null>(null);
+  let printOpen = $state(false);
+  let printTitle = $state('');
+  let printBody = $state('');
+  let printFacility = $state<FacilityProfile | null>(null);
+  async function printPrescriptionView(rxView: PrescriptionView) {
+    const facility = await loadFacility().catch(() => null);
+    const signed = detail?.notes.filter((n) => n.status === 'SIGNED').at(-1);
+    printBody = prescriptionBody({
+      rx: {
+        prescription_number: rxView.prescription.prescription_number,
+        created_at: rxView.prescription.created_at,
+        prescribed_by_name: rxView.prescribed_by_name,
+        patient_number: rxView.patient_number,
+        patient_name: rxView.patient_name,
+        allergies: rxView.allergies,
+        encounter_number: rxView.encounter_number,
+        items: rxView.items,
+      },
+      medicineName: medName,
+      diagnoses: detail?.diagnoses.map((d) => d.description) ?? [],
+      advice: signed?.plan ?? null,
+      facility,
+    });
+    printTitle = `Prescription ${rxView.prescription.prescription_number}`;
+    printFacility = facility;
+    printOpen = true;
+  }
   const rxDirty = $derived(Boolean(rx.medicine_id || rx.dose || rx.frequency || rx.duration || rx.instructions));
 
   // Lab ordering from the consultation (clinician workspace).
@@ -886,6 +917,27 @@
       editingRxIndex = null;
       rx = blankRx();
       await loadDetail(store.encounterId);
+      const rxView: PrescriptionView = {
+        prescription: created,
+        prescribed_by_name: null,
+        patient_number: detail?.patient.patient_number ?? '',
+        patient_name: detail ? `${detail.patient.first_name} ${detail.patient.last_name}` : '',
+        allergies: detail?.patient.allergies ?? null,
+        encounter_number: detail?.encounter.encounter_number ?? '',
+        items: lines.map((l, i) => ({
+          id: `new-${i}`,
+          prescription_id: created.id,
+          medicine_id: l.medicine_id,
+          dose: l.dose,
+          route: l.route,
+          frequency: l.frequency,
+          duration: l.duration,
+          quantity: Number(l.quantity),
+          instructions: l.instructions || null,
+          quantity_dispensed: 0,
+        })),
+      };
+      void printPrescriptionView(rxView);
     } catch (e) {
       showToast(e instanceof Error ? e.message : 'Prescription failed', 'err');
     }
@@ -1216,7 +1268,7 @@
           <ul class="mb-3 space-y-1.5 text-sm">
             {#each detail.prescriptions as p (p.prescription.id)}
               <li>
-                <span class="font-mono text-xs text-muted">{p.prescription.prescription_number}</span> <Badge variant={badgeVariant(p.prescription.status)}>{p.prescription.status}</Badge>
+                <span class="font-mono text-xs text-muted">{p.prescription.prescription_number}</span> <Badge variant={badgeVariant(p.prescription.status)}>{p.prescription.status}</Badge> <Button class="min-h-10" variant="ghost" onclick={() => void printPrescriptionView(p)}>Print</Button>
                 {#each p.items as it (it.id)}<span class="block"><strong>{medName(it.medicine_id)}</strong> {it.dose} · {it.frequency} · qty {it.quantity} <span class="muted">({it.quantity_dispensed} given)</span></span>{/each}
               </li>
             {/each}
@@ -1483,6 +1535,8 @@
 {:else if store.patient}
   <p class="muted">Start an encounter from the Queue (Call → Start), then it appears here.</p>
 {/if}
+
+<PrintPreview bind:open={printOpen} title={printTitle} bodyHtml={printBody} docKind="invoice" facility={printFacility} />
 
 {#if detail}
   <AlertDialog

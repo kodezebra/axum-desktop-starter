@@ -2,7 +2,7 @@
 // window (popup) with pro medical styling. The opener page is left
 // untouched; printing is the browser's own dialog (Save as PDF works
 // from there too).
-import { getFacility, type FacilityProfile } from './api';
+import { fmtDate, getFacility, type FacilityProfile } from './api';
 
 let facilityCache: FacilityProfile | null = null;
 
@@ -140,6 +140,14 @@ function printCss(origin: string, paper: PrintPaper = 'a4'): string {
   .totals { margin-left: auto; width: 280px; margin-top: 12px; }
   .totals .row { display: flex; justify-content: space-between; padding: 4px 2px; }
   .totals .grand { border-top: 2px solid #16161a; font-size: 15px; font-weight: 800; margin-top: 4px; padding-top: 8px; }
+  .bill-group { margin-top: 14px; }
+  .bill-group-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; border-bottom: 1px solid #d9d9de; padding-bottom: 4px; margin-bottom: 6px; }
+  .bill-group-title { font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: .06em; color: #3f3f46; }
+  .bill-group-total { font-family: 'IBM Plex Mono', ui-monospace, monospace; font-weight: 700; }
+  .sig { margin-top: 30px; text-align: right; }
+  .sig .line { display: inline-block; min-width: 190px; border-top: 1px solid #16161a; padding-top: 4px; font-weight: 600; }
+  tr.row-critical td { background: #fdecea; }
+  tr.row-abnormal td { background: #fef6e5; }
   .stamp { display: inline-block; border: 2px solid #067647; color: #067647; border-radius: 6px; padding: 2px 10px; font-weight: 800; letter-spacing: .08em; transform: rotate(-4deg); }
   .watermark { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; pointer-events: none; }
   .watermark span { transform: rotate(-28deg); font-size: 92px; font-weight: 800; letter-spacing: .04em; color: rgba(180, 35, 24, 0.07); }
@@ -184,6 +192,65 @@ export function metaStrip(items: [string, string, boolean?][]): string {
     .map(([k, v, mono]) => `<div class="item"><span class="k">${escapeHtml(k)}</span><span class="v${mono ? ' mono' : ''}">${escapeHtml(v)}</span></div>`)
     .join('');
   return rows ? `<div class="meta">${rows}</div>` : '';
+}
+
+/** Minimal prescription shape the slip needs (real views and the
+ * just-sent basket both satisfy it). */
+export interface PrescriptionPrintData {
+  prescription_number: string;
+  created_at: string;
+  prescribed_by_name: string | null;
+  patient_number: string;
+  patient_name: string;
+  allergies: string | null;
+  encounter_number: string;
+  items: {
+    medicine_id: string;
+    dose: string;
+    route: string;
+    frequency: string;
+    duration: string;
+    quantity: number;
+    quantity_dispensed: number;
+    instructions: string | null;
+  }[];
+}
+
+/** Patient-carried prescription slip (Practo-style): letterhead,
+ * patient/allergy banner, numbered medicine lines with directions,
+ * advice from the signed note plan, prescriber signature line. */
+export function prescriptionBody(args: {
+  rx: PrescriptionPrintData;
+  medicineName: (id: string) => string;
+  diagnoses: string[];
+  advice: string | null;
+  facility: FacilityProfile | null;
+}): string {
+  const { rx, medicineName, diagnoses, advice, facility } = args;
+  const rows = rx.items
+    .map((it, i) => {
+      const directions = [it.dose, it.route, it.frequency, it.duration].filter(Boolean).join(' · ');
+      return `<tr><td>${i + 1}</td><td><strong>${escapeHtml(medicineName(it.medicine_id))}</strong>${it.instructions ? `<span class="muted block">${escapeHtml(it.instructions)}</span>` : ''}</td><td>${escapeHtml(directions)}</td><td class="num">${it.quantity}</td></tr>`;
+    })
+    .join('');
+  return (
+    letterhead(`Prescription ${rx.prescription_number}`, facility) +
+    `<div class="doc-title">Prescription</div>` +
+    `<p class="doc-sub">${escapeHtml(rx.prescription_number)} · ${escapeHtml(fmtDate(rx.created_at))}</p>` +
+    metaStrip([
+      ['Patient', `${rx.patient_number} — ${rx.patient_name}`],
+      ['Encounter', rx.encounter_number, true],
+    ]) +
+    (rx.allergies
+      ? `<p style="border:1px solid #b42318;border-radius:8px;padding:8px 10px;color:#b42318;font-weight:700;">Allergy: ${escapeHtml(rx.allergies)} — check before dispensing</p>`
+      : '') +
+    (diagnoses.length ? `<p><strong>Diagnosis:</strong> ${escapeHtml(diagnoses.join(', '))}</p>` : '') +
+    `<h3 class="section">Medicines</h3>` +
+    `<table class="report"><thead><tr><th>#</th><th>Medicine</th><th>Directions</th><th class="num">Qty</th></tr></thead><tbody>${rows}</tbody></table>` +
+    (advice?.trim() ? `<h3 class="section">Advice</h3><p>${escapeHtml(advice.trim()).replaceAll('\n', '<br/>')}</p>` : '') +
+    `<div class="sig"><div class="line">${rx.prescribed_by_name ? escapeHtml(rx.prescribed_by_name) : '&nbsp;'}</div><div class="muted">Prescriber signature</div></div>` +
+    `<div class="footer"><span>Please bring this prescription to the pharmacy.</span></div>`
+  );
 }
 
 /** Build a complete self-contained printable document (head + styles + sheet). */

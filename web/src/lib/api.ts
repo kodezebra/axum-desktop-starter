@@ -296,6 +296,7 @@ export interface PrescriptionItem {
 
 export interface PrescriptionView {
   prescription: Prescription;
+  prescribed_by_name: string | null;
   patient_number: string;
   patient_name: string;
   allergies: string | null;
@@ -531,6 +532,7 @@ export interface LabOrderSummary {
 
 export interface LabOrderView {
   order: LabOrder;
+  verified_by_name: string | null;
   patient_number: string;
   patient_name: string;
   encounter_number: string | null;

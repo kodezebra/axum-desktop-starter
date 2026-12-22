@@ -1262,7 +1262,13 @@
           const flag = entered
             ? `<span class="${entered.flag === 'HH' || entered.flag === 'LL' ? 'flag-critical' : ['H', 'L', 'A'].includes(entered.flag) ? 'flag-abnormal' : ''}">${escapeHtml(entered.flag_label)}</span>`
             : '';
-          return `<tr><td><strong>${escapeHtml(t.display_name)}</strong>${t.unit ? ` <span class="muted">(${escapeHtml(t.unit)})</span>` : ''}</td><td class="mono">${escapeHtml(value)}</td>${hasRef ? `<td class="mono">${escapeHtml(refOf(t))}</td>` : ''}${hasFlag ? `<td>${flag}</td>` : ''}</tr>`;
+          const rowClass =
+            entered && ['HH', 'LL'].includes(entered.flag)
+              ? ' class="row-critical"'
+              : entered && ['H', 'L', 'A'].includes(entered.flag)
+                ? ' class="row-abnormal"'
+                : '';
+          return `<tr${rowClass}><td><strong>${escapeHtml(t.display_name)}</strong>${t.unit ? ` <span class="muted">(${escapeHtml(t.unit)})</span>` : ''}</td><td class="mono">${escapeHtml(value)}</td>${hasRef ? `<td class="mono">${escapeHtml(refOf(t))}</td>` : ''}${hasFlag ? `<td>${flag}</td>` : ''}</tr>`;
         })
         .join('');
       const itemComment = itemTest?.plain_explanation;
@@ -1277,11 +1283,11 @@
       ? v.samples.map((s) => `${escapeHtml(s.accession_number)} · ${escapeHtml(s.specimen_type)}${s.tube_type ? ` · ${escapeHtml(s.tube_type)}` : ''} · ${escapeHtml(s.status)}`).join('<br>')
       : '—';
     const verifiedLine = v.order.verified_at
-      ? `Verified ${fmtDate(v.order.verified_at)}${v.order.critical_notified_to ? ` · Critical notified to ${escapeHtml(v.order.critical_notified_to)}` : ''}`
+      ? `Verified ${fmtDate(v.order.verified_at)}${v.verified_by_name ? ` by ${escapeHtml(v.verified_by_name)}` : ''}${v.order.critical_notified_to ? ` · Critical notified to ${escapeHtml(v.order.critical_notified_to)}` : ''}`
       : 'Not yet verified';
     const body =
       letterhead(`Order ${v.order.order_number}`, facility) +
-      `<div class="doc-title">Laboratory &amp; Imaging Result</div>` +
+      `<div style="display:flex;align-items:center;gap:16px;"><div class="doc-title" style="margin-bottom:2px;">Laboratory &amp; Imaging Result</div><span style="margin-left:auto;">${preliminary ? '' : '<span class="stamp">FINAL</span>'}</span></div>` +
       `<p class="doc-sub">${preliminary ? 'Preliminary — not yet verified' : 'Final verified result'}</p>` +
       metaStrip([
         ['Patient', `${v.patient_number} — ${v.patient_name}`],
