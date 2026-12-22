@@ -170,6 +170,9 @@
   let detailsOpen = $state(false);
   let newCodedValues = $state('');
   let newCodedNormal = $state<string[]>([]);
+  // Optional comment stored on the test itself (plain_explanation in the API).
+  let newTestComment = $state('');
+  let editComment = $state('');
   // Edit-drawer group parts: loaded components (removable) + typed new parts.
   let editParts = $state<{ id: string; name: string }[]>([]);
   let editPartNameInput = $state('');
@@ -193,7 +196,7 @@
   let editSnapshot = $state('');
   const editDirty = $derived(
     editOpen &&
-      JSON.stringify({ editTest, editOtherTube, editQuick, editPanelValues, editPanelComponents, editParts, editNewParts }) !==
+      JSON.stringify({ editTest, editOtherTube, editQuick, editPanelValues, editPanelComponents, editParts, editNewParts, editComment }) !==
         editSnapshot,
   );
   let sample = $state({ specimen_type: '', tube_type: '', condition: 'ACCEPTABLE' });
@@ -873,8 +876,9 @@
       editParts = detail.components.map((c) => ({ id: c.id, name: c.display_name }));
       editNewParts = [];
       editPartNameInput = '';
+      editComment = detail.plain_explanation ?? '';
       editFor = t;
-      editSnapshot = JSON.stringify({ editTest, editOtherTube, editQuick, editPanelValues, editPanelComponents, editParts, editNewParts });
+      editSnapshot = JSON.stringify({ editTest, editOtherTube, editQuick, editPanelValues, editPanelComponents, editParts, editNewParts, editComment });
       editOpen = true;
     } catch (e) {
       showToast(e instanceof Error ? e.message : 'Could not load test', 'err');
@@ -914,7 +918,7 @@
         ref_text: editPreserved?.ref_text ?? null,
         allowed_values: isCoded ? editCodedAllowed : [],
         normal_values: isCoded ? editCodedNormal : [],
-        plain_explanation: editPreserved?.plain_explanation ?? null,
+        plain_explanation: editComment.trim() || null,
         quick_comments: quick,
         component_ids: isPanel ? [...new Set(resolvedPanelIds)] : [],
       });
@@ -954,7 +958,7 @@
         critical_low: null, critical_high: null, ref_text: null,
         allowed_values: codedOptions,
         normal_values: newCodedNormal.filter((v) => codedOptions.includes(v)),
-        plain_explanation: null,
+        plain_explanation: newTestComment.trim() || null,
         quick_comments: quick, component_ids: isPanel ? [...new Set(resolvedPanelIds)] : [],
       });
       showToast('Test added to catalogue');
@@ -971,6 +975,7 @@
       detailsOpen = false;
       newCodedValues = '';
       newCodedNormal = [];
+      newTestComment = '';
       await load();
     } catch (e) {
       showToast(e instanceof Error ? e.message : 'Save failed', 'err');
@@ -1227,22 +1232,33 @@
         const t = v.tests.find((x) => x.id === item.test_id);
         if (t) components = [{ id: t.id, display_name: t.display_name, unit: t.unit, ref_low: t.ref_low, ref_high: t.ref_high, ref_text: t.ref_text }];
       }
+      // Reference column only when a ref was actually given for this block;
+      // a row without one prints blank, never a dash placeholder.
+      const refOf = (t: (typeof components)[number]) => {
+        const entered = v.results.filter((r) => r.component_test_id === t.id).sort((a, b) => b.created_at.localeCompare(a.created_at))[0];
+        const refLow = entered?.ref_low_snapshot ?? t.ref_low;
+        const refHigh = entered?.ref_high_snapshot ?? t.ref_high;
+        if (refLow != null && refHigh != null) return `${refLow}–${refHigh}`;
+        if (refLow != null) return `≥ ${refLow}`;
+        if (refHigh != null) return `≤ ${refHigh}`;
+        return entered?.ref_text_snapshot ?? t.ref_text ?? '';
+      };
+      const hasRef = components.some((t) => refOf(t) !== '');
       const compRows = components
         .map((t) => {
           const entered = v.results.filter((r) => r.component_test_id === t.id).sort((a, b) => b.created_at.localeCompare(a.created_at))[0];
           const value = entered ? formatResult(entered) : 'Not entered';
-          const refLow = entered?.ref_low_snapshot ?? t.ref_low;
-          const refHigh = entered?.ref_high_snapshot ?? t.ref_high;
-          const ref = refLow != null || refHigh != null ? `${refLow ?? '—'}–${refHigh ?? '—'}` : (entered?.ref_text_snapshot ?? t.ref_text ?? '—');
           const flag = entered
             ? `<span class="${entered.flag === 'HH' || entered.flag === 'LL' ? 'flag-critical' : ['H', 'L', 'A'].includes(entered.flag) ? 'flag-abnormal' : ''}">${escapeHtml(entered.flag_label)}</span>`
-            : '<span class="muted">—</span>';
-          return `<tr><td><strong>${escapeHtml(t.display_name)}</strong>${t.unit ? ` <span class="muted">(${escapeHtml(t.unit)})</span>` : ''}</td><td class="mono">${escapeHtml(value)}</td><td class="mono">${escapeHtml(ref)}</td><td>${flag}</td></tr>`;
+            : '';
+          return `<tr><td><strong>${escapeHtml(t.display_name)}</strong>${t.unit ? ` <span class="muted">(${escapeHtml(t.unit)})</span>` : ''}</td><td class="mono">${escapeHtml(value)}</td>${hasRef ? `<td class="mono">${escapeHtml(refOf(t))}</td>` : ''}<td>${flag}</td></tr>`;
         })
         .join('');
+      const itemComment = itemTest?.plain_explanation;
       blocks.push(
         `<h3 class="section">${escapeHtml(item.display_name_snapshot)}</h3>` +
-        `<table class="report"><thead><tr><th>Test</th><th>Result</th><th>Reference</th><th>Flag</th></tr></thead><tbody>${compRows || '<tr><td colspan="4" class="muted">No components</td></tr>'}</tbody></table>`,
+        (itemComment ? `<p class="muted" style="margin:0 0 4px;">${escapeHtml(itemComment)}</p>` : '') +
+        `<table class="report"><thead><tr><th>Test</th><th>Result</th>${hasRef ? '<th>Reference</th>' : ''}<th>Flag</th></tr></thead><tbody>${compRows || `<tr><td colspan="${hasRef ? 4 : 3}" class="muted">No components</td></tr>`}</tbody></table>`,
       );
     }
     const rows = blocks.join('');
@@ -1258,7 +1274,7 @@
       `<p class="doc-sub">${preliminary ? 'Preliminary — not yet verified' : 'Final verified result'}</p>` +
       metaStrip([
         ['Patient', `${v.patient_number} — ${v.patient_name}`],
-        ['Sex / DOB', patient ? `${patient.sex} · ${patient.date_of_birth ?? '—'}` : ''],
+        ['Sex / DOB', patient ? [patient.sex, patient.date_of_birth].filter(Boolean).join(' · ') : ''],
         ['Blood group', patient?.blood_group ?? ''],
         ['Order', v.order.order_number, true],
         ['Ordered', fmtDate(v.order.created_at)],
@@ -1267,8 +1283,7 @@
       ]) +
       `<h3 class="section">Results</h3>
        ${rows}
-       <h3 class="section">${isImaging ? 'Study' : 'Samples'}</h3>
-       <p style="margin:0;">${samples}</p>
+       ${v.samples.length ? `<h3 class="section">${isImaging ? 'Study' : 'Samples'}</h3><p style="margin:0;">${samples}</p>` : ''}
        <div class="footer"><span>${escapeHtml(verifiedLine)}</span><span>Printed ${escapeHtml(new Date().toLocaleString())} · ${escapeHtml(v.order.order_number)}</span></div>`;
     printTitle = `Lab result ${v.order.order_number}`;
     printBody = body;
@@ -1330,6 +1345,10 @@
           </p>
         {/if}
         {#if isImaging}<p class="muted mb-2 text-xs">Write the imaging report in the Result column (findings + conclusion).</p>{/if}
+        {#each view.items as it (it.id)}
+          {@const itemComment = tests.find((x) => x.id === it.test_id)?.plain_explanation}
+          {#if itemComment}<p class="mb-1 text-sm"><span class="font-semibold">{it.display_name_snapshot}:</span> <span class="muted">{itemComment}</span></p>{/if}
+        {/each}
 
         {#if view.tests.length}
           <div>
@@ -1354,6 +1373,7 @@
                       {#if t.ref_low != null || t.ref_high != null || t.ref_text}
                         <span class="muted block font-mono text-xs">Ref {#if t.ref_low != null || t.ref_high != null}{t.ref_low ?? '—'}–{t.ref_high ?? '—'}{:else}{t.ref_text}{/if}</span>
                       {/if}
+                      {#if t.plain_explanation}<span class="muted block text-xs italic">{t.plain_explanation}</span>{/if}
                     </td>
                     <td>
                       {#if t.value_type === 'NUMERIC'}
@@ -1898,6 +1918,7 @@
   <form id="lab-add-test-form" class="grid grid-cols-1 gap-2 @sm:grid-cols-2" onsubmit={submitTest}>
     <Field label="Name" forId="la-display-name" required class="@sm:col-span-2"><input id="la-display-name" class="input" required placeholder="e.g. Urinalysis, Hemoglobin, Malaria slide" bind:value={newTest.display_name} /></Field>
     <Field label="Price UGX" forId="la-price-ugx"><input id="la-price-ugx" class="input" type="text" inputmode="numeric" bind:value={newTest.price_ugx} /></Field>
+    <Field label="Comment (optional)" forId="la-test-comment" hint="Shown under the test name when lab enters results." class="@sm:col-span-2"><input id="la-test-comment" class="input" placeholder="e.g. Analyse within 2 hours, keep refrigerated" bind:value={newTestComment} /></Field>
     <div class="@sm:col-span-2">
       <p class="label">Is this…</p>
       <div class="grid grid-cols-2 gap-2" role="group" aria-label="Single test or group">
@@ -2129,6 +2150,7 @@
       {/if}
     </Field>
     <Field label="Price UGX" forId="la-edit-price-ugx"><input id="la-edit-price-ugx" class="input" type="text" inputmode="numeric" bind:value={editTest.price_ugx} /></Field>
+    <Field label="Comment (optional)" forId="la-edit-comment" hint="Shown under the test name when lab enters results." class="@sm:col-span-2"><input id="la-edit-comment" class="input" placeholder="e.g. Analyse within 2 hours, keep refrigerated" bind:value={editComment} /></Field>
     {#if editTest.value_type === 'NUMERIC'}
       <Field label="Ref low" forId="la-edit-ref-low"><input id="la-edit-ref-low" class="input" type="text" inputmode="decimal" bind:value={editTest.ref_low} /></Field>
       <Field label="Ref high" forId="la-edit-ref-high"><input id="la-edit-ref-high" class="input" type="text" inputmode="decimal" bind:value={editTest.ref_high} /></Field>
