@@ -799,7 +799,7 @@ fn payment_void_reopens_invoice_and_discount_requires_reason() {
 }
 
 #[test]
-fn uncharged_lab_charge_posts_after_payment_without_double_billing() {
+fn lab_charge_lands_at_order_and_never_doubles() {
     let (svc, actor, encounter) = setup_encounter();
     let c = &svc.clinic;
     let hb = c
@@ -894,14 +894,16 @@ fn uncharged_lab_charge_posts_after_payment_without_double_billing() {
     );
     assert_eq!(detail.invoice.total, 8_000);
 
-    // Pay in full, then a third order verifies: charge is blocked by the
-    // PAID invoice but surfaces as uncharged, and posting reopens the balance.
+    // Third order: in per-service mode (the default) the fee lands
+    // at order time, before payment, and verification never doubles it.
     let third = make_order(&actor);
+    let with_third = c.billing.ensure_invoice(encounter.id, &actor).unwrap();
+    assert_eq!(with_third.invoice.total, 12_000);
     c.billing
         .record_payment(
             detail.invoice.id,
             PaymentInput {
-                amount: detail.invoice.total,
+                amount: with_third.invoice.total,
                 payment_method: "CASH".into(),
                 reference_number: None,
             },
@@ -909,14 +911,6 @@ fn uncharged_lab_charge_posts_after_payment_without_double_billing() {
             Some("pay-full-then-lab"),
         )
         .unwrap();
-    assert_eq!(
-        c.billing
-            .get_invoice(detail.invoice.id)
-            .unwrap()
-            .invoice
-            .status,
-        "PAID"
-    );
     c.laboratory
         .verify_order(
             third.id,
@@ -928,31 +922,25 @@ fn uncharged_lab_charge_posts_after_payment_without_double_billing() {
             Some("v3"),
         )
         .unwrap();
-    let uncharged = c.billing.list_uncharged().unwrap();
-    assert!(uncharged
-        .iter()
-        .any(|u| u.kind == "lab_order" && u.ref_id == third.id && u.amount == 4_000));
-
-    let after = c
-        .billing
-        .post_uncharged("lab_order", third.id, &actor)
-        .unwrap();
+    let after = c.billing.ensure_invoice(encounter.id, &actor).unwrap();
     assert_eq!(after.invoice.total, 12_000);
-    assert_eq!(after.invoice.status, "PARTIALLY_PAID");
+    assert_eq!(after.invoice.status, "PAID");
+    assert_eq!(
+        after.items.iter().filter(|i| i.item_type == "LABORATORY").count(),
+        3
+    );
     assert!(c
         .billing
         .list_uncharged()
         .unwrap()
         .iter()
         .all(|u| u.ref_id != third.id));
-    assert!(c
-        .billing
-        .post_uncharged("lab_order", third.id, &actor)
-        .is_err());
+    // Already serviced: the pending charge can no longer be cancelled.
+    assert!(c.billing.cancel_pending_lab_charge(third.id, &actor).is_err());
 }
 
 #[test]
-fn lab_verified_before_invoice_charges_on_invoice_creation() {
+fn lab_verified_before_invoice_charges_automatically() {
     let (svc, actor, encounter) = setup_encounter();
     let c = &svc.clinic;
     let hb = c
@@ -963,6 +951,7 @@ fn lab_verified_before_invoice_charges_on_invoice_creation() {
         .find(|t| t.local_code == "LAB-HB")
         .unwrap();
     c.laboratory.set_test_price(hb.id, 4_000, &actor).unwrap();
+    c.billing.set_billing_mode("checkout", &actor).unwrap();
     let order = c
         .laboratory
         .create_order(
@@ -1003,8 +992,8 @@ fn lab_verified_before_invoice_charges_on_invoice_creation() {
             &actor,
         )
         .unwrap();
-    // Verify BEFORE any invoice exists: the order completes but stays
-    // unstamped, and surfaces as uncharged instead of vanishing.
+    // Verify BEFORE any invoice exists (checkout mode): completion
+    // creates the bill and charges exactly once, automatically.
     let view = c
         .laboratory
         .verify_order(
@@ -1018,14 +1007,7 @@ fn lab_verified_before_invoice_charges_on_invoice_creation() {
         )
         .unwrap();
     assert_eq!(view.order.status, "COMPLETED");
-    assert!(view.order.charged_at.is_none());
-    assert!(c
-        .billing
-        .list_uncharged()
-        .unwrap()
-        .iter()
-        .any(|u| u.kind == "lab_order" && u.ref_id == order.id && u.amount == 4_000));
-    // Generating the invoice now backfills exactly one lab line.
+    assert!(view.order.charged_at.is_some());
     let detail = c.billing.ensure_invoice(encounter.id, &actor).unwrap();
     let lab_items: Vec<_> = detail
         .items
@@ -1035,8 +1017,6 @@ fn lab_verified_before_invoice_charges_on_invoice_creation() {
     assert_eq!(lab_items.len(), 1, "{:?}", detail.items);
     assert_eq!(lab_items[0].total, 4_000);
     assert_eq!(detail.invoice.total, 4_000);
-    // Not double-billed on re-open, stamped after backfill, and no
-    // longer reported as uncharged or manually postable.
     let again = c.billing.ensure_invoice(encounter.id, &actor).unwrap();
     assert_eq!(
         again
@@ -1047,13 +1027,6 @@ fn lab_verified_before_invoice_charges_on_invoice_creation() {
         1
     );
     assert_eq!(again.invoice.total, 4_000);
-    assert!(c
-        .laboratory
-        .get_view(order.id)
-        .unwrap()
-        .order
-        .charged_at
-        .is_some());
     assert!(c
         .billing
         .list_uncharged()
@@ -1731,7 +1704,7 @@ fn coded_result_accepts_detail_text() {
 }
 
 #[test]
-fn lab_rejected_sample_blocks_results_and_paid_invoice_is_not_charged() {
+fn lab_rejected_sample_blocks_results_and_charge_lands_once() {
     let (svc, actor, invoice) = setup_invoice();
     let c = &svc.clinic;
     let encounter_id = invoice.invoice.encounter_id.unwrap();
@@ -1817,14 +1790,15 @@ fn lab_rejected_sample_blocks_results_and_paid_invoice_is_not_charged() {
         )
         .unwrap();
 
-    // Pay the encounter invoice in full, then verify: the result
-    // verifies, but no lab charge is posted to a PAID invoice and
-    // charged_at stays empty so the UI can flag it.
+    // The lab fee landed at order time (per-service default): pay
+    // the current balance in full, then verify — no double charge.
+    let current = c.billing.get_invoice(invoice.invoice.id).unwrap();
+    assert_eq!(current.invoice.total, 5_800);
     c.billing
         .record_payment(
             invoice.invoice.id,
             PaymentInput {
-                amount: invoice.balance,
+                amount: current.balance,
                 payment_method: "CASH".into(),
                 reference_number: None,
             },
@@ -1845,9 +1819,93 @@ fn lab_rejected_sample_blocks_results_and_paid_invoice_is_not_charged() {
         )
         .unwrap();
     assert_eq!(view.order.status, "COMPLETED");
-    assert!(view.order.charged_at.is_none());
+    assert!(view.order.charged_at.is_some());
     let after = c.billing.get_invoice(invoice.invoice.id).unwrap();
-    assert_eq!(after.invoice.total, 1_800);
+    assert_eq!(after.invoice.total, 5_800);
+    assert_eq!(after.invoice.status, "PAID");
+}
+
+#[test]
+fn prepaid_consultation_at_checkin_mode_setting_and_pending_lab_cancel() {
+    let svc = Services::in_memory();
+    let c = &svc.clinic;
+    c.users
+        .bootstrap_admin(CreateUserInput {
+            staff_id: None,
+            username: "admin".into(),
+            credential: "adminpass1".into(),
+            role: "ADMIN".into(),
+        })
+        .unwrap();
+    let login = c.users.login("admin", "adminpass1").unwrap();
+    let actor = login.user.user_id.to_string();
+    let patient = c.patients.create(patient_input(), &actor, None).unwrap();
+
+    // Mode: absent setting defaults to per-service; invalid rejected.
+    assert_eq!(c.billing.billing_mode().unwrap(), "per_service");
+    assert!(c.billing.set_billing_mode("whenever", &actor).is_err());
+
+    // Fee set before check-in: the queue entry opens the encounter
+    // and its bill (prepaid consultation) right away.
+    c.billing.set_consultation_fee(3_000, &actor).unwrap();
+    let queue = c
+        .visits
+        .create_queue_entry(
+            QueueInput {
+                patient_id: patient.id,
+                appointment_id: None,
+                department: None,
+                priority: None,
+            },
+            &actor,
+        )
+        .unwrap();
+    let encounter_id = queue.encounter_id.expect("prepaid check-in opens encounter");
+    let bill = c.billing.bill_for_encounter(encounter_id).unwrap().unwrap();
+    assert_eq!(bill.invoice.total, 3_000);
+    assert_eq!(bill.balance, 3_000);
+    // The clinician's start reuses the prepaid encounter.
+    let encounter = c.visits.start_queue(queue.id, &actor).unwrap();
+    assert_eq!(encounter.id, encounter_id);
+
+    // Lab fee lands at order time; the cashier cancels it before
+    // any sample is received, and the stamp clears with it.
+    let hb = c
+        .laboratory
+        .list_tests(true, None, Some("Haemoglobin"), None, false)
+        .unwrap()
+        .into_iter()
+        .find(|t| t.local_code == "LAB-HB")
+        .unwrap();
+    c.laboratory.set_test_price(hb.id, 4_000, &actor).unwrap();
+    let order = c
+        .laboratory
+        .create_order(
+            CreateLabOrderInput {
+                patient_id: patient.id,
+                encounter_id: Some(encounter_id),
+                test_ids: vec![hb.id],
+                priority: None,
+                reason: None,
+            },
+            &actor,
+            None,
+        )
+        .unwrap();
+    assert_eq!(
+        c.billing.ensure_invoice(encounter_id, &actor).unwrap().invoice.total,
+        7_000
+    );
+    let cancelled = c.billing.cancel_pending_lab_charge(order.id, &actor).unwrap();
+    assert_eq!(cancelled.invoice.total, 3_000);
+    assert!(c
+        .laboratory
+        .get_view(order.id)
+        .unwrap()
+        .order
+        .charged_at
+        .is_none());
+    assert!(c.billing.cancel_pending_lab_charge(order.id, &actor).is_err());
 }
 
 #[test]

@@ -3,8 +3,7 @@
 //! Retrying with the same idempotency key returns the original
 //! dispensing instead of deducting stock twice.
 
-use crate::db::{billing_repo, pharmacy_repo, prescriptions_repo, support};
-use crate::domain::billing::{status_for, InvoiceItem};
+use crate::db::{pharmacy_repo, prescriptions_repo, support};
 use crate::domain::pharmacy::*;
 use crate::error::{AppError, Result};
 use chrono::Utc;
@@ -83,8 +82,6 @@ impl super::pharmacy_service::PharmacyService {
             dispensed_at: now,
         };
         prescriptions_repo::insert_dispensing(&tx, &record)?;
-        // (description, quantity, unit_price) for the invoice charge.
-        let mut charges: Vec<(String, i64, i64)> = Vec::new();
         for (item, qty_needed) in &plan {
             let medicine = pharmacy_repo::require_medicine(&tx, item.medicine_id)?;
             let mut left = *qty_needed;
@@ -118,11 +115,6 @@ impl super::pharmacy_service::PharmacyService {
                         created_at: now,
                     },
                 )?;
-                charges.push((
-                    format!("{} ({})", medicine.name, medicine.code),
-                    take,
-                    batch.selling_price,
-                ));
                 left -= take;
             }
             if left > 0 {
@@ -150,41 +142,15 @@ impl super::pharmacy_service::PharmacyService {
             if all_done { RX_DISPENSED } else { RX_PARTIAL },
         )?;
 
-        if let Some(invoice) = billing_repo::get_by_encounter(&tx, rx.encounter_id)? {
-            if invoice.status != crate::domain::billing::INV_PAID {
-                for (description, qty, price) in charges {
-                    billing_repo::insert_item(
-                        &tx,
-                        &InvoiceItem {
-                            id: Uuid::new_v4(),
-                            invoice_id: invoice.id,
-                            description,
-                            item_type: "MEDICINE".to_string(),
-                            reference_id: Some(record.id.to_string()),
-                            quantity: qty,
-                            unit_price: price,
-                            total: qty * price,
-                        },
-                    )?;
-                }
-                let items_now = billing_repo::list_items(&tx, invoice.id)?;
-                let subtotal: i64 = items_now.iter().map(|i| i.total).sum();
-                let total = subtotal - invoice.discount;
-                let paid = billing_repo::paid_sum(&tx, invoice.id)?;
-                billing_repo::set_totals(
-                    &tx,
-                    invoice.id,
-                    subtotal,
-                    total,
-                    &status_for(total, paid),
-                )?;
-                // New charges on a company-billed invoice may be
-                // covered by earlier unallocated company credit.
-                if let Some(account_id) = invoice.billing_account_id {
-                    super::accounts_service::apply_unallocated_credit(&tx, account_id, actor)?;
-                }
-            }
-        }
+        // The charge lands on the encounter bill immediately
+        // (created when missing, reopened when already PAID, and
+        // covered by company credit when on an account). Pharmacy
+        // hands over once the cashier has collected (soft prompt).
+        crate::services::billing_service::BillingService::ensure_invoice_with(
+            &tx,
+            rx.encounter_id,
+            actor,
+        )?;
 
         support::audit(
             &tx,

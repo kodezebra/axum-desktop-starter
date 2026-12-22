@@ -8,7 +8,7 @@
     createLabOrder,
     createPrescription,
     encounterDetail,
-    ensureInvoice,
+    getEncounterBill,
     listDiagnosisCatalogue,
     listLabTests,
     listMedicines,
@@ -53,6 +53,13 @@
     enabled: !!store.encounterId,
   }));
   const detail = $derived(detailQuery.data ?? null);
+  // Read-only visit-bill pill (cashier collects; this screen never does).
+  const billQuery = createQuery(() => ({
+    queryKey: ['encounter-bill', store.encounterId],
+    queryFn: () => getEncounterBill(store.encounterId),
+    enabled: !!store.encounterId,
+  }));
+  const visitBill = $derived(billQuery.data ?? null);
   // Shared reference lists: cached across screens (Pharmacy and
   // Laboratory read the same keys) instead of refetched per mount.
   const medicinesQuery = createQuery(() => ({
@@ -780,14 +787,18 @@
     }
   }
 
-  async function invoice() {
+  async function viewBill() {
     if (!store.encounterId) return;
     try {
-      await ensureInvoice(store.encounterId);
-      showToast('Invoice ready in Billing');
-      go('billing');
+      const bill = await getEncounterBill(store.encounterId);
+      if (bill) {
+        store.billingInvoiceId = bill.invoice.id;
+        go('billing');
+      } else {
+        showToast('No bill yet — charges appear automatically as services are completed');
+      }
     } catch (e) {
-      showToast(e instanceof Error ? e.message : 'Invoice failed', 'err');
+      showToast(e instanceof Error ? e.message : 'Could not load the visit bill', 'err');
     }
   }
 </script>
@@ -821,6 +832,7 @@
       {#if detail}
         <p class="muted text-sm">
           {detail.encounter.status} · {fmtDate(detail.encounter.started_at)} · <span class="font-mono text-xs" title="Encounter number">{detail.encounter.encounter_number}</span>
+          {#if visitBill} · Visit bill {ugx(visitBill.invoice.total)} · Balance <strong>{ugx(visitBill.balance)}</strong> (cashier){/if}
           {#if detail.triage_complaint} · Triage: “{detail.triage_complaint}”{/if}
         </p>
       {/if}
@@ -832,7 +844,7 @@
       <EncounterPicker />
     </div>
     {#if detail?.encounter.status === 'IN_PROGRESS'}
-      <Button onclick={invoice}>Generate invoice</Button>
+      <Button onclick={viewBill}>View visit bill</Button>
       <Button variant="danger" loading={closingEncounter} disabled={detail ? !signedNote : false} title={detail && !signedNote ? 'Sign a note before closing' : undefined} onclick={() => (closeConfirmOpen = true)}>Close encounter</Button>
     {/if}
   </div>
@@ -1275,7 +1287,7 @@
           </ul>
           {#if detail.encounter.status === 'IN_PROGRESS'}
             <div class="mt-3 flex flex-wrap gap-2">
-              <Button onclick={invoice}>Generate invoice</Button>
+              <Button onclick={viewBill}>View visit bill</Button>
               <Button variant="danger" disabled={!signedNote} onclick={() => (closeConfirmOpen = true)}>Close encounter</Button>
             </div>
             {#if !signedNote}

@@ -238,6 +238,13 @@ fn areas_for_path(path: &str, method: &axum::http::Method) -> Option<&'static [&
     if path.contains("uncharged-charges") {
         return Some(&["billing"]);
     }
+    if path.contains("cancel-pending-charge") {
+        return Some(&["billing"]);
+    }
+    // Read-only visit-bill pill: clinical desks may look, never collect.
+    if path.starts_with("/api/v1/encounters/") && path.ends_with("/bill") {
+        return Some(&["consultation", "laboratory", "pharmacy", "billing"]);
+    }
     if path.ends_with("/invoice") {
         return Some(&["billing"]);
     }

@@ -346,6 +346,17 @@ pub fn list_orders_for_encounter(conn: &Connection, encounter_id: Uuid) -> Resul
     Ok(out)
 }
 
+/// Clear the charged stamp when a pending order-time lab charge is
+/// cancelled at the cashier desk, so a later completion can still
+/// post its charge (see `BillingService::cancel_pending_lab_charge`).
+pub fn clear_order_charged(conn: &Connection, id: Uuid) -> Result<()> {
+    conn.execute(
+        "UPDATE lab_orders SET charged_at = NULL WHERE id = ?1",
+        params![id.to_string()],
+    )?;
+    Ok(())
+}
+
 pub fn set_order_status(conn: &Connection, id: Uuid, status: &str) -> Result<()> {
     conn.execute(
         "UPDATE lab_orders SET status = ?2 WHERE id = ?1",

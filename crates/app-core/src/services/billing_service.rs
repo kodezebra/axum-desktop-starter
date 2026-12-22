@@ -11,6 +11,7 @@ use crate::db::{
 };
 use crate::domain::accounts::compute_due_date;
 use crate::domain::billing::*;
+use crate::domain::laboratory::ORDER_ORDERED;
 use crate::domain::numbering;
 use crate::error::{AppError, Result};
 use chrono::Utc;
@@ -44,20 +45,100 @@ impl BillingService {
     /// services actually delivered so far.
     pub fn ensure_invoice(&self, encounter_id: Uuid, actor: &str) -> Result<InvoiceDetail> {
         let mut db = self.db.lock().expect("db lock poisoned");
-        if let Some(existing) = billing_repo::get_by_encounter(&db, encounter_id)? {
-            return Self::detail_with(&db, existing.id);
-        }
         let tx = db.transaction()?;
-        // Re-check inside the transaction (unique index is the backstop).
-        if let Some(existing) = billing_repo::get_by_encounter(&tx, encounter_id)? {
-            return Self::detail_with(&tx, existing.id);
+        let detail = Self::ensure_invoice_with(&tx, encounter_id, actor)?;
+        tx.commit()?;
+        Ok(detail)
+    }
+
+    /// `ensure_invoice` on a caller-owned connection (inside their
+    /// transaction, under the same lock): creates the encounter bill
+    /// when missing, otherwise reconciles it — backfilling any
+    /// dispensed medicines / completed lab orders not yet charged,
+    /// whatever the current status (a PAID bill reopens by the new
+    /// charges). This is the one place charges land on a bill, used
+    /// by check-in, lab verification and dispensing alike.
+    pub(crate) fn ensure_invoice_with(
+        conn: &Connection,
+        encounter_id: Uuid,
+        actor: &str,
+    ) -> Result<InvoiceDetail> {
+        if let Some(existing) = billing_repo::get_by_encounter(conn, encounter_id)? {
+            let mut added: i64 = 0;
+            for charge in prescriptions_repo::dispensations_for_encounter(conn, encounter_id)? {
+                let total = charge.quantity * charge.unit_price;
+                billing_repo::insert_item(
+                    conn,
+                    &InvoiceItem {
+                        id: Uuid::new_v4(),
+                        invoice_id: existing.id,
+                        description: charge.description,
+                        item_type: "MEDICINE".to_string(),
+                        reference_id: Some(charge.reference_id),
+                        quantity: charge.quantity,
+                        unit_price: charge.unit_price,
+                        total,
+                    },
+                )?;
+                added += total;
+            }
+            let mut stamped_orders: Vec<String> = Vec::new();
+            for charge in lab_views_repo::charges_for_encounter(conn, encounter_id)? {
+                if !stamped_orders.contains(&charge.reference_id) {
+                    stamped_orders.push(charge.reference_id.clone());
+                }
+                billing_repo::insert_item(
+                    conn,
+                    &InvoiceItem {
+                        id: Uuid::new_v4(),
+                        invoice_id: existing.id,
+                        description: charge.description,
+                        item_type: "LABORATORY".to_string(),
+                        reference_id: Some(charge.reference_id),
+                        quantity: 1,
+                        unit_price: charge.unit_price,
+                        total: charge.unit_price,
+                    },
+                )?;
+                added += charge.unit_price;
+            }
+            for order_id in stamped_orders {
+                if let Ok(oid) = order_id.parse() {
+                    billing_repo::mark_lab_order_charged(conn, oid, &Utc::now().to_rfc3339())?;
+                }
+            }
+            if added > 0 {
+                let items = billing_repo::list_items(conn, existing.id)?;
+                let subtotal: i64 = items.iter().map(|i| i.total).sum();
+                let total = subtotal - existing.discount;
+                let paid = billing_repo::paid_sum(conn, existing.id)?;
+                billing_repo::set_totals(
+                    conn,
+                    existing.id,
+                    subtotal,
+                    total,
+                    &status_for(total, paid),
+                )?;
+                if let Some(account_id) = existing.billing_account_id {
+                    super::accounts_service::apply_unallocated_credit(conn, account_id, actor)?;
+                }
+                support::audit(
+                    conn,
+                    actor,
+                    "INVOICE_CHARGES_POSTED",
+                    "invoice",
+                    &existing.id.to_string(),
+                    Some(format!("{} +{}", existing.invoice_number, added)),
+                )?;
+            }
+            return Self::detail_with(conn, existing.id);
         }
-        let encounter = visits_repo::require_encounter(&tx, encounter_id)?;
+        let encounter = visits_repo::require_encounter(conn, encounter_id)?;
         // Patient linked to a company account? Bill the visit there
         // (active accounts only) with the terms due date attached.
-        let patient = patients_repo::require(&tx, encounter.patient_id)?;
+        let patient = patients_repo::require(conn, encounter.patient_id)?;
         let (billing_account_id, due_date) = match patient.billing_account_id {
-            Some(account_id) => match accounts_repo::get_account(&tx, account_id)? {
+            Some(account_id) => match accounts_repo::get_account(conn, account_id)? {
                 Some(account) if account.active => {
                     let due = compute_due_date(
                         &account.payment_terms,
@@ -71,7 +152,7 @@ impl BillingService {
             None => (None, None),
         };
         let year = numbering::today_year();
-        let seq = support::next_number(&tx, &format!("invoice:{year}"))?;
+        let seq = support::next_number(conn, &format!("invoice:{year}"))?;
         let invoice = Invoice {
             id: Uuid::new_v4(),
             patient_id: encounter.patient_id,
@@ -87,11 +168,11 @@ impl BillingService {
             created_by: Some(actor.to_string()),
             created_at: Utc::now(),
         };
-        billing_repo::insert_invoice(&tx, &invoice)?;
-        let fee = support::get_setting_i64(&tx, "consultation_fee_ugx", 0)?;
+        billing_repo::insert_invoice(conn, &invoice)?;
+        let fee = support::get_setting_i64(conn, "consultation_fee_ugx", 0)?;
         if fee > 0 {
             billing_repo::insert_item(
-                &tx,
+                conn,
                 &InvoiceItem {
                     id: Uuid::new_v4(),
                     invoice_id: invoice.id,
@@ -104,9 +185,9 @@ impl BillingService {
                 },
             )?;
         }
-        for charge in prescriptions_repo::dispensations_for_encounter(&tx, encounter_id)? {
+        for charge in prescriptions_repo::dispensations_for_encounter(conn, encounter_id)? {
             billing_repo::insert_item(
-                &tx,
+                conn,
                 &InvoiceItem {
                     id: Uuid::new_v4(),
                     invoice_id: invoice.id,
@@ -123,12 +204,12 @@ impl BillingService {
         // from their order snapshots (see lab charges on verify
         // for the already-open-invoice path).
         let mut backfilled_orders: Vec<String> = Vec::new();
-        for charge in lab_views_repo::charges_for_encounter(&tx, encounter_id)? {
+        for charge in lab_views_repo::charges_for_encounter(conn, encounter_id)? {
             if !backfilled_orders.contains(&charge.reference_id) {
                 backfilled_orders.push(charge.reference_id.clone());
             }
             billing_repo::insert_item(
-                &tx,
+                conn,
                 &InvoiceItem {
                     id: Uuid::new_v4(),
                     invoice_id: invoice.id,
@@ -143,23 +224,130 @@ impl BillingService {
         }
         for order_id in backfilled_orders {
             if let Ok(oid) = order_id.parse() {
-                billing_repo::mark_lab_order_charged(&tx, oid, &Utc::now().to_rfc3339())?;
+                billing_repo::mark_lab_order_charged(conn, oid, &Utc::now().to_rfc3339())?;
             }
         }
-        let items = billing_repo::list_items(&tx, invoice.id)?;
+        let items = billing_repo::list_items(conn, invoice.id)?;
         let subtotal: i64 = items.iter().map(|i| i.total).sum();
-        billing_repo::set_totals(&tx, invoice.id, subtotal, subtotal, INV_UNPAID)?;
+        billing_repo::set_totals(conn, invoice.id, subtotal, subtotal, INV_UNPAID)?;
         if let Some(account_id) = billing_account_id {
             // Earlier company credit settles this bill right away.
-            super::accounts_service::apply_unallocated_credit(&tx, account_id, actor)?;
+            super::accounts_service::apply_unallocated_credit(conn, account_id, actor)?;
         }
         support::audit(
-            &tx,
+            conn,
             actor,
             "INVOICE_CREATED",
             "invoice",
             &invoice.id.to_string(),
             Some(invoice.invoice_number.clone()),
+        )?;
+        Self::detail_with(conn, invoice.id)
+    }
+
+    /// The encounter's bill without creating one (read-only pill on
+    /// clinical screens; `None` until the first charge lands).
+    pub fn bill_for_encounter(&self, encounter_id: Uuid) -> Result<Option<InvoiceDetail>> {
+        let db = self.db.lock().expect("db lock poisoned");
+        match billing_repo::get_by_encounter(&db, encounter_id)? {
+            Some(invoice) => Ok(Some(Self::detail_with(&db, invoice.id)?)),
+            None => Ok(None),
+        }
+    }
+
+    /// Clinic billing mode from settings; absent/invalid reads as
+    /// the per-service default, so existing databases just work.
+    pub fn billing_mode(&self) -> Result<String> {
+        let db = self.db.lock().expect("db lock poisoned");
+        Self::billing_mode_with(&db)
+    }
+
+    pub(crate) fn billing_mode_with(conn: &Connection) -> Result<String> {
+        Ok(normalize_billing_mode(
+            support::get_setting(conn, "billing_mode")?.as_deref(),
+        ))
+    }
+
+    pub fn set_billing_mode(&self, mode: &str, actor: &str) -> Result<String> {
+        let mode = validate_billing_mode(mode)?;
+        let mut db = self.db.lock().expect("db lock poisoned");
+        let tx = db.transaction()?;
+        support::set_setting(&tx, "billing_mode", &mode)?;
+        support::audit(
+            &tx,
+            actor,
+            "BILLING_MODE_SET",
+            "app_settings",
+            "billing_mode",
+            Some(mode.clone()),
+        )?;
+        tx.commit()?;
+        Ok(mode)
+    }
+
+    /// Cancel a lab charge taken at order time (per-service mode),
+    /// before any sample was received. If the fee was already
+    /// collected, the payment must be voided first (the refund),
+    /// then the charge can be cancelled here.
+    pub fn cancel_pending_lab_charge(
+        &self,
+        order_id: Uuid,
+        actor: &str,
+    ) -> Result<InvoiceDetail> {
+        let mut db = self.db.lock().expect("db lock poisoned");
+        let tx = db.transaction()?;
+        let order = lab_repo::require_order(&tx, order_id)?;
+        if order.status != ORDER_ORDERED {
+            return Err(AppError::validation(
+                "lab charge can only be cancelled before the sample is received",
+            ));
+        }
+        let encounter_id = order
+            .encounter_id
+            .ok_or_else(|| AppError::validation("order has no encounter bill"))?;
+        let invoice = billing_repo::get_by_encounter(&tx, encounter_id)?
+            .ok_or_else(|| AppError::validation("no pending lab charge on an invoice"))?;
+        let items = billing_repo::list_items(&tx, invoice.id)?;
+        let pending_total: i64 = items
+            .iter()
+            .filter(|i| i.reference_id.as_deref() == Some(order_id.to_string().as_str()))
+            .map(|i| i.total)
+            .sum();
+        if pending_total == 0
+            && !items
+                .iter()
+                .any(|i| i.reference_id.as_deref() == Some(order_id.to_string().as_str()))
+        {
+            return Err(AppError::validation("no pending lab charge on the invoice"));
+        }
+        let paid = billing_repo::paid_sum(&tx, invoice.id)?;
+        if paid > invoice.total - pending_total {
+            return Err(AppError::validation(
+                "lab fee already collected — void the payment first (refund), then cancel the charge",
+            ));
+        }
+        billing_repo::delete_items_referencing(&tx, &order_id.to_string())?;
+        lab_repo::clear_order_charged(&tx, order_id)?;
+        let remaining = billing_repo::list_items(&tx, invoice.id)?;
+        let subtotal: i64 = remaining.iter().map(|i| i.total).sum();
+        let total = subtotal - invoice.discount;
+        billing_repo::set_totals(
+            &tx,
+            invoice.id,
+            subtotal,
+            total,
+            &status_for(total, paid),
+        )?;
+        support::audit(
+            &tx,
+            actor,
+            "LAB_CHARGE_CANCELLED",
+            "lab_order",
+            &order_id.to_string(),
+            Some(format!(
+                "{} {} -> {}",
+                order.order_number, pending_total, invoice.invoice_number
+            )),
         )?;
         let detail = Self::detail_with(&tx, invoice.id)?;
         tx.commit()?;

@@ -124,25 +124,35 @@ pub fn list_invoice_views(conn: &Connection, status: Option<&str>) -> Result<Vec
     const VIEW_COLUMNS: &str = "i.id, i.patient_id, i.encounter_id, i.invoice_number, \
         i.status, i.subtotal, i.discount, i.total, i.created_by, i.created_at, \
         i.discount_reason, i.billing_account_id, i.due_date";
+    // Trailing column: non-voided paid sum, so the list can show
+    // the balance without a per-row follow-up query.
+    let paid_col = "coalesce((SELECT SUM(p.amount) FROM payments p \
+         WHERE p.invoice_id = i.id AND p.voided_at IS NULL), 0)";
     let sql = match status {
         Some(_) => format!(
             "SELECT {VIEW_COLUMNS}, p.patient_number, \
-                    (p.first_name || ' ' || coalesce(p.middle_name || ' ', '') || p.last_name) \
+                    (p.first_name || ' ' || coalesce(p.middle_name || ' ', '') || p.last_name), \
+                    {paid_col} \
              FROM invoices i JOIN patients p ON p.id = i.patient_id \
              WHERE i.status = ?1 ORDER BY i.created_at DESC LIMIT 200"
         ),
         None => format!(
             "SELECT {VIEW_COLUMNS}, p.patient_number, \
-                    (p.first_name || ' ' || coalesce(p.middle_name || ' ', '') || p.last_name) \
+                    (p.first_name || ' ' || coalesce(p.middle_name || ' ', '') || p.last_name), \
+                    {paid_col} \
              FROM invoices i JOIN patients p ON p.id = i.patient_id \
              ORDER BY i.created_at DESC LIMIT 200"
         ),
     };
     fn row_to_view(row: &rusqlite::Row<'_>) -> rusqlite::Result<InvoiceView> {
+        let invoice = row_to_invoice(row)?;
+        let paid_total: i64 = row.get(15)?;
         Ok(InvoiceView {
-            invoice: row_to_invoice(row)?,
+            balance: invoice.total - paid_total,
+            invoice,
             patient_number: row.get(13)?,
             patient_name: row.get(14)?,
+            paid_total,
         })
     }
     let mut stmt = conn.prepare_cached(&sql)?;
@@ -283,6 +293,18 @@ pub fn set_payment_voided(
         params![at_rfc, reason, by, payment_id.to_string()],
     )?;
     Ok(())
+}
+
+/// Delete pending (not-yet-serviced) lines referencing a source
+/// record. Used only to cancel a lab charge taken at order time
+/// before any sample was received; completed-service lines are
+/// never deleted anywhere.
+pub fn delete_items_referencing(conn: &Connection, reference_id: &str) -> Result<usize> {
+    let n = conn.execute(
+        "DELETE FROM invoice_items WHERE reference_id = ?1",
+        params![reference_id],
+    )?;
+    Ok(n)
 }
 
 pub fn any_item_referencing(conn: &Connection, reference_id: &str) -> Result<bool> {

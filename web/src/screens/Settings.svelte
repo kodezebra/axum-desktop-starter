@@ -2,6 +2,7 @@
   import {
     createPatient,
     downloadBackup,
+    getBillingMode,
     getConsultationFee,
     getDiagnostics,
     createNotePhrase,
@@ -12,9 +13,11 @@
     getLogs,
     listPatients,
     restoreDatabase,
+    setBillingMode,
     setConsultationFee,
     setVitalsDefaults,
     setFacility,
+    type BillingMode,
     type FacilityProfile,
     type VitalsDefaults,
     ugx,
@@ -68,6 +71,22 @@
     if (!feeSynced && feeQuery.data) {
       feeSynced = true;
       feeInput = String(feeQuery.data.consultation_fee_ugx);
+    }
+  });
+
+  const modeQuery = createQuery(() => ({
+    queryKey: ['billing-mode'],
+    queryFn: () => getBillingMode(),
+    enabled: store.user?.role === 'ADMIN',
+    staleTime: 120_000,
+  }));
+  let billingMode = $state<BillingMode>('per_service');
+  let savingMode = $state(false);
+  let modeSynced = false;
+  $effect(() => {
+    if (!modeSynced && modeQuery.data) {
+      modeSynced = true;
+      billingMode = modeQuery.data.billing_mode;
     }
   });
 
@@ -265,6 +284,26 @@
     }
   }
 
+  async function submitMode(ev: SubmitEvent) {
+    ev.preventDefault();
+    if (savingMode) return;
+    savingMode = true;
+    try {
+      const r = await setBillingMode(billingMode);
+      billingMode = r.billing_mode;
+      void qc.invalidateQueries({ queryKey: ['billing-mode'] });
+      showToast(
+        r.billing_mode === 'per_service'
+          ? 'Billing mode: cashier collects step by step (consultation fee prepaid at check-in)'
+          : 'Billing mode: patient pays once at checkout',
+      );
+    } catch (e) {
+      showToast(e instanceof Error ? e.message : 'Could not save billing mode', 'err');
+    } finally {
+      savingMode = false;
+    }
+  }
+
   async function loadDiag() {
     await Promise.all([diagQuery.refetch(), logsQuery.refetch()]);
   }
@@ -457,14 +496,33 @@
       <section class="card">
         <h3 class="mb-2 font-semibold">Pricing</h3>
         <p class="muted mb-3 text-sm">
-          Consultation fee charged on invoices generated from now on. Existing invoices keep
-          their amounts. Lab and medicine prices are edited in the Laboratory and Pharmacy screens.
+          Consultation fee on new visit bills from now on; existing invoices keep their amounts.
+          In step-by-step mode it is collected at check-in when set above zero. Lab and medicine
+          prices are edited in the Laboratory and Pharmacy screens.
         </p>
         <form class="flex items-end gap-2" onsubmit={submitFee}>
           <Field label="Consultation fee (UGX)" forId="se-consultation-fee" class="flex-1">
             <input id="se-consultation-fee" class="input" type="text" inputmode="numeric" required bind:value={feeInput} placeholder="0" />
           </Field>
           <Button variant="primary" type="submit" loading={savingFee}>Save fee</Button>
+        </form>
+        <form class="mt-4" onsubmit={submitMode}>
+          <span class="label">How patients pay</span>
+          <SegmentedControl
+            ariaLabel="Billing mode"
+            size="sm"
+            bind:value={billingMode}
+            options={[
+              { value: 'per_service', label: 'At cashier, step by step' },
+              { value: 'checkout', label: 'Once at checkout' },
+            ]}
+          />
+          <p class="muted mt-1 text-xs">
+            Step by step: cashier collects consultation fee at check-in, lab fee when the test is
+            ordered, medicine fee when prepared — doctors, lab and pharmacy never handle money.
+            Checkout: one payment at the end of the visit. The bill itself is automatic in both modes.
+          </p>
+          <Button variant="primary" type="submit" class="mt-2" loading={savingMode}>Save billing mode</Button>
         </form>
       </section>
     {/if}

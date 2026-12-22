@@ -12,6 +12,37 @@ pub const INV_PAID: &str = "PAID";
 
 pub const PAYMENT_METHODS: [&str; 5] = ["CASH", "MTN_MOMO", "AIRTEL_MONEY", "BANK", "CARD"];
 
+/// How patients pay, chosen per clinic in Settings. The charge
+/// engine is identical in both modes; the mode only decides when
+/// screens prompt for collection. `per_service` (the default when
+/// the setting is absent): the cashier collects step by step —
+/// consultation fee prepaid at check-in, lab fee at order, medicine
+/// at preparation. `checkout`: one payment at the end of the visit.
+pub const BILLING_MODE_PER_SERVICE: &str = "per_service";
+pub const BILLING_MODE_CHECKOUT: &str = "checkout";
+pub const BILLING_MODES: [&str; 2] = [BILLING_MODE_PER_SERVICE, BILLING_MODE_CHECKOUT];
+
+/// Normalize a stored/user mode value; unknown or missing reads as
+/// the per-service default so older databases need no backfill.
+pub fn normalize_billing_mode(raw: Option<&str>) -> String {
+    match raw.map(|m| m.trim().to_ascii_lowercase()) {
+        Some(m) if BILLING_MODES.contains(&m.as_str()) => m,
+        _ => BILLING_MODE_PER_SERVICE.to_string(),
+    }
+}
+
+pub fn validate_billing_mode(raw: &str) -> Result<String> {
+    let mode = raw.trim().to_ascii_lowercase();
+    if BILLING_MODES.contains(&mode.as_str()) {
+        Ok(mode)
+    } else {
+        Err(AppError::validation(format!(
+            "billing mode must be one of {}",
+            BILLING_MODES.join(", ")
+        )))
+    }
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Invoice {
     pub id: Uuid,
@@ -43,6 +74,10 @@ pub struct InvoiceView {
     pub invoice: Invoice,
     pub patient_number: String,
     pub patient_name: String,
+    /// Computed from non-voided payments (never stored).
+    pub paid_total: i64,
+    /// `total - paid_total`, computed.
+    pub balance: i64,
 }
 
 /// Facility identity printed on invoices/receipts and lab results.

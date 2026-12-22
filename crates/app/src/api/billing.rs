@@ -49,6 +49,15 @@ pub fn routes() -> Router<AppState> {
             "/api/v1/invoices/{id}/due-date",
             axum::routing::post(set_due_date),
         )
+        .route("/api/v1/encounters/{id}/bill", get(encounter_bill))
+        .route(
+            "/api/v1/lab-orders/{id}/cancel-pending-charge",
+            axum::routing::post(cancel_pending_lab_charge),
+        )
+        .route(
+            "/api/v1/settings/billing-mode",
+            get(get_billing_mode).put(set_billing_mode),
+        )
         .route(
             "/api/v1/settings/consultation-fee",
             get(get_consultation_fee).put(set_consultation_fee),
@@ -100,6 +109,63 @@ async fn post_uncharged(
         })
         .await?,
     ))
+}
+
+/// Read-only bill for an encounter, for the "visit bill" pill on
+/// clinical screens. Returns null until the first charge lands.
+async fn encounter_bill(
+    State(state): State<AppState>,
+    Extension(_user): Extension<CurrentUser>,
+    Path(id): Path<Uuid>,
+) -> ApiResult<Json<Option<InvoiceDetail>>> {
+    Ok(Json(
+        crate::api::blocking(state.clinic.clone(), move |c| c.billing.bill_for_encounter(id)).await?,
+    ))
+}
+
+/// Cancel a lab charge taken at order time, before sampling.
+/// Cashier-side only (billing area; see `areas_for_path`).
+async fn cancel_pending_lab_charge(
+    State(state): State<AppState>,
+    Extension(user): Extension<CurrentUser>,
+    Path(id): Path<Uuid>,
+) -> ApiResult<Json<InvoiceDetail>> {
+    let actor = user.user_id.to_string();
+    Ok(Json(
+        crate::api::blocking(state.clinic.clone(), move |c| {
+            c.billing.cancel_pending_lab_charge(id, &actor)
+        })
+        .await?,
+    ))
+}
+
+#[derive(serde::Deserialize)]
+struct BillingModeInput {
+    billing_mode: String,
+}
+
+/// Readable by any signed-in role (screens adapt their prompts);
+/// changes are admin-only, like the consultation fee.
+async fn get_billing_mode(
+    State(state): State<AppState>,
+    Extension(_user): Extension<CurrentUser>,
+) -> ApiResult<Json<serde_json::Value>> {
+    let mode = crate::api::blocking(state.clinic.clone(), move |c| c.billing.billing_mode()).await?;
+    Ok(Json(serde_json::json!({ "billing_mode": mode })))
+}
+
+async fn set_billing_mode(
+    State(state): State<AppState>,
+    Extension(user): Extension<CurrentUser>,
+    Json(input): Json<BillingModeInput>,
+) -> ApiResult<Json<serde_json::Value>> {
+    require_admin(&user)?;
+    let actor = user.user_id.to_string();
+    let mode = crate::api::blocking(state.clinic.clone(), move |c| {
+        c.billing.set_billing_mode(&input.billing_mode, &actor)
+    })
+    .await?;
+    Ok(Json(serde_json::json!({ "billing_mode": mode })))
 }
 
 async fn get_consultation_fee(
