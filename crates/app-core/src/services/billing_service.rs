@@ -497,6 +497,17 @@ impl BillingService {
         billing_repo::list_invoice_views(&db, status)
     }
 
+    pub fn list_payments(
+        &self,
+        from: Option<&str>,
+        to: Option<&str>,
+        method: Option<&str>,
+        query: Option<&str>,
+    ) -> Result<Vec<crate::domain::billing::PaymentView>> {
+        let db = self.db.lock().expect("db lock poisoned");
+        billing_repo::list_all_payments(&db, from, to, method, query)
+    }
+
     pub fn record_payment(
         &self,
         invoice_id: Uuid,

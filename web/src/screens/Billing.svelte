@@ -9,6 +9,7 @@
     getPatient,
     listAccounts,
     listInvoices,
+    listPayments,
     listUncharged,
     postUncharged,
     voidPayment,
@@ -21,18 +22,20 @@
     type InvoiceDetail,
     type FacilityProfile,
     type InvoiceView,
+    type PaymentView,
     type UnchargedCharge,
   } from '../lib/api';
   import CommandPicker, { type CommandOption } from '../lib/components/CommandPicker.svelte';
   import Button from '../lib/components/ui/Button.svelte';
   import Field from '../lib/components/ui/Field.svelte';
   import { showToast, store } from '../lib/store.svelte';
-  import { Printer, TriangleAlert, Wallet } from 'lucide-svelte';
+  import { ArrowLeft, Printer, TriangleAlert, Wallet } from 'lucide-svelte';
   import { escapeHtml, letterhead, loadFacility, metaStrip } from '../lib/printReport';
   import PrintPreview from '../lib/components/PrintPreview.svelte';
   import DatePicker from '../lib/components/ui/DatePicker.svelte';
   import Badge, { badgeVariant } from '../lib/components/ui/Badge.svelte';
   import Select from '../lib/components/ui/Select.svelte';
+  import Tabs from '../lib/components/ui/Tabs.svelte';
   import AlertDialog from '../lib/components/ui/AlertDialog.svelte';
   import SegmentedControl from '../lib/components/ui/SegmentedControl.svelte';
   import { createQuery, useQueryClient } from '@tanstack/svelte-query';
@@ -60,7 +63,16 @@
     enabled: !!detail?.invoice.patient_id,
   }));
   const detailPatient = $derived(detailPatientQuery.data ?? null);
-  let statusFilter = $state('');
+  // Default queue is work-to-collect only; PAID lives in transactions.
+  let statusFilter = $state('OPEN');
+  let billingTab = $state('collect');
+  let invoiceSearch = $state('');
+  let listEl = $state<HTMLElement | null>(null);
+  let detailEl = $state<HTMLElement | null>(null);
+  const todayISO = (() => {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  })();
   let payment = $state({ amount: '', payment_method: 'CASH', reference_number: '' });
   let savingPayment = $state(false);
   let paymentKey = $state(uuid());
@@ -93,10 +105,62 @@
   }));
   const billingMode = $derived(modeQuery.data?.billing_mode ?? 'per_service');
 
+  // Transactions (day-end history): payments across all invoices.
+  let txRange = $state('today');
+  let txMethod = $state('');
+  let txSearch = $state('');
+  function isoLocal(d: Date) {
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  }
+  const txParams = $derived.by(() => {
+    const now = new Date();
+    const today = isoLocal(now);
+    if (txRange === 'yesterday') {
+      const y = new Date(now);
+      y.setDate(y.getDate() - 1);
+      const s = isoLocal(y);
+      return { from: s, to: s };
+    }
+    if (txRange === '7days') {
+      const d = new Date(now);
+      d.setDate(d.getDate() - 6);
+      return { from: isoLocal(d), to: today };
+    }
+    if (txRange === 'all') return {};
+    return { from: today, to: today };
+  });
+  const txQuery = createQuery(() => ({
+    queryKey: ['payments', txRange, txMethod, txSearch],
+    queryFn: () =>
+      listPayments({ ...txParams, method: txMethod || undefined, q: txSearch.trim() || undefined }),
+  }));
+  const txPayments = $derived(txQuery.data ?? ([] as PaymentView[]));
+  const txTotals = $derived.by(() => {
+    const by = new Map<string, { method: string; total: number; count: number }>();
+    for (const p of txPayments) {
+      if (p.voided_at) continue;
+      const cur = by.get(p.payment_method) ?? { method: p.payment_method, total: 0, count: 0 };
+      cur.total += p.amount;
+      cur.count += 1;
+      by.set(p.payment_method, cur);
+    }
+    return [...by.values()].sort((a, b) => b.total - a.total);
+  });
+  const txGrand = $derived(txTotals.reduce((s, t) => s + t.total, 0));
+  const txCount = $derived(txTotals.reduce((s, t) => s + t.count, 0));
+  const txVoidedCount = $derived(txPayments.filter((p) => p.voided_at).length);
+  function methodLabel(m: string) {
+    return (
+      ({ CASH: 'Cash', MTN_MOMO: 'MTN MoMo', AIRTEL_MONEY: 'Airtel Money', BANK: 'Bank', CARD: 'Card', CHEQUE: 'Cheque' } as Record<string, string>)[
+        m
+      ] ?? m.replaceAll('_', ' ')
+    );
+  }
+
   // Step-by-step view of a bill: lines grouped by source record
   // (consultation / one lab order / one dispensing), in bill order.
   // Payments cover steps oldest-first, so coverage is cumulative.
-  interface BillStep { key: string; label: string; total: number; ref: string | null; type: string }
+  interface BillStep { key: string; label: string; total: number; ref: string | null; type: string; items: InvoiceDetail['items'] }
   function billSteps(d: InvoiceDetail): BillStep[] {
     const out: BillStep[] = [];
     for (const it of d.items) {
@@ -104,13 +168,14 @@
       const last = out[out.length - 1];
       if (last && last.key === key) {
         last.total += it.total;
+        last.items.push(it);
       } else {
         const label =
           it.item_type === 'CONSULTATION' ? 'Consultation'
           : it.item_type === 'LABORATORY' ? 'Lab test'
           : it.item_type === 'MEDICINE' ? 'Medicine'
           : it.description;
-        out.push({ key, label, total: it.total, ref: it.reference_id, type: it.item_type });
+        out.push({ key, label, total: it.total, ref: it.reference_id, type: it.item_type, items: [it] });
       }
     }
     return out;
@@ -148,6 +213,12 @@
     queryFn: () => listInvoices(statusFilter),
   }));
   const invoices = $derived(invoicesQuery.data ?? []);
+  const filteredInvoices = $derived.by(() => {
+    const q = invoiceSearch.trim().toLowerCase();
+    return q
+      ? invoices.filter((inv) => `${inv.patient_name} ${inv.patient_number} ${inv.invoice_number}`.toLowerCase().includes(q))
+      : invoices;
+  });
   async function load() {
     await Promise.all([
       qc.invalidateQueries({ queryKey: ['invoices'] }),
@@ -164,6 +235,12 @@
   function openInvoice(id: string) {
     detailId = id;
     store.billingInvoiceId = id;
+  }
+
+  function backToInvoices() {
+    detailId = '';
+    store.billingInvoiceId = '';
+    requestAnimationFrame(() => listEl?.scrollIntoView({ block: 'start' }));
   }
 
   // Seed the cashier drafts when an invoice opens, and re-seed the
@@ -338,9 +415,8 @@
       const posted = await postUncharged(item.kind, item.ref_id);
       showToast(`Posted ${item.ref_number} to ${posted.invoice.invoice_number}`);
       await load();
-      if (detail && posted.invoice.id === detail.invoice.id) {
-        await qc.invalidateQueries({ queryKey: ['invoice-detail', posted.invoice.id] });
-      }
+      // Land on the invoice so collecting its new balance is the next step.
+      openInvoice(posted.invoice.id);
     } catch (e) {
       showToast(e instanceof Error ? e.message : 'Could not post charge', 'err');
     } finally {
@@ -393,19 +469,15 @@
   }
 </script>
 
-<div class="mb-4 flex flex-wrap items-end gap-3">
-  <Field label="Filter">
-    <Select ariaLabel="Filter" allowEmpty bind:value={statusFilter} options={[{ value: '', label: 'All' }, ...['UNPAID', 'PARTIALLY_PAID', 'PAID'].map((v) => ({ value: v, label: v }))]} />
-  </Field>
-  <p class="muted pb-1 text-sm">
-    {billingMode === 'per_service'
-      ? 'Bills open automatically at check-in. Collect each step here as the patient moves through departments.'
-      : 'Bills open automatically with the visit. Collect the balance here at checkout.'}
-  </p>
-</div>
+<p class="muted mb-4 text-sm">
+  {billingMode === 'per_service'
+    ? 'Bills open automatically at check-in. Collect each step here as the patient moves through departments.'
+    : 'Bills open automatically with the visit. Collect the balance here at checkout.'}
+</p>
 
-<div class="grid gap-4 @4xl:grid-cols-2">
-  <section class="card">
+{#snippet collectPanel()}
+  {#if !detail}
+  <section class="card" bind:this={listEl}>
     {#if uncharged.length}
       <section class="card mb-4 border-warning">
         <h3 class="mb-1 flex items-center gap-1.5 font-semibold">
@@ -418,7 +490,7 @@
               <span class="font-medium">{u.kind === 'lab_order' ? 'Lab order' : 'Dispensing'} {u.ref_number}</span>
               <span class="muted">{u.patient_name}</span>
               <span class="font-mono">{ugx(u.amount)}</span>
-              <Button size="sm" class="ml-auto" loading={postingRef === `${u.kind}:${u.ref_id}`} disabled={!!postingRef} onclick={() => postUnchargedCharge(u)}>
+              <Button class="ml-auto min-h-10" loading={postingRef === `${u.kind}:${u.ref_id}`} disabled={!!postingRef} onclick={() => postUnchargedCharge(u)}>
                 Post charge
               </Button>
             </li>
@@ -426,12 +498,19 @@
         </ul>
       </section>
     {/if}
-    <h3 class="mb-3 font-semibold">Invoices</h3>
+    <div class="mb-3 flex flex-wrap items-center gap-2">
+      <h3 class="font-semibold">Invoices</h3>
+      <span class="muted text-sm">{filteredInvoices.length} shown</span>
+      <input class="input cell-input ml-auto w-full sm:w-64" type="text" placeholder="Search patient or invoice no…" aria-label="Search invoices" bind:value={invoiceSearch} />
+    </div>
+    <div class="mb-3">
+      <SegmentedControl ariaLabel="Invoice status filter" bind:value={statusFilter} options={[{ value: 'OPEN', label: 'To collect' }, { value: 'PAID', label: 'Paid' }, { value: '', label: 'All' }]} />
+    </div>
     <div class="table-wrap">
-    <table class="tbl">
+    <table class="tbl tbl-entry">
       <thead><tr><th>Patient</th><th>Status</th><th>Total</th><th>Balance</th><th>Due</th></tr></thead>
       <tbody>
-        {#each invoices as inv (inv.id)}
+        {#each filteredInvoices as inv (inv.id)}
           <tr class="cursor-pointer" onclick={() => openInvoice(inv.id)}>
             <td>
               <span class="font-semibold" title={inv.invoice_number}>{inv.patient_name}</span>
@@ -440,18 +519,20 @@
             <td><Badge variant={badgeVariant(inv.status)}>{inv.status}</Badge></td>
             <td>{ugx(inv.total)}{#if inv.discount}<br /><span class="muted text-xs">incl. −{ugx(inv.discount)} discount</span>{/if}</td>
             <td>{#if inv.balance > 0}<strong>{ugx(inv.balance)}</strong>{:else}<span class="muted">0</span>{/if}</td>
-            <td>{inv.due_date ?? '—'}{#if inv.billing_account_id}<br /><span class="muted text-xs">on account</span>{/if}</td>
+            <td>{#if inv.due_date}<span class={inv.balance > 0 && inv.due_date < todayISO ? 'font-semibold text-danger' : ''}>{inv.due_date}{#if inv.balance > 0 && inv.due_date < todayISO} · overdue{/if}</span>{/if}{#if inv.billing_account_id}<br /><span class="muted text-xs">on account</span>{/if}</td>
           </tr>
         {/each}
-        {#if !invoices.length}<tr><td colspan="5" class="muted">No invoices.</td></tr>{/if}
+        {#if !filteredInvoices.length}<tr><td colspan="5" class="muted">{invoices.length ? 'No invoices match your search.' : 'No invoices here.'}</td></tr>{/if}
       </tbody>
     </table>
     </div>
   </section>
+  {/if}
 
-  <section class="card h-fit">
-    {#if detail}
-      <div class="flex flex-wrap items-start gap-2">
+  {#if detail}
+    <section class="card scroll-mt-2" bind:this={detailEl}>
+      <div class="sticky top-0 z-10 -mx-4 -mt-4 mb-3 flex flex-wrap items-center gap-2 border-b border-border bg-surface px-4 pt-4 pb-3">
+        <Button class="min-h-11" onclick={backToInvoices}><ArrowLeft size={14} aria-hidden="true" /> To collect</Button>
         <div class="min-w-0 flex-1">
           <h3 class="font-semibold">
             {detailPatient ? `${detailPatient.first_name} ${detailPatient.last_name} ` : ''}
@@ -462,18 +543,33 @@
             <strong>Balance {ugx(detail.balance)}</strong>
           </p>
         </div>
-        <Button size="sm" onclick={() => void printInvoice()}><Printer size={13} aria-hidden="true" /> Print</Button>
+        <Button class="min-h-10" onclick={() => void printInvoice()}><Printer size={14} aria-hidden="true" /> Print</Button>
       </div>
 
-      <div class="table-wrap">
-      <table class="tbl mt-3">
-        <thead><tr><th>Item</th><th>Qty</th><th>Unit</th><th>Total</th></tr></thead>
-        <tbody>
-          {#each detail.items as it (it.id)}
-            <tr><td>{it.description} <Badge>{it.item_type}</Badge>{#if it.item_type === 'LABORATORY' && it.reference_id && detail.invoice.status !== 'PAID'}<Button size="sm" variant="ghost" onclick={() => { cancelLabRef = cancelLabRef === it.reference_id ? '' : it.reference_id!; }}>Cancel charge</Button>{/if}</td><td>{it.quantity}</td><td>{ugx(it.unit_price)}</td><td>{ugx(it.total)}</td></tr>
-          {/each}
-        </tbody>
-      </table>
+      <p class="label mt-3">Charges</p>
+      <div class="space-y-2">
+        {#each steps as step, i (step.key)}
+          {@const covered = detail.paid_total + detail.invoice.discount}
+          {@const cumBefore = steps.slice(0, i).reduce((sum, x) => sum + x.total, 0)}
+          {@const stepDone = covered >= cumBefore + step.total}
+          {@const stepPart = !stepDone && covered > cumBefore}
+          <div class="rounded-lg border border-border p-2">
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="font-semibold">{step.label}</span>
+              <span class="font-mono">{ugx(step.total)}</span>
+              <Badge variant={stepDone ? 'ok' : stepPart ? 'warn' : 'neutral'}>{stepDone ? 'Paid' : stepPart ? `Part paid — due ${ugx(Math.max(0, cumBefore + step.total - covered))}` : 'Due at cashier'}</Badge>
+            </div>
+            <ul class="muted mt-1 space-y-0.5 text-sm">
+              {#each step.items as it (it.id)}
+                <li class="flex flex-wrap items-center gap-2">
+                  <span class="min-w-0 flex-1">{it.description}{#if it.item_type === 'LABORATORY' && it.reference_id && detail.invoice.status !== 'PAID'} <Button class="min-h-10" variant="ghost" onclick={() => { cancelLabRef = cancelLabRef === it.reference_id ? '' : it.reference_id!; }}>Cancel charge</Button>{/if}</span>
+                  <span class="font-mono text-xs">{it.quantity} × {ugx(it.unit_price)}</span>
+                  <span class="font-mono">{ugx(it.total)}</span>
+                </li>
+              {/each}
+            </ul>
+          </div>
+        {/each}
       </div>
 
       {#if cancelLabRef}
@@ -482,24 +578,6 @@
           <Button size="sm" variant="danger" loading={cancellingLab} onclick={() => void confirmCancelLabCharge()}>Confirm cancel</Button>
           <Button size="sm" variant="ghost" onclick={() => (cancelLabRef = '')}>Keep charge</Button>
         </div>
-      {/if}
-
-      {#if steps.length > 1}
-        <p class="label mt-3">Visit steps</p>
-        <ul class="space-y-1 text-sm">
-          {#each steps as step, i (step.key)}
-            {@const covered = detail.paid_total + detail.invoice.discount}
-            {@const cumBefore = steps.slice(0, i).reduce((sum, x) => sum + x.total, 0)}
-            <li class="flex flex-wrap items-center gap-2">
-              <span>{covered >= cumBefore + step.total ? '✓' : covered > cumBefore ? '◐' : '•'}</span>
-              <span class="font-medium">{step.label}</span>
-              <span class="font-mono">{ugx(step.total)}</span>
-              <span class="muted">
-                {covered >= cumBefore + step.total ? 'Paid' : covered > cumBefore ? `Part paid — due ${ugx(Math.max(0, cumBefore + step.total - covered))}` : 'Due at cashier'}
-              </span>
-            </li>
-          {/each}
-        </ul>
       {/if}
 
       {#if detail.payments.length}
@@ -528,12 +606,10 @@
       {/if}
 
       {#if detail.invoice.status !== 'PAID'}
-        <form class="mt-4 grid grid-cols-1 @md:grid-cols-3 gap-2" onsubmit={submitPayment}>
-          <Field label="Amount UGX" forId="bi-amount-ugx" required><input id="bi-amount-ugx" class="input" type="text" inputmode="numeric" required bind:value={payment.amount} /></Field>
-          <Field label="Reference" forId="bi-reference" hint={REF_HINTS[payment.payment_method]}><input id="bi-reference" class="input" bind:value={payment.reference_number} /></Field>
-          <div class="@md:col-span-3">
+        <form id="bi-payment-form" class="mt-4 space-y-3" onsubmit={submitPayment}>
+          <div>
             <span class="label">Method</span>
-            <SegmentedControl ariaLabel="Method" size="sm" bind:value={payment.payment_method} options={[
+            <SegmentedControl ariaLabel="Method" bind:value={payment.payment_method} options={[
               { value: 'CASH', label: 'Cash' },
               { value: 'MTN_MOMO', label: 'MTN MoMo' },
               { value: 'AIRTEL_MONEY', label: 'Airtel Money' },
@@ -541,13 +617,25 @@
               { value: 'CARD', label: 'Card' },
             ]} />
           </div>
+          <div class="grid grid-cols-1 gap-2 @md:grid-cols-2">
+            <Field label="Amount UGX" forId="bi-amount-ugx" required><input id="bi-amount-ugx" class="input cell-input text-right font-mono" type="text" inputmode="numeric" required bind:value={payment.amount} onfocus={(e) => e.currentTarget.select()} /></Field>
+            <Field label="Reference" forId="bi-reference" required={payment.payment_method !== 'CASH'} hint={REF_HINTS[payment.payment_method]}><input id="bi-reference" class="input cell-input" required={payment.payment_method !== 'CASH'} bind:value={payment.reference_number} /></Field>
+          </div>
+          {#if billingMode === 'per_service' && balanceDue > 0}
+            <div class="flex flex-wrap gap-2">
+              <button type="button" class="btn min-h-10" aria-pressed={tendered === nextStepDue} onclick={() => (payment.amount = String(nextStepDue))}>Step due {ugx(nextStepDue)}</button>
+              {#if nextStepDue !== balanceDue}
+                <button type="button" class="btn min-h-10" aria-pressed={tendered === balanceDue} onclick={() => (payment.amount = String(balanceDue))}>Full balance {ugx(balanceDue)}</button>
+              {/if}
+            </div>
+          {/if}
           {#if tendered > 0}
-            <p class="@md:col-span-3 text-sm" aria-live="polite">
+            <p class="text-sm" aria-live="polite">
               {#if changeDue > 0 && payment.payment_method === 'CASH'}
                 Covers the balance in full — change to return: <strong>{ugx(changeDue)}</strong>
               {:else if overpaidElectronic}
                 <span class="text-danger font-semibold">Amount is above the balance of {ugx(balanceDue)}.</span>
-                <span class="muted">{payment.payment_method} must match the balance exactly — use Cash if change is needed.</span>
+                <span class="muted">{methodLabel(payment.payment_method)} must match the balance exactly — use Cash if change is needed.</span>
               {:else if balanceAfter > 0}
                 <span class="muted">Balance after payment: {ugx(balanceAfter)}</span>
               {:else}
@@ -555,17 +643,15 @@
               {/if}
             </p>
           {/if}
-          {#if billingMode === 'per_service' && balanceDue > 0 && tendered !== balanceDue}
-            <div class="@md:col-span-3">
-              <Button variant="ghost" size="sm" onclick={() => (payment.amount = String(balanceDue))}>Pay full balance {ugx(balanceDue)} instead</Button>
-            </div>
-          {/if}
-          <div class="@md:col-span-3"><Button variant="primary" type="submit" loading={savingPayment} disabled={overpaidElectronic}><Wallet size={14} aria-hidden="true" /> {savingPayment ? 'Recording…' : billingMode === 'per_service' ? 'Collect payment' : 'Complete checkout'}</Button></div>
         </form>
+        <div class="sticky bottom-0 z-10 -mx-4 mt-3 flex flex-wrap items-center gap-2 border-t border-border bg-surface px-4 py-3">
+          <span class="text-sm"><strong>Balance {ugx(balanceDue)}</strong>{#if billingMode === 'per_service'}<span class="muted"> · collecting step by step</span>{/if}</span>
+          <Button variant="primary" class="ml-auto min-h-11" type="submit" form="bi-payment-form" loading={savingPayment} disabled={overpaidElectronic}><Wallet size={14} aria-hidden="true" /> {savingPayment ? 'Recording…' : billingMode === 'per_service' ? 'Collect payment' : 'Complete checkout'}</Button>
+        </div>
 
-        <div class="mt-3 flex gap-2">
-          <Button variant="ghost" size="sm" onclick={() => (showDiscount = !showDiscount)}>{showDiscount ? 'Hide discount' : 'Apply discount'}</Button>
-          <Button variant="ghost" size="sm" onclick={() => (showInvSettings = !showInvSettings)}>{showInvSettings ? 'Hide invoice settings' : 'Invoice settings'}</Button>
+        <div class="mt-3 flex flex-wrap gap-2">
+          <Button variant="ghost" class="min-h-10" onclick={() => (showDiscount = !showDiscount)}>{showDiscount ? 'Hide discount' : 'Apply discount'}</Button>
+          <Button variant="ghost" class="min-h-10" onclick={() => (showInvSettings = !showInvSettings)}>{showInvSettings ? 'Hide invoice settings' : 'Invoice settings'}</Button>
         </div>
 
         {#if showDiscount}
@@ -578,7 +664,7 @@
 
         {#if showInvSettings}
         <div class="mt-3 grid grid-cols-1 @sm:grid-cols-2 gap-2">
-          <Field label="Assign to account" hint="Applies immediately">
+          <Field label="Assign to account" hint="Pick an account, then Save assignment">
             <CommandPicker
               options={accountOptions}
               bind:value={assignAccountId}
@@ -587,20 +673,84 @@
               placeholder="Search account…"
               ariaLabel="Assign to account"
               emptyText="No accounts match your search."
-              onSelectOption={() => void applyAssign()}
             />
           </Field>
-          <div class="flex items-end"><span class="muted text-xs">Applies on change</span></div>
+          <div class="flex items-end"><Button class="min-h-10" onclick={() => void applyAssign()}>Save assignment</Button></div>
           <Field label="Due date"><DatePicker bind:value={dueDate} label="Due date" /></Field>
-          <div class="flex items-end"><Button onclick={applyDueDate}>Set due date</Button></div>
+          <div class="flex items-end"><Button class="min-h-10" onclick={() => void applyDueDate()}>Set due date</Button></div>
         </div>
         {/if}
+      {:else}
+        <div class="sticky bottom-0 z-10 -mx-4 mt-3 flex flex-wrap items-center gap-2 border-t border-border bg-surface px-4 py-3">
+          <span class="text-sm"><strong>Paid in full ✓</strong></span>
+          <Button variant="primary" class="ml-auto min-h-11" onclick={() => void printInvoice()}><Printer size={14} aria-hidden="true" /> Print receipt</Button>
+        </div>
       {/if}
+    </section>
+  {/if}
+{/snippet}
+
+{#snippet transactionsPanel()}
+  <section class="card">
+    <div class="mb-3 flex flex-wrap items-center gap-2">
+      <h3 class="font-semibold">Transactions</h3>
+      <span class="muted text-sm">{txPayments.length} shown</span>
+      <span class="ml-auto">
+        <SegmentedControl ariaLabel="Transaction date range" bind:value={txRange} options={[{ value: 'today', label: 'Today' }, { value: 'yesterday', label: 'Yesterday' }, { value: '7days', label: 'Last 7 days' }, { value: 'all', label: 'All time' }]} />
+      </span>
+    </div>
+    <div class="mb-3 flex flex-wrap items-center gap-2">
+      <input class="input cell-input min-w-52 flex-1" type="text" placeholder="Search receipt, patient or invoice no…" aria-label="Search transactions" bind:value={txSearch} />
+      <SegmentedControl ariaLabel="Payment method filter" bind:value={txMethod} options={[{ value: '', label: 'All methods' }, { value: 'CASH', label: 'Cash' }, { value: 'MTN_MOMO', label: 'MTN MoMo' }, { value: 'AIRTEL_MONEY', label: 'Airtel Money' }, { value: 'BANK', label: 'Bank' }, { value: 'CARD', label: 'Card' }]} />
+    </div>
+    <div class="mb-3 flex flex-wrap items-center gap-2" role="status" aria-label="Totals for this view, voided payments excluded">
+      {#each txTotals as t (t.method)}
+        <span class="rounded-full border border-border px-3 py-1.5 text-sm"><strong>{methodLabel(t.method)}</strong> {ugx(t.total)} <span class="muted">· {t.count}</span></span>
+      {/each}
+      <span class="rounded-full border border-border bg-accent-soft px-3 py-1.5 text-sm"><strong>All methods {ugx(txGrand)}</strong> <span class="muted">· {txCount} payment{txCount === 1 ? '' : 's'}</span></span>
+      {#if txVoidedCount}<span class="text-sm font-semibold text-danger">{txVoidedCount} voided excluded</span>{/if}
+    </div>
+    {#if txQuery.isLoading}
+      <p class="muted py-6 text-center text-sm">Loading transactions…</p>
+    {:else if !txPayments.length}
+      <p class="muted py-6 text-center text-sm">No payments match this view.</p>
     {:else}
-      <p class="muted">Select an invoice, or generate one from an encounter above.</p>
+      <div class="table-wrap">
+        <table class="tbl tbl-entry">
+          <thead><tr><th>Receipt</th><th>Date</th><th>Patient</th><th>Invoice</th><th>Method</th><th class="text-right">Amount</th><th>Received by</th></tr></thead>
+          <tbody>
+            {#each txPayments as p (p.id)}
+              <tr class={p.voided_at ? 'text-danger' : ''}>
+                <td class="font-mono">{p.receipt_number}</td>
+                <td class="whitespace-nowrap">{fmtDate(p.created_at)}</td>
+                <td>
+                  <span class={p.voided_at ? 'line-through' : 'font-semibold'}>{p.patient_name}</span>
+                  <span class="muted block font-mono text-xs">{p.patient_number}</span>
+                </td>
+                <td><button type="button" class="btn min-h-10 px-2 font-mono text-xs" onclick={() => { billingTab = 'collect'; openInvoice(p.invoice_id); }}>{p.invoice_number}</button></td>
+                <td>
+                  {methodLabel(p.payment_method)}{#if p.reference_number}<span class="muted block text-xs">{p.reference_number}</span>{/if}
+                  {#if p.voided_at}<span class="block text-xs font-semibold">Voided{#if p.void_reason} · {p.void_reason}{/if}</span>{/if}
+                </td>
+                <td class="text-right font-mono font-semibold {p.voided_at ? 'line-through' : ''}">{ugx(p.amount)}</td>
+                <td>{p.received_by_name ?? '—'}</td>
+              </tr>
+            {/each}
+          </tbody>
+        </table>
+      </div>
     {/if}
   </section>
-</div>
+{/snippet}
+
+<Tabs
+  bind:value={billingTab}
+  tabs={[
+    { value: 'collect', label: 'To collect' },
+    { value: 'transactions', label: 'Transactions' },
+  ]}
+  panels={{ collect: collectPanel, transactions: transactionsPanel }}
+/>
 
 <PrintPreview bind:open={printOpen} title={printTitle} bodyHtml={printBody} watermark={printWatermark} docKind="invoice" facility={printFacility} />
 

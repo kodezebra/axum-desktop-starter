@@ -137,6 +137,20 @@ pub struct Payment {
     pub voided_by: Option<String>,
 }
 
+/// Payment row with the invoice/patient identity the transactions
+/// (day-end) view shows, so history never needs per-row follow-ups.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct PaymentView {
+    #[serde(flatten)]
+    pub payment: Payment,
+    pub invoice_number: String,
+    pub invoice_status: String,
+    pub patient_number: String,
+    pub patient_name: String,
+    /// Username of the cashier who received the money, when resolvable.
+    pub received_by_name: Option<String>,
+}
+
 /// A completed charge that never reached an invoice (lab verified or
 /// medicines dispensed after the invoice was paid). Amount is the
 /// charge total waiting to be posted.

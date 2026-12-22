@@ -741,6 +741,62 @@ fn vitals_defaults_roundtrip_and_validate_ranges() {
 }
 
 #[test]
+fn payments_list_filters_and_open_invoices_exclude_paid() {
+    let (svc, actor, invoice) = setup_invoice();
+    let c = &svc.clinic;
+    let inv = &invoice.invoice;
+    let pay = |amount: i64, method: &str, reference: Option<&str>, key: &str| {
+        c.billing.record_payment(
+            inv.id,
+            PaymentInput {
+                amount,
+                payment_method: method.into(),
+                reference_number: reference.map(str::to_string),
+            },
+            &actor,
+            Some(key),
+        )
+        .unwrap()
+    };
+    assert!(inv.total >= 1800, "fixture invoice should cover both payments");
+    pay(800, "CASH", None, "tx-list-cash");
+    let momo = pay(1000, "MTN_MOMO", Some("MOMO-REF-1"), "tx-list-momo");
+    c.billing.void_payment(inv.id, momo.id, "wrong reference", &actor).unwrap();
+
+    let all = c.billing.list_payments(None, None, None, None).unwrap();
+    assert_eq!(all.len(), 2);
+    let voided = all.iter().find(|p| p.payment.id == momo.id).unwrap();
+    assert!(voided.payment.voided_at.is_some());
+    assert_eq!(voided.received_by_name.as_deref(), Some("admin"));
+    assert!(!voided.patient_name.is_empty());
+
+    let cash = c.billing.list_payments(None, None, Some("CASH"), None).unwrap();
+    assert_eq!(cash.len(), 1);
+    assert_eq!(cash[0].payment.amount, 800);
+
+    let by_receipt = c
+        .billing
+        .list_payments(None, None, None, Some(&momo.receipt_number))
+        .unwrap();
+    assert_eq!(by_receipt.len(), 1);
+    assert_eq!(by_receipt[0].payment.id, momo.id);
+
+    let wide = c.billing.list_payments(Some("2000-01-01"), Some("2999-01-01"), None, None).unwrap();
+    assert_eq!(wide.len(), 2);
+    let future = c.billing.list_payments(Some("2999-01-01"), None, None, None).unwrap();
+    assert!(future.is_empty());
+
+    // Only the cash part stands, so the invoice is still open.
+    let open = c.billing.list_invoice_views(Some("OPEN")).unwrap();
+    assert!(open.iter().any(|v| v.invoice.id == inv.id));
+    pay(inv.total - 800, "CASH", None, "tx-list-rest");
+    let open_after = c.billing.list_invoice_views(Some("OPEN")).unwrap();
+    assert!(!open_after.iter().any(|v| v.invoice.id == inv.id));
+    let paid = c.billing.list_invoice_views(Some("PAID")).unwrap();
+    assert!(paid.iter().any(|v| v.invoice.id == inv.id));
+}
+
+#[test]
 fn payment_void_reopens_invoice_and_discount_requires_reason() {
     let (svc, actor, invoice) = setup_invoice();
     let c = &svc.clinic;

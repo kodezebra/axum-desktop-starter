@@ -1,5 +1,5 @@
 use crate::db::support::parse_time;
-use crate::domain::billing::{Invoice, InvoiceItem, InvoiceView, Payment};
+use crate::domain::billing::{Invoice, InvoiceItem, InvoiceView, Payment, PaymentView};
 use crate::error::{AppError, Result};
 use rusqlite::{params, Connection, OptionalExtension};
 use uuid::Uuid;
@@ -128,22 +128,20 @@ pub fn list_invoice_views(conn: &Connection, status: Option<&str>) -> Result<Vec
     // the balance without a per-row follow-up query.
     let paid_col = "coalesce((SELECT SUM(p.amount) FROM payments p \
          WHERE p.invoice_id = i.id AND p.voided_at IS NULL), 0)";
-    let sql = match status {
-        Some(_) => format!(
-            "SELECT {VIEW_COLUMNS}, p.patient_number, \
-                    (p.first_name || ' ' || coalesce(p.middle_name || ' ', '') || p.last_name), \
-                    {paid_col} \
-             FROM invoices i JOIN patients p ON p.id = i.patient_id \
-             WHERE i.status = ?1 ORDER BY i.created_at DESC LIMIT 200"
-        ),
-        None => format!(
-            "SELECT {VIEW_COLUMNS}, p.patient_number, \
-                    (p.first_name || ' ' || coalesce(p.middle_name || ' ', '') || p.last_name), \
-                    {paid_col} \
-             FROM invoices i JOIN patients p ON p.id = i.patient_id \
-             ORDER BY i.created_at DESC LIMIT 200"
-        ),
+    // `OPEN` is the cashier queue pseudo-status: everything not yet
+    // settled (UNPAID + PARTIALLY_PAID), so PAID rows never crowd it out.
+    let (where_clause, values): (&str, Vec<String>) = match status {
+        Some("OPEN") => ("WHERE i.status != 'PAID'", Vec::new()),
+        Some(s) => ("WHERE i.status = ?1", vec![s.to_string()]),
+        None => ("", Vec::new()),
     };
+    let sql = format!(
+        "SELECT {VIEW_COLUMNS}, p.patient_number, \
+                (p.first_name || ' ' || coalesce(p.middle_name || ' ', '') || p.last_name), \
+                {paid_col} \
+         FROM invoices i JOIN patients p ON p.id = i.patient_id \
+         {where_clause} ORDER BY i.created_at DESC LIMIT 200"
+    );
     fn row_to_view(row: &rusqlite::Row<'_>) -> rusqlite::Result<InvoiceView> {
         let invoice = row_to_invoice(row)?;
         let paid_total: i64 = row.get(15)?;
@@ -156,10 +154,8 @@ pub fn list_invoice_views(conn: &Connection, status: Option<&str>) -> Result<Vec
         })
     }
     let mut stmt = conn.prepare_cached(&sql)?;
-    let rows = match status {
-        Some(s) => stmt.query_map(params![s], row_to_view)?,
-        None => stmt.query_map([], row_to_view)?,
-    };
+    let refs: Vec<&dyn rusqlite::ToSql> = values.iter().map(|v| v as &dyn rusqlite::ToSql).collect();
+    let rows = stmt.query_map(rusqlite::params_from_iter(refs), row_to_view)?;
     let mut out = Vec::new();
     for row in rows {
         out.push(row?);
@@ -168,19 +164,90 @@ pub fn list_invoice_views(conn: &Connection, status: Option<&str>) -> Result<Vec
 }
 
 pub fn list_invoices(conn: &Connection, status: Option<&str>) -> Result<Vec<Invoice>> {
-    let sql = match status {
-        Some(_) => format!(
-            "SELECT {INVOICE_COLUMNS} FROM invoices WHERE status = ?1 ORDER BY created_at DESC LIMIT 200"
-        ),
-        None => format!(
-            "SELECT {INVOICE_COLUMNS} FROM invoices ORDER BY created_at DESC LIMIT 200"
-        ),
+    let (where_clause, values): (&str, Vec<String>) = match status {
+        Some("OPEN") => ("WHERE status != 'PAID'", Vec::new()),
+        Some(s) => ("WHERE status = ?1", vec![s.to_string()]),
+        None => ("", Vec::new()),
     };
+    let sql = format!(
+        "SELECT {INVOICE_COLUMNS} FROM invoices {where_clause} ORDER BY created_at DESC LIMIT 200"
+    );
     let mut stmt = conn.prepare_cached(&sql)?;
-    let rows = match status {
-        Some(s) => stmt.query_map(params![s], row_to_invoice)?,
-        None => stmt.query_map([], row_to_invoice)?,
+    let refs: Vec<&dyn rusqlite::ToSql> = values.iter().map(|v| v as &dyn rusqlite::ToSql).collect();
+    let rows = stmt.query_map(rusqlite::params_from_iter(refs), row_to_invoice)?;
+    let mut out = Vec::new();
+    for row in rows {
+        out.push(row?);
+    }
+    Ok(out)
+}
+
+/// Cross-invoice payment history for the day-end transactions view.
+/// Date bounds are clinic-local calendar dates (YYYY-MM-DD); voided
+/// rows are included (flagged) so totals can exclude them explicitly.
+pub fn list_all_payments(
+    conn: &Connection,
+    from: Option<&str>,
+    to: Option<&str>,
+    method: Option<&str>,
+    query: Option<&str>,
+) -> Result<Vec<PaymentView>> {
+    let mut conditions: Vec<String> = Vec::new();
+    let mut values: Vec<String> = Vec::new();
+    let push_cond = |cond: String, value: &str, conditions: &mut Vec<String>, values: &mut Vec<String>| {
+        values.push(value.to_string());
+        conditions.push(cond.replace("?", &format!("?{}", values.len())));
     };
+    if let Some(v) = from.filter(|v| !v.trim().is_empty()) {
+        push_cond("date(p.created_at, 'localtime') >= ?".into(), v, &mut conditions, &mut values);
+    }
+    if let Some(v) = to.filter(|v| !v.trim().is_empty()) {
+        push_cond("date(p.created_at, 'localtime') <= ?".into(), v, &mut conditions, &mut values);
+    }
+    if let Some(v) = method.filter(|v| !v.trim().is_empty()) {
+        push_cond("p.payment_method = ?".into(), v, &mut conditions, &mut values);
+    }
+    if let Some(q) = query.map(str::trim).filter(|q| !q.is_empty()) {
+        let pat = crate::db::support::like_pattern(q);
+        let mut ors = Vec::new();
+        for col in ["p.receipt_number", "i.invoice_number", "pt.patient_number", "pt.first_name", "pt.last_name"] {
+            values.push(pat.clone());
+            ors.push(format!("{col} LIKE ?{} ESCAPE '\\'", values.len()));
+        }
+        conditions.push(format!("({})", ors.join(" OR ")));
+    }
+    let where_clause = if conditions.is_empty() {
+        String::new()
+    } else {
+        format!("WHERE {}", conditions.join(" AND "))
+    };
+    let sql = format!(
+        "SELECT p.id, p.invoice_id, p.receipt_number, p.amount, p.payment_method, \
+                p.reference_number, p.received_by, p.created_at, p.account_payment_id, \
+                p.voided_at, p.void_reason, p.voided_by, \
+                i.invoice_number, i.status, pt.patient_number, \
+                (pt.first_name || ' ' || coalesce(pt.middle_name || ' ', '') || pt.last_name), \
+                u.username \
+         FROM payments p \
+         JOIN invoices i ON i.id = p.invoice_id \
+         JOIN patients pt ON pt.id = i.patient_id \
+         LEFT JOIN app_users u ON u.id = p.received_by \
+         {where_clause} \
+         ORDER BY p.created_at DESC, p.rowid DESC LIMIT 500"
+    );
+    fn row_to_view(row: &rusqlite::Row<'_>) -> rusqlite::Result<PaymentView> {
+        Ok(PaymentView {
+            payment: row_to_payment(row)?,
+            invoice_number: row.get(12)?,
+            invoice_status: row.get(13)?,
+            patient_number: row.get(14)?,
+            patient_name: row.get(15)?,
+            received_by_name: row.get(16).ok().flatten(),
+        })
+    }
+    let mut stmt = conn.prepare_cached(&sql)?;
+    let refs: Vec<&dyn rusqlite::ToSql> = values.iter().map(|v| v as &dyn rusqlite::ToSql).collect();
+    let rows = stmt.query_map(rusqlite::params_from_iter(refs), row_to_view)?;
     let mut out = Vec::new();
     for row in rows {
         out.push(row?);
