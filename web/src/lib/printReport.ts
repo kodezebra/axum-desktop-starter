@@ -213,7 +213,24 @@ export interface PrescriptionPrintData {
     quantity: number;
     quantity_dispensed: number;
     instructions: string | null;
+    /** Numeric strength of one dosage unit (mg), when known. */
+    strength_mg?: number | null;
   }[];
+}
+
+/** Dose cell: units per intake, plus the total strength when the
+ * medicine has a numeric strength and the unit is countable
+ * ("2 tablets (1,000 mg)"). Liquids/puffs/legacy text print as-is. */
+function doseCell(it: { dose: string; strength_mg?: number | null }): string {
+  const dose = (it.dose ?? '').trim();
+  if (!dose) return '—';
+  const m = dose.match(/^([\d.]+)\s*(tablet|capsule|sachet)s?$/i);
+  if (m && it.strength_mg && it.strength_mg > 0) {
+    const total = Math.round(Number(m[1]) * it.strength_mg * 100) / 100;
+    const mg = `${total.toLocaleString('en-US', { maximumFractionDigits: 2 })} mg`;
+    return `${escapeHtml(dose)} <span class="muted">(${escapeHtml(mg)})</span>`;
+  }
+  return escapeHtml(dose);
 }
 
 /** Patient-carried prescription slip (Practo-style): letterhead,
@@ -227,10 +244,10 @@ export function prescriptionBody(args: {
   facility: FacilityProfile | null;
 }): string {
   const { rx, medicineName, diagnoses, advice, facility } = args;
+  const cell = (v: string | null | undefined) => (v?.trim() ? escapeHtml(v) : '—');
   const rows = rx.items
     .map((it, i) => {
-      const cells = [it.dose, it.route, it.frequency, it.duration].map((v) => (v?.trim() ? escapeHtml(v) : '—'));
-      return `<tr><td>${i + 1}</td><td><strong>${escapeHtml(medicineName(it.medicine_id))}</strong>${it.instructions ? `<span class="muted block">${escapeHtml(it.instructions)}</span>` : ''}</td><td>${cells[0]}</td><td>${cells[1]}</td><td>${cells[2]}</td><td>${cells[3]}</td><td class="num">${it.quantity}</td></tr>`;
+      return `<tr><td>${i + 1}</td><td><strong>${escapeHtml(medicineName(it.medicine_id))}</strong>${it.instructions ? `<span class="muted block">${escapeHtml(it.instructions)}</span>` : ''}</td><td>${doseCell(it)}</td><td>${cell(it.route)}</td><td>${cell(it.frequency)}</td><td>${cell(it.duration)}</td><td class="num">${it.quantity}</td></tr>`;
     })
     .join('');
   return (

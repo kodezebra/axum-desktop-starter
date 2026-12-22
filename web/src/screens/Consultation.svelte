@@ -91,7 +91,7 @@
   let error = $state('');
 
   const blankNote = () => ({ subjective: '', objective: '', assessment: '', plan: '' });
-  const blankRx = () => ({ medicine_id: '', dose: '', doseUnit: 'tablet', route: 'oral', frequency: '', duration: '', quantity: '1', instructions: '' });
+  const blankRx = () => ({ medicine_id: '', dose: '', doseUnit: 'tablet', route: 'oral', frequency: '', duration: '', quantity: '1', instructions: '', maxPerDay: '' });
   const DOSE_UNITS = ['tablet', 'capsule', 'ml', 'mg', 'sachet', 'puff', 'drop', 'unit'] as const;
   const unitForMed = (m: { unit?: string; dosage_form?: string | null }): string => {
     const u = (m.unit ?? '').toLowerCase();
@@ -161,7 +161,10 @@
         patient_name: rxView.patient_name,
         allergies: rxView.allergies,
         encounter_number: rxView.encounter_number,
-        items: rxView.items,
+        items: rxView.items.map((it) => ({
+          ...it,
+          strength_mg: medicines.find((m) => m.id === it.medicine_id)?.strength_mg ?? null,
+        })),
       },
       medicineName: medName,
       diagnoses: detail?.diagnoses.map((d) => d.description) ?? [],
@@ -615,19 +618,54 @@
       route: routeForForm(med.dosage_form) ?? rx.route,
       doseUnit: unitForMed(med),
     };
+    qtyPinned = false;
   }
 
-  const FREQ_PER_DAY: Record<string, number> = { OD: 1, BD: 2, TDS: 3, QDS: 4, Nocte: 1, STAT: 1 };
-  const suggestedQty = $derived.by(() => {
-    const perDay = FREQ_PER_DAY[rx.frequency];
-    const perDose = Number(rx.dose) || 1;
-    if (!perDay) return null;
-    const m = rx.duration.trim().match(/^(\d+)\s*(day|days|week|weeks|month|months)?$/i);
+  // Quantity maths: frequency text → doses per day, duration text →
+  // days, then qty = units per dose × doses/day × days (PRN uses the
+  // stated daily maximum). Anything unparsed yields no suggestion
+  // instead of a wrong one.
+  function dosesPerDay(freq: string): number | null {
+    const f = freq.trim().toLowerCase();
+    if (!f || /prn|as needed/.test(f)) return null;
+    const direct: Record<string, number> = {
+      od: 1, 'once daily': 1, bd: 2, bid: 2, 'twice daily': 2,
+      tds: 3, tid: 3, 'three times daily': 3, qds: 4, qid: 4, 'four times daily': 4,
+      nocte: 1, qhs: 1, hs: 1, stat: 1,
+    };
+    if (direct[f]) return direct[f];
+    const qh = f.match(/q\s*(\d+)\s*h/);
+    if (qh) return 24 / Number(qh[1]);
+    const every = f.match(/every\s*(\d+)\s*(?:h|hr|hrs|hours?)/);
+    if (every) return 24 / Number(every[1]);
+    const times = f.match(/(\d+)\s*(?:x|times)\s*(?:a\s*)?(?:day|daily)/);
+    if (times) return Number(times[1]);
+    return null;
+  }
+  function durationDays(text: string): number | null {
+    const m = text.trim().match(/^(?:x\s*)?(\d+(?:\.\d+)?)\s*(day|days|d|week|weeks|wk|w|month|months|mo)?$/i);
     if (!m) return null;
     const n = Number(m[1]);
-    const unit = (m[2] ?? 'days').toLowerCase();
-    const days = unit.startsWith('week') ? n * 7 : unit.startsWith('month') ? n * 30 : n;
-    return days > 0 ? Math.ceil(perDose * perDay * days) : null;
+    if (!Number.isFinite(n) || n <= 0) return null;
+    const u = (m[2] ?? 'day').toLowerCase();
+    return u.startsWith('w') ? n * 7 : u.startsWith('mo') ? n * 30 : n;
+  }
+  const isPrn = $derived(/prn|as needed/i.test(rx.frequency));
+  const suggestedQty = $derived.by(() => {
+    const days = durationDays(rx.duration);
+    const perDose = Number(rx.dose) || 1;
+    const perDay = isPrn ? Number(rx.maxPerDay) || null : dosesPerDay(rx.frequency);
+    if (!days || !perDay) return null;
+    return Math.ceil(perDose * perDay * days);
+  });
+  // Keep quantity in step with the maths unless the prescriber typed
+  // their own number (then it stays pinned until re-synced).
+  let qtyPinned = $state(false);
+  $effect(() => {
+    const n = suggestedQty;
+    if (n == null || qtyPinned) return;
+    const v = String(n);
+    if (rx.quantity !== v) rx.quantity = v;
   });
 
   // Friendly single-select chips over the free-text Rx fields: clicking
@@ -638,6 +676,8 @@
     { value: 'BD', label: 'Twice daily' },
     { value: 'TDS', label: 'Three times daily' },
     { value: 'QDS', label: 'Four times daily' },
+    { value: 'q6h', label: 'Every 6 hours' },
+    { value: 'q8h', label: 'Every 8 hours' },
     { value: 'Nocte', label: 'At night' },
     { value: 'STAT', label: 'Stat' },
     { value: 'PRN', label: 'As needed' },
@@ -753,9 +793,8 @@
     );
   }
   function applyRxTemplate(med: MedicineStock, tpl: RxTemplate) {
-    const perDay = FREQ_PER_DAY[tpl.frequency] ?? 1;
-    const dm = tpl.duration.match(/^(\d+)\s*(day|days|week|weeks|month|months)?$/i);
-    const days = dm ? Number(dm[1]) * ((dm[2] ?? 'days').toLowerCase().startsWith('week') ? 7 : (dm[2] ?? '').toLowerCase().startsWith('month') ? 30 : 1) : 0;
+    const perDay = dosesPerDay(tpl.frequency) ?? 1;
+    const days = durationDays(tpl.duration) ?? 0;
     rx = {
       medicine_id: med.id,
       dose: tpl.dose ?? '',
@@ -763,9 +802,11 @@
       route: routeForForm(med.dosage_form) ?? rx.route,
       frequency: tpl.frequency,
       duration: tpl.duration,
-      quantity: days > 0 ? String(perDay * days) : '1',
+      quantity: days > 0 ? String(Math.ceil(perDay * days * (Number(tpl.dose) || 1))) : '1',
       instructions: tpl.instructions ?? '',
+      maxPerDay: '',
     };
+    qtyPinned = false;
     requestAnimationFrame(() => document.getElementById('co-frequency')?.focus());
   }
 
@@ -835,6 +876,7 @@
       editingRxIndex === null ? [...stagedRxLines, line] : stagedRxLines.map((l, i) => (i === editingRxIndex ? line : l));
     editingRxIndex = null;
     rx = blankRx();
+    qtyPinned = false;
     requestAnimationFrame(() => document.getElementById('co-medicine')?.focus());
   }
 
@@ -852,13 +894,16 @@
       duration: line.duration,
       quantity: line.quantity,
       instructions: line.instructions,
+      maxPerDay: '',
     };
+    qtyPinned = true;
     requestAnimationFrame(() => document.getElementById('co-dose')?.focus());
   }
 
   function cancelEditRxLine() {
     editingRxIndex = null;
     rx = blankRx();
+    qtyPinned = false;
     requestAnimationFrame(() => document.getElementById('co-medicine')?.focus());
   }
 
@@ -1339,6 +1384,11 @@
             <datalist id="rx-freq-list">
               {#each FREQ_CHIPS as f (f.value)}<option value={f.value}>{f.label}</option>{/each}
             </datalist>
+            {#if isPrn}
+              <Field label="Max doses per day" forId="co-max-per-day" hint="Sizes the dispense for as-needed medicines.">
+                <input id="co-max-per-day" class="input cell-input" inputmode="numeric" bind:value={rx.maxPerDay} placeholder="4" />
+              </Field>
+            {/if}
             <Field label="Duration" forId="co-duration" required>
               <input id="co-duration" class="input cell-input" required bind:value={rx.duration} placeholder="3 days" />
               <div class="mt-1 flex flex-wrap gap-1">
@@ -1349,13 +1399,20 @@
             </Field>
             <Field label="Quantity" forId="co-quantity" required>
               <div class="flex items-center gap-1">
-                <input id="co-quantity" class="input cell-input font-mono" type="text" inputmode="numeric" required bind:value={rx.quantity} />
+                <input id="co-quantity" class="input cell-input font-mono" type="text" inputmode="numeric" required bind:value={rx.quantity} oninput={() => (qtyPinned = true)} />
                 <span class="muted shrink-0 text-xs">{pluralUnit(rx.doseUnit)}</span>
               </div>
-              {#if suggestedQty && Number(rx.quantity) !== suggestedQty}
-                <button type="button" class="mt-1 rounded-full border border-border min-h-9 px-3 text-xs hover:bg-surface2" onclick={() => (rx.quantity = String(suggestedQty))}>
-                  Use suggested {suggestedQty} ({rx.dose || 1} × {rx.frequency} × {rx.duration})
-                </button>
+              {#if suggestedQty != null}
+                <p class="muted mt-1 text-xs">
+                  {rx.dose || 1} × {isPrn ? `max ${rx.maxPerDay || '?'}/day` : `${dosesPerDay(rx.frequency) ?? '?'}/day`} × {durationDays(rx.duration) ?? '?'} days = {suggestedQty}
+                </p>
+                {#if Number(rx.quantity) !== suggestedQty}
+                  <button type="button" class="mt-1 rounded-full border border-border min-h-9 px-3 text-xs hover:bg-surface2" onclick={() => { qtyPinned = false; rx.quantity = String(suggestedQty); }}>
+                    Use {suggestedQty}
+                  </button>
+                {/if}
+              {:else if rx.frequency || rx.duration}
+                <p class="muted mt-1 text-xs">Can't calculate from “{rx.dose || 1} · {rx.frequency || '?'} · {rx.duration || '?'}”{isPrn ? ' without a max/day' : ''} — quantity stays manual.</p>
               {/if}
             </Field>
             <Field label="Route" forId="co-route">
