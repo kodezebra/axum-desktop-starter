@@ -96,10 +96,13 @@ pub fn get_view(conn: &Connection, order_id: Uuid) -> Result<Option<LabOrderView
                     o.created_at, \
                     p.patient_number, \
                     (p.first_name || ' ' || coalesce(p.middle_name || ' ', '') || p.last_name), \
-                    e.encounter_number \
+                    e.encounter_number, \
+                    coalesce(s.full_name, u.username) \
              FROM lab_orders o \
              JOIN patients p ON p.id = o.patient_id \
              LEFT JOIN encounters e ON e.id = o.encounter_id \
+             LEFT JOIN app_users u ON u.id = o.verified_by \
+             LEFT JOIN staff s ON s.id = u.staff_id \
              WHERE o.id = ?1",
             params![order_id.to_string()],
             |row| {
@@ -124,12 +127,13 @@ pub fn get_view(conn: &Connection, order_id: Uuid) -> Result<Option<LabOrderView
                     row.get::<_, String>(15)?,
                     row.get::<_, String>(16)?,
                     row.get::<_, Option<String>>(17)?,
+                    row.get::<_, Option<String>>(18)?,
                 ))
             },
         )
         .optional()?;
     match row {
-        Some((order, patient_number, patient_name, encounter_number)) => {
+        Some((order, patient_number, patient_name, encounter_number, verified_by_name)) => {
             let items = list_order_items(conn, order.id)?;
             let samples = list_samples_for_order(conn, order.id)?;
             let results = crate::db::lab_results_repo::list_results_for_order(conn, order.id)?;
@@ -149,6 +153,7 @@ pub fn get_view(conn: &Connection, order_id: Uuid) -> Result<Option<LabOrderView
             }
             Ok(Some(LabOrderView {
                 order,
+                verified_by_name,
                 patient_number,
                 patient_name,
                 encounter_number,

@@ -318,6 +318,9 @@ pub struct AmendResultInput {
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct LabOrderView {
     pub order: LabOrder,
+    /// Verifying user's display name (staff full name, else username).
+    #[serde(default)]
+    pub verified_by_name: Option<String>,
     pub patient_number: String,
     pub patient_name: String,
     #[serde(default)]

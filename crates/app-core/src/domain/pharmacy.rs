@@ -250,6 +250,9 @@ pub struct CreatePrescriptionInput {
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct PrescriptionView {
     pub prescription: Prescription,
+    /// Prescriber display name (staff full name, else username).
+    #[serde(default)]
+    pub prescribed_by_name: Option<String>,
     pub patient_number: String,
     pub patient_name: String,
     /// Patient allergies, so the dispensing counter can check before handing over.
