@@ -75,13 +75,6 @@
   const medicines = $derived(medicinesQuery.data ?? []);
   // Diagnosis catalogue typeaheads (diagnosis field + assessment
   // insert): shared debounced query search, inert below 2 chars.
-  const catalogueSearch = createPickerSearch<DiagnosisCatalogueEntry>(
-    'diagnosis-catalogue-search',
-    (q) => listDiagnosisCatalogue(q),
-    150,
-    { minLength: 2 },
-  );
-  const catalogueHits = $derived(catalogueSearch.results);
   const assessSearch = createPickerSearch<DiagnosisCatalogueEntry>(
     'diagnosis-catalogue-search',
     (q) => listDiagnosisCatalogue(q),
@@ -99,17 +92,8 @@
   let noteBackup = $state<{ subjective: string; objective: string; assessment: string; plan: string } | null>(null);
   let draftSavedAt = $state('');
   const noteDirty = $derived(Boolean(note.subjective || note.objective || note.assessment || note.plan));
-  let diagnosis = $state({ icd10_code: '', description: '', diagnosis_type: 'PROVISIONAL', catalogue_id: '' });
-  let rx = $state(blankRx());
-  const rxMutation = createMutation(() => ({
-    mutationFn: (input: Parameters<typeof createPrescription>[1]) =>
-      createPrescription(store.encounterId, input),
-  }));
-  const savingRx = $derived(rxMutation.isPending);
-  const diagnosisMutation = createMutation(() => ({
-    mutationFn: (input: Parameters<typeof addDiagnosis>[1]) =>
-      addDiagnosis(store.encounterId, input),
-  }));
+  let savingNote = $state(false);
+  let showRecordVitals = $state(false);
   let rxSavedAt = $state('');
   // Staged prescription lines (multi-item basket): lines are collected
   // first, then sent as ONE prescription with all items.
@@ -180,14 +164,12 @@
   // Landing section auto-advances to the first incomplete step until
   // the clinician picks a tab manually (per encounter).
   const SECTIONS = [
-    { id: 'vitals', label: 'Vitals' },
     { id: 'note', label: 'Note' },
-    { id: 'diagnoses', label: 'Diagnoses' },
     { id: 'orders', label: 'Orders' },
     { id: 'review', label: 'Review' },
   ] as const;
   type SectionId = (typeof SECTIONS)[number]['id'];
-  let section = $state<SectionId>('vitals');
+  let section = $state<SectionId>('note');
   let sectionManual = $state(false);
 
   function goSection(id: SectionId) {
@@ -197,15 +179,11 @@
 
   $effect(() => {
     if (!detail || sectionManual) return;
-    section = !detail.vitals.length
-      ? 'vitals'
-      : !detail.notes.some((n) => n.status === 'SIGNED')
-        ? 'note'
-        : !detail.diagnoses.length
-          ? 'diagnoses'
-          : detail.prescriptions.length + detail.lab_orders.length === 0
-            ? 'orders'
-            : 'review';
+    section = !detail.notes.some((n) => n.status === 'SIGNED')
+      ? 'note'
+      : detail.prescriptions.length + detail.lab_orders.length === 0
+        ? 'orders'
+        : 'review';
   });
 
   $effect(() => {
@@ -377,65 +355,43 @@
     noteBackup = null;
   }
 
-  async function submitNote(ev: SubmitEvent) {
+  async function submitNote(ev: SubmitEvent, signAfter = false) {
     ev.preventDefault();
-    if (!store.encounterId) return;
+    if (!store.encounterId || savingNote) return;
+    savingNote = true;
     try {
       if (editingNoteId) {
-        await updateClinicalNote(editingNoteId, note);
-        showToast('Note updated');
+        const editingId = editingNoteId;
+        await updateClinicalNote(editingId, note);
         editingNoteId = '';
         note = noteBackup ?? blankNote();
         noteBackup = null;
+        if (signAfter) {
+          await signClinicalNote(editingId);
+          showToast('Note saved & signed');
+          await loadDetail(store.encounterId);
+          goSection('orders');
+          return;
+        }
+        showToast('Note updated');
       } else {
-        await createClinicalNote(store.encounterId, note);
-        showToast('Note added');
+        const created = await createClinicalNote(store.encounterId, note);
         localStorage.removeItem(`soap-draft-${store.encounterId}`);
         note = blankNote();
+        if (signAfter) {
+          await signClinicalNote(created.id);
+          showToast('Note saved & signed');
+          await loadDetail(store.encounterId);
+          goSection('orders');
+          return;
+        }
+        showToast('Note added');
       }
       await loadDetail(store.encounterId);
     } catch (e) {
       showToast(e instanceof Error ? e.message : 'Note failed', 'err');
-    }
-  }
-
-  let diagHighlight = $state(0);
-  let lastPickedText = $state('');
-
-  function searchCatalogue(q: string) {
-    catalogueSearch.search(q);
-  }
-
-  // Arrow-key highlight restarts at the first hit of each new result set.
-  let lastCatalogueHits: DiagnosisCatalogueEntry[] | null = null;
-  $effect(() => {
-    if (catalogueHits !== lastCatalogueHits) {
-      lastCatalogueHits = catalogueHits;
-      diagHighlight = 0;
-    }
-  });
-
-  function pickCatalogue(h: DiagnosisCatalogueEntry) {
-    diagnosis.description = h.description;
-    diagnosis.icd10_code = h.icd10_code ?? '';
-    diagnosis.catalogue_id = h.id;
-    lastPickedText = h.description;
-    catalogueSearch.invalidate();
-  }
-
-  function onDiagKeydown(e: KeyboardEvent) {
-    const hits = catalogueHits.slice(0, 8);
-    if (e.key === 'ArrowDown' && hits.length) {
-      e.preventDefault();
-      diagHighlight = Math.min(diagHighlight + 1, hits.length - 1);
-    } else if (e.key === 'ArrowUp' && hits.length) {
-      e.preventDefault();
-      diagHighlight = Math.max(diagHighlight - 1, 0);
-    } else if (e.key === 'Enter' && hits[diagHighlight]) {
-      e.preventDefault();
-      pickCatalogue(hits[diagHighlight]);
-    } else if (e.key === 'Escape') {
-      catalogueSearch.invalidate();
+    } finally {
+      savingNote = false;
     }
   }
 
@@ -495,10 +451,30 @@
     assessSearch.search(q);
   }
 
-  function insertAssessment(h: DiagnosisCatalogueEntry) {
+  // Tapping a catalogue chip inserts the wording AND registers the
+  // structured diagnosis in the background (no separate Diagnoses form).
+  async function insertAssessment(h: DiagnosisCatalogueEntry) {
     appendNote('assessment', showIcdRefs && h.icd10_code ? `${h.description} (${h.icd10_code})` : h.description);
     assessQuery = '';
     assessSearch.invalidate();
+    if (!store.encounterId) return;
+    const already = (detail?.diagnoses ?? []).some(
+      (d) =>
+        (h.id && d.catalogue_id === h.id) ||
+        (d.description.trim().toLowerCase() === h.description.trim().toLowerCase() && (d.icd10_code ?? '') === (h.icd10_code ?? '')),
+    );
+    if (already) return;
+    try {
+      await addDiagnosis(store.encounterId, {
+        description: h.description,
+        icd10_code: h.icd10_code || null,
+        diagnosis_type: 'PROVISIONAL',
+        catalogue_id: h.id,
+      });
+      await loadDetail(store.encounterId);
+    } catch (e) {
+      showToast(e instanceof Error ? e.message : 'Diagnosis could not be recorded', 'err');
+    }
   }
 
   const facilityQuery = createQuery(() => ({
@@ -518,7 +494,7 @@
       await signClinicalNote(unsignedNote.id);
       showToast('Note signed');
       await loadDetail(store.encounterId);
-      goSection('diagnoses');
+      goSection('orders');
     } catch (e) {
       showToast(e instanceof Error ? e.message : 'Sign failed', 'err');
     } finally {
@@ -825,27 +801,6 @@
   }
 
 
-  async function submitDiagnosis(ev: SubmitEvent) {
-    ev.preventDefault();
-    if (!store.encounterId) return;
-    try {
-      await diagnosisMutation.mutateAsync({
-        icd10_code: diagnosis.icd10_code.trim() || null,
-        description: diagnosis.description,
-        diagnosis_type: diagnosis.diagnosis_type || null,
-        catalogue_id: diagnosis.catalogue_id || null,
-        save_to_catalogue: false,
-        category: null,
-      });
-      showToast('Diagnosis added');
-      diagnosis = { icd10_code: '', description: '', diagnosis_type: 'PROVISIONAL', catalogue_id: '' };
-      catalogueSearch.invalidate();
-      await loadDetail(store.encounterId);
-    } catch (e) {
-      showToast(e instanceof Error ? e.message : 'Diagnosis failed', 'err');
-    }
-  }
-
   // Stage the form line into the basket (or save it back over the line
   // being edited). Nothing is prescribed until Send.
   function submitPrescription(ev: SubmitEvent) {
@@ -1044,15 +999,11 @@
   <div class="sticky top-0 z-20 mb-4 flex flex-wrap gap-1 rounded-lg border border-border bg-surface p-1" role="tablist" aria-label="Consultation sections">
     {#each SECTIONS as s, i (s.id)}
       {@const done =
-        s.id === 'vitals'
-          ? detail.vitals.length > 0
-          : s.id === 'note'
-            ? detail.notes.some((n) => n.status === 'SIGNED')
-            : s.id === 'diagnoses'
-              ? detail.diagnoses.length > 0
-              : s.id === 'orders'
-                ? detail.prescriptions.length + detail.lab_orders.length > 0
-                : false}
+        s.id === 'note'
+          ? detail.notes.some((n) => n.status === 'SIGNED')
+          : s.id === 'orders'
+            ? detail.prescriptions.length + detail.lab_orders.length > 0
+            : false}
       <button
         type="button"
         role="tab"
@@ -1064,9 +1015,6 @@
           <span class="h-2 w-2 shrink-0 rounded-full {done ? 'bg-success' : 'bg-warning'}" aria-hidden="true"></span>
         {/if}
         {#if done}<span aria-hidden="true">✓</span>{/if}{i + 1}. {s.label}
-        {#if s.id === 'diagnoses' && detail.diagnoses.length}
-          <span class="text-xs opacity-75">{detail.diagnoses.length}</span>
-        {/if}
         {#if s.id === 'orders' && detail.prescriptions.length + detail.lab_orders.length > 0}
           <span class="text-xs opacity-75">{detail.prescriptions.length + detail.lab_orders.length}</span>
         {/if}
@@ -1075,85 +1023,10 @@
   </div>
 
   <div class="pb-16">
-    <div class:hidden={section !== 'vitals'}>
-      <section class="card">
-        <h4 class="mb-2 font-semibold">Vitals</h4>
-        {#if detail.triage_complaint}
-          <p class="mb-2 text-sm">Triage complaint: <span class="font-medium">“{detail.triage_complaint}”</span></p>
-        {/if}
-        {#if !detail.vitals.length}
-          <p class="muted mb-2 text-xs">No triage vitals yet — recording here is optional.</p>
-        {/if}
-        {#if detail.vitals.length}
-          <div class="table-wrap">
-          <table class="tbl mb-3">
-            <thead><tr><th>Time</th><th>Temp</th><th>BP</th><th>Pulse</th><th>SpO₂</th><th>Wt</th></tr></thead>
-            <tbody>
-              {#each detail.vitals as v (v.id)}
-                <tr>
-                  <td>{fmtDate(v.recorded_at)}</td><td>{v.temperature ?? '—'}</td>
-                  <td>{v.blood_pressure_systolic ?? '—'}/{v.blood_pressure_diastolic ?? '—'}</td>
-                  <td>{v.pulse ?? '—'}</td><td>{v.spo2 ?? '—'}</td><td>{v.weight ?? '—'}</td>
-                </tr>
-              {/each}
-            </tbody>
-          </table>
-          </div>
-        {/if}
-        {#key store.encounterId}
-          <VitalsForm
-            draftKey={store.encounterId ? `vitals-draft-${store.encounterId}` : ''}
-            copyForward={{
-              weight: detail.vitals[detail.vitals.length - 1]?.weight ?? null,
-              height: detail.vitals[detail.vitals.length - 1]?.height ?? null,
-            }}
-            saving={savingVitals}
-            onsubmit={saveVitals}
-          />
-        {/key}
-      </section>
-    </div>
-
-    <div class:hidden={section !== 'diagnoses'}>
-      <section class="card">
-        <h4 class="mb-2 font-semibold">Diagnoses</h4>
-        {#if detail.diagnoses.length}
-          <ul class="mb-3 space-y-1 text-sm">
-            {#each detail.diagnoses as d (d.id)}
-              <li><span class="font-medium">{d.description}</span>{#if showIcdRefs} <span class="muted font-mono text-xs">{d.icd10_code ?? 'uncoded'}</span>{/if} <span class="muted">({d.diagnosis_type})</span></li>
-            {/each}
-          </ul>
-        {/if}
-        <form onsubmit={submitDiagnosis} class="space-y-2">
-          <Field label="Diagnosis" forId="co-description" required>
-            <input id="co-description" class="input cell-input" required bind:value={diagnosis.description} placeholder="Search or type e.g. malaria…" oninput={() => { if (diagnosis.catalogue_id && diagnosis.description !== lastPickedText) diagnosis.catalogue_id = ''; searchCatalogue(diagnosis.description); }} onkeydown={onDiagKeydown} />
-          </Field>
-          {#if catalogueHits.length}
-            <div class="max-h-40 overflow-auto rounded-lg border border-border" role="listbox" aria-label="Diagnosis catalogue">
-              {#each catalogueHits.slice(0, 8) as h, i (h.id)}
-                <button type="button" class="block min-h-10 w-full px-3 py-2 text-left hover:opacity-80 {i === diagHighlight ? 'bg-accent-soft' : ''}" onmouseenter={() => (diagHighlight = i)} onclick={() => pickCatalogue(h)}>
-                  <span class="font-medium">{h.description}</span>{#if showIcdRefs} <span class="muted font-mono text-xs">{h.icd10_code ?? '—'}</span>{/if} <span class="muted">{h.category}</span>
-                </button>
-              {/each}
-            </div>
-          {/if}
-          <div class="grid grid-cols-1 @sm:grid-cols-2 gap-2">
-            {#if showIcdRefs}
-              <Field label="ICD-10 code" forId="co-icd-10-code" hint={diagnosis.catalogue_id ? 'Auto-filled from catalogue — wording above stays editable' : 'Optional — fills in when you pick a catalogue match'}><input id="co-icd-10-code" class="input cell-input font-mono" bind:value={diagnosis.icd10_code} /></Field>
-            {/if}
-            <Field label="Type">
-              <Select ariaLabel="Type" bind:value={diagnosis.diagnosis_type} options={['PROVISIONAL', 'CONFIRMED', 'DIFFERENTIAL'].map((v) => ({ value: v, label: v }))} />
-            </Field>
-          </div>
-          <Button type="submit"><Plus size={14} aria-hidden="true" /> Add diagnosis</Button>
-        </form>
-      </section>
-    </div>
-
     <div class:hidden={section !== 'note'}>
       <section class="card">
-        <h4 class="mb-2 font-semibold">SOAP note {editingNoteId ? '(editing)' : ''}</h4>
-        <p class="muted mb-2 text-xs">Pre-filled from triage, vitals and diagnoses where available — edit freely before signing.</p>
+        <h4 class="mb-2 font-semibold">Note {editingNoteId ? '(editing)' : ''}</h4>
+        <p class="muted mb-2 text-xs">Assessment and plan first. History and examination are pre-filled from triage below — open them only to add findings.</p>
         <details class="mb-2">
           <summary class="muted cursor-pointer list-none text-xs underline decoration-dotted underline-offset-4">Phrase shortcuts (.code + space)</summary>
           <ul class="mt-1 max-h-40 space-y-0.5 overflow-y-auto text-xs">
@@ -1167,42 +1040,64 @@
         {:else if noteDirty}
           <p class="muted mb-2 text-xs">Draft saved locally{draftSavedAt ? ` · ${draftSavedAt}` : ''} — restored if you leave and return.</p>
         {/if}
-        <form class="space-y-2" onsubmit={submitNote}>
-          <Field label="Subjective" forId="co-subjective" hint="Tap a chip below, or type .code + space to insert a phrase.">
-            <textarea id="co-subjective" class="input cell-input" rows="2" placeholder="Patient's story — symptoms, duration, what helps or worsens…" bind:value={note.subjective} onkeydown={(e) => onNoteKeydown(e, 'subjective')}></textarea>
-            <div class="mt-1 flex flex-wrap gap-1">
-              {#each SUBJECTIVE_CHIPS as chip (chip)}
-                <button type="button" class="rounded-full border border-border min-h-9 px-3 text-xs hover:bg-surface2" onclick={() => appendNote('subjective', chip)}>{chip}</button>
-              {/each}
-            </div>
-          </Field>
-          <Field label="Objective" forId="co-objective">
-            <textarea id="co-objective" class="input cell-input" rows="2" placeholder="Examination findings — vitals are pre-filled where recorded…" bind:value={note.objective} onkeydown={(e) => onNoteKeydown(e, 'objective')}></textarea>
-            <div class="mt-1">
-              <button type="button" class="rounded-full border border-border min-h-9 px-3 text-xs hover:bg-surface2 disabled:opacity-50" disabled={!latestVitalsText} onclick={() => appendNote('objective', latestVitalsText)}>Insert latest vitals</button>
-            </div>
-          </Field>
+        <form class="space-y-3" onsubmit={(e) => void submitNote(e, (e.submitter as HTMLButtonElement | null)?.value === 'sign')}>
           <Field label="Assessment" forId="co-assessment">
-            <textarea id="co-assessment" class="input cell-input" rows="2" placeholder="Your impression — most likely diagnoses, differentials…" bind:value={note.assessment} onkeydown={(e) => onNoteKeydown(e, 'assessment')}></textarea>
+            <textarea id="co-assessment" class="input cell-input" rows="3" placeholder="Your impression — most likely diagnoses, differentials…" bind:value={note.assessment} onkeydown={(e) => onNoteKeydown(e, 'assessment')}></textarea>
             <input class="input cell-input mt-1" placeholder="Search catalogue to insert…" aria-label="Search diagnosis catalogue to insert into assessment" bind:value={assessQuery} oninput={() => searchAssess(assessQuery)} />
             {#if assessHits.length}
               <div class="mt-1 flex flex-wrap gap-1">
                 {#each assessHits.slice(0, 6) as h (h.id)}
-                  <button type="button" class="rounded-full border border-border min-h-9 px-3 text-xs hover:bg-surface2" onclick={() => insertAssessment(h)}>{h.description}{showIcdRefs && h.icd10_code ? ` (${h.icd10_code})` : ''}</button>
+                  <button type="button" class="rounded-full border border-border min-h-9 px-3 text-xs hover:bg-surface2" onclick={() => void insertAssessment(h)}>{h.description}{showIcdRefs && h.icd10_code ? ` (${h.icd10_code})` : ''}</button>
                 {/each}
               </div>
             {/if}
           </Field>
           <Field label="Plan" forId="co-plan">
-            <textarea id="co-plan" class="input cell-input" rows="2" placeholder="Treatment, tests ordered, follow-up and safety-net advice…" bind:value={note.plan} onkeydown={(e) => onNoteKeydown(e, 'plan')}></textarea>
+            <textarea id="co-plan" class="input cell-input" rows="3" placeholder="Treatment, tests ordered, follow-up and safety-net advice…" bind:value={note.plan} onkeydown={(e) => onNoteKeydown(e, 'plan')}></textarea>
             <div class="mt-1 flex flex-wrap gap-1">
               {#each PLAN_CHIPS as chip (chip)}
                 <button type="button" class="rounded-full border border-border min-h-9 px-3 text-xs hover:bg-surface2" onclick={() => appendNote('plan', chip)}>{chip}</button>
               {/each}
             </div>
           </Field>
-          <Button variant="primary" type="submit">{editingNoteId ? 'Save note' : 'Add note'}</Button>
-          {#if editingNoteId}<Button type="button" onclick={cancelEditNote}>Cancel edit</Button>{/if}
+          <details open={Boolean(editingNoteId)}>
+            <summary class="flex min-h-11 cursor-pointer items-center text-sm font-semibold">History &amp; examination (from triage)</summary>
+            <div class="mt-2 space-y-2">
+              <Field label="Subjective" forId="co-subjective" hint="Tap a chip below, or type .code + space to insert a phrase.">
+                <textarea id="co-subjective" class="input cell-input" rows="2" placeholder="Patient's story — symptoms, duration, what helps or worsens…" bind:value={note.subjective} onkeydown={(e) => onNoteKeydown(e, 'subjective')}></textarea>
+                <div class="mt-1 flex flex-wrap gap-1">
+                  {#each SUBJECTIVE_CHIPS as chip (chip)}
+                    <button type="button" class="rounded-full border border-border min-h-9 px-3 text-xs hover:bg-surface2" onclick={() => appendNote('subjective', chip)}>{chip}</button>
+                  {/each}
+                </div>
+              </Field>
+              <Field label="Objective" forId="co-objective">
+                <textarea id="co-objective" class="input cell-input" rows="2" placeholder="Examination findings — vitals are pre-filled where recorded…" bind:value={note.objective} onkeydown={(e) => onNoteKeydown(e, 'objective')}></textarea>
+                <div class="mt-1">
+                  <button type="button" class="rounded-full border border-border min-h-9 px-3 text-xs hover:bg-surface2 disabled:opacity-50" disabled={!latestVitalsText} onclick={() => appendNote('objective', latestVitalsText)}>Insert latest vitals</button>
+                </div>
+              </Field>
+              {#if !detail.vitals.length}
+                {#if showRecordVitals}
+                  <VitalsForm
+                    draftKey={store.encounterId ? `vitals-draft-${store.encounterId}` : ''}
+                    saving={savingVitals}
+                    onsubmit={saveVitals}
+                  />
+                {:else}
+                  <div class="flex flex-wrap items-center gap-2">
+                    <Button class="min-h-10" variant="ghost" onclick={() => (showRecordVitals = true)}>Record vitals</Button>
+                    <span class="muted text-xs">None recorded yet — triage usually captures these at the desk.</span>
+                  </div>
+                {/if}
+              {/if}
+            </div>
+          </details>
+          <div class="flex flex-wrap gap-2">
+            <Button type="submit" value="draft" loading={savingNote}>Save draft</Button>
+            <Button type="submit" value="sign" variant="primary" loading={savingNote}>Save &amp; sign note</Button>
+            {#if editingNoteId}<Button type="button" onclick={cancelEditNote}>Cancel edit</Button>{/if}
+          </div>
         </form>
         {#each detail.notes as n (n.id)}
           <div class="mt-3 border-t pt-2 border-border">
@@ -1210,10 +1105,10 @@
               <Badge variant={badgeVariant(n.status)}>{n.status}</Badge>
               <span class="muted">{fmtDate(n.created_at)}</span>
             </p>
-            {#if n.subjective}<p class="text-sm"><strong>S:</strong> {n.subjective}</p>{/if}
-            {#if n.objective}<p class="text-sm"><strong>O:</strong> {n.objective}</p>{/if}
-            {#if n.assessment}<p class="text-sm"><strong>A:</strong> {n.assessment}</p>{/if}
-            {#if n.plan}<p class="text-sm"><strong>P:</strong> {n.plan}</p>{/if}
+            {#if n.assessment}<p class="text-sm"><strong>Assessment:</strong> {n.assessment}</p>{/if}
+            {#if n.plan}<p class="text-sm"><strong>Plan:</strong> {n.plan}</p>{/if}
+            {#if n.subjective}<p class="muted text-sm"><strong>S:</strong> {n.subjective}</p>{/if}
+            {#if n.objective}<p class="muted text-sm"><strong>O:</strong> {n.objective}</p>{/if}
             {#if n.status !== 'SIGNED'}
               <div class="mt-1 flex gap-2">
                 <Button class="min-h-10" onclick={() => startEditNote(n)}><SettingsIcon size={13} aria-hidden="true" /> Edit</Button>
@@ -1467,7 +1362,6 @@
           <div class="flex flex-wrap items-center gap-2">
             <strong class="w-28 shrink-0">Vitals</strong>
             <span class="min-w-0 flex-1">{latestVitalsText || 'Not recorded'}</span>
-            <Button class="min-h-10" variant="ghost" onclick={() => goSection('vitals')}>Open</Button>
           </div>
           <div class="flex flex-wrap items-center gap-2">
             <strong class="w-28 shrink-0">Note</strong>
@@ -1481,7 +1375,7 @@
                 {#each detail.diagnoses as d, i (d.id)}{#if i > 0}, {/if}{d.description} <span class="muted">({d.diagnosis_type})</span>{/each}
               {:else}None recorded{/if}
             </span>
-            <Button class="min-h-10" variant="ghost" onclick={() => goSection('diagnoses')}>Open</Button>
+            <Button class="min-h-10" variant="ghost" onclick={() => goSection('note')}>Open</Button>
           </div>
           <div class="flex flex-wrap items-center gap-2">
             <strong class="w-28 shrink-0">Prescriptions</strong>
@@ -1518,22 +1412,16 @@
   {#if detail.encounter.status === 'IN_PROGRESS'}
     <div class="sticky bottom-0 z-10 mt-3 flex items-center gap-2 rounded-lg border border-border bg-surface px-3 py-2 shadow-[0_-2px_8px_rgba(0,0,0,0.06)]" role="region" aria-label="Next step">
       <span class="min-w-0 flex-1 truncate text-sm">
-        {#if section === 'vitals'}<strong>Step 1 of 5 · Vitals</strong> <span class="muted">· triage vitals are optional</span>
-        {:else if section === 'note'}{#if signedNote}<strong>Note signed ✓</strong> <span class="muted">· next: diagnoses</span>{:else if unsignedNote}<strong>Note saved — unsigned</strong> <span class="muted">· sign it to continue</span>{:else}<strong>Step 2 of 5 · Note</strong> <span class="muted">· write the SOAP note, then Add note</span>{/if}
-        {:else if section === 'diagnoses'}<strong>Step 3 of 5 · Diagnoses</strong> <span class="muted">· {detail.diagnoses.length} recorded</span>
-        {:else if section === 'orders'}<strong>Step 4 of 5 · Orders</strong> <span class="muted">· {detail.prescriptions.length + detail.lab_orders.length} placed</span>
-        {:else}<strong>Step 5 of 5 · Review &amp; close</strong> <span class="muted">· {signedNote ? 'ready to close when you are' : 'sign a note before closing'}</span>{/if}
+        {#if section === 'note'}{#if signedNote}<strong>Note signed ✓</strong> <span class="muted">· next: orders</span>{:else if unsignedNote}<strong>Note saved — unsigned</strong> <span class="muted">· sign it to continue</span>{:else}<strong>Step 1 of 3 · Note</strong> <span class="muted">· assessment &amp; plan first, history from triage below</span>{/if}
+        {:else if section === 'orders'}<strong>Step 2 of 3 · Orders</strong> <span class="muted">· {detail.prescriptions.length + detail.lab_orders.length} placed</span>
+        {:else}<strong>Step 3 of 3 · Review &amp; close</strong> <span class="muted">· {signedNote ? 'ready to close when you are' : 'sign a note before closing'}</span>{/if}
       </span>
-      {#if section === 'vitals'}
-        <Button class="min-h-10 shrink-0" onclick={() => goSection('note')}>Next: Note</Button>
-      {:else if section === 'note'}
+      {#if section === 'note'}
         {#if unsignedNote && !signedNote}
           <Button variant="primary" class="min-h-10 shrink-0" loading={signingNote} onclick={() => void signUnsignedNote()}>Sign note</Button>
         {:else}
-          <Button variant="primary" class="min-h-10 shrink-0" onclick={() => goSection('diagnoses')}>Next: Diagnoses</Button>
+          <Button variant="primary" class="min-h-10 shrink-0" onclick={() => goSection('orders')}>Next: Orders</Button>
         {/if}
-      {:else if section === 'diagnoses'}
-        <Button class="min-h-10 shrink-0" onclick={() => goSection('orders')}>Next: Orders</Button>
       {:else if section === 'orders'}
         <Button class="min-h-10 shrink-0" onclick={() => goSection('review')}>Next: Review &amp; close</Button>
       {:else}
