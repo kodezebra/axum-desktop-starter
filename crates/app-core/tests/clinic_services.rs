@@ -1150,6 +1150,40 @@ fn medicine_master_price_defaults_and_updates() {
 }
 
 #[test]
+fn medicine_update_changes_details_and_rejects_taken_code() {
+    let (svc, actor, _encounter) = setup_encounter();
+    let c = &svc.clinic;
+    let input = |code: &str, name: &str, price: i64| MedicineInput {
+        code: code.into(),
+        name: name.into(),
+        generic_name: Some("Amoxicillin".into()),
+        strength: Some("500mg".into()),
+        dosage_form: Some("Capsule".into()),
+        unit: Some("capsule".into()),
+        selling_price: price,
+        drug_product_id: None,
+        strength_mg: None,
+        aliases: None,
+        track_expiry: true,
+    };
+    let med = c.pharmacy.create_medicine(input("AMOX500", "Amoxicillin", 250), &actor).unwrap();
+    c.pharmacy.create_medicine(input("PARA500", "Paracetamol", 300), &actor).unwrap();
+    let updated = c
+        .pharmacy
+        .update_medicine(med.id, input("AMOX500C", "Amoxicillin capsules", 350), &actor)
+        .unwrap();
+    assert_eq!(updated.code, "AMOX500C");
+    assert_eq!(updated.name, "Amoxicillin capsules");
+    assert_eq!(updated.unit, "capsule");
+    assert_eq!(updated.selling_price, 350);
+    assert!(updated.is_active);
+    // Keeping the same code is fine; taking another medicine's is not.
+    assert!(c.pharmacy.update_medicine(med.id, input("AMOX500C", "Amoxicillin capsules", 350), &actor).is_ok());
+    assert!(c.pharmacy.update_medicine(med.id, input("PARA500", "Amoxicillin capsules", 350), &actor).is_err());
+    assert!(c.pharmacy.update_medicine(med.id, input("AMOX500C", "Amoxicillin capsules", -1), &actor).is_err());
+}
+
+#[test]
 fn expired_batches_are_never_dispensed_and_zero_selling_price_is_rejected() {
     let (svc, actor, encounter) = setup_encounter();
     let c = &svc.clinic;

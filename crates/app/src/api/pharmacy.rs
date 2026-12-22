@@ -46,6 +46,10 @@ pub fn routes() -> Router<AppState> {
             axum::routing::put(set_medicine_price),
         )
         .route(
+            "/api/v1/medicines/{id}",
+            axum::routing::put(update_medicine),
+        )
+        .route(
             "/api/v1/medicines/{id}/archive",
             axum::routing::post(archive_medicine),
         )
@@ -99,6 +103,20 @@ async fn set_medicine_price(
         crate::api::blocking(state.clinic.clone(), move |c| {
             c.pharmacy
                 .set_medicine_price(id, input.price_ugx, &user.user_id.to_string())
+        })
+        .await?,
+    ))
+}
+
+async fn update_medicine(
+    State(state): State<AppState>,
+    Extension(user): Extension<CurrentUser>,
+    Path(id): Path<Uuid>,
+    Json(input): Json<MedicineInput>,
+) -> ApiResult<Json<Medicine>> {
+    Ok(Json(
+        crate::api::blocking(state.clinic.clone(), move |c| {
+            c.pharmacy.update_medicine(id, input, &user.user_id.to_string())
         })
         .await?,
     ))

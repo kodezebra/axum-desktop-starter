@@ -87,6 +87,49 @@ impl PharmacyService {
         Ok(updated)
     }
 
+    /// Correct a medicine's catalogue details (code, name, generic,
+    /// strength, form, unit, master price, expiry tracking). Stock
+    /// batches, prescription history, the archive flag and the
+    /// drug-reference link are untouched. A code already used by
+    /// another medicine is rejected by the unique constraint.
+    pub fn update_medicine(&self, id: Uuid, input: MedicineInput, actor: &str) -> Result<Medicine> {
+        let cleaned = validate_medicine(&input)?;
+        let strength_mg = cleaned.strength_mg.or_else(|| {
+            crate::db::drug_repo::parse_strength_mg(&cleaned.strength, &cleaned.dosage_form)
+        });
+        let mut db = self.db.lock().expect("db lock poisoned");
+        let tx = db.transaction()?;
+        let existing = pharmacy_repo::require_medicine(&tx, id)?;
+        let updated = Medicine {
+            id,
+            code: cleaned.code,
+            name: cleaned.name,
+            generic_name: cleaned.generic_name,
+            strength: cleaned.strength,
+            dosage_form: cleaned.dosage_form,
+            unit: cleaned.unit.unwrap_or_else(|| "unit".to_string()),
+            selling_price: cleaned.selling_price,
+            is_active: existing.is_active,
+            created_at: existing.created_at,
+            drug_product_id: existing.drug_product_id,
+            strength_mg,
+            aliases: cleaned.aliases,
+            track_expiry: cleaned.track_expiry,
+        };
+        pharmacy_repo::update_medicine(&tx, &updated)?;
+        support::audit(
+            &tx,
+            actor,
+            "MEDICINE_UPDATED",
+            "medicine",
+            &id.to_string(),
+            Some(updated.code.clone()),
+        )?;
+        let result = pharmacy_repo::require_medicine(&tx, id)?;
+        tx.commit()?;
+        Ok(result)
+    }
+
     /// Remove a medicine created by mistake (soft-hide, never
     /// delete): it vanishes from the catalogue and prescribing,
     /// while its batches and prescription/dispensing history stay
