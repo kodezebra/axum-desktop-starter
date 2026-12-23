@@ -12,7 +12,8 @@ manifest accepted by the Reference Library's "Import dataset" button
 
 Only active LOINC terms are emitted. Panel membership and EXAMPLE_UNITS
 are carried over; reference ranges are not part of LOINC core and stay a
-facility concern.
+facility concern. Use --codes/--codes-from-local to keep only the terms
+you need instead of the full release.
 """
 
 import argparse
@@ -90,7 +91,36 @@ def main() -> int:
     parser.add_argument("output", help="dataset JSON to write")
     parser.add_argument("--version", default="unknown", help="LOINC release, e.g. 2.80")
     parser.add_argument("--limit", type=int, default=0, help="only N terms (smoke tests)")
+    parser.add_argument(
+        "--codes",
+        default="",
+        help="comma-separated LOINC codes to keep (others are dropped)",
+    )
+    parser.add_argument(
+        "--codes-from-local",
+        default="",
+        help="app.sqlite path: keep the LOINC codes already on local lab tests",
+    )
     args = parser.parse_args()
+
+    wanted: set[str] = {c.strip() for c in args.codes.split(",") if c.strip()}
+    if args.codes_from_local:
+        import sqlite3
+
+        conn = sqlite3.connect(f"file:{args.codes_from_local}?mode=ro", uri=True)
+        try:
+            for (code,) in conn.execute(
+                "SELECT DISTINCT loinc_code FROM lab_tests "
+                "WHERE loinc_code IS NOT NULL AND trim(loinc_code) != ''"
+            ):
+                wanted.add(code.strip())
+        finally:
+            conn.close()
+        if not wanted:
+            print(
+                "warning: no LOINC codes on local lab tests; importing all terms",
+                file=sys.stderr,
+            )
 
     release = Release(args.source)
     loinc_rows = rows(release, "Loinc.csv")
@@ -110,6 +140,8 @@ def main() -> int:
     for row in loinc_rows:
         code = (row.get("LOINC_NUM") or "").strip()
         if not code:
+            continue
+        if wanted and code not in wanted:
             continue
         status = (row.get("STATUS") or "").strip().upper()
         if status and status != "ACTIVE":
@@ -147,6 +179,18 @@ def main() -> int:
         tests.append(record)
         if args.limit and len(tests) >= args.limit:
             break
+
+    # A filtered import keeps panel components only when the component
+    # itself is kept, otherwise the manifest would reference a missing term.
+    kept_codes = {t["loincCode"] for t in tests}
+    for test in tests:
+        if "components" in test:
+            test["components"] = [
+                c for c in test["components"] if c.split(":", 1)[1] in kept_codes
+            ]
+            if not test["components"]:
+                test.pop("components")
+                test.pop("isPanel", None)
 
     dataset = {
         "format": "droryx-reference-dataset",

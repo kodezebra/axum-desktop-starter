@@ -14,7 +14,9 @@ entity URIs, MMS codes, titles, definitions, synonyms, chapters and the
 MMS parent hierarchy are preserved; ICD-10 mappings are intentionally not
 guessed (import WHO's mapping table separately when available).
 
-Use --limit N for a smoke test against a handful of entities.
+Use --limit N for a smoke test against a handful of entities. For a lean
+library use --per-chapter N (all chapters/blocks plus N entries each) or
+--max-records M; rare diagnoses can still be added as facility customs.
 """
 
 import argparse
@@ -67,6 +69,18 @@ def main() -> int:
         help="ICD-11 release, e.g. 2024-01 (or ICD11_RELEASE)",
     )
     parser.add_argument("--limit", type=int, default=0, help="stop after N entities")
+    parser.add_argument(
+        "--per-chapter",
+        type=int,
+        default=0,
+        help="keep every chapter/group node plus at most N entries per chapter",
+    )
+    parser.add_argument(
+        "--max-records",
+        type=int,
+        default=0,
+        help="global cap on non-group entries (groups are always kept)",
+    )
     args = parser.parse_args()
     if not args.release:
         print("error: --release (or ICD11_RELEASE) is required", file=sys.stderr)
@@ -121,6 +135,30 @@ def main() -> int:
             queue.append((child, own_chapter, False, url))
         if len(entities) % 100 == 0:
             print(f"fetched {len(entities)} entities…", file=sys.stderr)
+
+    # Lean subset: keep every grouping node (chapters, blocks) and at most
+    # N entries per chapter / M overall, so the library covers common work
+    # without the full MMS. Rare entries remain addable as facility customs.
+    if args.per_chapter or args.max_records:
+        kept = {url for url, item in entities.items() if item["data"].get("child")}
+        counts: collections.Counter = collections.Counter()
+        leaves = 0
+        for url, item in entities.items():
+            if url in kept:
+                continue
+            chapter = item["chapter"] or ""
+            if args.per_chapter and counts[chapter] >= args.per_chapter:
+                continue
+            if args.max_records and leaves >= args.max_records:
+                continue
+            kept.add(url)
+            counts[chapter] += 1
+            leaves += 1
+        entities = {url: item for url, item in entities.items() if url in kept}
+        print(
+            f"kept {len(entities)} entities ({leaves} entries plus groups)",
+            file=sys.stderr,
+        )
 
     id_by_uri = {}
     for url, item in entities.items():
