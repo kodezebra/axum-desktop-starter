@@ -174,6 +174,7 @@
         prescribed_by_name: rxView.prescribed_by_name,
         patient_number: rxView.patient_number,
         patient_name: rxView.patient_name,
+        patient: store.patient,
         allergies: rxView.allergies,
         encounter_number: rxView.encounter_number,
         items: rxView.items,

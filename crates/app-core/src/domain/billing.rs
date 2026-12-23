@@ -91,6 +91,10 @@ pub struct FacilityProfile {
     pub name: String,
     pub phone: String,
     pub address: String,
+    /// Town/city shown alone on narrow thermal receipts (the full
+    /// address is too long for 58/80mm paper).
+    #[serde(default)]
+    pub city: String,
     pub email: String,
     pub website: String,
     pub tax_id: String,

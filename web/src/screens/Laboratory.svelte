@@ -35,7 +35,7 @@
   import CommandPicker, { type CommandOption } from '../lib/components/CommandPicker.svelte';
   import { selectPatient, showToast, store } from '../lib/store.svelte';
   import { ArrowLeft, Check, FlaskConical, Layers, Plus, Printer, TestTubeDiagonal, X } from 'lucide-svelte';
-  import { escapeHtml, letterhead, loadFacility, metaStrip } from '../lib/printReport';
+  import { escapeHtml, letterhead, loadFacility, metaStrip, paperDate, patientAge } from '../lib/printReport';
   import PrintPreview from '../lib/components/PrintPreview.svelte';
   import Badge, { badgeVariant, type BadgeVariant } from '../lib/components/ui/Badge.svelte';
   import SegmentedControl from '../lib/components/ui/SegmentedControl.svelte';
@@ -1283,20 +1283,21 @@
       ? v.samples.map((s) => `${escapeHtml(s.accession_number)} · ${escapeHtml(s.specimen_type)}${s.tube_type ? ` · ${escapeHtml(s.tube_type)}` : ''} · ${escapeHtml(s.status)}`).join('<br>')
       : '—';
     const verifiedLine = v.order.verified_at
-      ? `Verified ${fmtDate(v.order.verified_at)}${v.verified_by_name ? ` by ${escapeHtml(v.verified_by_name)}` : ''}${v.order.critical_notified_to ? ` · Critical notified to ${escapeHtml(v.order.critical_notified_to)}` : ''}`
+      ? `Verified ${paperDate(v.order.verified_at)}${v.verified_by_name ? ` by ${escapeHtml(v.verified_by_name)}` : ''}${v.order.critical_notified_to ? ` · Critical notified to ${escapeHtml(v.order.critical_notified_to)}` : ''}`
       : 'Not yet verified';
     const body =
       letterhead(`Order ${v.order.order_number}`, facility) +
       `<div style="display:flex;align-items:center;gap:16px;"><div class="doc-title" style="margin-bottom:2px;">Laboratory &amp; Imaging Result</div><span style="margin-left:auto;">${preliminary ? '' : '<span class="stamp">FINAL</span>'}</span></div>` +
       `<p class="doc-sub">${preliminary ? 'Preliminary — not yet verified' : 'Final verified result'}</p>` +
       metaStrip([
-        ['Patient', `${v.patient_number} — ${v.patient_name}`],
-        ['Sex / DOB', patient ? [patient.sex, patient.date_of_birth].filter(Boolean).join(' · ') : ''],
-        ['Blood group', patient?.blood_group ?? ''],
+        ['Patient', v.patient_name],
+        ['Age / Sex', patient ? [patientAge(patient.date_of_birth, patient.dob_estimated), patient.sex].filter(Boolean).join(' · ') : ''],
+        ['Phone', patient?.phone ?? ''],
+        ['Blood group', patient?.blood_group ?? '', false, true],
         ['Order', v.order.order_number, true],
-        ['Ordered', fmtDate(v.order.created_at)],
+        ['Ordered', { html: paperDate(v.order.created_at) }],
         ['Priority', v.order.priority],
-        ['Reason', v.order.reason ?? ''],
+        ['Reason', v.order.reason ?? '', false, true],
       ]) +
       `<h3 class="section">Results</h3>
        ${rows}
