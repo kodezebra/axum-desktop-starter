@@ -1,3 +1,4 @@
+use crate::config::AppPaths;
 use crate::error::Result;
 use rusqlite::Connection;
 use std::path::Path;
@@ -34,6 +35,34 @@ pub fn now_ms() -> i64 {
         .duration_since(std::time::UNIX_EPOCH)
         .map(|d| d.as_millis() as i64)
         .unwrap_or(0)
+}
+
+/// One-time rename of the operational database from the template's
+/// `droryx.db` to the product's `app.sqlite`.
+///
+/// Guarded and idempotent: runs only when the old file exists and the
+/// new one does not. WAL is checkpointed first, a pre-rename copy is
+/// kept under `backups/`, and the old file is left untouched if any
+/// step fails.
+pub fn migrate_db_filename(paths: &AppPaths) -> Result<()> {
+    let new_path = paths.db_path();
+    let old_path = paths.data_dir.join("droryx.db");
+    if new_path.exists() || !old_path.exists() {
+        return Ok(());
+    }
+    {
+        let conn = open(&old_path)?;
+        let _ = conn.execute_batch("PRAGMA wal_checkpoint(TRUNCATE);");
+    }
+    let backups = paths.data_dir.join("backups");
+    std::fs::create_dir_all(&backups)?;
+    let copy = backups.join(format!("pre-rename-{}.db", now_ms()));
+    std::fs::copy(&old_path, &copy)?;
+    std::fs::rename(&old_path, &new_path)?;
+    for suffix in ["-wal", "-shm"] {
+        let _ = std::fs::remove_file(format!("{}{suffix}", old_path.display()));
+    }
+    Ok(())
 }
 
 /// Open, back up (when an older schema is detected), initialise, stamp.

@@ -62,7 +62,13 @@ impl AppPaths {
     }
 
     pub fn db_path(&self) -> PathBuf {
-        self.data_dir.join("droryx.db")
+        self.data_dir.join("app.sqlite")
+    }
+
+    /// Standard clinical reference library, kept apart from operational
+    /// and facility data. Rebuildable from a dataset.
+    pub fn reference_db_path(&self) -> PathBuf {
+        self.data_dir.join("references.sqlite")
     }
 
     pub fn log_dir(&self) -> PathBuf {

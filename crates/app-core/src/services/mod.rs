@@ -46,34 +46,48 @@ impl ClinicServices {
     }
 }
 
-/// Server-facing facade: owns the one host connection and exposes the
-/// clinic services plus whole-database operations (backup, integrity).
-/// One connection behind a mutex, always called from blocking threads
-/// in the server crate — never held across an `.await`.
+/// Server-facing facade: owns the host connection and the standard
+/// reference library, and exposes the clinic services plus whole-database
+/// operations (backup, integrity). One connection per database behind its
+/// own mutex, always called from blocking threads in the server crate —
+/// never held across an `.await`, and never both locks at once.
 #[derive(Clone)]
 pub struct Services {
     pub clinic: ClinicServices,
+    pub references: crate::references::ReferenceStore,
     db: Arc<Mutex<Connection>>,
 }
 
 impl Services {
     pub fn new(paths: &crate::config::AppPaths) -> crate::error::Result<Self> {
+        crate::db::migrate_db_filename(paths)?;
         let conn = crate::db::open_ready(&paths.db_path())?;
+        let references =
+            crate::references::ReferenceStore::open(&paths.reference_db_path())?;
+        references.import_builtin_if_empty(&conn)?;
         let db = Arc::new(Mutex::new(conn));
         Ok(Self {
             clinic: ClinicServices::new(db.clone()),
+            references,
             db,
         })
     }
 
-    /// In-memory database for tests: full clinic schema, no files.
+    /// In-memory databases for tests: full clinic schema plus the
+    /// reference library, no files.
     pub fn in_memory() -> Self {
         let conn = Connection::open_in_memory().expect("in-memory db");
         crate::db::init_schema(&conn).expect("clinic schema");
         let _ = conn.pragma_update(None, "user_version", crate::db::SCHEMA_VERSION);
+        let references =
+            crate::references::ReferenceStore::in_memory().expect("reference library");
+        references
+            .import_builtin_if_empty(&conn)
+            .expect("reference seed");
         let db = Arc::new(Mutex::new(conn));
         Self {
             clinic: ClinicServices::new(db.clone()),
+            references,
             db,
         }
     }

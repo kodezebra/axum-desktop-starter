@@ -643,8 +643,12 @@ export interface Diagnostics {
   dataDir: string;
   dbPath: string;
   dbSizeBytes: number;
+  referenceDbPath?: string;
+  referenceDbSizeBytes?: number;
+  referenceDatasets?: { dataset: string; version: string; recordCount: number }[];
   patientCount: number;
   integrity: string;
+  referenceIntegrity?: string;
   uptimeSecs: number;
 }
 

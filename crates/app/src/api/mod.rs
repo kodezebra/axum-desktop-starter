@@ -581,16 +581,21 @@ async fn diagnostics(
 ) -> ApiResult<impl IntoResponse> {
     require_admin(&user)?;
     let services = state.services.clone();
-    let (patient_count, integrity) = tokio::task::spawn_blocking(move || {
-        Ok::<_, AppError>((
-            services.clinic.patients.list(None, false)?.len(),
-            services.integrity_check()?,
-        ))
-    })
-    .await
-    .map_err(join_err)??;
+    let (patient_count, integrity, reference_integrity, reference_datasets) =
+        tokio::task::spawn_blocking(move || {
+            Ok::<_, AppError>((
+                services.clinic.patients.list(None, false)?.len(),
+                services.integrity_check()?,
+                services.references.integrity_check()?,
+                services.references.datasets()?,
+            ))
+        })
+        .await
+        .map_err(join_err)??;
     let db_path = state.paths.db_path();
     let db_size = std::fs::metadata(&db_path).map(|m| m.len()).unwrap_or(0);
+    let reference_path = state.paths.reference_db_path();
+    let reference_size = std::fs::metadata(&reference_path).map(|m| m.len()).unwrap_or(0);
     Ok(Json(serde_json::json!({
         "appName": app_core::identity::APP_NAME,
         "version": env!("CARGO_PKG_VERSION"),
@@ -606,9 +611,13 @@ async fn diagnostics(
         "dataDir": state.paths.data_dir.to_string_lossy(),
         "dbPath": db_path.to_string_lossy(),
         "dbSizeBytes": db_size,
+        "referenceDbPath": reference_path.to_string_lossy(),
+        "referenceDbSizeBytes": reference_size,
+        "referenceDatasets": reference_datasets,
         "patientCount": patient_count,
         "noteCount": patient_count,
         "integrity": integrity,
+        "referenceIntegrity": reference_integrity,
         "uptimeSecs": state.started.elapsed().as_secs(),
     })))
 }
