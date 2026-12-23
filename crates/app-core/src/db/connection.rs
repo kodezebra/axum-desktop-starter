@@ -28,7 +28,7 @@ pub fn open(path: &Path) -> Result<Connection> {
 /// Highest clinic schema this build knows. `PRAGMA user_version` is
 /// stamped after `init_schema` so the backup in `open_ready` runs only
 /// once per upgrade, not on every startup.
-pub const SCHEMA_VERSION: i64 = 23;
+pub const SCHEMA_VERSION: i64 = 24;
 
 pub fn now_ms() -> i64 {
     std::time::SystemTime::now()
@@ -147,10 +147,38 @@ pub fn init_schema(conn: &Connection) -> Result<()> {
     conn.execute_batch(include_str!("migrations/0021_pharmacy_expiry.sql"))?;
     conn.execute_batch(include_str!("migrations/0022_stock_receipts.sql"))?;
     conn.execute_batch(include_str!("migrations/0023_reference_facility.sql"))?;
+    conn.execute_batch(include_str!("migrations/0024_structured_prescribing.sql"))?;
     add_column_if_missing(conn, "diagnosis_catalogue", "standard_ref_id")?;
     add_column_if_missing(conn, "lab_tests", "standard_ref_id")?;
     add_column_if_missing(conn, "drug_dose_rules", "standard_ref_id")?;
     add_column_if_missing(conn, "medicines", "standard_product_id")?;
+    for column in [
+        "medicine_name_snapshot",
+        "medicine_code_snapshot",
+        "medicine_strength_snapshot",
+        "medicine_form_snapshot",
+        "medicine_generic_snapshot",
+        "dose_unit",
+        "frequency_code",
+        "route_code",
+        "dose_template_id",
+        "dose_calculation",
+        "dose_warnings",
+        "override_reason",
+    ] {
+        add_column_if_missing(conn, "prescription_items", column)?;
+    }
+    for column in ["dose_amount", "max_single_dose_mg", "max_daily_dose_mg"] {
+        add_real_column_if_missing(conn, "prescription_items", column)?;
+    }
+    for column in ["interval_hours", "duration_days"] {
+        add_optional_int_column_if_missing(conn, "prescription_items", column)?;
+    }
+    add_int_column_if_missing(conn, "prescription_items", "prn")?;
+    conn.execute_batch(
+        "CREATE INDEX IF NOT EXISTS idx_rx_items_template
+             ON prescription_items (dose_template_id);",
+    )?;
     add_column_if_missing(conn, "payments", "voided_at")?;
     add_column_if_missing(conn, "payments", "void_reason")?;
     add_column_if_missing(conn, "payments", "voided_by")?;
@@ -258,6 +286,26 @@ fn add_real_column_if_missing(conn: &Connection, table: &str, column: &str) -> R
         .collect::<std::result::Result<_, _>>()?;
     if !names.iter().any(|n| n == column) {
         conn.execute(&format!("ALTER TABLE {table} ADD COLUMN {column} REAL"), [])?;
+    }
+    Ok(())
+}
+
+/// Nullable INTEGER variant (prescription interval/duration: NULL means
+/// "not structured", which 0 cannot express).
+fn add_optional_int_column_if_missing(
+    conn: &Connection,
+    table: &str,
+    column: &str,
+) -> Result<()> {
+    let mut stmt = conn.prepare_cached(&format!("PRAGMA table_info({table})"))?;
+    let names: Vec<String> = stmt
+        .query_map([], |row| row.get::<_, String>(1))?
+        .collect::<std::result::Result<_, _>>()?;
+    if !names.iter().any(|n| n == column) {
+        conn.execute(
+            &format!("ALTER TABLE {table} ADD COLUMN {column} INTEGER"),
+            [],
+        )?;
     }
     Ok(())
 }

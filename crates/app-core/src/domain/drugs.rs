@@ -105,6 +105,19 @@ pub struct DoseSuggestion {
     pub calculation: String,
     pub source: String,
     pub aware_class: String,
+    // Structured fields the prescription composer can submit as-is.
+    #[serde(default)]
+    pub dose_amount: Option<f64>,
+    #[serde(default)]
+    pub dose_unit: Option<String>,
+    #[serde(default)]
+    pub interval_hours: Option<i64>,
+    #[serde(default)]
+    pub max_single_dose_mg: Option<f64>,
+    #[serde(default)]
+    pub max_daily_dose_mg: Option<f64>,
+    #[serde(default)]
+    pub prn: bool,
 }
 
 pub fn fmt_num(v: f64) -> String {
@@ -296,6 +309,12 @@ pub fn suggest_dose(
         _ => None,
     };
     let calculation = format!("{calc_parts} → {}, {} × {}", dose_text, rule.frequency, duration_text);
+    let (structured_amount, structured_unit) = match (units_per_dose, unit_label.as_str()) {
+        (Some(u), "ml") => (Some(u), Some("mL".to_string())),
+        (Some(u), "puff(s)") => (Some(u), Some("puff".to_string())),
+        (Some(u), _) => (Some(u), Some("tablet".to_string())),
+        (None, _) => (Some(actual_mg), Some("mg".to_string())),
+    };
 
     Some(DoseSuggestion {
         ingredient: rule.ingredient.clone(),
@@ -317,6 +336,12 @@ pub fn suggest_dose(
             .find(|i| i.inn == rule.ingredient)
             .map(|i| i.aware_class.clone())
             .unwrap_or_default(),
+        dose_amount: structured_amount,
+        dose_unit: structured_unit,
+        interval_hours: (rule.doses_per_day > 0).then(|| (24 / rule.doses_per_day).max(1)),
+        max_single_dose_mg: rule.max_fixed_mg_per_dose,
+        max_daily_dose_mg: rule.max_fixed_mg_day,
+        prn: rule.duration_days.is_none(),
     })
 }
 
