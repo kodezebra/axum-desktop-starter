@@ -4,6 +4,7 @@
     createMedicine,
     dispensePrescription,
     encounterDetail,
+    getPatient,
     getPrescription,
     listMedicines,
     listPendingPrescriptions,
@@ -244,6 +245,7 @@
   async function printPrescriptionFor(v: PrescriptionView) {
     const facility = await loadFacility().catch(() => null);
     const enc = await encounterDetail(v.prescription.encounter_id).catch(() => null);
+    const patient = await getPatient(v.prescription.patient_id).catch(() => null);
     const signed = enc?.notes.filter((n) => n.status === 'SIGNED').at(-1);
     printBody = prescriptionBody({
       rx: {
@@ -252,6 +254,7 @@
         prescribed_by_name: v.prescribed_by_name,
         patient_number: v.patient_number,
         patient_name: v.patient_name,
+        patient,
         allergies: v.allergies,
         encounter_number: v.encounter_number,
         items: v.items,

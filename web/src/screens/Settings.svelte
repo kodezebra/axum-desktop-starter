@@ -28,7 +28,7 @@
   import { Contrast, Download, Moon, Sun } from 'lucide-svelte';
   import SegmentedControl from '../lib/components/ui/SegmentedControl.svelte';
   import AlertDialog from '../lib/components/ui/AlertDialog.svelte';
-  import { escapeHtml, invalidateFacilityCache, letterhead, loadFacility } from '../lib/printReport';
+  import { escapeHtml, facilityAddressLine, invalidateFacilityCache, letterhead, loadFacility } from '../lib/printReport';
   import PrintPreview from '../lib/components/PrintPreview.svelte';
   import { SYSTEM_PHRASES } from '../lib/phrases';
   import { DEFAULT_VITALS } from '../lib/vitalsDefaults';
@@ -91,7 +91,7 @@
   });
 
   let facility = $state<FacilityProfile>({
-    name: 'DrOryx', phone: '', address: '', email: '', website: '', tax_id: '', receipt_footer: '', invoice_paper: 'a4', lab_paper: 'a4', show_icd_refs: true, logo_data_url: null,
+    name: 'DrOryx', phone: '', address: '', city: '', email: '', website: '', tax_id: '', receipt_footer: '', invoice_paper: 'a4', lab_paper: 'a4', show_icd_refs: true, logo_data_url: null,
   });
   let savingFacility = $state(false);
   const facilityQuery = createQuery(() => ({
@@ -542,6 +542,7 @@
             <Field label="Website" forId="se-facility-website"><input id="se-facility-website" class="input" maxlength="200" bind:value={facility.website} placeholder="example.com" /></Field>
             <Field label="Tax ID" forId="se-facility-tax-id"><input id="se-facility-tax-id" class="input" maxlength="60" bind:value={facility.tax_id} /></Field>
             <Field label="Address" forId="se-facility-address" class="@sm:col-span-2"><textarea id="se-facility-address" class="input" rows="2" maxlength="500" bind:value={facility.address}></textarea></Field>
+            <Field label="City" forId="se-facility-city" hint="Shown alone on thermal receipts"><input id="se-facility-city" class="input" maxlength="80" bind:value={facility.city} placeholder="Mukono" /></Field>
             <Field label="Receipt footer" forId="se-facility-footer" class="@sm:col-span-2"><input id="se-facility-footer" class="input" maxlength="500" bind:value={facility.receipt_footer} placeholder="Thank you." /></Field>
             <Field label="Invoice paper" forId="se-facility-invoice-paper">
               <select id="se-facility-invoice-paper" class="input" bind:value={facility.invoice_paper}>
@@ -574,7 +575,7 @@
               <div class="min-w-0">
                 <p class="truncate font-extrabold">{facility.name || 'Dr Oryx'}</p>
                 <p class="muted truncate text-[11px]">
-                  {[facility.address, [facility.phone, facility.email, facility.website].filter(Boolean).join(' · ')].filter(Boolean).join(' · ') || 'Clinic · Laboratory · Pharmacy'}
+                  {[facilityAddressLine(facility.address, facility.city), [facility.phone, facility.email, facility.website].filter(Boolean).join(' · ')].filter(Boolean).join(' · ') || 'Clinic · Laboratory · Pharmacy'}
                 </p>
               </div>
               <span class="muted ml-auto shrink-0 text-xs">Invoice INV-…</span>

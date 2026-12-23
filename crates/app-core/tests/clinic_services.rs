@@ -603,6 +603,7 @@ fn facility_profile_roundtrips_and_validates_logo() {
                 name: " Sunrise Clinic ".into(),
                 phone: "+256 772 000 000".into(),
                 address: "14 Acacia Ave".into(),
+                city: "Mukono".into(),
                 email: "care@sunrise.example".into(),
                 website: "sunrise.example".into(),
                 tax_id: "1001234567".into(),
@@ -619,6 +620,7 @@ fn facility_profile_roundtrips_and_validates_logo() {
     let loaded = c.billing.facility_profile().unwrap();
     assert!(!loaded.show_icd_refs);
     assert_eq!(loaded.tax_id, "1001234567");
+    assert_eq!(loaded.city, "Mukono");
     assert_eq!(loaded.receipt_footer, "Thank you for visiting.");
     assert_eq!(loaded.invoice_paper, "thermal80");
     assert_eq!(loaded.lab_paper, "a5");

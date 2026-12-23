@@ -30,7 +30,7 @@
   import Field from '../lib/components/ui/Field.svelte';
   import { showToast, store } from '../lib/store.svelte';
   import { ArrowLeft, Printer, TriangleAlert, Wallet } from 'lucide-svelte';
-  import { escapeHtml, letterhead, loadFacility, metaStrip } from '../lib/printReport';
+  import { escapeHtml, letterhead, loadFacility, metaStrip, paperDate, patientAge } from '../lib/printReport';
   import PrintPreview from '../lib/components/PrintPreview.svelte';
   import DatePicker from '../lib/components/ui/DatePicker.svelte';
   import Badge, { badgeVariant } from '../lib/components/ui/Badge.svelte';
@@ -350,7 +350,7 @@
         const rows = step.items
           .map(
             (it) =>
-              `<tr><td><strong>${escapeHtml(it.description)}</strong> <span class="muted">· ${escapeHtml(it.item_type)}</span></td><td class="num">${it.quantity}</td><td class="num">${escapeHtml(ugx(it.unit_price))}</td><td class="num">${escapeHtml(ugx(it.total))}</td></tr>`,
+              `<tr><td><strong>${escapeHtml(it.description)}</strong> <span class="muted a4-only">· ${escapeHtml(it.item_type)}</span>${it.quantity > 1 ? `<span class="thermal-only"> × ${it.quantity}</span>` : ''}</td><td class="num col-qty">${it.quantity}</td><td class="num col-unit">${escapeHtml(ugx(it.unit_price))}</td><td class="num">${escapeHtml(ugx(it.total))}</td></tr>`,
           )
           .join('');
         return `<div class="bill-group"><div class="bill-group-head"><span class="bill-group-title">${escapeHtml(title)}</span><span class="bill-group-total">${escapeHtml(ugx(step.total))}</span></div><table class="report"><tbody>${rows}</tbody></table></div>`;
@@ -362,15 +362,16 @@
     const body =
       letterhead(`${docLabel} ${inv.invoice_number}`, facility) +
       `<div style="display:flex;align-items:center;gap:16px;"><div class="doc-title" style="margin-bottom:2px;">${docLabel}</div><span style="margin-left:auto;">${stamp}</span></div>` +
-      `<p class="doc-sub">${escapeHtml(inv.invoice_number)} · ${escapeHtml(inv.status.replace('_', ' '))}</p>` +
+      `<p class="doc-sub a4-only">${escapeHtml(inv.invoice_number)} · ${escapeHtml(inv.status.replace('_', ' '))}</p>` +
       metaStrip([
-        ['Patient', patient ? `${patient.patient_number} — ${patient.first_name} ${patient.last_name}` : ''],
-        ['Sex / DOB', patient ? [patient.sex, patient.date_of_birth].filter(Boolean).join(' · ') : ''],
-        ['Blood group', patient?.blood_group ?? ''],
-        ['Issued', fmtDate(inv.created_at)],
-        ['Due date', inv.due_date ?? ''],
-        ['Billed to', account],
-        ['Tax ID', facility?.tax_id ?? '', true],
+        ['Patient', patient ? `${patient.first_name} ${patient.last_name}` : ''],
+        ['Age / Sex', patient ? [patientAge(patient.date_of_birth, patient.dob_estimated), patient.sex].filter(Boolean).join(' · ') : ''],
+        ['Phone', patient?.phone ?? ''],
+        ['Blood group', patient?.blood_group ?? '', false, true],
+        ['Issued', { html: paperDate(inv.created_at) }],
+        ['Due date', { html: paperDate(inv.due_date) }, false, true],
+        ['Billed to', account, false, true],
+        ['Tax ID', facility?.tax_id ?? '', true, true],
       ]) +
       `<h3 class="section">Charges</h3>${groupHtml}
        <div class="totals">

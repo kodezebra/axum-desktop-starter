@@ -1009,6 +1009,7 @@ export interface FacilityProfile {
   name: string;
   phone: string;
   address: string;
+  city: string;
   email: string;
   website: string;
   tax_id: string;

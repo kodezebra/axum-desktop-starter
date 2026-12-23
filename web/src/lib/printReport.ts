@@ -2,7 +2,7 @@
 // window (popup) with pro medical styling. The opener page is left
 // untouched; printing is the browser's own dialog (Save as PDF works
 // from there too).
-import { fmtDate, getFacility, type FacilityProfile } from './api';
+import { fmtDate, fmtDateOnly, getFacility, type FacilityProfile, type Patient } from './api';
 
 let facilityCache: FacilityProfile | null = null;
 
@@ -60,6 +60,12 @@ function paperCss(paper: PrintPaper): string {
   .letterhead img.logo { height: 44px; }
   .letterhead .brand { font-size: 20px; }
   .letterhead { flex-wrap: wrap; }
+  .letterhead .contacts .addr-full { display: none; }
+  .letterhead .contacts .addr-city { display: inline; }
+  .letterhead .contacts .reach-extra { display: none; }
+  .a4-only { display: none; }
+  .thermal-only { display: inline; }
+  .col-qty, .col-unit { display: none; }
   .letterhead .sub { margin-left: 0; width: 100%; text-align: left; }
   .meta .item { min-width: 42%; }
   table.report th, table.report td { padding: 4px 5px; font-size: 10.5px; }
@@ -71,6 +77,12 @@ function paperCss(paper: PrintPaper): string {
   body { font-size: 10px; }
   .sheet { max-width: 50mm; }
   .letterhead { flex-wrap: wrap; }
+  .letterhead .contacts .addr-full { display: none; }
+  .letterhead .contacts .addr-city { display: inline; }
+  .letterhead .contacts .reach-extra { display: none; }
+  .a4-only { display: none; }
+  .thermal-only { display: inline; }
+  .col-qty, .col-unit { display: none; }
   .letterhead .sub { margin-left: 0; width: 100%; text-align: left; }
   .letterhead img.logo { height: 36px; }
   .letterhead .brand { font-size: 19px; }
@@ -118,6 +130,8 @@ function printCss(origin: string, paper: PrintPaper = 'a4'): string {
   .letterhead { display: flex; align-items: center; gap: 14px; border-bottom: 3px solid #c75109; padding-bottom: 14px; }
   .letterhead img.logo { height: 54px; width: auto; max-width: 170px; object-fit: contain; }
   .letterhead .contacts { color: #3f3f46; font-size: 12.5px; font-weight: 600; line-height: 1.55; }
+  .letterhead .contacts .addr-city { display: none; }
+  .thermal-only { display: none; }
   .letterhead .brand { font-size: 26px; font-weight: 800; line-height: 1.15; letter-spacing: .2px; }
   .letterhead .brand .accent { color: #c75109; }
   .letterhead .sub { margin-left: auto; text-align: right; color: #3f3f46; font-size: 13px; font-weight: 600; font-family: 'IBM Plex Mono', ui-monospace, monospace; }
@@ -156,6 +170,16 @@ function printCss(origin: string, paper: PrintPaper = 'a4'): string {
 `;
 }
 
+/** Full address line for letterheads: street/area with the city
+ * appended once (the city alone is what thermal paper prints). */
+export function facilityAddressLine(address: string, city: string): string {
+  const a = address.trim();
+  const c = city.trim();
+  if (!a) return c;
+  if (!c || a.toLowerCase().includes(c.toLowerCase())) return a;
+  return `${a}, ${c}`;
+}
+
 /**
  * Document letterhead: facility logo (uploaded or default mark) +
  * facility name + contact lines (only non-empty fields) + the
@@ -171,11 +195,25 @@ export function letterhead(rightLine: string, facility?: FacilityProfile | null)
     ? `<img class="logo" src="${escapeHtml(facility.logo_data_url)}" alt="" />`
     : LOGO_SVG;
   const contactLines: string[] = [];
-  if (facility?.address.trim()) contactLines.push(escapeHtml(facility.address));
-  const reach = [facility?.phone, facility?.email, facility?.website]
+  const fullAddress = facilityAddressLine(facility?.address ?? '', facility?.city ?? '');
+  const shortAddress = facility?.city.trim() || facility?.address.trim() || '';
+  // Full address on A4/A5; thermal paper swaps it for the city alone
+  // (paperCss toggles .addr-full/.addr-city). Empty city falls back to
+  // the address so old profiles still print something.
+  if (fullAddress) {
+    contactLines.push(
+      `<span class="addr-full">${escapeHtml(fullAddress)}</span>` +
+        `<span class="addr-city">${escapeHtml(shortAddress)}</span>`,
+    );
+  }
+  const reach: string[] = [];
+  if (facility?.phone.trim()) reach.push(escapeHtml(facility.phone.trim()));
+  const extras = [facility?.email, facility?.website]
     .map((v) => v?.trim())
     .filter(Boolean)
     .map(escapeHtml);
+  // Email/website are hidden on thermal paper (city · phone only).
+  if (extras.length) reach.push(`<span class="reach-extra">${extras.join(' &middot; ')}</span>`);
   if (reach.length) contactLines.push(reach.join(' &middot; '));
   if (!contactLines.length) contactLines.push('Clinic &middot; Laboratory &middot; Pharmacy');
   return `<div class="letterhead">${logo}
@@ -185,11 +223,54 @@ export function letterhead(rightLine: string, facility?: FacilityProfile | null)
   </div>`;
 }
 
-/** Label/value meta strip used under report titles. */
-export function metaStrip(items: [string, string, boolean?][]): string {
+/** Compact age for printed documents, derived from the date of birth
+ * (age is never stored): months under 2 years, whole years after that,
+ * prefixed with "~" when the date was estimated from a stated age. */
+export function patientAge(dateOfBirth: string | null | undefined, estimated?: boolean): string {
+  if (!dateOfBirth) return '';
+  const [year, month, day] = dateOfBirth.slice(0, 10).split('-').map(Number);
+  if (!year || !month || !day) return '';
+  const now = new Date();
+  let months = (now.getFullYear() - year) * 12 + (now.getMonth() + 1 - month);
+  if (now.getDate() < day) months -= 1;
+  if (months < 0) return '';
+  return `${estimated ? '~' : ''}${months < 24 ? `${months} mo` : `${Math.floor(months / 12)} yr`}`;
+}
+
+/** Long date on A4/A5, compact d/m/yyyy on thermal paper. Returns
+ * pre-built HTML (the two variants toggle via .a4-only/.thermal-only). */
+export function paperDate(iso: string | null | undefined): string {
+  if (!iso?.trim()) return '';
+  const raw = iso.trim();
+  const dateOnly = /^\d{4}-\d{2}-\d{2}$/.test(raw);
+  let year: number;
+  let month: number;
+  let day: number;
+  if (dateOnly) {
+    [year, month, day] = raw.split('-').map(Number);
+  } else {
+    const d = new Date(raw);
+    if (Number.isNaN(d.getTime())) return escapeHtml(raw);
+    year = d.getFullYear();
+    month = d.getMonth() + 1;
+    day = d.getDate();
+  }
+  const long = dateOnly ? fmtDateOnly(raw) : fmtDate(raw);
+  return `<span class="a4-only">${escapeHtml(long)}</span><span class="thermal-only">${day}/${month}/${year}</span>`;
+}
+
+/** Meta strip value: plain text (escaped) or pre-built HTML. */
+export type MetaValue = string | { html: string };
+
+/** Label/value meta strip used under report titles. The optional
+ * fourth element marks a row as A4-only (hidden on thermal paper). */
+export function metaStrip(items: [string, MetaValue, boolean?, boolean?][]): string {
   const rows = items
-    .filter(([, v]) => v.trim() !== '')
-    .map(([k, v, mono]) => `<div class="item"><span class="k">${escapeHtml(k)}</span><span class="v${mono ? ' mono' : ''}">${escapeHtml(v)}</span></div>`)
+    .filter(([, v]) => (typeof v === 'string' ? v.trim() !== '' : v.html !== ''))
+    .map(([k, v, mono, a4Only]) => {
+      const value = typeof v === 'string' ? escapeHtml(v) : v.html;
+      return `<div class="item${a4Only ? ' a4-only' : ''}"><span class="k">${escapeHtml(k)}</span><span class="v${mono ? ' mono' : ''}">${value}</span></div>`;
+    })
     .join('');
   return rows ? `<div class="meta">${rows}</div>` : '';
 }
@@ -202,6 +283,8 @@ export interface PrescriptionPrintData {
   prescribed_by_name: string | null;
   patient_number: string;
   patient_name: string;
+  /** Full record when available, for age/sex/phone on the slip. */
+  patient?: Patient | null;
   allergies: string | null;
   encounter_number: string;
   items: {
@@ -236,10 +319,12 @@ export function prescriptionBody(args: {
   return (
     letterhead(`Prescription ${rx.prescription_number}`, facility) +
     `<div class="doc-title">Prescription</div>` +
-    `<p class="doc-sub">${escapeHtml(rx.prescription_number)} · ${escapeHtml(fmtDate(rx.created_at))}</p>` +
+    `<p class="doc-sub"><span class="a4-only">${escapeHtml(rx.prescription_number)} · </span>${paperDate(rx.created_at)}</p>` +
     metaStrip([
-      ['Patient', `${rx.patient_number} — ${rx.patient_name}`],
-      ['Encounter', rx.encounter_number, true],
+      ['Patient', rx.patient_name],
+      ['Age / Sex', [patientAge(rx.patient?.date_of_birth, rx.patient?.dob_estimated), rx.patient?.sex].filter(Boolean).join(' · ')],
+      ['Phone', rx.patient?.phone ?? ''],
+      ['Encounter', rx.encounter_number, true, true],
     ]) +
     (rx.allergies
       ? `<p style="border:1px solid #b42318;border-radius:8px;padding:8px 10px;color:#b42318;font-weight:700;">Allergy: ${escapeHtml(rx.allergies)} — check before dispensing</p>`
