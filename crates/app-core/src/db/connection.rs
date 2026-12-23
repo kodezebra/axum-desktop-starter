@@ -151,6 +151,8 @@ pub fn init_schema(conn: &Connection) -> Result<()> {
     add_column_if_missing(conn, "diagnosis_catalogue", "standard_ref_id")?;
     add_column_if_missing(conn, "lab_tests", "standard_ref_id")?;
     add_column_if_missing(conn, "drug_dose_rules", "standard_ref_id")?;
+    add_column_if_missing(conn, "drug_products", "standard_ref_id")?;
+    add_column_if_missing(conn, "drug_ingredients", "standard_ref_id")?;
     add_column_if_missing(conn, "medicines", "standard_product_id")?;
     for column in [
         "medicine_name_snapshot",
@@ -409,7 +411,9 @@ fn make_stock_batch_expiry_nullable(conn: &Connection) -> Result<()> {
 pub fn deactivate_catalogues_for_fresh_install(conn: &Connection) -> Result<()> {
     conn.execute_batch(
         "UPDATE diagnosis_catalogue SET is_active = 0;
-         UPDATE lab_tests SET is_active = 0;",
+         UPDATE lab_tests SET is_active = 0;
+         UPDATE drug_products SET is_active = 0;
+         UPDATE drug_dose_rules SET is_active = 0;",
     )?;
     Ok(())
 }

@@ -186,3 +186,73 @@ fn only_a_brand_new_database_starts_disabled() {
     drop(services);
     std::fs::remove_dir_all(&dir).ok();
 }
+
+#[test]
+fn fresh_install_has_no_active_medicine_reference() {
+    let services = Services::in_memory_fresh();
+    assert_eq!(
+        count(&services, "SELECT COUNT(*) FROM drug_products WHERE is_active = 1"),
+        0
+    );
+    assert_eq!(
+        count(
+            &services,
+            "SELECT COUNT(*) FROM drug_dose_rules WHERE is_active = 1"
+        ),
+        0
+    );
+    // Ingredient vocabulary is kept: it is terminology, not a catalogue.
+    assert!(count(&services, "SELECT COUNT(*) FROM drug_ingredients") > 0);
+    let hits = services
+        .references
+        .search("Paracetamol 500mg", Some("medicine"), 20)
+        .unwrap();
+    assert!(!hits.is_empty());
+    assert!(hits.iter().all(|hit| !hit.enabled));
+}
+
+#[test]
+fn enabling_a_standard_medicine_populates_the_drug_reference() {
+    let services = Services::in_memory_fresh();
+    let hit = services
+        .references
+        .search("Paracetamol 500mg", Some("medicine"), 20)
+        .unwrap()
+        .into_iter()
+        .find(|hit| hit.title == "Paracetamol 500mg")
+        .expect("standard paracetamol product");
+
+    services
+        .references
+        .set_facility_entry("medicine", &hit.id, enable(true), "user-1")
+        .unwrap();
+    assert_eq!(
+        count(&services, "SELECT COUNT(*) FROM drug_products WHERE is_active = 1"),
+        1
+    );
+    // Paracetamol dosing rules become usable with the product.
+    assert!(
+        count(
+            &services,
+            "SELECT COUNT(*) FROM drug_dose_rules
+             WHERE is_active = 1 AND standard_ref_id IS NOT NULL"
+        ) > 0
+    );
+    let again = services
+        .references
+        .search("Paracetamol 500mg", Some("medicine"), 20)
+        .unwrap()
+        .into_iter()
+        .find(|h| h.id == hit.id)
+        .unwrap();
+    assert!(again.enabled);
+
+    services
+        .references
+        .set_facility_entry("medicine", &hit.id, enable(false), "user-1")
+        .unwrap();
+    assert_eq!(
+        count(&services, "SELECT COUNT(*) FROM drug_products WHERE is_active = 1"),
+        0
+    );
+}

@@ -107,8 +107,20 @@ impl ReferenceService {
         } else {
             None
         };
+        let medicine = if kind == "medicine" {
+            let standard = self.standard_medicine(standard_ref_id)?;
+            if standard.is_none() {
+                return Err(AppError::not_found(format!(
+                    "standard medicine '{standard_ref_id}' is not in the reference library"
+                )));
+            }
+            standard
+        } else {
+            None
+        };
         if diagnosis.is_none()
             && lab.is_none()
+            && medicine.is_none()
             && !self.standard_exists(kind, standard_ref_id)?
         {
             return Err(AppError::not_found(format!(
@@ -142,6 +154,9 @@ impl ReferenceService {
         }
         if let Some(standard) = &lab {
             mirror_lab(&tx, standard, &stored, actor)?;
+        }
+        if let Some(standard) = &medicine {
+            mirror_medicine(&tx, standard, &stored)?;
         }
         let details = serde_json::json!({
             "kind": kind,
@@ -181,6 +196,11 @@ impl ReferenceService {
         } else {
             None
         };
+        let medicine = if kind == "medicine" {
+            self.standard_medicine(standard_ref_id)?
+        } else {
+            None
+        };
         let guard = self.db.lock().expect("db lock poisoned");
         let tx = guard.unchecked_transaction()?;
         let removed = reference_config_repo::delete(&tx, kind, standard_ref_id)?;
@@ -189,6 +209,9 @@ impl ReferenceService {
         }
         if let Some(standard) = &lab {
             restore_lab(&tx, standard)?;
+        }
+        if let Some(standard) = &medicine {
+            restore_medicine(&tx, standard)?;
         }
         if removed {
             crate::db::support::audit(
@@ -219,7 +242,7 @@ impl ReferenceService {
     /// Link existing seeded local catalogue rows to their standard ids.
     /// Idempotent; run once at startup.
     pub fn sync_local_links(&self) -> Result<usize> {
-        let (codes, labs) = self.references.with_conn(|conn| {
+        let (codes, labs, ingredients, products, doses) = self.references.with_conn(|conn| {
             let mut out_codes = Vec::new();
             let mut stmt = conn.prepare(
                 "SELECT icd10_code FROM ref_diagnosis
@@ -241,7 +264,41 @@ impl ReferenceService {
             for row in rows {
                 out_labs.push(row?);
             }
-            Ok((out_codes, out_labs))
+            drop(stmt);
+            let mut out_ingredients = Vec::new();
+            let mut stmt = conn.prepare(
+                "SELECT id, inn FROM ref_ingredient WHERE deprecated = 0",
+            )?;
+            let rows = stmt.query_map([], |row| {
+                Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
+            })?;
+            for row in rows {
+                out_ingredients.push(row?);
+            }
+            drop(stmt);
+            let mut out_products = Vec::new();
+            let mut stmt = conn.prepare(
+                "SELECT id, display_name, dosage_form
+                 FROM ref_medicine_product WHERE deprecated = 0",
+            )?;
+            let rows = stmt.query_map([], |row| {
+                Ok((
+                    row.get::<_, String>(0)?,
+                    row.get::<_, String>(1)?,
+                    row.get::<_, String>(2)?,
+                ))
+            })?;
+            for row in rows {
+                out_products.push(row?);
+            }
+            drop(stmt);
+            let mut out_doses = Vec::new();
+            let mut stmt = conn.prepare("SELECT id FROM ref_dose_template WHERE deprecated = 0")?;
+            let rows = stmt.query_map([], |row| row.get::<_, String>(0))?;
+            for row in rows {
+                out_doses.push(row?);
+            }
+            Ok((out_codes, out_labs, out_ingredients, out_products, out_doses))
         })?;
         let guard = self.db.lock().expect("db lock poisoned");
         let tx = guard.unchecked_transaction()?;
@@ -263,6 +320,30 @@ impl ReferenceService {
                    AND (local_code = ?1 OR (?3 != '' AND loinc_code = ?3))",
                 params![local_code, id, loinc],
             )?;
+        }
+        for (id, inn) in ingredients {
+            linked += tx.execute(
+                "UPDATE drug_ingredients SET standard_ref_id = ?2
+                 WHERE standard_ref_id IS NULL AND lower(inn) = lower(?1)",
+                params![inn, id],
+            )?;
+        }
+        for (id, display_name, dosage_form) in products {
+            linked += tx.execute(
+                "UPDATE drug_products SET standard_ref_id = ?2
+                 WHERE standard_ref_id IS NULL
+                   AND lower(brand) = lower(?1) AND lower(dosage_form) = lower(?3)",
+                params![display_name, id, dosage_form],
+            )?;
+        }
+        for id in doses {
+            if let Some(local) = id.strip_prefix("dose:") {
+                linked += tx.execute(
+                    "UPDATE drug_dose_rules SET standard_ref_id = ?2
+                     WHERE standard_ref_id IS NULL AND id = ?1",
+                    params![local, id],
+                )?;
+            }
         }
         tx.commit()?;
         Ok(linked)
@@ -466,6 +547,51 @@ impl ReferenceService {
         })
     }
 
+    /// Standard medicine product with its ingredients, used when a
+    /// facility enables it.
+    fn standard_medicine(&self, id: &str) -> Result<Option<StandardMedicine>> {
+        self.references.with_conn(|conn| {
+            let mut product = conn
+                .query_row(
+                    "SELECT id, display_name, dosage_form, min_age_months
+                     FROM ref_medicine_product WHERE id = ?1 AND deprecated = 0",
+                    [id],
+                    |row| {
+                        Ok(StandardMedicine {
+                            id: row.get(0)?,
+                            display_name: row.get(1)?,
+                            dosage_form: row.get(2)?,
+                            min_age_months: row.get(3)?,
+                            ingredients: Vec::new(),
+                        })
+                    },
+                )
+                .optional()?;
+            if let Some(product) = product.as_mut() {
+                let mut stmt = conn.prepare_cached(
+                    "SELECT i.id, i.inn, i.atc, i.aware_class, pi.amount, pi.unit
+                     FROM ref_product_ingredient pi
+                     JOIN ref_ingredient i ON i.id = pi.ingredient_id
+                     WHERE pi.product_id = ?1",
+                )?;
+                let rows = stmt.query_map([id], |row| {
+                    Ok((
+                        row.get::<_, String>(0)?,
+                        row.get::<_, String>(1)?,
+                        row.get::<_, String>(2)?,
+                        row.get::<_, String>(3)?,
+                        row.get::<_, f64>(4)?,
+                        row.get::<_, String>(5)?,
+                    ))
+                })?;
+                for row in rows {
+                    product.ingredients.push(row?);
+                }
+            }
+            Ok(product)
+        })
+    }
+
     /// Standard diagnosis summary used to keep the local working copy
     /// in step (title, category, code).
     fn standard_diagnosis(&self, id: &str) -> Result<Option<StandardDiagnosis>> {        self.references.with_conn(|conn| {
@@ -634,6 +760,26 @@ fn active_standard_ids(
         let rows = stmt.query_map([], |row| row.get::<_, String>(0))?;
         for row in rows {
             out.insert(("lab_test".to_string(), row?));
+        }
+    }
+    if kind.is_none() || kind == Some("medicine") {
+        let mut stmt = conn.prepare_cached(
+            "SELECT standard_ref_id FROM drug_products
+             WHERE standard_ref_id IS NOT NULL AND is_active = 1",
+        )?;
+        let rows = stmt.query_map([], |row| row.get::<_, String>(0))?;
+        for row in rows {
+            out.insert(("medicine".to_string(), row?));
+        }
+    }
+    if kind.is_none() || kind == Some("dose_template") {
+        let mut stmt = conn.prepare_cached(
+            "SELECT standard_ref_id FROM drug_dose_rules
+             WHERE standard_ref_id IS NOT NULL AND is_active = 1",
+        )?;
+        let rows = stmt.query_map([], |row| row.get::<_, String>(0))?;
+        for row in rows {
+            out.insert(("dose_template".to_string(), row?));
         }
     }
     Ok(out)
@@ -1045,6 +1191,140 @@ fn restore_lab(tx: &Connection, standard: &StandardLab) -> Result<()> {
             "UPDATE lab_tests SET display_name = ?2, is_active = 1 WHERE id = ?1",
             params![local.id.to_string(), standard.display_name],
         )?;
+    }
+    Ok(())
+}
+
+/// Standard medicine product mirrored into the local drug reference.
+struct StandardMedicine {
+    id: String,
+    display_name: String,
+    dosage_form: String,
+    min_age_months: Option<i64>,
+    /// (standard ingredient id, INN, ATC, AWaRe class, amount, unit)
+    ingredients: Vec<(String, String, String, String, f64, String)>,
+}
+
+/// Enable/disable a standard medicine in the local drug reference. The
+/// first enable materialises the product (and any missing ingredients);
+/// later changes only flip its active flag. Stock and prices are never
+/// touched here.
+fn mirror_medicine(
+    tx: &Connection,
+    standard: &StandardMedicine,
+    entry: &FacilityReferenceEntry,
+) -> Result<()> {
+    let title = entry
+        .display_name_override
+        .clone()
+        .unwrap_or_else(|| standard.display_name.clone());
+    let existing: Option<String> = tx
+        .query_row(
+            "SELECT id FROM drug_products WHERE standard_ref_id = ?1",
+            [&standard.id],
+            |row| row.get(0),
+        )
+        .optional()?;
+    if let Some(id) = existing {
+        tx.execute(
+            "UPDATE drug_products SET brand = ?2, is_active = ?3 WHERE id = ?1",
+            params![id, title, i64::from(entry.enabled)],
+        )?;
+        if entry.enabled {
+            activate_rules_for_product(tx, &id)?;
+        }
+        return Ok(());
+    }
+    if !entry.enabled {
+        return Ok(());
+    }
+    let mut composition = Vec::new();
+    for (standard_id, inn, atc, aware, amount, unit) in &standard.ingredients {
+        let local: Option<String> = tx
+            .query_row(
+                "SELECT id FROM drug_ingredients
+                 WHERE standard_ref_id = ?1 OR lower(inn) = lower(?2)
+                 ORDER BY (standard_ref_id = ?1) DESC LIMIT 1",
+                params![standard_id, inn],
+                |row| row.get(0),
+            )
+            .optional()?;
+        let local_id = match local {
+            Some(id) => {
+                tx.execute(
+                    "UPDATE drug_ingredients
+                     SET standard_ref_id = coalesce(standard_ref_id, ?2)
+                     WHERE id = ?1",
+                    params![id, standard_id],
+                )?;
+                id
+            }
+            None => {
+                tx.execute(
+                    "INSERT INTO drug_ingredients
+                         (id, inn, aliases, atc, aware_class, is_seeded, standard_ref_id)
+                     VALUES (?1, ?2, '', ?3, ?4, 1, ?1)",
+                    params![standard_id, inn, atc, aware],
+                )?;
+                standard_id.clone()
+            }
+        };
+        composition.push((local_id, *amount, unit.clone()));
+    }
+    let local_id = uuid::Uuid::new_v4().to_string();
+    tx.execute(
+        "INSERT INTO drug_products
+             (id, brand, dosage_form, min_age_months, aliases, is_seeded, is_active,
+              standard_ref_id)
+         VALUES (?1, ?2, ?3, ?4, '', 1, 1, ?5)",
+        params![
+            local_id,
+            title,
+            standard.dosage_form,
+            standard.min_age_months,
+            standard.id
+        ],
+    )?;
+    for (ingredient, amount, unit) in composition {
+        tx.execute(
+            "INSERT OR REPLACE INTO drug_product_ingredients
+                 (product_id, ingredient_id, amount, amount_unit)
+             VALUES (?1, ?2, ?3, ?4)",
+            params![local_id, ingredient, amount, unit],
+        )?;
+    }
+    activate_rules_for_product(tx, &local_id)?;
+    Ok(())
+}
+
+/// Make the dosing rules that belong to a product's ingredients usable.
+/// Rules without a standard link are left alone (custom rules).
+fn activate_rules_for_product(tx: &Connection, product_id: &str) -> Result<()> {
+    tx.execute(
+        "UPDATE drug_dose_rules SET is_active = 1
+         WHERE standard_ref_id IS NOT NULL
+           AND ingredient_id IN (
+               SELECT ingredient_id FROM drug_product_ingredients
+               WHERE product_id = ?1)",
+        params![product_id],
+    )?;
+    Ok(())
+}
+
+fn restore_medicine(tx: &Connection, standard: &StandardMedicine) -> Result<()> {
+    let existing: Option<String> = tx
+        .query_row(
+            "SELECT id FROM drug_products WHERE standard_ref_id = ?1",
+            [&standard.id],
+            |row| row.get(0),
+        )
+        .optional()?;
+    if let Some(id) = existing {
+        tx.execute(
+            "UPDATE drug_products SET brand = ?2, is_active = 1 WHERE id = ?1",
+            params![id, standard.display_name],
+        )?;
+        activate_rules_for_product(tx, &id)?;
     }
     Ok(())
 }
