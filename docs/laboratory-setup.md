@@ -33,8 +33,11 @@ can read the reference list.
 4. Use **Active** to review what the lab currently offers.
 
 The built-in catalogue is seeded from the clinic's paper request form, so
-most common tests already exist locally. Enabling is mainly for imported
-LOINC/ICD data or tests you previously disabled.
+on an upgraded installation most common tests already exist locally.
+A **brand-new installation starts with the diagnosis and laboratory
+catalogues disabled** – enable what you offer here. Enabling is mainly
+for a fresh install, imported LOINC/ICD data, or tests you previously
+disabled.
 
 To rename something for your facility without changing the standard:
 **Configure → Display name → Save**. **Restore standard** puts it back.

@@ -401,6 +401,19 @@ fn make_stock_batch_expiry_nullable(conn: &Connection) -> Result<()> {
     Ok(())
 }
 
+/// Fresh installs start with the diagnosis and laboratory working
+/// catalogues disabled: the standard library is complete, and the clinic
+/// enables what it offers from the Reference Library. Rows are kept
+/// (inactive) so enabling is instant and legacy links stay intact.
+/// Existing installations are never touched by this.
+pub fn deactivate_catalogues_for_fresh_install(conn: &Connection) -> Result<()> {
+    conn.execute_batch(
+        "UPDATE diagnosis_catalogue SET is_active = 0;
+         UPDATE lab_tests SET is_active = 0;",
+    )?;
+    Ok(())
+}
+
 /// `ALTER TABLE … ADD COLUMN` unless the column already exists.
 fn add_column_if_missing(conn: &Connection, table: &str, column: &str) -> Result<()> {
     let mut stmt = conn.prepare_cached(&format!("PRAGMA table_info({table})"))?;

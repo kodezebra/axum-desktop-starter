@@ -360,7 +360,8 @@ impl ReferenceService {
         {
             let guard = self.db.lock().expect("db lock poisoned");
             let overrides = reference_config_repo::list(&guard, kind)?;
-            apply_overrides(&mut hits, &overrides);
+            let active = active_standard_ids(&guard, kind)?;
+            apply_overrides(&mut hits, &overrides, &active);
             hits.extend(custom_hits(&guard, query, kind, limit)?);
         }
         Ok(rank(hits, query, limit))
@@ -397,7 +398,7 @@ impl ReferenceService {
                     title: row.get(3)?,
                     subtitle: None,
                     origin: "standard".to_string(),
-                    enabled: true,
+                    enabled: false,
                     overridden: false,
                     deprecated: false,
                 })
@@ -569,15 +570,34 @@ fn fts_query(query: &str) -> String {
         .join(" ")
 }
 
-fn apply_overrides(hits: &mut [ReferenceHit], overrides: &[FacilityReferenceEntry]) {
+fn apply_overrides(
+    hits: &mut [ReferenceHit],
+    overrides: &[FacilityReferenceEntry],
+    active: &std::collections::HashSet<(String, String)>,
+) {
     for hit in hits.iter_mut() {
-        let Some(entry) = overrides
+        let entry = overrides
             .iter()
-            .find(|o| o.kind == hit.kind && o.standard_ref_id == hit.id)
-        else {
+            .find(|o| o.kind == hit.kind && o.standard_ref_id == hit.id);
+        // Diagnosis, lab and medicine entries are enabled set members:
+        // an explicit facility decision wins, otherwise an active local
+        // working copy counts, otherwise the entry is disabled. Shared
+        // vocabulary (units, terms) is always available.
+        let gated = matches!(
+            hit.kind.as_str(),
+            "diagnosis" | "lab_test" | "medicine" | "dose_template"
+        );
+        hit.enabled = if !gated {
+            true
+        } else {
+            match entry {
+                Some(entry) => entry.enabled,
+                None => active.contains(&(hit.kind.clone(), hit.id.clone())),
+            }
+        };
+        let Some(entry) = entry else {
             continue;
         };
-        hit.enabled = entry.enabled;
         hit.overridden = true;
         if let Some(name) = &entry.display_name_override {
             hit.title.clone_from(name);
@@ -586,6 +606,37 @@ fn apply_overrides(hits: &mut [ReferenceHit], overrides: &[FacilityReferenceEntr
             hit.subtitle = Some(description.clone());
         }
     }
+}
+
+/// Standard ids whose local working copy is currently active. On a fresh
+/// install the catalogues are disabled, so this set is empty until the
+/// clinic enables something.
+fn active_standard_ids(
+    conn: &Connection,
+    kind: Option<&str>,
+) -> Result<std::collections::HashSet<(String, String)>> {
+    let mut out = std::collections::HashSet::new();
+    if kind.is_none() || kind == Some("diagnosis") {
+        let mut stmt = conn.prepare_cached(
+            "SELECT standard_ref_id FROM diagnosis_catalogue
+             WHERE standard_ref_id IS NOT NULL AND is_active = 1",
+        )?;
+        let rows = stmt.query_map([], |row| row.get::<_, String>(0))?;
+        for row in rows {
+            out.insert(("diagnosis".to_string(), row?));
+        }
+    }
+    if kind.is_none() || kind == Some("lab_test") {
+        let mut stmt = conn.prepare_cached(
+            "SELECT standard_ref_id FROM lab_tests
+             WHERE standard_ref_id IS NOT NULL AND is_active = 1",
+        )?;
+        let rows = stmt.query_map([], |row| row.get::<_, String>(0))?;
+        for row in rows {
+            out.insert(("lab_test".to_string(), row?));
+        }
+    }
+    Ok(out)
 }
 
 /// Facility-owned entries live in the existing local catalogue tables

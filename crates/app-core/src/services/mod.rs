@@ -61,10 +61,18 @@ pub struct Services {
 
 impl Services {
     pub fn new(paths: &crate::config::AppPaths) -> crate::error::Result<Self> {
+        // A brand-new install starts with the working catalogues
+        // disabled; an existing database (or a legacy file about to be
+        // renamed) keeps everything it has.
+        let fresh =
+            !paths.db_path().exists() && !paths.data_dir.join("droryx.db").exists();
         crate::db::migrate_db_filename(paths)?;
         let conn = crate::db::open_ready(&paths.db_path())?;
         let store = crate::references::ReferenceStore::open(&paths.reference_db_path())?;
         store.import_builtin_if_empty(&conn)?;
+        if fresh {
+            crate::db::deactivate_catalogues_for_fresh_install(&conn)?;
+        }
         let db = Arc::new(Mutex::new(conn));
         let references = reference_service::ReferenceService::new(store, db.clone());
         references.sync_local_links()?;
@@ -76,13 +84,28 @@ impl Services {
     }
 
     /// In-memory databases for tests: full clinic schema plus the
-    /// reference library, no files.
+    /// reference library, no files. Keeps the seeded working catalogues
+    /// (the shape of an upgraded installation).
     pub fn in_memory() -> Self {
+        Self::in_memory_with(false)
+    }
+
+    /// In-memory database shaped like a brand-new install: standard
+    /// library present, working catalogues disabled until enabled.
+    pub fn in_memory_fresh() -> Self {
+        Self::in_memory_with(true)
+    }
+
+    fn in_memory_with(fresh: bool) -> Self {
         let conn = Connection::open_in_memory().expect("in-memory db");
         crate::db::init_schema(&conn).expect("clinic schema");
         let _ = conn.pragma_update(None, "user_version", crate::db::SCHEMA_VERSION);
         let store = crate::references::ReferenceStore::in_memory().expect("reference library");
         store.import_builtin_if_empty(&conn).expect("reference seed");
+        if fresh {
+            crate::db::deactivate_catalogues_for_fresh_install(&conn)
+                .expect("fresh catalogue state");
+        }
         let db = Arc::new(Mutex::new(conn));
         let references = reference_service::ReferenceService::new(store, db.clone());
         references

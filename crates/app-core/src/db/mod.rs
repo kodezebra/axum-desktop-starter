@@ -23,6 +23,6 @@ pub mod users_repo;
 pub mod visits_repo;
 
 pub use connection::{
-    backup_to, init_schema, integrity_check, migrate_db_filename, now_ms, open, open_ready,
-    verify_db_file, SCHEMA_VERSION,
+    backup_to, deactivate_catalogues_for_fresh_install, init_schema, integrity_check,
+    migrate_db_filename, now_ms, open, open_ready, verify_db_file, SCHEMA_VERSION,
 };
