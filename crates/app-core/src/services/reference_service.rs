@@ -4,12 +4,13 @@
 
 use crate::db::reference_config_repo;
 use crate::db::support::like_pattern;
-use crate::db::{diagnosis_catalog_repo, lab_repo};
+use crate::db::{diagnosis_catalog_repo, lab_interval_repo, lab_repo};
 use crate::domain::audit::AuditLog;
 use crate::domain::diagnosis_catalog::{DiagnosisCatalogueEntry, DIAGNOSIS_CATEGORIES};
 use crate::domain::laboratory::LabTest;
 use crate::domain::reference::{
-    is_known_kind, FacilityReferenceEntry, FacilityReferenceInput, ReferenceHit,
+    is_known_kind, FacilityReferenceEntry, FacilityReferenceInput, LabReferenceInterval,
+    LabReferenceIntervalInput, ReferenceHit,
 };
 use crate::error::{AppError, Result};
 use crate::references::{
@@ -265,6 +266,74 @@ impl ReferenceService {
         }
         tx.commit()?;
         Ok(linked)
+    }
+
+    // ---- facility laboratory intervals ------------------------------
+
+    pub fn list_lab_intervals(
+        &self,
+        lab_test_id: uuid::Uuid,
+    ) -> Result<Vec<LabReferenceInterval>> {
+        let guard = self.db.lock().expect("db lock poisoned");
+        lab_interval_repo::list(&guard, lab_test_id)
+    }
+
+    /// Add a facility-validated interval for one local lab test. Audited
+    /// in the same transaction; results snapshot the resolved values.
+    pub fn set_lab_interval(
+        &self,
+        lab_test_id: uuid::Uuid,
+        input: LabReferenceIntervalInput,
+        actor: &str,
+    ) -> Result<LabReferenceInterval> {
+        let guard = self.db.lock().expect("db lock poisoned");
+        let tx = guard.unchecked_transaction()?;
+        lab_repo::require_test(&tx, lab_test_id)?;
+        let interval = lab_interval_repo::insert(&tx, lab_test_id, &input, actor)?;
+        crate::db::support::audit(
+            &tx,
+            actor,
+            "LAB_REFERENCE_INTERVAL_SET",
+            "reference_interval",
+            &interval.id.to_string(),
+            Some(
+                serde_json::json!({
+                    "labTestId": lab_test_id,
+                    "sex": interval.sex,
+                    "ageMinMonths": interval.age_min_months,
+                    "ageMaxMonths": interval.age_max_months,
+                    "unit": interval.unit,
+                    "low": interval.low,
+                    "high": interval.high,
+                    "text": interval.text,
+                    "criticalLow": interval.critical_low,
+                    "criticalHigh": interval.critical_high,
+                })
+                .to_string(),
+            ),
+        )?;
+        tx.commit()?;
+        Ok(interval)
+    }
+
+    /// Hide an interval; the row is kept because verified results may
+    /// have snapshotted its values.
+    pub fn deactivate_lab_interval(&self, id: uuid::Uuid, actor: &str) -> Result<bool> {
+        let guard = self.db.lock().expect("db lock poisoned");
+        let tx = guard.unchecked_transaction()?;
+        let removed = lab_interval_repo::deactivate(&tx, id)?;
+        if removed {
+            crate::db::support::audit(
+                &tx,
+                actor,
+                "LAB_REFERENCE_INTERVAL_REMOVED",
+                "reference_interval",
+                &id.to_string(),
+                None,
+            )?;
+        }
+        tx.commit()?;
+        Ok(removed)
     }
 
     // ---- unified search ---------------------------------------------

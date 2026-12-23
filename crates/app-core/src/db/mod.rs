@@ -5,6 +5,7 @@ pub mod diagnosis_catalog_repo;
 pub mod diagnosis_seed;
 pub mod drug_repo;
 pub mod drug_seed;
+pub mod lab_interval_repo;
 pub mod lab_repo;
 pub mod lab_results_repo;
 pub mod lab_seed;

@@ -7,7 +7,9 @@
 //! medicine vocabulary, and clinicians diagnoses and dose templates.
 
 use crate::api::{join_err, ApiError, ApiResult, AppState};
-use app_core::domain::reference::{FacilityReferenceInput, ReferenceHit};
+use app_core::domain::reference::{
+    FacilityReferenceInput, LabReferenceInterval, LabReferenceIntervalInput, ReferenceHit,
+};
 use app_core::domain::users::CurrentUser;
 use app_core::references::{
     DatasetInfo, ImportHistory, REFERENCE_SCHEMA_VERSION, SUPPORTED_DATASET_FORMAT_VERSION,
@@ -18,6 +20,7 @@ use axum::extract::{DefaultBodyLimit, Path, Query, State};
 use axum::routing::{get, post, put};
 use axum::{Extension, Json, Router};
 use serde::Deserialize;
+use uuid::Uuid;
 
 #[derive(Debug, Deserialize)]
 pub struct FacilityQuery {
@@ -55,6 +58,14 @@ pub fn routes() -> Router<AppState> {
         .route("/api/v1/references/labs", get(labs))
         .route("/api/v1/references/medicines", get(medicines))
         .route("/api/v1/references/units", get(units))
+        .route(
+            "/api/v1/references/labs/{id}/intervals",
+            get(list_intervals).post(add_interval),
+        )
+        .route(
+            "/api/v1/references/labs/{id}/intervals/{interval_id}",
+            axum::routing::delete(remove_interval),
+        )
 }
 
 async fn list_datasets(
@@ -222,4 +233,48 @@ async fn run_search(
     .await
     .map_err(join_err)??;
     Ok(Json(hits))
+}
+
+// ---- facility laboratory intervals ----------------------------------
+
+async fn list_intervals(
+    State(state): State<AppState>,
+    Path(id): Path<Uuid>,
+) -> ApiResult<Json<Vec<LabReferenceInterval>>> {
+    let references = state.services.references.clone();
+    let rows = tokio::task::spawn_blocking(move || references.list_lab_intervals(id))
+        .await
+        .map_err(join_err)??;
+    Ok(Json(rows))
+}
+
+async fn add_interval(
+    State(state): State<AppState>,
+    Extension(user): Extension<CurrentUser>,
+    Path(id): Path<Uuid>,
+    Json(input): Json<LabReferenceIntervalInput>,
+) -> ApiResult<Json<LabReferenceInterval>> {
+    require_reference_write(&user, "lab_test")?;
+    let references = state.services.references.clone();
+    let actor = user.user_id.to_string();
+    let interval =
+        tokio::task::spawn_blocking(move || references.set_lab_interval(id, input, &actor))
+            .await
+            .map_err(join_err)??;
+    Ok(Json(interval))
+}
+
+async fn remove_interval(
+    State(state): State<AppState>,
+    Extension(user): Extension<CurrentUser>,
+    Path((_id, interval_id)): Path<(Uuid, Uuid)>,
+) -> ApiResult<Json<serde_json::Value>> {
+    require_reference_write(&user, "lab_test")?;
+    let references = state.services.references.clone();
+    let actor = user.user_id.to_string();
+    let removed =
+        tokio::task::spawn_blocking(move || references.deactivate_lab_interval(interval_id, &actor))
+            .await
+            .map_err(join_err)??;
+    Ok(Json(serde_json::json!({ "removed": removed })))
 }

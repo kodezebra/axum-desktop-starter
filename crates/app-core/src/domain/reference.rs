@@ -75,3 +75,53 @@ pub struct ReferenceHit {
     pub overridden: bool,
     pub deprecated: bool,
 }
+
+/// Facility-validated reference interval for a local laboratory test.
+#[derive(Clone, Debug, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LabReferenceInterval {
+    pub id: Uuid,
+    pub lab_test_id: Uuid,
+    pub age_min_months: Option<i64>,
+    pub age_max_months: Option<i64>,
+    pub sex: String,
+    pub population: String,
+    pub method: String,
+    pub unit: Option<String>,
+    pub low: Option<f64>,
+    pub high: Option<f64>,
+    pub text: Option<String>,
+    pub critical_low: Option<f64>,
+    pub critical_high: Option<f64>,
+    pub source: String,
+    pub active: bool,
+    pub created_by: Option<String>,
+    pub created_at: DateTime<Utc>,
+}
+
+#[derive(Clone, Debug, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct LabReferenceIntervalInput {
+    #[serde(default)]
+    pub age_min_months: Option<i64>,
+    #[serde(default)]
+    pub age_max_months: Option<i64>,
+    #[serde(default)]
+    pub sex: Option<String>,
+    #[serde(default)]
+    pub population: Option<String>,
+    #[serde(default)]
+    pub method: Option<String>,
+    #[serde(default)]
+    pub unit: Option<String>,
+    #[serde(default)]
+    pub low: Option<f64>,
+    #[serde(default)]
+    pub high: Option<f64>,
+    #[serde(default)]
+    pub text: Option<String>,
+    #[serde(default)]
+    pub critical_low: Option<f64>,
+    #[serde(default)]
+    pub critical_high: Option<f64>,
+}
