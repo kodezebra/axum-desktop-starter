@@ -102,6 +102,22 @@ pub fn get_by_code(conn: &Connection, code: &str) -> Result<Option<DiagnosisCata
         .optional()?)
 }
 
+/// Local working-copy row linked to a standard reference id.
+pub fn get_by_standard_ref(
+    conn: &Connection,
+    standard_ref_id: &str,
+) -> Result<Option<DiagnosisCatalogueEntry>> {
+    Ok(conn
+        .query_row(
+            &format!(
+                "SELECT {COLUMNS} FROM diagnosis_catalogue WHERE standard_ref_id = ?1"
+            ),
+            params![standard_ref_id],
+            row_to_entry,
+        )
+        .optional()?)
+}
+
 /// All active entries, optionally restricted to one category.
 /// The catalogue is small (hundreds of rows); callers score and
 /// sort in Rust via `diagnosis_catalog::search_score`.

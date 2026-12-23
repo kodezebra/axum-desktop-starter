@@ -66,9 +66,11 @@ impl Services {
         let store = crate::references::ReferenceStore::open(&paths.reference_db_path())?;
         store.import_builtin_if_empty(&conn)?;
         let db = Arc::new(Mutex::new(conn));
+        let references = reference_service::ReferenceService::new(store, db.clone());
+        references.sync_local_links()?;
         Ok(Self {
             clinic: ClinicServices::new(db.clone()),
-            references: reference_service::ReferenceService::new(store, db.clone()),
+            references,
             db,
         })
     }
@@ -82,9 +84,13 @@ impl Services {
         let store = crate::references::ReferenceStore::in_memory().expect("reference library");
         store.import_builtin_if_empty(&conn).expect("reference seed");
         let db = Arc::new(Mutex::new(conn));
+        let references = reference_service::ReferenceService::new(store, db.clone());
+        references
+            .sync_local_links()
+            .expect("reference catalogue links");
         Self {
             clinic: ClinicServices::new(db.clone()),
-            references: reference_service::ReferenceService::new(store, db.clone()),
+            references,
             db,
         }
     }

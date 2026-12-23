@@ -4,7 +4,9 @@
 
 use crate::db::reference_config_repo;
 use crate::db::support::like_pattern;
+use crate::db::diagnosis_catalog_repo;
 use crate::domain::audit::AuditLog;
+use crate::domain::diagnosis_catalog::{DiagnosisCatalogueEntry, DIAGNOSIS_CATEGORIES};
 use crate::domain::reference::{
     is_known_kind, FacilityReferenceEntry, FacilityReferenceInput, ReferenceHit,
 };
@@ -12,7 +14,7 @@ use crate::error::{AppError, Result};
 use crate::references::{
     DatasetInfo, ImportHistory, ImportOutcome, ReferenceStore,
 };
-use rusqlite::{params, Connection};
+use rusqlite::{params, Connection, OptionalExtension};
 use std::sync::{Arc, Mutex};
 
 #[derive(Clone)]
@@ -79,11 +81,24 @@ impl ReferenceService {
         if standard_ref_id.is_empty() {
             return Err(AppError::validation("standard reference id is required"));
         }
-        if !self.standard_exists(kind, standard_ref_id)? {
-            return Err(AppError::not_found(format!(
-                "standard {kind} '{standard_ref_id}' is not in the reference library"
-            )));
-        }
+        // Standard details are read first (reference lock), then dropped
+        // before the operational lock: both locks are never held at once.
+        let diagnosis = if kind == "diagnosis" {
+            let standard = self.standard_diagnosis(standard_ref_id)?;
+            if standard.is_none() {
+                return Err(AppError::not_found(format!(
+                    "standard diagnosis '{standard_ref_id}' is not in the reference library"
+                )));
+            }
+            standard
+        } else {
+            if !self.standard_exists(kind, standard_ref_id)? {
+                return Err(AppError::not_found(format!(
+                    "standard {kind} '{standard_ref_id}' is not in the reference library"
+                )));
+            }
+            None
+        };
         let settings = input
             .settings
             .unwrap_or_else(|| serde_json::json!({}));
@@ -106,6 +121,9 @@ impl ReferenceService {
         reference_config_repo::upsert(&tx, &entry)?;
         let stored = reference_config_repo::get(&tx, kind, standard_ref_id)?
             .ok_or_else(|| AppError::not_found("reference override was not stored"))?;
+        if let Some(standard) = &diagnosis {
+            mirror_diagnosis(&tx, standard, &stored, actor)?;
+        }
         let details = serde_json::json!({
             "kind": kind,
             "standardRefId": standard_ref_id,
@@ -134,9 +152,17 @@ impl ReferenceService {
         actor: &str,
     ) -> Result<bool> {
         ensure_kind(kind)?;
+        let diagnosis = if kind == "diagnosis" {
+            self.standard_diagnosis(standard_ref_id)?
+        } else {
+            None
+        };
         let guard = self.db.lock().expect("db lock poisoned");
         let tx = guard.unchecked_transaction()?;
         let removed = reference_config_repo::delete(&tx, kind, standard_ref_id)?;
+        if let Some(standard) = &diagnosis {
+            restore_diagnosis(&tx, standard)?;
+        }
         if removed {
             crate::db::support::audit(
                 &tx,
@@ -161,6 +187,38 @@ impl ReferenceService {
         }
         let guard = self.db.lock().expect("db lock poisoned");
         reference_config_repo::history(&guard, kind, standard_ref_id)
+    }
+
+    /// Link existing seeded local catalogue rows to their standard ids.
+    /// Idempotent; run once at startup.
+    pub fn sync_local_links(&self) -> Result<usize> {
+        let codes = self.references.with_conn(|conn| {
+            let mut stmt = conn.prepare(
+                "SELECT icd10_code FROM ref_diagnosis
+                 WHERE deprecated = 0 AND icd10_code IS NOT NULL
+                   AND trim(icd10_code) != ''",
+            )?;
+            let rows = stmt.query_map([], |row| row.get::<_, String>(0))?;
+            let mut out = Vec::new();
+            for row in rows {
+                out.push(row?);
+            }
+            Ok(out)
+        })?;
+        let guard = self.db.lock().expect("db lock poisoned");
+        let tx = guard.unchecked_transaction()?;
+        let mut linked = 0;
+        for code in codes {
+            let code = code.trim().to_uppercase();
+            linked += tx.execute(
+                "UPDATE diagnosis_catalogue SET standard_ref_id = ?2
+                 WHERE standard_ref_id IS NULL AND is_seeded = 1
+                   AND upper(icd10_code) = ?1",
+                params![code, format!("icd10:{code}")],
+            )?;
+        }
+        tx.commit()?;
+        Ok(linked)
     }
 
     // ---- unified search ---------------------------------------------
@@ -289,6 +347,29 @@ impl ReferenceService {
                 _ => 0,
             };
             Ok(exists > 0)
+        })
+    }
+
+    /// Standard diagnosis summary used to keep the local working copy
+    /// in step (title, category, code).
+    fn standard_diagnosis(&self, id: &str) -> Result<Option<StandardDiagnosis>> {
+        self.references.with_conn(|conn| {
+            Ok(conn
+                .query_row(
+                    "SELECT id, title, chapter, icd10_code, icd11_code
+                     FROM ref_diagnosis WHERE id = ?1 AND deprecated = 0",
+                    [id],
+                    |row| {
+                        Ok(StandardDiagnosis {
+                            id: row.get(0)?,
+                            title: row.get(1)?,
+                            chapter: row.get(2)?,
+                            icd10_code: row.get(3)?,
+                            icd11_code: row.get(4)?,
+                        })
+                    },
+                )
+                .optional()?)
         })
     }
 }
@@ -482,4 +563,135 @@ fn score(hit: &ReferenceHit, query: &str) -> i64 {
         score += 200;
     }
     score
+}
+
+/// Standard diagnosis fields the local working copy mirrors.
+struct StandardDiagnosis {
+    id: String,
+    title: String,
+    chapter: Option<String>,
+    icd10_code: Option<String>,
+    icd11_code: Option<String>,
+}
+
+/// Keep `diagnosis_catalogue` (the consultation picker's source) in step
+/// with a facility decision about a standard diagnosis: enable/disable and
+/// apply the display override. The standard library itself is untouched.
+fn mirror_diagnosis(
+    tx: &Connection,
+    standard: &StandardDiagnosis,
+    entry: &FacilityReferenceEntry,
+    actor: &str,
+) -> Result<()> {
+    let title = entry
+        .display_name_override
+        .clone()
+        .unwrap_or_else(|| standard.title.clone());
+    if let Some(local) = diagnosis_catalog_repo::get_by_standard_ref(tx, &standard.id)? {
+        tx.execute(
+            "UPDATE diagnosis_catalogue SET description = ?2, is_active = ?3 WHERE id = ?1",
+            params![local.id.to_string(), title, i64::from(entry.enabled)],
+        )?;
+        return Ok(());
+    }
+    if !entry.enabled {
+        return Ok(());
+    }
+    if let Some(code) = standard
+        .icd10_code
+        .as_deref()
+        .map(str::trim)
+        .filter(|code| !code.is_empty())
+    {
+        if let Some(existing) = diagnosis_catalog_repo::get_by_code(tx, code)? {
+            return Err(AppError::conflict(format!(
+                "a local diagnosis '{}' already uses code {code}; rename or link it first",
+                existing.description
+            )));
+        }
+    }
+    let local = DiagnosisCatalogueEntry {
+        id: uuid::Uuid::new_v4(),
+        icd10_code: standard.icd10_code.clone(),
+        description: title,
+        category: category_for_chapter(standard.chapter.as_deref().unwrap_or("")).to_string(),
+        subcategory: standard.chapter.clone(),
+        keywords: format!(
+            "{} {}",
+            standard.title.to_lowercase(),
+            standard.icd11_code.clone().unwrap_or_default()
+        )
+        .trim()
+        .to_string(),
+        tier: "SPECIFIC".to_string(),
+        is_seeded: true,
+        is_active: true,
+        created_by: Some(actor.to_string()),
+        created_at: chrono::Utc::now(),
+    };
+    diagnosis_catalog_repo::insert_entry(tx, &local)?;
+    tx.execute(
+        "UPDATE diagnosis_catalogue SET standard_ref_id = ?2 WHERE id = ?1",
+        params![local.id.to_string(), standard.id],
+    )?;
+    Ok(())
+}
+
+/// Restore the standard title and re-enable the working copy.
+fn restore_diagnosis(tx: &Connection, standard: &StandardDiagnosis) -> Result<()> {
+    if let Some(local) = diagnosis_catalog_repo::get_by_standard_ref(tx, &standard.id)? {
+        tx.execute(
+            "UPDATE diagnosis_catalogue SET description = ?2, is_active = 1 WHERE id = ?1",
+            params![local.id.to_string(), standard.title],
+        )?;
+    }
+    Ok(())
+}
+
+/// Map a standard chapter onto the clinic's fixed category vocabulary.
+/// Existing catalogue categories pass through unchanged; ICD-11 chapters
+/// are matched by their subject words.
+fn category_for_chapter(chapter: &str) -> &'static str {
+    let chapter = chapter.trim();
+    if let Some(exact) = DIAGNOSIS_CATEGORIES.iter().find(|c| **c == chapter) {
+        return exact;
+    }
+    let c = chapter.to_lowercase();
+    if c.contains("infect") || c.contains("parasitic") {
+        "Infectious & tropical"
+    } else if c.contains("neoplasm") {
+        "Neoplasms & rare"
+    } else if c.contains("blood") || c.contains("immune") {
+        "Blood & immune"
+    } else if c.contains("endocrine") || c.contains("metabolic") {
+        "Endocrine & metabolic"
+    } else if c.contains("mental") || c.contains("behaviour") || c.contains("sleep") {
+        "Psychiatric"
+    } else if c.contains("nervous") {
+        "Neurology"
+    } else if c.contains("visual") || c.contains("ear") {
+        "Eye & ENT"
+    } else if c.contains("circulatory") {
+        "Cardiovascular"
+    } else if c.contains("respiratory") {
+        "Respiratory"
+    } else if c.contains("digestive") {
+        "Gastrointestinal & liver"
+    } else if c.contains("skin") {
+        "Skin"
+    } else if c.contains("musculoskeletal") || c.contains("connective") {
+        "Musculoskeletal"
+    } else if c.contains("genitourinary") || c.contains("sexual") {
+        "Genitourinary & STI"
+    } else if c.contains("pregnancy") || c.contains("childbirth") || c.contains("puerperium") {
+        "Maternal & gynaecological"
+    } else if c.contains("perinatal") || c.contains("developmental") || c.contains("paediatric") {
+        "Paediatric & nutrition"
+    } else if c.contains("oral") || c.contains("dental") {
+        "Oral & dental"
+    } else if c.contains("injury") || c.contains("poisoning") || c.contains("external") {
+        "Injury & poisoning"
+    } else {
+        "Symptoms & ill-defined"
+    }
 }
