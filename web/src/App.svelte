@@ -37,6 +37,7 @@
     staff: () => import('./screens/Staff.svelte'),
     payroll: () => import('./screens/Payroll.svelte'),
     users: () => import('./screens/Users.svelte'),
+    references: () => import('./screens/ReferenceLibrary.svelte'),
     network: () => import('./screens/Network.svelte'),
     settings: () => import('./screens/Settings.svelte'),
   };
@@ -64,7 +65,7 @@
       });
   });
   import {
-    Activity, Bell, Building2, ChevronDown, CircleCheck, FlaskConical, IdCard, KeyRound,
+    Activity, Bell, BookOpen, Building2, ChevronDown, CircleCheck, FlaskConical, IdCard, KeyRound,
     LayoutGrid, ListOrdered, LogIn, LogOut, Menu as MenuIcon, Network as NetworkIcon, PanelLeft, Pill, Plus, Receipt,
     RotateCcw, Settings as SettingsIcon, Stethoscope, TriangleAlert, Users as UsersIcon, Wallet,
     WifiOff, X,
@@ -100,6 +101,7 @@
     { screen: 'consultation', label: 'Consultation', icon: Stethoscope, area: 'consultation', group: 'Clinical' },
     { screen: 'pharmacy', label: 'Pharmacy', icon: Pill, area: 'pharmacy', group: 'Clinical' },
     { screen: 'laboratory', label: 'Laboratory & Imaging', icon: FlaskConical, area: 'laboratory', group: 'Clinical' },
+    { screen: 'references', label: 'Reference Library', icon: BookOpen, area: 'references', group: 'Clinical' },
     { screen: 'billing', label: 'Billing & Finance', icon: Receipt, area: 'billing', group: 'Finance' },
     { screen: 'accounts', label: 'Accounts', icon: Building2, area: 'accounts', group: 'Finance' },
     { screen: 'payroll', label: 'Payroll', icon: Wallet, area: 'payroll', group: 'Finance' },
@@ -113,7 +115,8 @@
     dashboard: 'Overview', patients: 'Patients', queue: 'Appointments & Queue',
     consultation: 'Consultation', pharmacy: 'Pharmacy', laboratory: 'Laboratory & Imaging',
     billing: 'Billing & Finance', accounts: 'Company Accounts', staff: 'Staff',
-    payroll: 'Payroll', users: 'Users', network: 'Network', settings: 'Settings',
+    payroll: 'Payroll', users: 'Users', references: 'Reference Library',
+    network: 'Network', settings: 'Settings',
   };
   const SUBTITLES: Record<Screen, string> = {
     dashboard: "Today's activity, queues and exceptions",
@@ -127,6 +130,7 @@
     staff: 'Staff records',
     payroll: 'Payroll runs and previews',
     users: 'Application users and access',
+    references: 'Standard, facility and custom clinical references',
     network: 'Host, diagnostics and service control',
     settings: 'Appearance, data and diagnostics',
   };

@@ -12,6 +12,7 @@ export type Screen =
   | 'staff'
   | 'payroll'
   | 'users'
+  | 'references'
   | 'network'
   | 'settings';
 
@@ -23,15 +24,15 @@ export function roleCan(role: string | undefined, area: string): boolean {
     case 'RECEPTION':
       return ['patients', 'queue', 'billing'].includes(area);
     case 'CLINICIAN':
-      return ['patients', 'queue', 'consultation', 'laboratory'].includes(area);
+      return ['patients', 'queue', 'consultation', 'laboratory', 'references'].includes(area);
     case 'NURSE':
       return ['queue', 'consultation'].includes(area);
     case 'PHARMACY':
-      return ['patients', 'pharmacy'].includes(area);
+      return ['patients', 'pharmacy', 'references'].includes(area);
     case 'BILLING':
       return ['patients', 'billing', 'accounts'].includes(area);
     case 'LABORATORY':
-      return ['patients', 'laboratory'].includes(area);
+      return ['patients', 'laboratory', 'references'].includes(area);
     default:
       return false;
   }

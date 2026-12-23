@@ -1,0 +1,339 @@
+<script lang="ts">
+  import {
+    getReferenceDatasets,
+    importReferenceDataset,
+    listFacilityReferences,
+    referenceHistory,
+    restoreFacilityReference,
+    searchReferences,
+    setFacilityReference,
+    type ReferenceAudit,
+    type ReferenceHit,
+  } from '../lib/api';
+  import { showToast, store } from '../lib/store.svelte';
+  import { createQuery, keepPreviousData, useQueryClient } from '@tanstack/svelte-query';
+  import Button from '../lib/components/ui/Button.svelte';
+  import Badge from '../lib/components/ui/Badge.svelte';
+  import Field from '../lib/components/ui/Field.svelte';
+  import Dialog from '../lib/components/ui/Dialog.svelte';
+
+  type Tab = { key: string; label: string; kind: string };
+  const TABS: Tab[] = [
+    { key: 'diagnosis', label: 'Diagnoses', kind: 'diagnosis' },
+    { key: 'lab', label: 'Laboratory', kind: 'lab_test' },
+    { key: 'medicine', label: 'Medicines', kind: 'medicine' },
+    { key: 'unit', label: 'Units & terminology', kind: 'unit' },
+    { key: 'other', label: 'Other', kind: '' },
+  ];
+
+  let tab = $state(TABS[0]);
+  let query = $state('');
+  let mode = $state<'active' | 'standard' | 'custom'>('active');
+
+  const qc = useQueryClient();
+  const searchQuery = createQuery(() => ({
+    queryKey: ['references', 'search', tab.key, query],
+    queryFn: () => searchReferences(query, tab.kind, 60),
+    staleTime: 5_000,
+    placeholderData: keepPreviousData,
+  }));
+  const facilityQuery = createQuery(() => ({
+    queryKey: ['references', 'facility'],
+    queryFn: () => listFacilityReferences(),
+    staleTime: 5_000,
+  }));
+  const datasetsQuery = createQuery(() => ({
+    queryKey: ['references', 'datasets'],
+    queryFn: getReferenceDatasets,
+    staleTime: 15_000,
+  }));
+
+  const hits = $derived(searchQuery.data ?? []);
+  const visibleHits = $derived(
+    hits.filter((h) =>
+      mode === 'standard'
+        ? h.origin === 'standard'
+        : mode === 'custom'
+          ? h.origin === 'custom'
+          : h.enabled && !h.deprecated,
+    ),
+  );
+  const facility = $derived(
+    new Map((facilityQuery.data ?? []).map((e) => [`${e.kind}:${e.standardRefId}`, e])),
+  );
+  const isAdmin = $derived(store.user?.role === 'ADMIN');
+  const canWrite = $derived.by(() => {
+    const role = store.user?.role;
+    if (!role) return false;
+    if (role === 'ADMIN') return true;
+    if (role === 'LABORATORY') return ['lab_test', 'unit'].includes(tab.kind);
+    if (role === 'PHARMACY') return ['medicine', 'unit'].includes(tab.kind);
+    if (role === 'CLINICIAN') return ['diagnosis', 'dose_template'].includes(tab.kind);
+    return false;
+  });
+
+  let selected = $state<ReferenceHit | null>(null);
+  let dialogOpen = $state(false);
+  let saving = $state(false);
+  let importBusy = $state(false);
+  let history = $state<ReferenceAudit[]>([]);
+  const blankForm = () => ({ enabled: true, displayNameOverride: '', descriptionOverride: '' });
+  let form = $state(blankForm());
+  let initialForm = $state(blankForm());
+  const isDirty = $derived(JSON.stringify(form) !== JSON.stringify(initialForm));
+
+  const when = (iso: string | null) => (iso ? new Date(iso).toLocaleString() : '—');
+
+  function openEntry(hit: ReferenceHit) {
+    selected = hit;
+    const entry = facility.get(`${hit.kind}:${hit.id}`);
+    form = {
+      enabled: entry?.enabled ?? hit.enabled,
+      displayNameOverride: entry?.displayNameOverride ?? '',
+      descriptionOverride: entry?.descriptionOverride ?? '',
+    };
+    initialForm = { ...form };
+    history = [];
+    dialogOpen = true;
+    void referenceHistory(hit.kind, hit.id)
+      .then((rows) => {
+        if (selected?.id === hit.id) history = rows;
+      })
+      .catch(() => {});
+  }
+
+  async function save() {
+    if (!selected) return;
+    saving = true;
+    try {
+      await setFacilityReference(selected.kind, selected.id, {
+        enabled: form.enabled,
+        displayNameOverride: form.displayNameOverride || null,
+        descriptionOverride: form.descriptionOverride || null,
+      });
+      showToast('Reference settings saved');
+      dialogOpen = false;
+      await qc.invalidateQueries({ queryKey: ['references'] });
+    } catch (e) {
+      showToast(e instanceof Error ? e.message : 'Save failed', 'err');
+    } finally {
+      saving = false;
+    }
+  }
+
+  async function restore() {
+    if (!selected) return;
+    try {
+      await restoreFacilityReference(selected.kind, selected.id);
+      showToast('Standard values restored');
+      dialogOpen = false;
+      await qc.invalidateQueries({ queryKey: ['references'] });
+    } catch (e) {
+      showToast(e instanceof Error ? e.message : 'Restore failed', 'err');
+    }
+  }
+
+  async function toggle(hit: ReferenceHit) {
+    const entry = facility.get(`${hit.kind}:${hit.id}`);
+    try {
+      await setFacilityReference(hit.kind, hit.id, {
+        enabled: !hit.enabled,
+        displayNameOverride: entry?.displayNameOverride ?? null,
+        descriptionOverride: entry?.descriptionOverride ?? null,
+        settings: entry?.settings ?? {},
+      });
+      await qc.invalidateQueries({ queryKey: ['references'] });
+    } catch (e) {
+      showToast(e instanceof Error ? e.message : 'Update failed', 'err');
+    }
+  }
+
+  async function onImport(ev: Event) {
+    const input = ev.target as HTMLInputElement;
+    const file = input.files?.[0];
+    if (!file) return;
+    importBusy = true;
+    try {
+      const payload = JSON.parse(await file.text());
+      const outcome = await importReferenceDataset(payload);
+      showToast(
+        `Imported ${outcome.dataset} ${outcome.version}: ${outcome.recordCount} records`,
+      );
+      await qc.invalidateQueries({ queryKey: ['references'] });
+    } catch (e) {
+      showToast(e instanceof Error ? e.message : 'Import failed', 'err');
+    } finally {
+      importBusy = false;
+      input.value = '';
+    }
+  }
+</script>
+
+<div class="space-y-3">
+  <section class="card">
+    <div class="mb-3 flex flex-wrap items-center gap-1">
+      {#each TABS as t (t.key)}
+        <Button size="sm" variant={tab.key === t.key ? 'primary' : 'ghost'} onclick={() => (tab = t)}>
+          {t.label}
+        </Button>
+      {/each}
+    </div>
+    <div class="mb-3 flex flex-wrap items-center gap-2">
+      <input
+        class="input max-w-md"
+        placeholder="Search by name, code or synonym…"
+        bind:value={query}
+        aria-label="Search references"
+      />
+      {#each [['active', 'Active'], ['standard', 'All standard'], ['custom', 'Custom']] as [key, label] (key)}
+        <Button
+          size="sm"
+          variant={mode === key ? 'primary' : 'ghost'}
+          onclick={() => (mode = key as 'active' | 'standard' | 'custom')}>{label}</Button
+        >
+      {/each}
+    </div>
+    <div class="table-wrap">
+      <table class="tbl">
+        <thead>
+          <tr><th>Name</th><th>Code</th><th>Source</th><th>Status</th><th></th></tr>
+        </thead>
+        <tbody>
+          {#each visibleHits as hit (hit.kind + ':' + hit.id)}
+            <tr>
+              <td>
+                {hit.title}
+                {#if hit.subtitle}<br /><span class="muted text-xs">{hit.subtitle}</span>{/if}
+              </td>
+              <td class="muted">{hit.code ?? '—'}</td>
+              <td>
+                {#if hit.origin === 'custom'}
+                  <Badge variant="neutral">Custom</Badge>
+                {:else if hit.overridden}
+                  <Badge variant="warn">Customised</Badge>
+                {:else}
+                  <Badge variant="ok">Standard</Badge>
+                {/if}
+              </td>
+              <td>
+                <Badge variant={hit.enabled ? 'ok' : 'bad'}>{hit.enabled ? 'Enabled' : 'Disabled'}</Badge>
+              </td>
+              <td>
+                {#if canWrite && hit.origin === 'standard'}
+                  <div class="flex justify-end gap-1">
+                    <Button size="sm" onclick={() => openEntry(hit)}>Configure</Button>
+                    <Button size="sm" variant="ghost" onclick={() => toggle(hit)}>
+                      {hit.enabled ? 'Disable' : 'Enable'}
+                    </Button>
+                  </div>
+                {:else if hit.origin === 'custom'}
+                  <span class="muted text-xs">Managed in its workspace</span>
+                {/if}
+              </td>
+            </tr>
+          {/each}
+          {#if !visibleHits.length}
+            <tr><td colspan="5" class="muted">
+              {searchQuery.isLoading ? 'Loading…' : 'No references match this view.'}
+            </td></tr>
+          {/if}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
+      <h3 class="font-semibold">Reference datasets</h3>
+      {#if isAdmin}
+        <label class="btn inline-flex cursor-pointer items-center gap-2">
+          <input
+            type="file"
+            accept=".json,application/json"
+            class="hidden"
+            onchange={onImport}
+            disabled={importBusy}
+          />
+          {importBusy ? 'Importing…' : 'Import dataset…'}
+        </label>
+      {/if}
+    </div>
+    <div class="table-wrap">
+      <table class="tbl">
+        <thead><tr><th>Dataset</th><th>Version</th><th>Records</th><th>Imported</th></tr></thead>
+        <tbody>
+          {#each datasetsQuery.data?.datasets ?? [] as d (d.dataset)}
+            <tr>
+              <td>{d.dataset}<br /><span class="muted text-xs">{d.source}</span></td>
+              <td>{d.version}</td>
+              <td>{d.recordCount}</td>
+              <td class="muted">{when(d.importedAt)}</td>
+            </tr>
+          {/each}
+          {#if !(datasetsQuery.data?.datasets ?? []).length}
+            <tr><td colspan="4" class="muted">No datasets imported.</td></tr>
+          {/if}
+        </tbody>
+      </table>
+    </div>
+    {#if (datasetsQuery.data?.imports ?? []).length}
+      <h4 class="mb-1 mt-3 text-sm font-semibold">Recent imports</h4>
+      <ul class="space-y-1 text-xs">
+        {#each (datasetsQuery.data?.imports ?? []).slice(0, 8) as row (row.id)}
+          <li class="flex flex-wrap items-center gap-2 border-b border-border pb-1">
+            <Badge variant={row.status === 'COMPLETED' ? 'ok' : 'bad'}>{row.status}</Badge>
+            <span>{row.dataset} {row.version}</span>
+            <span class="muted">{when(row.finishedAt ?? row.startedAt)}</span>
+            {#if row.error}<span class="text-bad">{row.error}</span>{/if}
+          </li>
+        {/each}
+      </ul>
+    {/if}
+  </section>
+
+  {#snippet referenceFooter(requestClose: () => void)}
+    <div class="flex flex-wrap justify-end gap-2">
+      {#if selected && facility.has(`${selected.kind}:${selected.id}`)}
+        <Button type="button" variant="ghost" onclick={restore}>Restore standard</Button>
+      {/if}
+      <Button type="button" onclick={() => requestClose()}>Cancel</Button>
+      <Button type="button" variant="primary" loading={saving} onclick={save}>Save</Button>
+    </div>
+  {/snippet}
+
+  <Dialog
+    bind:open={dialogOpen}
+    placement="right"
+    dirty={isDirty}
+    title={selected ? `Configure ${selected.title}` : 'Configure reference'}
+    footer={referenceFooter}
+  >
+    <div class="space-y-2">
+      <p class="muted text-sm">
+        These settings apply to this facility only. The standard library is never modified.
+      </p>
+      <Field label="Display name" forId="rl-name" hint="Leave empty to use the standard name">
+        <input id="rl-name" class="input" bind:value={form.displayNameOverride} />
+      </Field>
+      <Field label="Description" forId="rl-description">
+        <textarea id="rl-description" class="input" rows="2" bind:value={form.descriptionOverride}
+        ></textarea>
+      </Field>
+      <label class="flex items-center gap-2">
+        <input type="checkbox" bind:checked={form.enabled} />
+        Enabled for this facility
+      </label>
+      {#if history.length}
+        <h4 class="mt-3 font-semibold">Change history</h4>
+        <ul class="space-y-1 text-xs">
+          {#each history as row (row.id)}
+            <li class="flex flex-wrap justify-between gap-2 border-b border-border pb-1">
+              <span>{row.action}</span>
+              <span class="muted">{row.actor_device_id.slice(0, 8)} · {when(row.created_at)}</span>
+            </li>
+          {/each}
+        </ul>
+      {/if}
+    </div>
+  </Dialog>
+</div>
