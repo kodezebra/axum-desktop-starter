@@ -56,3 +56,22 @@ pub struct FacilityReferenceInput {
 fn default_enabled() -> bool {
     true
 }
+
+/// One merged search result. Screens get a single list and do not need
+/// to resolve where an entry came from; `origin`/`overridden` exist for
+/// the management UI's filters.
+#[derive(Clone, Debug, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ReferenceHit {
+    pub id: String,
+    pub kind: String,
+    pub code: Option<String>,
+    pub title: String,
+    pub subtitle: Option<String>,
+    /// `standard` or `custom` (a facility override keeps `standard`
+    /// and sets `overridden`).
+    pub origin: String,
+    pub enabled: bool,
+    pub overridden: bool,
+    pub deprecated: bool,
+}

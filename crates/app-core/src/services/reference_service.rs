@@ -3,15 +3,16 @@
 //! know whether an entry is standard, overridden or custom.
 
 use crate::db::reference_config_repo;
+use crate::db::support::like_pattern;
 use crate::domain::audit::AuditLog;
 use crate::domain::reference::{
-    is_known_kind, FacilityReferenceEntry, FacilityReferenceInput,
+    is_known_kind, FacilityReferenceEntry, FacilityReferenceInput, ReferenceHit,
 };
 use crate::error::{AppError, Result};
 use crate::references::{
     DatasetInfo, ImportHistory, ImportOutcome, ReferenceStore,
 };
-use rusqlite::Connection;
+use rusqlite::{params, Connection};
 use std::sync::{Arc, Mutex};
 
 #[derive(Clone)]
@@ -161,6 +162,80 @@ impl ReferenceService {
         let guard = self.db.lock().expect("db lock poisoned");
         reference_config_repo::history(&guard, kind, standard_ref_id)
     }
+
+    // ---- unified search ---------------------------------------------
+
+    /// Search standard, facility-overridden and custom entries as one
+    /// list. An empty query browses the selected categories.
+    pub fn search(
+        &self,
+        query: &str,
+        kind: Option<&str>,
+        limit: usize,
+    ) -> Result<Vec<ReferenceHit>> {
+        let kind = kind.map(str::trim).filter(|k| !k.is_empty());
+        if let Some(kind) = kind {
+            ensure_kind(kind)?;
+        }
+        let limit = limit.clamp(1, 100);
+        let query = query.trim();
+        let fts = fts_query(query);
+        if !query.is_empty() && fts.is_empty() {
+            return Ok(Vec::new());
+        }
+        let mut hits = self.search_standard(&fts, kind, limit)?;
+        {
+            let guard = self.db.lock().expect("db lock poisoned");
+            let overrides = reference_config_repo::list(&guard, kind)?;
+            apply_overrides(&mut hits, &overrides);
+            hits.extend(custom_hits(&guard, query, kind, limit)?);
+        }
+        Ok(rank(hits, query, limit))
+    }
+
+    fn search_standard(
+        &self,
+        fts: &str,
+        kind: Option<&str>,
+        limit: usize,
+    ) -> Result<Vec<ReferenceHit>> {
+        self.references.with_conn(|conn| {
+            let mut sql =
+                String::from("SELECT kind, ref_id, code, title FROM ref_search WHERE 1 = 1");
+            let mut args: Vec<String> = Vec::new();
+            if let Some(kind) = kind {
+                args.push(kind.to_string());
+                sql.push_str(&format!(" AND kind = ?{}", args.len()));
+            }
+            if !fts.is_empty() {
+                args.push(fts.to_string());
+                sql.push_str(&format!(" AND ref_search MATCH ?{}", args.len()));
+            }
+            sql.push_str(&format!(" LIMIT {}", (limit * 2).clamp(1, 400)));
+            let mut stmt = conn.prepare(&sql)?;
+            let refs: Vec<&dyn rusqlite::ToSql> =
+                args.iter().map(|a| a as &dyn rusqlite::ToSql).collect();
+            let rows = stmt.query_map(rusqlite::params_from_iter(refs), |row| {
+                let code: String = row.get(2)?;
+                Ok(ReferenceHit {
+                    id: row.get(1)?,
+                    kind: row.get(0)?,
+                    code: (!code.trim().is_empty()).then_some(code),
+                    title: row.get(3)?,
+                    subtitle: None,
+                    origin: "standard".to_string(),
+                    enabled: true,
+                    overridden: false,
+                    deprecated: false,
+                })
+            })?;
+            let mut out = Vec::new();
+            for row in rows {
+                out.push(row?);
+            }
+            Ok(out)
+        })
+    }
 }
 
 fn ensure_kind(kind: &str) -> Result<()> {
@@ -222,4 +297,189 @@ fn clean(value: Option<String>) -> Option<String> {
     value
         .map(|v| v.trim().to_string())
         .filter(|v| !v.is_empty())
+}
+
+/// FTS5 prefix query from free text: every alphanumeric token becomes a
+/// quoted prefix term, so punctuation or FTS operators in user input can
+/// never break the query.
+fn fts_query(query: &str) -> String {
+    query
+        .split(|c: char| !c.is_alphanumeric())
+        .filter(|token| !token.is_empty())
+        .map(|token| format!("\"{token}\"*"))
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+fn apply_overrides(hits: &mut [ReferenceHit], overrides: &[FacilityReferenceEntry]) {
+    for hit in hits.iter_mut() {
+        let Some(entry) = overrides
+            .iter()
+            .find(|o| o.kind == hit.kind && o.standard_ref_id == hit.id)
+        else {
+            continue;
+        };
+        hit.enabled = entry.enabled;
+        hit.overridden = true;
+        if let Some(name) = &entry.display_name_override {
+            hit.title.clone_from(name);
+        }
+        if let Some(description) = &entry.description_override {
+            hit.subtitle = Some(description.clone());
+        }
+    }
+}
+
+/// Facility-owned entries live in the existing local catalogue tables
+/// (`is_seeded = 0`), never in the standard library.
+fn custom_hits(
+    conn: &Connection,
+    query: &str,
+    kind: Option<&str>,
+    limit: usize,
+) -> Result<Vec<ReferenceHit>> {
+    let has_query = i64::from(!query.is_empty());
+    let like = like_pattern(query);
+    let limit = limit as i64;
+    let mut out = Vec::new();
+
+    if kind.is_none() || kind == Some("diagnosis") {
+        let mut stmt = conn.prepare_cached(
+            "SELECT id, coalesce(icd10_code, ''), description, category, subcategory
+             FROM diagnosis_catalogue
+             WHERE is_seeded = 0 AND is_active = 1
+               AND (CAST(?1 AS INTEGER) = 0 OR description LIKE ?2 ESCAPE '\\'
+                    OR keywords LIKE ?2 ESCAPE '\\'
+                    OR coalesce(icd10_code, '') LIKE ?2 ESCAPE '\\')
+             ORDER BY description LIMIT ?3",
+        )?;
+        let rows = stmt.query_map(params![has_query, like, limit], |row| {
+            let category: String = row.get(3)?;
+            let subcategory: Option<String> = row.get(4)?;
+            Ok(ReferenceHit {
+                id: row.get(0)?,
+                kind: "diagnosis".to_string(),
+                code: none_if_empty(row.get(1)?),
+                title: row.get(2)?,
+                subtitle: joined_subtitle(&category, subcategory.as_deref()),
+                origin: "custom".to_string(),
+                enabled: true,
+                overridden: false,
+                deprecated: false,
+            })
+        })?;
+        for row in rows {
+            out.push(row?);
+        }
+    }
+
+    if kind.is_none() || kind == Some("lab_test") {
+        let mut stmt = conn.prepare_cached(
+            "SELECT id, local_code, display_name, category FROM lab_tests
+             WHERE is_seeded = 0 AND is_active = 1
+               AND (CAST(?1 AS INTEGER) = 0 OR display_name LIKE ?2 ESCAPE '\\'
+                    OR synonyms LIKE ?2 ESCAPE '\\'
+                    OR local_code LIKE ?2 ESCAPE '\\')
+             ORDER BY display_name LIMIT ?3",
+        )?;
+        let rows = stmt.query_map(params![has_query, like, limit], |row| {
+            let category: String = row.get(3)?;
+            Ok(ReferenceHit {
+                id: row.get(0)?,
+                kind: "lab_test".to_string(),
+                code: none_if_empty(row.get(1)?),
+                title: row.get(2)?,
+                subtitle: joined_subtitle(&category, None),
+                origin: "custom".to_string(),
+                enabled: true,
+                overridden: false,
+                deprecated: false,
+            })
+        })?;
+        for row in rows {
+            out.push(row?);
+        }
+    }
+
+    if kind.is_none() || kind == Some("medicine") {
+        let mut stmt = conn.prepare_cached(
+            "SELECT id, brand, dosage_form FROM drug_products
+             WHERE is_seeded = 0 AND is_active = 1
+               AND (CAST(?1 AS INTEGER) = 0 OR brand LIKE ?2 ESCAPE '\\'
+                    OR aliases LIKE ?2 ESCAPE '\\')
+             ORDER BY brand LIMIT ?3",
+        )?;
+        let rows = stmt.query_map(params![has_query, like, limit], |row| {
+            let form: String = row.get(2)?;
+            Ok(ReferenceHit {
+                id: row.get(0)?,
+                kind: "medicine".to_string(),
+                code: None,
+                title: row.get(1)?,
+                subtitle: joined_subtitle(&form, None),
+                origin: "custom".to_string(),
+                enabled: true,
+                overridden: false,
+                deprecated: false,
+            })
+        })?;
+        for row in rows {
+            out.push(row?);
+        }
+    }
+
+    Ok(out)
+}
+
+fn joined_subtitle(first: &str, second: Option<&str>) -> Option<String> {
+    let first = first.trim();
+    let second = second.map(str::trim).filter(|s| !s.is_empty());
+    match (first.is_empty(), second) {
+        (true, None) => None,
+        (true, Some(second)) => Some(second.to_string()),
+        (false, None) => Some(first.to_string()),
+        (false, Some(second)) => Some(format!("{first} · {second}")),
+    }
+}
+
+fn none_if_empty(value: String) -> Option<String> {
+    (!value.trim().is_empty()).then_some(value)
+}
+
+fn rank(mut hits: Vec<ReferenceHit>, query: &str, limit: usize) -> Vec<ReferenceHit> {
+    hits.sort_by(|a, b| {
+        score(b, query)
+            .cmp(&score(a, query))
+            .then_with(|| a.title.cmp(&b.title))
+    });
+    let mut seen = std::collections::HashSet::new();
+    hits.retain(|hit| seen.insert((hit.kind.clone(), hit.id.clone())));
+    hits.truncate(limit);
+    hits
+}
+
+/// Exact code beats code prefix beats title prefix beats substring.
+fn score(hit: &ReferenceHit, query: &str) -> i64 {
+    if query.is_empty() {
+        return 0;
+    }
+    let query = query.to_lowercase();
+    let title = hit.title.to_lowercase();
+    let code = hit.code.as_deref().unwrap_or("").to_lowercase();
+    let mut score = 10;
+    if code == query {
+        score += 1000;
+    } else if code.starts_with(&query) {
+        score += 400;
+    } else if code.contains(&query) {
+        score += 150;
+    }
+    if title == query {
+        score += 800;
+    } else if title.starts_with(&query) {
+        score += 500;
+    } else if title.contains(&query) {
+        score += 200;
+    }
+    score
 }

@@ -7,7 +7,7 @@
 //! medicine vocabulary, and clinicians diagnoses and dose templates.
 
 use crate::api::{join_err, ApiError, ApiResult, AppState};
-use app_core::domain::reference::FacilityReferenceInput;
+use app_core::domain::reference::{FacilityReferenceInput, ReferenceHit};
 use app_core::domain::users::CurrentUser;
 use app_core::references::{
     DatasetInfo, ImportHistory, REFERENCE_SCHEMA_VERSION, SUPPORTED_DATASET_FORMAT_VERSION,
@@ -30,6 +30,13 @@ pub struct HistoryQuery {
     pub id: Option<String>,
 }
 
+#[derive(Debug, Deserialize)]
+pub struct SearchQuery {
+    pub q: Option<String>,
+    pub kind: Option<String>,
+    pub limit: Option<usize>,
+}
+
 pub fn routes() -> Router<AppState> {
     Router::new()
         .route("/api/v1/references/datasets", get(list_datasets))
@@ -43,6 +50,11 @@ pub fn routes() -> Router<AppState> {
             put(set_facility).delete(restore_facility),
         )
         .route("/api/v1/references/history", get(history))
+        .route("/api/v1/references/search", get(search))
+        .route("/api/v1/references/diagnoses", get(diagnoses))
+        .route("/api/v1/references/labs", get(labs))
+        .route("/api/v1/references/medicines", get(medicines))
+        .route("/api/v1/references/units", get(units))
 }
 
 async fn list_datasets(
@@ -154,4 +166,60 @@ fn require_reference_write(user: &CurrentUser, kind: &str) -> ApiResult<()> {
         ))));
     }
     Ok(())
+}
+
+// ---- unified search -------------------------------------------------
+
+async fn search(
+    State(state): State<AppState>,
+    Query(query): Query<SearchQuery>,
+) -> ApiResult<Json<Vec<ReferenceHit>>> {
+    run_search(state, query.q, query.kind, query.limit).await
+}
+
+async fn diagnoses(
+    State(state): State<AppState>,
+    Query(query): Query<SearchQuery>,
+) -> ApiResult<Json<Vec<ReferenceHit>>> {
+    run_search(state, query.q, Some("diagnosis".into()), query.limit).await
+}
+
+async fn labs(
+    State(state): State<AppState>,
+    Query(query): Query<SearchQuery>,
+) -> ApiResult<Json<Vec<ReferenceHit>>> {
+    run_search(state, query.q, Some("lab_test".into()), query.limit).await
+}
+
+async fn medicines(
+    State(state): State<AppState>,
+    Query(query): Query<SearchQuery>,
+) -> ApiResult<Json<Vec<ReferenceHit>>> {
+    run_search(state, query.q, Some("medicine".into()), query.limit).await
+}
+
+async fn units(
+    State(state): State<AppState>,
+    Query(query): Query<SearchQuery>,
+) -> ApiResult<Json<Vec<ReferenceHit>>> {
+    run_search(state, query.q, Some("unit".into()), query.limit).await
+}
+
+async fn run_search(
+    state: AppState,
+    q: Option<String>,
+    kind: Option<String>,
+    limit: Option<usize>,
+) -> ApiResult<Json<Vec<ReferenceHit>>> {
+    let references = state.services.references.clone();
+    let hits = tokio::task::spawn_blocking(move || {
+        references.search(
+            q.as_deref().unwrap_or(""),
+            kind.as_deref(),
+            limit.unwrap_or(30),
+        )
+    })
+    .await
+    .map_err(join_err)??;
+    Ok(Json(hits))
 }
