@@ -4,9 +4,10 @@
 
 use crate::db::reference_config_repo;
 use crate::db::support::like_pattern;
-use crate::db::diagnosis_catalog_repo;
+use crate::db::{diagnosis_catalog_repo, lab_repo};
 use crate::domain::audit::AuditLog;
 use crate::domain::diagnosis_catalog::{DiagnosisCatalogueEntry, DIAGNOSIS_CATEGORIES};
+use crate::domain::laboratory::LabTest;
 use crate::domain::reference::{
     is_known_kind, FacilityReferenceEntry, FacilityReferenceInput, ReferenceHit,
 };
@@ -92,13 +93,27 @@ impl ReferenceService {
             }
             standard
         } else {
-            if !self.standard_exists(kind, standard_ref_id)? {
-                return Err(AppError::not_found(format!(
-                    "standard {kind} '{standard_ref_id}' is not in the reference library"
-                )));
-            }
             None
         };
+        let lab = if kind == "lab_test" {
+            let standard = self.standard_lab(standard_ref_id)?;
+            if standard.is_none() {
+                return Err(AppError::not_found(format!(
+                    "standard lab test '{standard_ref_id}' is not in the reference library"
+                )));
+            }
+            standard
+        } else {
+            None
+        };
+        if diagnosis.is_none()
+            && lab.is_none()
+            && !self.standard_exists(kind, standard_ref_id)?
+        {
+            return Err(AppError::not_found(format!(
+                "standard {kind} '{standard_ref_id}' is not in the reference library"
+            )));
+        }
         let settings = input
             .settings
             .unwrap_or_else(|| serde_json::json!({}));
@@ -123,6 +138,9 @@ impl ReferenceService {
             .ok_or_else(|| AppError::not_found("reference override was not stored"))?;
         if let Some(standard) = &diagnosis {
             mirror_diagnosis(&tx, standard, &stored, actor)?;
+        }
+        if let Some(standard) = &lab {
+            mirror_lab(&tx, standard, &stored, actor)?;
         }
         let details = serde_json::json!({
             "kind": kind,
@@ -157,11 +175,19 @@ impl ReferenceService {
         } else {
             None
         };
+        let lab = if kind == "lab_test" {
+            self.standard_lab(standard_ref_id)?
+        } else {
+            None
+        };
         let guard = self.db.lock().expect("db lock poisoned");
         let tx = guard.unchecked_transaction()?;
         let removed = reference_config_repo::delete(&tx, kind, standard_ref_id)?;
         if let Some(standard) = &diagnosis {
             restore_diagnosis(&tx, standard)?;
+        }
+        if let Some(standard) = &lab {
+            restore_lab(&tx, standard)?;
         }
         if removed {
             crate::db::support::audit(
@@ -192,18 +218,29 @@ impl ReferenceService {
     /// Link existing seeded local catalogue rows to their standard ids.
     /// Idempotent; run once at startup.
     pub fn sync_local_links(&self) -> Result<usize> {
-        let codes = self.references.with_conn(|conn| {
+        let (codes, labs) = self.references.with_conn(|conn| {
+            let mut out_codes = Vec::new();
             let mut stmt = conn.prepare(
                 "SELECT icd10_code FROM ref_diagnosis
                  WHERE deprecated = 0 AND icd10_code IS NOT NULL
                    AND trim(icd10_code) != ''",
             )?;
             let rows = stmt.query_map([], |row| row.get::<_, String>(0))?;
-            let mut out = Vec::new();
             for row in rows {
-                out.push(row?);
+                out_codes.push(row?);
             }
-            Ok(out)
+            drop(stmt);
+            let mut out_labs = Vec::new();
+            let mut stmt = conn.prepare(
+                "SELECT id, coalesce(loinc_code, '') FROM ref_lab_test WHERE deprecated = 0",
+            )?;
+            let rows = stmt.query_map([], |row| {
+                Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
+            })?;
+            for row in rows {
+                out_labs.push(row?);
+            }
+            Ok((out_codes, out_labs))
         })?;
         let guard = self.db.lock().expect("db lock poisoned");
         let tx = guard.unchecked_transaction()?;
@@ -215,6 +252,15 @@ impl ReferenceService {
                  WHERE standard_ref_id IS NULL AND is_seeded = 1
                    AND upper(icd10_code) = ?1",
                 params![code, format!("icd10:{code}")],
+            )?;
+        }
+        for (id, loinc) in labs {
+            let local_code = id.strip_prefix("lab:").unwrap_or(&id);
+            linked += tx.execute(
+                "UPDATE lab_tests SET standard_ref_id = ?2
+                 WHERE standard_ref_id IS NULL AND is_seeded = 1
+                   AND (local_code = ?1 OR (?3 != '' AND loinc_code = ?3))",
+                params![local_code, id, loinc],
             )?;
         }
         tx.commit()?;
@@ -352,8 +398,7 @@ impl ReferenceService {
 
     /// Standard diagnosis summary used to keep the local working copy
     /// in step (title, category, code).
-    fn standard_diagnosis(&self, id: &str) -> Result<Option<StandardDiagnosis>> {
-        self.references.with_conn(|conn| {
+    fn standard_diagnosis(&self, id: &str) -> Result<Option<StandardDiagnosis>> {        self.references.with_conn(|conn| {
             Ok(conn
                 .query_row(
                     "SELECT id, title, chapter, icd10_code, icd11_code
@@ -370,6 +415,69 @@ impl ReferenceService {
                     },
                 )
                 .optional()?)
+        })
+    }
+
+    /// Standard laboratory test summary plus its default interval (the
+    /// one with no age/sex/method dimension), used when a facility first
+    /// enables it.
+    fn standard_lab(&self, id: &str) -> Result<Option<StandardLab>> {
+        self.references.with_conn(|conn| {
+            let mut out = conn
+                .query_row(
+                    "SELECT id, display_name, category, specimen_type, value_type,
+                            default_unit, is_panel, loinc_code
+                     FROM ref_lab_test WHERE id = ?1 AND deprecated = 0",
+                    [id],
+                    |row| {
+                        Ok(StandardLab {
+                            id: row.get(0)?,
+                            display_name: row.get(1)?,
+                            category: row.get(2)?,
+                            specimen_type: row.get(3)?,
+                            value_type: row.get(4)?,
+                            unit: row.get(5)?,
+                            is_panel: row.get::<_, i64>(6)? != 0,
+                            loinc_code: row.get(7)?,
+                            low: None,
+                            high: None,
+                            ref_text: None,
+                            critical_low: None,
+                            critical_high: None,
+                        })
+                    },
+                )
+                .optional()?;
+            if let Some(standard) = out.as_mut() {
+                let interval = conn
+                    .query_row(
+                        "SELECT unit, low, high, text, critical_low, critical_high
+                         FROM ref_lab_interval
+                         WHERE test_id = ?1 AND sex = '' AND age_min_months IS NULL
+                         ORDER BY id LIMIT 1",
+                        [id],
+                        |row| {
+                            Ok((
+                                row.get::<_, Option<String>>(0)?,
+                                row.get::<_, Option<f64>>(1)?,
+                                row.get::<_, Option<f64>>(2)?,
+                                row.get::<_, Option<String>>(3)?,
+                                row.get::<_, Option<f64>>(4)?,
+                                row.get::<_, Option<f64>>(5)?,
+                            ))
+                        },
+                    )
+                    .optional()?;
+                if let Some((unit, low, high, text, critical_low, critical_high)) = interval {
+                    standard.unit = unit.or_else(|| standard.unit.clone());
+                    standard.low = low;
+                    standard.high = high;
+                    standard.ref_text = text;
+                    standard.critical_low = critical_low;
+                    standard.critical_high = critical_high;
+                }
+            }
+            Ok(out)
         })
     }
 }
@@ -694,4 +802,129 @@ fn category_for_chapter(chapter: &str) -> &'static str {
     } else {
         "Symptoms & ill-defined"
     }
+}
+
+/// Standard laboratory fields mirrored into the local catalogue.
+struct StandardLab {
+    id: String,
+    display_name: String,
+    category: String,
+    specimen_type: String,
+    value_type: String,
+    unit: Option<String>,
+    is_panel: bool,
+    loinc_code: Option<String>,
+    low: Option<f64>,
+    high: Option<f64>,
+    ref_text: Option<String>,
+    critical_low: Option<f64>,
+    critical_high: Option<f64>,
+}
+
+/// Local code for a standard test that is not mirrored yet: the built-in
+/// catalogue code when there is one, otherwise a LOINC-derived code.
+fn local_code_for(standard: &StandardLab) -> String {
+    if let Some(rest) = standard.id.strip_prefix("lab:") {
+        return rest.to_string();
+    }
+    if let Some(loinc) = standard
+        .loinc_code
+        .as_deref()
+        .map(str::trim)
+        .filter(|code| !code.is_empty())
+    {
+        return format!("LOINC-{loinc}");
+    }
+    standard.id.clone()
+}
+
+/// Keep the local laboratory catalogue in step with a facility decision:
+/// enable/disable and display-name override. Existing order/result
+/// snapshots are never touched.
+fn mirror_lab(
+    tx: &Connection,
+    standard: &StandardLab,
+    entry: &FacilityReferenceEntry,
+    _actor: &str,
+) -> Result<()> {
+    let title = entry
+        .display_name_override
+        .clone()
+        .unwrap_or_else(|| standard.display_name.clone());
+    if let Some(local) = lab_repo::get_by_standard_ref(tx, &standard.id)? {
+        tx.execute(
+            "UPDATE lab_tests SET display_name = ?2, is_active = ?3 WHERE id = ?1",
+            params![local.id.to_string(), title, i64::from(entry.enabled)],
+        )?;
+        return Ok(());
+    }
+    if !entry.enabled {
+        return Ok(());
+    }
+    let local_code = local_code_for(standard);
+    if lab_repo::get_test_by_code(tx, &local_code)?.is_some() {
+        return Err(AppError::conflict(format!(
+            "a local lab test already uses code '{local_code}'; rename or link it first"
+        )));
+    }
+    if let Some(loinc) = standard
+        .loinc_code
+        .as_deref()
+        .map(str::trim)
+        .filter(|code| !code.is_empty())
+    {
+        let existing: i64 = tx.query_row(
+            "SELECT COUNT(*) FROM lab_tests WHERE loinc_code = ?1",
+            [loinc],
+            |row| row.get(0),
+        )?;
+        if existing > 0 {
+            return Err(AppError::conflict(format!(
+                "a local lab test already carries LOINC {loinc}"
+            )));
+        }
+    }
+    let test = LabTest {
+        id: uuid::Uuid::new_v4(),
+        local_code,
+        display_name: title,
+        synonyms: None,
+        category: standard.category.clone(),
+        specimen_type: standard.specimen_type.clone(),
+        tube_type: None,
+        loinc_code: standard.loinc_code.clone(),
+        value_type: standard.value_type.clone(),
+        unit: standard.unit.clone(),
+        ref_low: standard.low,
+        ref_high: standard.high,
+        ref_text: standard.ref_text.clone(),
+        critical_low: standard.critical_low,
+        critical_high: standard.critical_high,
+        allowed_values: Vec::new(),
+        normal_values: Vec::new(),
+        plain_explanation: None,
+        quick_comments: Vec::new(),
+        price_ugx: 0,
+        is_panel: standard.is_panel,
+        is_active: true,
+        is_seeded: true,
+        created_at: chrono::Utc::now(),
+    };
+    lab_repo::insert_test(tx, &test)?;
+    tx.execute(
+        "UPDATE lab_tests SET standard_ref_id = ?2 WHERE id = ?1",
+        params![test.id.to_string(), standard.id],
+    )?;
+    Ok(())
+}
+
+/// Restore the standard display name and re-enable the working copy.
+fn restore_lab(tx: &Connection, standard: &StandardLab) -> Result<()> {
+    if let Some(local) = lab_repo::get_by_standard_ref(tx, &standard.id)? {
+        tx.execute(
+            "UPDATE lab_tests SET display_name = ?2, is_active = 1 WHERE id = ?1",
+            params![local.id.to_string(), standard.display_name],
+        )?;
+    }
+    Ok(())
 }

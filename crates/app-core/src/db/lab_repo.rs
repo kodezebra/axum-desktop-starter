@@ -161,6 +161,20 @@ pub fn delete_panel_items(conn: &Connection, panel_test_id: Uuid) -> Result<()> 
     Ok(())
 }
 
+/// Local working-copy row linked to a standard reference id.
+pub fn get_by_standard_ref(
+    conn: &Connection,
+    standard_ref_id: &str,
+) -> Result<Option<LabTest>> {
+    Ok(conn
+        .query_row(
+            &format!("SELECT {TEST_COLUMNS} FROM lab_tests WHERE standard_ref_id = ?1"),
+            params![standard_ref_id],
+            row_to_test,
+        )
+        .optional()?)
+}
+
 pub fn get_test(conn: &Connection, id: Uuid) -> Result<Option<LabTest>> {
     Ok(conn
         .query_row(
