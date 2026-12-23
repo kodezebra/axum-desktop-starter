@@ -7,6 +7,7 @@ pub mod lab_service;
 pub mod patients_service;
 pub mod payroll_service;
 pub mod pharmacy_service;
+pub mod reference_service;
 pub mod staff_service;
 pub mod users_service;
 pub mod visits_service;
@@ -54,7 +55,7 @@ impl ClinicServices {
 #[derive(Clone)]
 pub struct Services {
     pub clinic: ClinicServices,
-    pub references: crate::references::ReferenceStore,
+    pub references: reference_service::ReferenceService,
     db: Arc<Mutex<Connection>>,
 }
 
@@ -62,13 +63,12 @@ impl Services {
     pub fn new(paths: &crate::config::AppPaths) -> crate::error::Result<Self> {
         crate::db::migrate_db_filename(paths)?;
         let conn = crate::db::open_ready(&paths.db_path())?;
-        let references =
-            crate::references::ReferenceStore::open(&paths.reference_db_path())?;
-        references.import_builtin_if_empty(&conn)?;
+        let store = crate::references::ReferenceStore::open(&paths.reference_db_path())?;
+        store.import_builtin_if_empty(&conn)?;
         let db = Arc::new(Mutex::new(conn));
         Ok(Self {
             clinic: ClinicServices::new(db.clone()),
-            references,
+            references: reference_service::ReferenceService::new(store, db.clone()),
             db,
         })
     }
@@ -79,15 +79,12 @@ impl Services {
         let conn = Connection::open_in_memory().expect("in-memory db");
         crate::db::init_schema(&conn).expect("clinic schema");
         let _ = conn.pragma_update(None, "user_version", crate::db::SCHEMA_VERSION);
-        let references =
-            crate::references::ReferenceStore::in_memory().expect("reference library");
-        references
-            .import_builtin_if_empty(&conn)
-            .expect("reference seed");
+        let store = crate::references::ReferenceStore::in_memory().expect("reference library");
+        store.import_builtin_if_empty(&conn).expect("reference seed");
         let db = Arc::new(Mutex::new(conn));
         Self {
             clinic: ClinicServices::new(db.clone()),
-            references,
+            references: reference_service::ReferenceService::new(store, db.clone()),
             db,
         }
     }

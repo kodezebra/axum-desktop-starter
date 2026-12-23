@@ -175,8 +175,8 @@ fn reference_library_refuses_a_newer_schema() {
         conn.pragma_update(None, "user_version", 999_i64).unwrap();
     }
     let err = ReferenceStore::open(&paths.reference_db_path())
-        .err()
-        .expect("newer schema must be refused");
+        .map(|_| ())
+        .expect_err("newer schema must be refused");
     assert!(matches!(err, app_core::AppError::Conflict(_)), "{err:?}");
     std::fs::remove_dir_all(&dir).ok();
 }

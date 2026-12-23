@@ -15,6 +15,7 @@ pub mod payroll_repo;
 pub mod pharmacy_repo;
 pub mod prescriptions_repo;
 pub mod queue_repo;
+pub mod reference_config_repo;
 pub mod staff_repo;
 pub mod support;
 pub mod users_repo;

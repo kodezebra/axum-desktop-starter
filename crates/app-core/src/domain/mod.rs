@@ -12,5 +12,6 @@ pub mod numbering;
 pub mod patients;
 pub mod payroll;
 pub mod pharmacy;
+pub mod reference;
 pub mod staff;
 pub mod users;

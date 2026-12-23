@@ -24,6 +24,19 @@ pub struct DatasetInfo {
     pub imported_at: String,
 }
 
+/// One row of import history for the update-status view.
+#[derive(Clone, Debug, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ImportHistory {
+    pub id: String,
+    pub dataset: String,
+    pub version: String,
+    pub status: String,
+    pub error: Option<String>,
+    pub started_at: String,
+    pub finished_at: Option<String>,
+}
+
 #[derive(Clone)]
 pub struct ReferenceStore {
     conn: Arc<Mutex<Connection>>,
@@ -109,5 +122,38 @@ impl ReferenceStore {
     /// first use. Returns whether an import ran.
     pub fn import_builtin_if_empty(&self, app: &Connection) -> Result<bool> {
         self.with_conn(|conn| super::builtin::import_if_empty(conn, app))
+    }
+
+    /// Import a versioned standard dataset (JSON manifest). Atomic:
+    /// a failed import leaves the library unchanged and is recorded in
+    /// the import history.
+    pub fn import_dataset_json(&self, bytes: &[u8]) -> Result<super::import::ImportOutcome> {
+        self.with_conn(|conn| super::import::import_dataset_json(conn, bytes))
+    }
+
+    /// Most recent import attempts, newest first.
+    pub fn import_history(&self, limit: usize) -> Result<Vec<ImportHistory>> {
+        self.with_conn(|conn| {
+            let mut stmt = conn.prepare_cached(
+                "SELECT id, dataset, version, status, error, started_at, finished_at
+                 FROM ref_imports ORDER BY started_at DESC LIMIT ?1",
+            )?;
+            let rows = stmt.query_map([limit.clamp(1, 200) as i64], |row| {
+                Ok(ImportHistory {
+                    id: row.get(0)?,
+                    dataset: row.get(1)?,
+                    version: row.get(2)?,
+                    status: row.get(3)?,
+                    error: row.get(4)?,
+                    started_at: row.get(5)?,
+                    finished_at: row.get(6)?,
+                })
+            })?;
+            let mut out = Vec::new();
+            for row in rows {
+                out.push(row?);
+            }
+            Ok(out)
+        })
     }
 }

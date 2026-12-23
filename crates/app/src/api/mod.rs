@@ -14,6 +14,7 @@ pub mod laboratory;
 pub mod patients;
 pub mod payroll;
 pub mod pharmacy;
+pub mod references;
 pub mod staff;
 pub mod users;
 pub mod visits;
@@ -295,6 +296,7 @@ pub fn router(state: AppState) -> Router {
         .merge(staff::routes())
         .merge(payroll::routes())
         .merge(users::routes())
+        .merge(references::routes())
         .layer(middleware::from_fn_with_state(middleware_state, check_host))
         .layer(middleware::from_fn(request_id))
         .with_state(state)
@@ -479,6 +481,7 @@ fn entity_for_path(path: &str) -> &'static str {
         Some("staff") => "staff",
         Some("payroll") => "payroll",
         Some("users" | "auth") => "user",
+        Some("references") => "reference",
         _ => "*",
     }
 }
