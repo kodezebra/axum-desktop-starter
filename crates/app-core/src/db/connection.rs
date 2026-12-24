@@ -28,7 +28,7 @@ pub fn open(path: &Path) -> Result<Connection> {
 /// Highest clinic schema this build knows. `PRAGMA user_version` is
 /// stamped after `init_schema` so the backup in `open_ready` runs only
 /// once per upgrade, not on every startup.
-pub const SCHEMA_VERSION: i64 = 24;
+pub const SCHEMA_VERSION: i64 = 25;
 
 pub fn now_ms() -> i64 {
     std::time::SystemTime::now()
@@ -92,6 +92,12 @@ pub fn open_ready(path: &Path) -> Result<Connection> {
         init_schema(&conn)?;
         conn.pragma_update(None, "user_version", SCHEMA_VERSION)?;
     }
+    // Idempotent column/index ensures run on every open: ALTER-based
+    // schema additions must not be stranded on databases already
+    // stamped at SCHEMA_VERSION (the v24 drug_products
+    // .standard_ref_id incident, where the ALTERs landed after the
+    // stamp had already moved to 24).
+    ensure_columns(&conn)?;
     Ok(conn)
 }
 
@@ -121,33 +127,15 @@ pub fn verify_db_file(path: &Path) -> Result<String> {
     integrity_check(&conn)
 }
 
-/// Product schema. Migrations are versioned files applied in order;
-/// every statement is `IF NOT EXISTS`, so re-running on an existing
-/// database is a no-op upgrade.
-pub fn init_schema(conn: &Connection) -> Result<()> {
-    conn.execute_batch(include_str!("migrations/0002_settings_counters.sql"))?;
-    conn.execute_batch(include_str!("migrations/0003_patients.sql"))?;
-    conn.execute_batch(include_str!("migrations/0004_visits.sql"))?;
-    conn.execute_batch(include_str!("migrations/0005_pharmacy.sql"))?;
-    conn.execute_batch(include_str!("migrations/0006_billing.sql"))?;
-    conn.execute_batch(include_str!("migrations/0007_audit.sql"))?;
-    conn.execute_batch(include_str!("migrations/0008_accounts_and_discounts.sql"))?;
-    conn.execute_batch(include_str!("migrations/0009_laboratory.sql"))?;
-    conn.execute_batch(include_str!("migrations/0010_lab_quick_comments.sql"))?;
-    conn.execute_batch(include_str!("migrations/0011_staff.sql"))?;
-    conn.execute_batch(include_str!("migrations/0012_payroll.sql"))?;
-    conn.execute_batch(include_str!("migrations/0013_users.sql"))?;
-    conn.execute_batch(include_str!("migrations/0014_diagnosis_catalogue.sql"))?;
-    conn.execute_batch(include_str!("migrations/0015_triage_vitals.sql"))?;
-    conn.execute_batch(include_str!("migrations/0016_note_phrases.sql"))?;
-    conn.execute_batch(include_str!("migrations/0017_payment_voids.sql"))?;
-    conn.execute_batch(include_str!("migrations/0018_patient_archive.sql"))?;
-    conn.execute_batch(include_str!("migrations/0019_drug_reference.sql"))?;
-    conn.execute_batch(include_str!("migrations/0020_patients_fts.sql"))?;
-    conn.execute_batch(include_str!("migrations/0021_pharmacy_expiry.sql"))?;
-    conn.execute_batch(include_str!("migrations/0022_stock_receipts.sql"))?;
-    conn.execute_batch(include_str!("migrations/0023_reference_facility.sql"))?;
-    conn.execute_batch(include_str!("migrations/0024_structured_prescribing.sql"))?;
+/// Idempotent ALTER-based schema additions (columns/indexes that
+/// cannot live in the `IF NOT EXISTS` migration files). Called from
+/// `init_schema` and unconditionally from `open_ready`, so an
+/// ALTER-only addition landing after a database was stamped at
+/// `SCHEMA_VERSION` still applies on the next startup instead of
+/// stranding that database. Table/column names are compile-time
+/// constants, never user input. The stock-batch expiry table rebuild
+/// stays in `init_schema` only (guarded one-time upgrade).
+fn ensure_columns(conn: &Connection) -> Result<()> {
     add_column_if_missing(conn, "diagnosis_catalogue", "standard_ref_id")?;
     add_column_if_missing(conn, "lab_tests", "standard_ref_id")?;
     add_column_if_missing(conn, "drug_dose_rules", "standard_ref_id")?;
@@ -192,21 +180,14 @@ pub fn init_schema(conn: &Connection) -> Result<()> {
     rename_column_if_present(conn, "staff", "department", "job_title")?;
     rename_column_if_present(conn, "payroll_items", "department", "job_title")?;
     add_column_if_missing(conn, "lab_tests", "quick_comments")?;
-    crate::db::lab_seed::seed_catalogue(conn)?;
-    crate::db::lab_seed::backfill_imaging_catalogue(conn)?;
-    crate::db::diagnosis_seed::seed_catalogue(conn)?;
-    crate::db::lab_seed::backfill_quick_comments(conn)?;
     // Columns on pre-existing tables (0008): ALTER is not idempotent,
-    // so add each only when PRAGMA shows it missing. Table/column
-    // names here are compile-time constants, never user input.
+    // so add each only when PRAGMA shows it missing.
     add_int_column_if_missing(conn, "medicines", "selling_price")?;
     add_column_if_missing(conn, "medicines", "drug_product_id")?;
     add_column_if_missing(conn, "medicines", "aliases")?;
     add_real_column_if_missing(conn, "medicines", "strength_mg")?;
     add_track_expiry_column_if_missing(conn)?;
-    make_stock_batch_expiry_nullable(conn)?;
     add_receipt_id_column_if_missing(conn)?;
-    crate::db::drug_seed::seed_drugs(conn)?;
     add_column_if_missing(conn, "patients", "billing_account_id")?;
     add_column_if_missing(conn, "patients", "archived_at")?;
     add_int_column_if_missing(conn, "patients", "dob_estimated")?;
@@ -222,6 +203,43 @@ pub fn init_schema(conn: &Connection) -> Result<()> {
          CREATE INDEX IF NOT EXISTS idx_payments_account_payment
              ON payments (account_payment_id);",
     )?;
+    Ok(())
+}
+
+/// Product schema. Migrations are versioned files applied in order;
+/// every statement is `IF NOT EXISTS`, so re-running on an existing
+/// database is a no-op upgrade.
+pub fn init_schema(conn: &Connection) -> Result<()> {
+    conn.execute_batch(include_str!("migrations/0002_settings_counters.sql"))?;
+    conn.execute_batch(include_str!("migrations/0003_patients.sql"))?;
+    conn.execute_batch(include_str!("migrations/0004_visits.sql"))?;
+    conn.execute_batch(include_str!("migrations/0005_pharmacy.sql"))?;
+    conn.execute_batch(include_str!("migrations/0006_billing.sql"))?;
+    conn.execute_batch(include_str!("migrations/0007_audit.sql"))?;
+    conn.execute_batch(include_str!("migrations/0008_accounts_and_discounts.sql"))?;
+    conn.execute_batch(include_str!("migrations/0009_laboratory.sql"))?;
+    conn.execute_batch(include_str!("migrations/0010_lab_quick_comments.sql"))?;
+    conn.execute_batch(include_str!("migrations/0011_staff.sql"))?;
+    conn.execute_batch(include_str!("migrations/0012_payroll.sql"))?;
+    conn.execute_batch(include_str!("migrations/0013_users.sql"))?;
+    conn.execute_batch(include_str!("migrations/0014_diagnosis_catalogue.sql"))?;
+    conn.execute_batch(include_str!("migrations/0015_triage_vitals.sql"))?;
+    conn.execute_batch(include_str!("migrations/0016_note_phrases.sql"))?;
+    conn.execute_batch(include_str!("migrations/0017_payment_voids.sql"))?;
+    conn.execute_batch(include_str!("migrations/0018_patient_archive.sql"))?;
+    conn.execute_batch(include_str!("migrations/0019_drug_reference.sql"))?;
+    conn.execute_batch(include_str!("migrations/0020_patients_fts.sql"))?;
+    conn.execute_batch(include_str!("migrations/0021_pharmacy_expiry.sql"))?;
+    conn.execute_batch(include_str!("migrations/0022_stock_receipts.sql"))?;
+    conn.execute_batch(include_str!("migrations/0023_reference_facility.sql"))?;
+    conn.execute_batch(include_str!("migrations/0024_structured_prescribing.sql"))?;
+    ensure_columns(conn)?;
+    crate::db::lab_seed::seed_catalogue(conn)?;
+    crate::db::lab_seed::backfill_imaging_catalogue(conn)?;
+    crate::db::diagnosis_seed::seed_catalogue(conn)?;
+    crate::db::lab_seed::backfill_quick_comments(conn)?;
+    make_stock_batch_expiry_nullable(conn)?;
+    crate::db::drug_seed::seed_drugs(conn)?;
     Ok(())
 }
 
