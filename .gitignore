@@ -8,6 +8,17 @@ release-assets/
 *.log
 runtime.json
 
+# credentials (WHO ICD API keys etc.) — never commit
+.env
+
+# generated curated reference datasets (regenerate with
+# scripts/build_curated_references.py; MANIFEST.json stays tracked)
+references/curated/icd11-*.json
+references/curated/loinc-*.json
+references/curated/.icd11-fetch-state.json*
+# ...but keep the ICD-11 match audit report tracked
+!references/curated/icd11-match-report.json
+
 # test artifacts
 web/test-results/
 web/playwright-report/

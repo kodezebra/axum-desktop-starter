@@ -21,9 +21,13 @@ library use --per-chapter N (all chapters/blocks plus N entries each) or
 
 import argparse
 import collections
+import concurrent.futures
+import http.client
 import json
 import os
+import random
 import sys
+import threading
 import time
 import urllib.error
 import urllib.parse
@@ -41,7 +45,11 @@ def localized(value) -> str:
     return ""
 
 
-def call(url: str, data=None, headers=None, retries: int = 5) -> dict:
+def call(url: str, data=None, headers=None, retries: int = 6) -> dict:
+    # The WHO API occasionally resets connections under concurrent load;
+    # retry transient network failures (not just HTTP 429/5xx) with
+    # exponential backoff plus jitter so parallel workers do not retry
+    # in lockstep.
     for attempt in range(retries):
         try:
             request = urllib.request.Request(url, data=data, headers=headers or {})
@@ -50,9 +58,14 @@ def call(url: str, data=None, headers=None, retries: int = 5) -> dict:
         except urllib.error.HTTPError as error:
             retryable = error.code in (429, 500, 502, 503, 504)
             if retryable and attempt < retries - 1:
-                time.sleep(2**attempt)
+                time.sleep(min(30, 2**attempt) + random.uniform(0, 1))
                 continue
             raise
+        except (urllib.error.URLError, http.client.HTTPException, OSError) as error:
+            if attempt < retries - 1:
+                time.sleep(min(30, 2**attempt) + random.uniform(0, 1))
+                continue
+            raise RuntimeError(f"could not fetch {url}: {error}") from error
     raise RuntimeError(f"could not fetch {url}")
 
 
@@ -81,6 +94,23 @@ def main() -> int:
         default=0,
         help="global cap on non-group entries (groups are always kept)",
     )
+    parser.add_argument(
+        "--workers",
+        type=int,
+        default=1,
+        help="concurrent fetches per BFS level (the WHO API tolerates 4-8; "
+        "output order is unchanged)",
+    )
+    parser.add_argument(
+        "--state-file",
+        default="",
+        help="checkpoint BFS state here after every level (JSON)",
+    )
+    parser.add_argument(
+        "--resume",
+        action="store_true",
+        help="resume from --state-file checkpoint if one exists",
+    )
     args = parser.parse_args()
     if not args.release:
         print("error: --release (or ICD11_RELEASE) is required", file=sys.stderr)
@@ -102,39 +132,106 @@ def main() -> int:
             "scope": "icdapi_access",
         }
     ).encode()
-    token = call(
-        TOKEN_URL,
-        data=body,
-        headers={"Content-Type": "application/x-www-form-urlencoded"},
-    )["access_token"]
-    headers = {
-        "Authorization": f"Bearer {token}",
-        "Accept": "application/json",
-        "Accept-Language": "en",
-        "API-Version": "v2",
-    }
+    # Access tokens expire mid-fetch on a full run; refresh on 401
+    # (guarded so concurrent workers share one refresh).
+    token_lock = threading.Lock()
+    token_box: dict[str, str] = {}
+
+    def fetch_token() -> None:
+        token_box["token"] = call(
+            TOKEN_URL,
+            data=body,
+            headers={"Content-Type": "application/x-www-form-urlencoded"},
+        )["access_token"]
+
+    def get_headers() -> dict:
+        if "token" not in token_box:
+            with token_lock:
+                if "token" not in token_box:
+                    fetch_token()
+        return {
+            "Authorization": f"Bearer {token_box['token']}",
+            "Accept": "application/json",
+            "Accept-Language": "en",
+            "API-Version": "v2",
+        }
+
+    def get_json(url: str) -> dict:
+        for attempt in range(2):
+            try:
+                return call(url, headers=get_headers())
+            except urllib.error.HTTPError as error:
+                if error.code == 401 and attempt == 0:
+                    with token_lock:
+                        fetch_token()
+                    continue
+                raise
+        raise RuntimeError(f"could not fetch {url}")
 
     root_url = API_ROOT.format(release=args.release)
-    root = call(root_url, headers=headers)
-    # (url, inherited chapter, is chapter node, parent url)
-    queue = collections.deque(
-        (url, None, True, root_url) for url in root.get("child", []) or []
-    )
+    # Breadth-first, one level at a time: (url, inherited chapter, is
+    # chapter node, parent url). Level-synchronous fetching lets the
+    # requests run concurrently while keeping the sequential BFS order
+    # (and therefore the per-chapter subset selection) unchanged.
+    frontier = []
     seen: set[str] = set()
     entities: dict[str, dict] = {}
-    while queue and (not args.limit or len(entities) < args.limit):
-        url, chapter, is_chapter, parent = queue.popleft()
-        if url in seen:
-            continue
-        seen.add(url)
-        data = call(url, headers=headers)
-        title = localized(data.get("title"))
-        own_chapter = (title or chapter) if is_chapter else chapter
-        entities[url] = {"data": data, "chapter": own_chapter, "parent": parent}
-        for child in data.get("child", []) or []:
-            queue.append((child, own_chapter, False, url))
-        if len(entities) % 100 == 0:
-            print(f"fetched {len(entities)} entities…", file=sys.stderr)
+    resumed = False
+    if args.resume and args.state_file and os.path.exists(args.state_file):
+        with open(args.state_file, encoding="utf-8") as handle:
+            state = json.load(handle)
+        frontier = [tuple(item) for item in state["frontier"]]
+        seen = set(state["seen"])
+        entities = state["entities"]
+        resumed = True
+        print(f"resumed at {len(entities)} entities", file=sys.stderr, flush=True)
+    if not resumed:
+        root = get_json(root_url)
+        frontier = [
+            (url, None, True, root_url) for url in root.get("child", []) or []
+        ]
+    while frontier and (not args.limit or len(entities) < args.limit):
+        candidates = []
+        queued: set[str] = set()
+        for item in frontier:
+            if item[0] in seen or item[0] in queued:
+                continue
+            queued.add(item[0])
+            candidates.append(item)
+        batch = candidates
+        if args.limit:
+            batch = batch[: args.limit - len(entities)]
+        rest = candidates[len(batch):]
+        seen.update(item[0] for item in batch)
+        if not batch:
+            break
+        if args.workers > 1 and len(batch) > 1:
+            with concurrent.futures.ThreadPoolExecutor(
+                max_workers=args.workers
+            ) as pool:
+                fetched = list(pool.map(lambda item: get_json(item[0]), batch))
+        else:
+            fetched = [get_json(item[0]) for item in batch]
+        next_frontier = []
+        for (url, chapter, is_chapter, parent), data in zip(batch, fetched):
+            title = localized(data.get("title"))
+            own_chapter = (title or chapter) if is_chapter else chapter
+            entities[url] = {"data": data, "chapter": own_chapter, "parent": parent}
+            for child in data.get("child", []) or []:
+                next_frontier.append((child, own_chapter, False, url))
+        if len(entities) % 500 < len(batch):
+            print(f"fetched {len(entities)} entities…", file=sys.stderr, flush=True)
+        # Unfetched remainder of this level stays ahead of the children
+        # (plain BFS queue order), which also makes checkpoints exact.
+        frontier = rest + next_frontier
+        if args.state_file:
+            tmp = args.state_file + ".tmp"
+            with open(tmp, "w", encoding="utf-8") as handle:
+                json.dump(
+                    {"frontier": frontier, "seen": sorted(seen), "entities": entities},
+                    handle,
+                )
+            os.replace(tmp, args.state_file)
 
     # Lean subset: keep every grouping node (chapters, blocks) and at most
     # N entries per chapter / M overall, so the library covers common work
@@ -162,7 +259,9 @@ def main() -> int:
 
     id_by_uri = {}
     for url, item in entities.items():
-        code = str(item["data"].get("theCode") or "").strip()
+        # API v2 entity payloads carry the MMS code as `code`
+        # (older payloads used `theCode`); accept either.
+        code = str(item["data"].get("theCode") or item["data"].get("code") or "").strip()
         rid = f"icd11:{code}" if code else f"icd11:entity:{entity_id(url)}"
         id_by_uri[url] = rid
 
@@ -174,13 +273,22 @@ def main() -> int:
         if rid in written:
             continue
         written.add(rid)
-        code = str(data.get("theCode") or "").strip()
+        code = str(data.get("theCode") or data.get("code") or "").strip()
         title = localized(data.get("title"))
         parents = []
         for parent_url in [item["parent"]] + list(data.get("parent", []) or []):
             parent = id_by_uri.get(parent_url)
             if parent and parent != rid and parent not in parents:
                 parents.append(parent)
+        # Synonyms arrive as `synonym` on older payloads and as
+        # index-term labels on current ones.
+        synonym_terms = [localized(s) for s in data.get("synonym", []) or []]
+        if not synonym_terms:
+            synonym_terms = [
+                localized(t.get("label"))
+                for t in data.get("indexTerm", []) or []
+                if isinstance(t, dict)
+            ]
         record = {
             "id": rid,
             "whoEntityId": entity_id(url),
@@ -192,9 +300,7 @@ def main() -> int:
             "release": args.release,
             "parents": parents,
             "synonyms": [
-                {"term": localized(synonym), "kind": "synonym"}
-                for synonym in data.get("synonym", []) or []
-                if localized(synonym)
+                {"term": term, "kind": "synonym"} for term in synonym_terms if term
             ],
         }
         diagnoses.append(record)

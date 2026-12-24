@@ -1,0 +1,281 @@
+{
+ "seedToLoinc": {
+  "LAB-HB": [
+   "718-7"
+  ],
+  "LAB-WBC": [
+   "6690-2"
+  ],
+  "LAB-PLT": [
+   "777-3"
+  ],
+  "LAB-RBC": [
+   "26450-7"
+  ],
+  "LAB-PCV": [
+   "4544-3"
+  ],
+  "LAB-MCV": [
+   "787-8"
+  ],
+  "LAB-MCH": [
+   "785-6"
+  ],
+  "LAB-MCHC": [
+   "786-4"
+  ],
+  "LAB-ESR": [
+   "30341-2"
+  ],
+  "LAB-SICKLE": [
+   "104795-0"
+  ],
+  "LAB-HBE": [
+   "43113-0"
+  ],
+  "LAB-ABO": [
+   "882-1"
+  ],
+  "LAB-MALARIA": [
+   "637-9"
+  ],
+  "LAB-WIDAL": [
+   "17566-1",
+   "22529-2"
+  ],
+  "LAB-BRUC": [
+   "22159-8"
+  ],
+  "LAB-RF": [
+   "11572-5"
+  ],
+  "LAB-HIV-ELISA": [
+   "105080-6"
+  ],
+  "LAB-HIV-SCR": [
+   "7918-6"
+  ],
+  "LAB-CD4": [
+   "24467-3"
+  ],
+  "LAB-RPR": [
+   "22461-8"
+  ],
+  "LAB-TPHA": [
+   "22587-0"
+  ],
+  "LAB-HBSAG": [
+   "5195-3"
+  ],
+  "LAB-HEPC": [
+   "16128-1"
+  ],
+  "LAB-PREG": [
+   "2106-3"
+  ],
+  "LAB-CHLAM": [
+   "21613-5"
+  ],
+  "LAB-HPYL": [
+   "22310-7"
+  ],
+  "LAB-RBS": [
+   "2339-0"
+  ],
+  "LAB-FBS": [
+   "1557-8"
+  ],
+  "LAB-PPBS": [
+   "87422-2"
+  ],
+  "LAB-GTT": [
+   "21004-7"
+  ],
+  "LAB-CA": [
+   "17861-6"
+  ],
+  "LAB-URIC": [
+   "3084-1"
+  ],
+  "LAB-TP": [
+   "2885-2"
+  ],
+  "LAB-CREA": [
+   "2160-0"
+  ],
+  "LAB-UREA": [
+   "6299-2"
+  ],
+  "LAB-NA": [
+   "2951-2"
+  ],
+  "LAB-K": [
+   "2823-3"
+  ],
+  "LAB-CL": [
+   "2075-0"
+  ],
+  "LAB-CK": [
+   "2157-6"
+  ],
+  "LAB-LDH": [
+   "14804-9"
+  ],
+  "LAB-CKMB": [
+   "13969-1"
+  ],
+  "LAB-TROP": [
+   "10839-9"
+  ],
+  "LAB-BILIT": [
+   "1975-2"
+  ],
+  "LAB-BILID": [
+   "1968-7"
+  ],
+  "LAB-ALP": [
+   "6768-6"
+  ],
+  "LAB-ALT": [
+   "1742-6"
+  ],
+  "LAB-GGT": [
+   "2324-2"
+  ],
+  "LAB-ALB": [
+   "1751-7"
+  ],
+  "LAB-AMYS": [
+   "1798-8"
+  ],
+  "LAB-AMYU": [
+   "1799-6"
+  ],
+  "LAB-TC": [
+   "2093-3"
+  ],
+  "LAB-HDL": [
+   "2085-9"
+  ],
+  "LAB-LDL": [
+   "2089-1"
+  ],
+  "LAB-TG": [
+   "2571-8"
+  ],
+  "LAB-PSA": [
+   "2857-1"
+  ],
+  "LAB-UR-PROT": [
+   "20454-5"
+  ],
+  "LAB-UR-BLOOD": [
+   "5794-3"
+  ],
+  "LAB-UR-GLU": [
+   "25428-4"
+  ],
+  "LAB-UR-LEU": [
+   "5799-2"
+  ],
+  "LAB-UR-NIT": [
+   "5802-4"
+  ],
+  "LAB-UR-PH": [
+   "5803-2"
+  ],
+  "LAB-UR-SG": [
+   "2965-2"
+  ],
+  "LAB-URMICRO": [
+   "630-4"
+  ],
+  "LAB-STOOLMIC": [
+   "10701-1"
+  ],
+  "LAB-STOOLCS": [
+   "625-4"
+  ],
+  "LAB-CRYPTO": [
+   "20781-1"
+  ],
+  "LAB-OCC": [
+   "50196-5"
+  ],
+  "LAB-SWABC": [
+   "6462-6"
+  ],
+  "LAB-SPUTZN": [
+   "647-8"
+  ],
+  "LAB-BCULT": [
+   "600-7"
+  ],
+  "LAB-MYCO": [
+   "575-1"
+  ],
+  "LAB-PAP": [
+   "47528-5"
+  ],
+  "LAB-HIST": [
+   "11529-5"
+  ],
+  "LAB-CBC": [
+   "58410-2"
+  ],
+  "LAB-ELEC": [
+   "55231-5"
+  ],
+  "LAB-LFT": [
+   "24325-3"
+  ],
+  "LAB-LIPID": [
+   "100898-6"
+  ],
+  "LAB-URO": [
+   "24357-6"
+  ]
+ },
+ "additions": {
+  "4548-4": "Hemoglobin A1c/Hemoglobin.total in Blood (HbA1c)",
+  "1988-5": "C reactive protein [Mass/volume] in Serum or Plasma (CRP)",
+  "14135-8": "CD3+CD8+ (T8 suppressor) cells [#/volume] in Blood (CD8)",
+  "50687-3": "Plasmodium sp Ag [Presence] in Blood (malaria RDT)",
+  "14556-5": "Mycobacterium tuberculosis DNA in Sputum (GeneXpert)",
+  "6598-7": "Troponin T.cardiac [Mass/volume] in Serum or Plasma",
+  "80387-4": "HIV 1+2 Ab in Serum, Plasma or Blood by rapid immunoassay",
+  "51990-0": "Basic metabolic panel - Blood",
+  "57698-3": "Lipid panel with direct LDL - Serum or Plasma",
+  "18262-6": "Cholesterol in LDL by direct assay (panel child)",
+  "13457-7": "Cholesterol in LDL by calculation (panel child)",
+  "1558-6": "Fasting glucose [Mass/volume] in Serum or Plasma"
+ },
+ "unmapped": {
+  "LAB-CRCL": "no discrete creatinine-clearance LOINC term (panel/formula only)",
+  "LAB-CAV": "no clean cavity-fluid cytology term in LOINC core",
+  "LAB-OTHER": "write-in test by design",
+  "LAB-ECKA": "facility package, not a LOINC panel",
+  "LAB-ECKB": "facility package, not a LOINC panel",
+  "IMG-*": "imaging studies are outside the laboratory LOINC curation"
+ },
+ "loinc": {
+  "file": "loinc-2.83-curated.json",
+  "records": 90,
+  "bytes": 65926,
+  "sha256": "a499503c5c8b242c21bacd6ae2c8fd131d220e9872d47e7ceec61f5808748c02",
+  "dataset": "loinc",
+  "version": "2.83",
+  "units": 17
+ },
+ "icd11": {
+  "file": "icd11-mms-2026-01-curated.json",
+  "records": 1097,
+  "bytes": 1149610,
+  "sha256": "9aa578a25eff9bb0db1068649e10557408354509e2c2e740a5ce7c4d7538f072",
+  "dataset": "icd11_mms",
+  "version": "2026-01",
+  "matched": 491,
+  "unmatched": 236,
+  "matchReport": "icd11-match-report.json"
+ }
+}

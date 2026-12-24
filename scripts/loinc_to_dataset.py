@@ -130,10 +130,14 @@ def main() -> int:
 
     panels: dict[str, list[str]] = {}
     for row in rows(release, "PanelsAndForms.csv"):
-        parent = (row.get("PARENT_LOINC") or "").strip()
-        child = (row.get("CHILD_LOINC") or "").strip()
-        if parent and child:
-            panels.setdefault(parent, []).append(child)
+        # LOINC 2.81+ renamed the panel columns (ParentLoinc/Loinc);
+        # older releases used PARENT_LOINC/CHILD_LOINC.
+        parent = (row.get("ParentLoinc") or row.get("PARENT_LOINC") or "").strip()
+        child = (row.get("Loinc") or row.get("CHILD_LOINC") or "").strip()
+        if parent and child and parent != child:
+            siblings = panels.setdefault(parent, [])
+            if child not in siblings:
+                siblings.append(child)
 
     tests: list[dict] = []
     units: dict[str, str] = {}
