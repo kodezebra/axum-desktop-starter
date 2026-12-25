@@ -48,6 +48,9 @@
     activeGroup = NAV.find((n) => n.screen === screen)?.group ?? (screen === 'help' ? 'help' : '');
   });
 
+  let mainEl = $state<HTMLElement | null>(null);
+  let showTop = $state(false);
+
   const groupLabel = $derived(
     screen === 'help' ? 'Help' : (NAV.find((n) => n.screen === screen)?.group ?? ''),
   );
@@ -204,7 +207,23 @@
       {/each}
     </div>
 
-    <div id="main-content" tabindex="-1" class="min-h-0 flex-1 overflow-y-auto overflow-x-clip p-4 xl:p-6">
+    {#if showTop}
+      <button
+        type="button"
+        class="btn fixed bottom-4 left-4 z-50 min-h-11 shadow-lg md:hidden"
+        aria-label="Back to top"
+        onclick={() => mainEl?.scrollTo({ top: 0, behavior: 'smooth' })}
+      >
+        ↑ Top
+      </button>
+    {/if}
+    <div
+      bind:this={mainEl}
+      id="main-content"
+      tabindex="-1"
+      class="min-h-0 flex-1 overflow-y-auto overflow-x-clip p-4 xl:p-6"
+      onscroll={() => (showTop = (mainEl?.scrollTop ?? 0) > 400)}
+    >
       <div class="mx-auto w-full max-w-[1600px] @container/main">
         {@render children()}
       </div>

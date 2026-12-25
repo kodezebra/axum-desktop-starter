@@ -305,6 +305,19 @@ pub fn find_queue_by_encounter(
         .optional()?)
 }
 
+pub fn update_queue_entry(
+    conn: &Connection,
+    id: Uuid,
+    priority: &str,
+    department: Option<&str>,
+) -> Result<()> {
+    conn.execute(
+        "UPDATE queue_entries SET priority = ?2, department = ?3 WHERE id = ?1",
+        params![id.to_string(), priority, department],
+    )?;
+    Ok(())
+}
+
 pub fn set_queue_status(
     conn: &Connection,
     id: Uuid,

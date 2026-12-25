@@ -8,7 +8,7 @@ use app_core::domain::clinical::{
     VitalsInput, QUEUE_NO_SHOW,
 };
 use app_core::domain::laboratory::{
-    CreateLabOrderInput, ResultInput, SampleInput, VerifyLabOrderInput,
+    CreateLabOrderInput, LabTestInput, ResultInput, SampleInput, VerifyLabOrderInput,
 };
 use app_core::domain::patients::{Patient, PatientInput};
 use app_core::domain::pharmacy::{
@@ -447,6 +447,74 @@ fn setup_queue() -> (Services, String, QueueEntry, Patient) {
         (actor, queue, patient)
     };
     (svc, actor, queue, patient)
+}
+
+#[test]
+fn active_queue_entry_priority_and_department_can_be_edited() {
+    let (svc, actor, queue, _patient) = setup_queue();
+    let c = &svc.clinic;
+    assert!(c.visits.update_queue_entry(queue.id, None, Some("   ".into()), &actor).is_ok());
+    let updated = c.visits.update_queue_entry(
+        queue.id,
+        Some("urgent".into()),
+        Some(" Dental ".into()),
+        &actor,
+    ).unwrap();
+    assert_eq!(updated.priority, "URGENT");
+    assert_eq!(updated.department, "Dental");
+    assert!(c.visits.update_queue_entry(queue.id, Some("BOGUS".into()), None, &actor).is_err());
+    let encounter = c.visits.start_queue(queue.id, &actor).unwrap();
+    assert!(c.visits.update_queue_entry(queue.id, Some("NORMAL".into()), None, &actor).is_err());
+    assert!(!encounter.id.is_nil());
+}
+
+#[test]
+fn cancelling_a_new_lab_order_removes_its_pending_charge() {
+    let (svc, actor, queue, patient) = setup_queue();
+    let c = &svc.clinic;
+    let encounter = c.visits.start_queue(queue.id, &actor).unwrap();
+    let test = c.laboratory.create_test(
+        LabTestInput {
+            display_name: "Audit Malaria Test".into(),
+            price_ugx: 5000,
+            ..Default::default()
+        },
+        &actor,
+    ).unwrap();
+    let order = c.laboratory.create_order(
+        CreateLabOrderInput {
+            patient_id: patient.id,
+            encounter_id: Some(encounter.id),
+            test_ids: vec![test.test.id],
+            priority: None,
+            reason: None,
+        },
+        &actor,
+        None,
+    ).unwrap();
+    assert_eq!(order.status, "ORDERED");
+    let invoice = c.billing.ensure_invoice(encounter.id, &actor).unwrap();
+    assert!(invoice.items.iter().any(|i| i.total == 5000));
+
+    assert!(c.laboratory.cancel_order(order.id, "", &actor).is_err());
+    let cancelled = c.laboratory.cancel_order(order.id, "ordered by mistake", &actor).unwrap();
+    assert_eq!(cancelled.status, "CANCELLED");
+    let invoice = c.billing.ensure_invoice(encounter.id, &actor).unwrap();
+    assert!(!invoice.items.iter().any(|i| i.total == 5000));
+    // Once a sample is recorded the order can no longer be cancelled.
+    let order2 = c.laboratory.create_order(
+        CreateLabOrderInput {
+            patient_id: patient.id,
+            encounter_id: Some(encounter.id),
+            test_ids: vec![test.test.id],
+            priority: None,
+            reason: None,
+        },
+        &actor,
+        None,
+    ).unwrap();
+    c.laboratory.record_sample(order2.id, SampleInput::default(), &actor).unwrap();
+    assert!(c.laboratory.cancel_order(order2.id, "too late", &actor).is_err());
 }
 
 #[test]

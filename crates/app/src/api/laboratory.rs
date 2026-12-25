@@ -66,6 +66,10 @@ pub fn routes() -> Router<AppState> {
         )
         .route("/api/v1/lab-orders/{id}", get(get_lab_order))
         .route(
+            "/api/v1/lab-orders/{id}/cancel",
+            axum::routing::post(cancel_lab_order),
+        )
+        .route(
             "/api/v1/lab-orders/{id}/samples",
             axum::routing::post(record_sample),
         )
@@ -288,6 +292,25 @@ async fn verify_order(
         })
         .await?,
     ))
+}
+
+#[derive(serde::Deserialize)]
+struct CancelLabOrderInput {
+    reason: String,
+}
+
+async fn cancel_lab_order(
+    State(state): State<AppState>,
+    Extension(user): Extension<CurrentUser>,
+    Path(id): Path<Uuid>,
+    Json(input): Json<CancelLabOrderInput>,
+) -> ApiResult<Json<serde_json::Value>> {
+    let order = crate::api::blocking(state.clinic.clone(), move |c| {
+        c.laboratory
+            .cancel_order(id, &input.reason, &user.user_id.to_string())
+    })
+    .await?;
+    Ok(Json(serde_json::json!({ "id": order.id, "status": order.status })))
 }
 
 async fn amend_result(

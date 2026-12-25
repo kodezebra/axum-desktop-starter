@@ -15,6 +15,7 @@
     recordInvoicePayment,
     recordTriageVitals,
     startQueue,
+    updateQueueEntry,
     ugx,
     uuid,
     type AppointmentView,
@@ -335,6 +336,37 @@
   }
 
   const isActive = (q: QueueEntryView) => q.status === 'WAITING' || q.status === 'TRIAGED' || q.status === 'CALLED';
+
+  // Edit priority / department while a patient is still in the queue.
+  let editQueueFor = $state<QueueEntryView | null>(null);
+  let editQueueOpen = $state(false);
+  let editPriority = $state('NORMAL');
+  let editDepartment = $state('');
+  let savingQueueEdit = $state(false);
+
+  function openQueueEdit(q: QueueEntryView) {
+    editQueueFor = q;
+    editQueueOpen = true;
+    editPriority = q.priority;
+    editDepartment = q.department;
+  }
+
+  async function submitQueueEdit() {
+    const q = editQueueFor;
+    if (!q || savingQueueEdit) return;
+    savingQueueEdit = true;
+    try {
+      await updateQueueEntry(q.id, { priority: editPriority, department: editDepartment });
+      editQueueFor = null;
+      editQueueOpen = false;
+      showToast(`Updated ${who(q)}`);
+      await load();
+    } catch (e) {
+      showToast(e instanceof Error ? e.message : 'Could not update queue entry', 'err');
+    } finally {
+      savingQueueEdit = false;
+    }
+  }
   const who = (q: QueueEntryView) => q.patient_name;
   // Everything not shown in the row lives in the name tooltip.
   const detailTip = (q: QueueEntryView) =>
@@ -446,6 +478,7 @@
           </div>
         {:else}
           <div class="mt-3 flex flex-wrap gap-2">
+            <Button class="min-h-10" variant="ghost" disabled={anyPending} onclick={() => openQueueEdit(triageEntry)}>Edit priority / department</Button>
             <Button class="min-h-10" variant="ghost" disabled={anyPending} onclick={() => (confirmQueue = { id: triageEntry.id, action: 'noshow' })}>Mark no-show</Button>
             <Button class="min-h-10" variant="danger" disabled={anyPending} onclick={() => (confirmQueue = { id: triageEntry.id, action: 'cancel' })}>Cancel visit</Button>
           </div>
@@ -564,6 +597,7 @@
                   <Button class="min-h-10" loading={pendingKey === `call:${q.id}`} disabled={anyPending} label={`Re-call ${who(q)}`} onclick={() => run(() => callQueue(q.id), `Called ${who(q)} again`, `call:${q.id}`)}>Re-call</Button>
                 {/if}
                 {#if isActive(q)}
+                  <Button class="min-h-10" variant="ghost" disabled={anyPending} label={`Edit priority or department for ${who(q)}`} onclick={() => openQueueEdit(q)}>Edit</Button>
                   <Button class="min-h-10" variant="ghost" disabled={anyPending} label={`Mark ${who(q)} no-show`} onclick={() => (confirmQueue = { id: q.id, action: 'noshow' })}>No-show</Button>
                   <Button class="min-h-10" variant="danger" disabled={anyPending} label={`Cancel visit for ${who(q)}`} onclick={() => (confirmQueue = { id: q.id, action: 'cancel' })}>Cancel</Button>
                 {/if}
@@ -760,6 +794,33 @@
       {#each ['Follow-up', 'Review results', 'Medication refill', 'Consultation', 'Vaccination', 'Antenatal visit'] as r (r)}<option value={r}></option>{/each}
     </datalist>
   </form>
+</Dialog>
+
+{#snippet queueEditFooter(requestClose: () => void)}
+  <div class="flex justify-end gap-2">
+    <Button onclick={requestClose}>Cancel</Button>
+    <Button variant="primary" loading={savingQueueEdit} onclick={() => void submitQueueEdit()}>Save changes</Button>
+  </div>
+{/snippet}
+
+<Dialog bind:open={editQueueOpen} title={editQueueFor ? `Edit queue entry — ${who(editQueueFor)}` : 'Edit queue entry'} footer={queueEditFooter}>
+  <div class="space-y-3">
+    <div>
+      <span class="label">Priority</span>
+      <SegmentedControl
+        ariaLabel="Queue priority"
+        bind:value={editPriority}
+        options={[
+          { value: 'NORMAL', label: 'Normal' },
+          { value: 'URGENT', label: 'Urgent' },
+          { value: 'EMERGENCY', label: 'Emergency' },
+        ]}
+      />
+    </div>
+    <Field label="Department" forId="qu-edit-department">
+      <input id="qu-edit-department" class="input cell-input" list="qu-dept-list" maxlength="80" bind:value={editDepartment} placeholder="General, Dental…" />
+    </Field>
+  </div>
 </Dialog>
 
 <Tabs bind:value={tab} tabs={[{ value: 'queue', label: 'Queue' }, { value: 'appointments', label: 'Appointments' }]} panels={{ queue: queuePanel, appointments: appointmentsPanel }} />

@@ -50,26 +50,30 @@
 
   // Live worklist data reuses the exact query keys of the workspace
   // screens, so SSE invalidation and refetches stay in sync with no
-  // extra backend routes. Queries run only for the active group.
+  // extra backend routes. Overview ('') combines all stages.
+  const showQueue = $derived(activeGroup === '' || activeGroup === 'Front desk');
+  const showClinical = $derived(activeGroup === '' || activeGroup === 'Clinical');
+  const showFinance = $derived(activeGroup === '' || activeGroup === 'Finance');
+
   const queueQuery = createQuery(() => ({
     queryKey: ['queue'],
     queryFn: () => listQueue(),
-    enabled: activeGroup === 'Front desk' && roleCan(user.role, 'queue'),
+    enabled: showQueue && roleCan(user.role, 'queue'),
   }));
   const rxQuery = createQuery(() => ({
     queryKey: ['pending-prescriptions'],
     queryFn: () => listPendingPrescriptions(),
-    enabled: activeGroup === 'Clinical' && roleCan(user.role, 'pharmacy'),
+    enabled: showClinical && roleCan(user.role, 'pharmacy'),
   }));
   const labQuery = createQuery(() => ({
     queryKey: ['lab-orders'],
     queryFn: () => listLabOrders(''),
-    enabled: activeGroup === 'Clinical' && roleCan(user.role, 'laboratory'),
+    enabled: showClinical && roleCan(user.role, 'laboratory'),
   }));
   const invoiceQuery = createQuery(() => ({
     queryKey: ['invoices', ''],
     queryFn: () => listInvoices(''),
-    enabled: activeGroup === 'Finance' && roleCan(user.role, 'billing'),
+    enabled: showFinance && roleCan(user.role, 'billing'),
   }));
 
   interface WorkRow {
@@ -85,51 +89,63 @@
   }
 
   const hasWorklist = $derived(
-    (activeGroup === 'Front desk' && roleCan(user.role, 'queue')) ||
-    (activeGroup === 'Clinical' && (roleCan(user.role, 'pharmacy') || roleCan(user.role, 'laboratory'))) ||
-    (activeGroup === 'Finance' && roleCan(user.role, 'billing')),
+    (showQueue && roleCan(user.role, 'queue')) ||
+    (showClinical && (roleCan(user.role, 'pharmacy') || roleCan(user.role, 'laboratory'))) ||
+    (showFinance && roleCan(user.role, 'billing')),
   );
+
+  const queueRows = $derived.by((): WorkRow[] => {
+    const statusRank: Record<string, number> = { WAITING: 0, CALLED: 1, TRIAGED: 2, IN_ENCOUNTER: 3 };
+    return [...(queueQuery.data ?? [])]
+      .sort((a, b) => (statusRank[a.status] ?? 9) - (statusRank[b.status] ?? 9) || a.created_at.localeCompare(b.created_at))
+      .map((e) => ({
+        key: `q:${e.id}`, screen: 'queue' as Screen, id: e.id,
+        name: e.patient_name, number: e.patient_number,
+        detail: `${e.status.replaceAll('_', ' ')}${e.priority !== 'NORMAL' ? ` · ${e.priority}` : ''}${e.department ? ` · ${e.department}` : ''}`,
+        status: e.status, allergies: e.allergies,
+        urgent: e.priority === 'URGENT' || e.priority === 'EMERGENCY',
+      }));
+  });
+
+  const clinicalRows = $derived.by((): WorkRow[] => {
+    const rx = (rxQuery.data ?? []).map((p) => ({
+      key: `rx:${p.prescription.id}`, screen: 'pharmacy' as Screen, id: p.prescription.id,
+      name: p.patient_name, number: p.patient_number,
+      detail: `Rx · ${p.prescription.prescription_number} · ${p.items.length} item${p.items.length === 1 ? '' : 's'}`,
+      status: p.prescription.status, allergies: p.allergies, urgent: !!p.allergies,
+    }));
+    const lab = (labQuery.data ?? []).map((o) => ({
+      key: `lab:${o.order.id}`, screen: 'laboratory' as Screen, id: o.order.id,
+      name: o.patient_name, number: o.patient_number,
+      detail: `Lab · ${o.order.order_number} · ${o.result_count}/${o.item_count} results`,
+      status: o.order.status, allergies: null, urgent: o.order.priority === 'URGENT',
+    }));
+    return [...rx, ...lab].sort((a, b) => (b.urgent ? 1 : 0) - (a.urgent ? 1 : 0));
+  });
+
+  const invoiceRows = $derived.by((): WorkRow[] => {
+    const today = new Date().toISOString().slice(0, 10);
+    return (invoiceQuery.data ?? [])
+      .filter((i) => i.balance > 0)
+      .sort((a, b) => b.created_at.localeCompare(a.created_at))
+      .map((i) => ({
+        key: `inv:${i.id}`, screen: 'billing' as Screen, id: i.id,
+        name: i.patient_name, number: i.patient_number,
+        detail: `${ugx(i.balance)} due · ${i.invoice_number}`,
+        status: i.status, allergies: null,
+        urgent: !!i.due_date && i.due_date < today,
+      }));
+  });
 
   const workRows = $derived.by((): WorkRow[] => {
     let rows: WorkRow[] = [];
-    if (activeGroup === 'Front desk') {
-      const statusRank: Record<string, number> = { WAITING: 0, CALLED: 1, TRIAGED: 2, IN_ENCOUNTER: 3 };
-      rows = [...(queueQuery.data ?? [])]
-        .sort((a, b) => (statusRank[a.status] ?? 9) - (statusRank[b.status] ?? 9) || a.created_at.localeCompare(b.created_at))
-        .map((e) => ({
-          key: `q:${e.id}`, screen: 'queue' as Screen, id: e.id,
-          name: e.patient_name, number: e.patient_number,
-          detail: `${e.status.replaceAll('_', ' ')}${e.priority !== 'NORMAL' ? ` · ${e.priority}` : ''}${e.department ? ` · ${e.department}` : ''}`,
-          status: e.status, allergies: e.allergies,
-          urgent: e.priority === 'URGENT' || e.priority === 'EMERGENCY',
-        }));
-    } else if (activeGroup === 'Clinical') {
-      const rx = (rxQuery.data ?? []).map((p) => ({
-        key: `rx:${p.prescription.id}`, screen: 'pharmacy' as Screen, id: p.prescription.id,
-        name: p.patient_name, number: p.patient_number,
-        detail: `Rx · ${p.prescription.prescription_number} · ${p.items.length} item${p.items.length === 1 ? '' : 's'}`,
-        status: p.prescription.status, allergies: p.allergies, urgent: !!p.allergies,
-      }));
-      const lab = (labQuery.data ?? []).map((o) => ({
-        key: `lab:${o.order.id}`, screen: 'laboratory' as Screen, id: o.order.id,
-        name: o.patient_name, number: o.patient_number,
-        detail: `Lab · ${o.order.order_number} · ${o.result_count}/${o.item_count} results`,
-        status: o.order.status, allergies: null, urgent: o.order.priority === 'URGENT',
-      }));
-      rows = [...rx, ...lab].sort((a, b) => (b.urgent ? 1 : 0) - (a.urgent ? 1 : 0));
-    } else if (activeGroup === 'Finance') {
-      const today = new Date().toISOString().slice(0, 10);
-      rows = (invoiceQuery.data ?? [])
-        .filter((i) => i.balance > 0)
-        .sort((a, b) => b.created_at.localeCompare(a.created_at))
-        .map((i) => ({
-          key: `inv:${i.id}`, screen: 'billing' as Screen, id: i.id,
-          name: i.patient_name, number: i.patient_number,
-          detail: `${ugx(i.balance)} due · ${i.invoice_number}`,
-          status: i.status, allergies: null,
-          urgent: !!i.due_date && i.due_date < today,
-        }));
-    }
+    if (activeGroup === '') {
+      // Unified "Today's work" inbox across every stage this role can see.
+      rows = [...queueRows, ...clinicalRows, ...invoiceRows]
+        .sort((a, b) => (b.urgent || !!b.allergies ? 1 : 0) - (a.urgent || !!a.allergies ? 1 : 0));
+    } else if (activeGroup === 'Front desk') rows = queueRows;
+    else if (activeGroup === 'Clinical') rows = clinicalRows;
+    else if (activeGroup === 'Finance') rows = invoiceRows;
     const q = search.trim().toLowerCase();
     return rows.filter((r) =>
       (!q || `${r.name} ${r.number} ${r.detail} ${r.status}`.toLowerCase().includes(q)) &&
@@ -158,25 +174,6 @@
       items: NAV.filter((n) => n.group === label && (onlyMyRole ? canSee(n) : true)),
     })).filter((g) => g.items.length > 0),
   );
-
-  const counts = $derived.by(() => {
-    const q = search.trim().toLowerCase();
-    const match = (label: string) => !q || label.toLowerCase().includes(q);
-    return {
-      waiting: summary?.waiting_today ?? 0,
-      inConsultation: summary?.in_progress_today ?? 0,
-      pendingRx: summary?.pending_prescriptions ?? 0,
-      pendingLab: summary?.pending_lab_orders ?? 0,
-      unpaid: summary?.unpaid_invoices ?? 0,
-      outstanding: summary?.outstanding_ugx ?? 0,
-      hasData: !!summary,
-      showWaiting: match('waiting queue'),
-      showConsultation: match('consultation encounter'),
-      showRx: match('pharmacy prescription'),
-      showLab: match('laboratory lab order'),
-      showBilling: match('billing invoice payment unpaid'),
-    };
-  });
 
   function badgeFor(item: NavItem): number | null {
     if (!summary) return null;
@@ -216,9 +213,6 @@
     onLogout();
   };
 
-  function formatUgx(value: number): string {
-    return `UGX ${value.toLocaleString('en-UG')}`;
-  }
 </script>
 
 {#snippet railButtons()}
@@ -313,50 +307,11 @@
             </p>
           {/if}
         </section>
-      {/if}
-
-      {#if counts.hasData && !hasWorklist && !search.trim()}
-        <section aria-label="Today's work" class="card !p-3 !rounded-lg">
-          <p class="label mb-2">Today at a glance</p>
-          <div class="grid grid-cols-2 gap-2">
-            {#if counts.showWaiting}
-              <button type="button" class="rounded-lg border border-border bg-surface2/60 p-2 text-left hover:border-border-strong" onclick={() => pickScreen('queue')}>
-                <span class="block text-lg font-semibold leading-none tabular-nums">{counts.waiting}</span>
-                <span class="muted text-[11px]">Waiting</span>
-              </button>
-            {/if}
-            {#if counts.showConsultation}
-              <button type="button" class="rounded-lg border border-border bg-surface2/60 p-2 text-left hover:border-border-strong" onclick={() => pickScreen('consultation')}>
-                <span class="block text-lg font-semibold leading-none tabular-nums">{counts.inConsultation}</span>
-                <span class="muted text-[11px]">In consultation</span>
-              </button>
-            {/if}
-            {#if counts.showRx}
-              <button type="button" class="rounded-lg border border-border bg-surface2/60 p-2 text-left hover:border-border-strong" onclick={() => pickScreen('pharmacy')}>
-                <span class="block text-lg font-semibold leading-none tabular-nums">{counts.pendingRx}</span>
-                <span class="muted text-[11px]">Pending Rx</span>
-              </button>
-            {/if}
-            {#if counts.showLab}
-              <button type="button" class="rounded-lg border border-border bg-surface2/60 p-2 text-left hover:border-border-strong" onclick={() => pickScreen('laboratory')}>
-                <span class="block text-lg font-semibold leading-none tabular-nums">{counts.pendingLab}</span>
-                <span class="muted text-[11px]">Lab orders</span>
-              </button>
-            {/if}
-            {#if counts.showBilling}
-              <button type="button" class="rounded-lg border border-border bg-surface2/60 p-2 text-left hover:border-border-strong" onclick={() => pickScreen('billing')}>
-                <span class="block text-lg font-semibold leading-none tabular-nums">{counts.unpaid}</span>
-                <span class="muted text-[11px]">Unpaid bills</span>
-              </button>
-            {/if}
-            {#if counts.showBilling}
-              <div class="rounded-lg border border-border p-2">
-                <span class="block truncate text-xs font-semibold leading-none tabular-nums" title={formatUgx(counts.outstanding)}>{formatUgx(counts.outstanding)}</span>
-                <span class="muted text-[11px]">Outstanding</span>
-              </div>
-            {/if}
-          </div>
-        </section>
+        {#if activeGroup === '' && summary}
+          <button type="button" class="btn min-h-10 w-full justify-center" onclick={() => pickScreen('dashboard')}>
+            Open Overview · {ugx(summary.outstanding_ugx)} outstanding
+          </button>
+        {/if}
       {/if}
 
       {#if activeGroup === 'help'}

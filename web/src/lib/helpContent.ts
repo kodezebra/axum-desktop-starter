@@ -360,7 +360,7 @@ export const ARTICLES: HelpArticle[] = [
     minutes: 2,
     roles: ALL,
     intro: [
-      'The Overview is the home screen after sign-in. The six cards count today\'s work: Waiting today, In consultation, Encounters today, Pending prescriptions, Pending lab orders and Unpaid invoices. Tapping a card jumps straight to that screen.',
+      'The Overview is the home screen after sign-in. The six cards count today\'s work: Waiting today, In consultation, Encounters today, Pending prescriptions, Pending lab orders and Unpaid invoices. Tapping a card jumps straight to that screen. The left pane shows a unified "Today\'s work" list of pending patients across every stage your role can see.',
       'Below the cards, Exceptions lists the things that need attention before they become problems: outstanding balance owed, stock batches expiring within 30 days, and medicines low on stock.',
     ],
     steps: [
@@ -414,7 +414,7 @@ export const ARTICLES: HelpArticle[] = [
       'Appointments: Book appointment (patient, department, date, time), Check in on the day, or Cancel with confirmation.',
       'Today\'s queue: Add walk-in for patients without bookings; Call when their turn comes (Re-call if you need to announce them again).',
       'Triage from the patient row (vitals + chief complaint), then Start encounter — or start directly if vitals are done.',
-      'No-show and Cancel visit are right on each active queue row (with confirmation) for patients who leave or do not arrive — no need to open triage first.',
+      'No-show and Cancel visit are right on each active queue row (with confirmation) for patients who leave or do not arrive — no need to open triage first. Edit on a row changes priority or department; Re-call announces a called patient again.',
       'In prepaid-fee clinics, Collect fee appears for walk-ins: collect now or choose "Later — collect at billing".',
     ],
     tips: ['Row status text ("Triaged ✓", "In encounter") tells the next staff member what step the patient is on.'],
@@ -490,6 +490,7 @@ export const ARTICLES: HelpArticle[] = [
       'Step 1 — Sample: record tube type (or Other) and sample condition/reason, then save.',
       'Step 2 — Results: type each value; Enter or Tab saves and moves on. CODED tests only accept listed values. Quick phrases insert common comments with one tap.',
       'Step 3 — Verify & charge: check flags (HH/LL criticals need "notified to" recorded), then verify. Use Print result for the paper result.',
+      'Wrong order? Cancel order (before a sample is recorded) with a reason — it removes the order and any unpaid lab charge. Once a sample exists, the order cannot be cancelled.',
       'Corrections after verification: amend the result with a reason — history keeps the original.',
       'Patient results & trend: pick a patient/test to see values over time, handy for chronic follow-up.',
       'Catalogue & prices: Add test or panel (name, category, specimen, tube, result type, unit, ranges, quick comments, price), set prices, archive/restore tests. Panels priced at zero charge their components.',

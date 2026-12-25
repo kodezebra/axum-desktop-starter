@@ -2,6 +2,7 @@
   import {
     amendLabResult,
     archiveLabTest,
+    cancelLabOrder,
     createLabOrder,
     createLabTest,
     enterLabResult,
@@ -232,6 +233,9 @@ import SearchInput from '../lib/components/ui/SearchInput.svelte';
   }));
   const savingVerify = $derived(verifyMutation.isPending);
   let verifyConfirmOpen = $state(false);
+  let cancelOrderOpen = $state(false);
+  let cancelReason = $state('');
+  let cancellingOrder = $state(false);
   let verifyKey = $state('');
   let amend = $state({ result_id: '', reason: '', value_numeric: '', value_text: '', value_code: '' });
   let amendOpenFor = $state<string | null>(null);
@@ -1137,6 +1141,27 @@ import SearchInput from '../lib/components/ui/SearchInput.svelte';
     }
   }
 
+  async function submitCancelOrder() {
+    if (!view || cancellingOrder || !cancelReason.trim()) return;
+    cancellingOrder = true;
+    try {
+      await cancelLabOrder(view.order.id, cancelReason.trim());
+      cancelOrderOpen = false;
+      cancelReason = '';
+      showToast(`Lab order ${view.order.order_number} cancelled`);
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: ['lab-orders'] }),
+        qc.invalidateQueries({ queryKey: ['lab-order-detail', view.order.id] }),
+        qc.invalidateQueries({ queryKey: ['invoices'] }),
+        qc.invalidateQueries({ queryKey: ['dashboard'] }),
+      ]);
+    } catch (e) {
+      showToast(e instanceof Error ? e.message : 'Could not cancel this order', 'err');
+    } finally {
+      cancellingOrder = false;
+    }
+  }
+
   function requestVerify(ev?: SubmitEvent) {
     ev?.preventDefault();
     if (!view || savingVerify) return;
@@ -1578,6 +1603,9 @@ import SearchInput from '../lib/components/ui/SearchInput.svelte';
           {view.patient_name} <span class="muted text-sm font-normal">{view.order.order_number} · {view.patient_number}</span>
         </h3>
         <span class="ml-auto flex items-center gap-2">
+          {#if view.order.status === 'ORDERED' && !view.samples.length}
+            <Button class="min-h-10" variant="danger" onclick={() => { cancelReason = ''; cancelOrderOpen = true; }}>Cancel order</Button>
+          {/if}
           <Button class="min-h-10" onclick={() => void printLabResult()}><Printer size={14} aria-hidden="true" /> Print</Button>
           <Badge variant={badgeVariant(view.order.status)}>{view.order.status}</Badge>
           <span class="muted hidden text-sm sm:inline">Priority {view.order.priority}</span>
@@ -2271,4 +2299,19 @@ import SearchInput from '../lib/components/ui/SearchInput.svelte';
     confirmLabel="Verify & charge"
     onConfirm={() => void submitVerify()}
   />
+  <Dialog
+    bind:open={cancelOrderOpen}
+    title="Cancel lab order?"
+    description="This removes the order from the worklist and drops any unpaid lab charge on the visit bill. Recorded samples or results prevent cancellation."
+  >
+    {#snippet footer(requestClose)}
+      <div class="flex justify-end gap-2">
+        <Button onclick={requestClose}>Keep order</Button>
+        <Button variant="danger" disabled={!cancelReason.trim()} loading={cancellingOrder} onclick={() => void submitCancelOrder()}>Yes, cancel order</Button>
+      </div>
+    {/snippet}
+    <Field label="Reason for cancelling" forId="la-cancel-reason" required>
+      <input id="la-cancel-reason" class="input cell-input" required bind:value={cancelReason} placeholder="e.g. ordered for the wrong patient" />
+    </Field>
+  </Dialog>
 {/if}

@@ -487,6 +487,62 @@ impl LaboratoryService {
         Ok(order)
     }
 
+    /// Cancel an order that has not reached the lab yet (no sample or
+    /// results). Removes any still-unpaid pending lab charge and records
+    /// the reason in the audit log; verified/paid work is never touched.
+    pub fn cancel_order(&self, id: Uuid, reason: &str, actor: &str) -> Result<LabOrder> {
+        let reason = reason.trim();
+        if reason.is_empty() {
+            return Err(AppError::validation("a reason is required to cancel an order"));
+        }
+        let mut db = self.db.lock().expect("db lock poisoned");
+        let tx = db.transaction()?;
+        let order = lab_repo::require_order(&tx, id)?;
+        if order.status != ORDER_ORDERED {
+            return Err(AppError::validation(
+                "only an order with no sample or results can be cancelled",
+            ));
+        }
+        // Remove a pending lab charge if one was added to the visit bill.
+        if let Some(encounter_id) = order.encounter_id {
+            if let Some(invoice) = billing_repo::get_by_encounter(&tx, encounter_id)? {
+                let reference = id.to_string();
+                let items = billing_repo::list_items(&tx, invoice.id)?;
+                let pending_total: i64 = items
+                    .iter()
+                    .filter(|i| i.reference_id.as_deref() == Some(reference.as_str()))
+                    .map(|i| i.total)
+                    .sum();
+                if pending_total > 0 {
+                    let paid = billing_repo::paid_sum(&tx, invoice.id)?;
+                    if paid > invoice.total - pending_total {
+                        return Err(AppError::validation(
+                            "lab fee already collected — void the payment first (refund), then cancel the charge",
+                        ));
+                    }
+                    billing_repo::delete_items_referencing(&tx, &reference)?;
+                    let remaining = billing_repo::list_items(&tx, invoice.id)?;
+                    let subtotal: i64 = remaining.iter().map(|i| i.total).sum();
+                    let total = subtotal - invoice.discount;
+                    billing_repo::set_totals(&tx, invoice.id, subtotal, total, &status_for(total, paid))?;
+                }
+            }
+        }
+        lab_repo::clear_order_charged(&tx, id)?;
+        lab_repo::set_order_status(&tx, id, ORDER_CANCELLED)?;
+        support::audit(
+            &tx,
+            actor,
+            "LAB_ORDER_CANCELLED",
+            "lab_order",
+            &id.to_string(),
+            Some(format!("{} — {}", order.order_number, reason)),
+        )?;
+        let updated = lab_repo::require_order(&tx, id)?;
+        tx.commit()?;
+        Ok(updated)
+    }
+
     /// Lite worklist rows (single query, no per-order expansion).
     pub fn list_orders(
         &self,

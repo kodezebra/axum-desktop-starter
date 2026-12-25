@@ -43,6 +43,7 @@ pub fn routes() -> Router<AppState> {
             "/api/v1/queue/{id}/triage-vitals",
             axum::routing::post(record_triage_vitals),
         )
+        .route("/api/v1/queue/{id}", axum::routing::patch(update_queue))
         .route("/api/v1/queue/{id}/call", axum::routing::post(call_queue))
         .route("/api/v1/queue/{id}/start", axum::routing::post(start_queue))
         .route(
@@ -180,6 +181,33 @@ async fn record_triage_vitals(
         Json(
             crate::api::blocking(state.clinic.clone(), move |c| c.visits.record_triage_vitals(id, input, &user.user_id.to_string())).await?,
         ),
+    ))
+}
+
+#[derive(serde::Deserialize)]
+struct UpdateQueueInput {
+    #[serde(default)]
+    priority: Option<String>,
+    #[serde(default)]
+    department: Option<String>,
+}
+
+async fn update_queue(
+    State(state): State<AppState>,
+    Extension(user): Extension<CurrentUser>,
+    Path(id): Path<Uuid>,
+    Json(input): Json<UpdateQueueInput>,
+) -> ApiResult<Json<QueueEntry>> {
+    Ok(Json(
+        crate::api::blocking(state.clinic.clone(), move |c| {
+            c.visits.update_queue_entry(
+                id,
+                input.priority,
+                input.department,
+                &user.user_id.to_string(),
+            )
+        })
+        .await?,
     ))
 }
 

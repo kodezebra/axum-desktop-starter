@@ -807,6 +807,12 @@ export const createQueueEntry = (input: Record<string, unknown>) =>
     method: 'POST',
     body: JSON.stringify(input),
   });
+export const updateQueueEntry = (id: string, input: { priority?: string; department?: string }) =>
+  request<QueueEntry>(`${V1}/queue/${enc(id)}`, {
+    method: 'PATCH',
+    body: JSON.stringify(input),
+  });
+
 export const callQueue = (id: string) =>
   request<QueueEntry>(`${V1}/queue/${enc(id)}/call`, { method: 'POST' });
 export const startQueue = (id: string) =>
@@ -1134,6 +1140,12 @@ export const listLabOrders = (status = '', patientId = '') => {
   const qs = params.toString();
   return request<LabOrderSummary[]>(`${V1}/lab-orders${qs ? `?${qs}` : ''}`);
 };
+export const cancelLabOrder = (id: string, reason: string) =>
+  request<{ id: string; status: string }>(`${V1}/lab-orders/${enc(id)}/cancel`, {
+    method: 'POST',
+    body: JSON.stringify({ reason }),
+  });
+
 export const createLabOrder = (input: Record<string, unknown>, idempotencyKey?: string) =>
   request<LabOrder>(`${V1}/lab-orders`, {
     method: 'POST',
