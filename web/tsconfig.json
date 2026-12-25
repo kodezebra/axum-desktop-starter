@@ -7,7 +7,8 @@
     "skipLibCheck": true,
     "isolatedModules": true,
     "noEmit": true,
-    "types": ["vite/client", "svelte"]
+    "types": ["vite/client", "svelte"],
+    "paths": { "$lib/*": ["./src/lib/*"] }
   },
   "include": ["src", "vite.config.ts"]
 }

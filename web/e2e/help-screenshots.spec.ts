@@ -177,10 +177,7 @@ test('capture help screenshots with demo data', async ({ page }) => {
   });
 
   const nav = async (sidebarLabel: string, heading: string) => {
-    await page
-      .getByRole('navigation', { name: 'Primary' })
-      .getByRole('button', { name: sidebarLabel, exact: true })
-      .click();
+    await page.getByRole('button', { name: sidebarLabel, exact: true }).first().click();
     await expect(page.getByRole('heading', { level: 1, name: heading })).toBeVisible();
   };
 
