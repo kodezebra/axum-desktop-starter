@@ -21,7 +21,7 @@
     type PrescriptionView,
     type FacilityProfile,
   } from '../lib/api';
-  import { showToast } from '../lib/store.svelte';
+  import { showToast, store } from '../lib/store.svelte';
   import Button from '../lib/components/ui/Button.svelte';
   import Field from '../lib/components/ui/Field.svelte';
   import { ArrowLeft, Plus, TriangleAlert, X } from 'lucide-svelte';
@@ -128,6 +128,11 @@
       : pending;
   });
   let selectedId = $state('');
+  // The shell's live prescriptions pane can open an Rx directly.
+  $effect(() => {
+    const id = store.selectedPrescriptionId;
+    if (id && id !== selectedId) selectedId = id;
+  });
   const selectedQuery = createQuery(() => ({
     queryKey: ['prescription-detail', selectedId],
     queryFn: () => getPrescription(selectedId),
@@ -231,6 +236,7 @@
 
   function backToList() {
     selectedId = '';
+    store.selectedPrescriptionId = '';
     requestAnimationFrame(() => listEl?.scrollIntoView({ block: 'start' }));
   }
   let rxTab = $state('dispense');
@@ -853,6 +859,7 @@
 
   function openRx(id: string) {
     selectedId = id;
+    store.selectedPrescriptionId = id;
   }
 
   // Seed dispense quantities + idempotency key once per prescription
@@ -889,6 +896,7 @@
       await dispenseMutation.mutateAsync({ id, items, key: dispenseKey });
       showToast('Dispensed — charge added to the visit bill. Send the patient to the cashier to pay before handover.');
       selectedId = '';
+      store.selectedPrescriptionId = '';
       rxSeededFor = '';
       await load();
     } catch (e) {

@@ -121,6 +121,11 @@
   // Triage panel: kept by id so SSE reloads refresh the header instead of
   // stranding a stale snapshot; the vitals draft lives in VitalsForm.
   let triageId = $state('');
+  // The shell's live queue pane can open a patient directly.
+  $effect(() => {
+    const id = store.selectedQueueId;
+    if (id && id !== triageId) triageId = id;
+  });
   const triageEntry = $derived(queue.find((q) => q.id === triageId) ?? null);
   let triageHeading = $state<HTMLHeadingElement | null>(null);
   let listEl = $state<HTMLElement | null>(null);
@@ -270,11 +275,13 @@
   function openTriage(entry: QueueEntryView, e: MouseEvent) {
     triageReturn = e.currentTarget as HTMLElement;
     triageId = entry.id;
+    store.selectedQueueId = entry.id;
     requestAnimationFrame(() => triageHeading?.focus());
   }
 
   function closeTriage() {
     triageId = '';
+    store.selectedQueueId = '';
     requestAnimationFrame(() => listEl?.scrollIntoView({ block: 'start' }));
   }
 

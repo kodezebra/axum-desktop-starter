@@ -76,6 +76,7 @@ test('capture help screenshots with demo data', async ({ page }) => {
 
   // Queue with the demo walk-in waiting.
   await page.getByRole('button', { name: 'Queue', exact: true }).click();
+  await expect(page.getByRole('heading', { name: "Today's queue" })).toBeVisible();
   await expect(page.getByText('Amina').first()).toBeVisible();
   await shot(page, 'queue');
 

@@ -61,6 +61,11 @@
   // Order detail is query-owned; entry buffers below are seeded from
   // it once per opened order (effect near openOrder).
   let viewId = $state('');
+  // The shell's live lab worklist can open an order directly.
+  $effect(() => {
+    const id = store.selectedLabOrderId;
+    if (id && id !== viewId) viewId = id;
+  });
   const viewQuery = createQuery(() => ({
     queryKey: ['lab-order-detail', viewId],
     queryFn: () => getLabOrder(viewId),
@@ -700,6 +705,7 @@
 
   function backToOrders() {
     viewId = '';
+    store.selectedLabOrderId = '';
     requestAnimationFrame(() => ordersEl?.scrollIntoView({ block: 'start' }));
   }
   const hasCritical = $derived(view?.results.some((r) => r.flag === 'HH' || r.flag === 'LL') ?? false);
@@ -744,6 +750,7 @@
 
   function openOrder(id: string) {
     viewId = id;
+    store.selectedLabOrderId = id;
   }
 
   async function reloadView(id: string) {

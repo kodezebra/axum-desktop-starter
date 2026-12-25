@@ -70,6 +70,10 @@ export const store = $state({
   patient: null as Patient | null,
   encounterId: '',
   billingInvoiceId: '',
+  /** Selected item from the shell's live worklist panes. */
+  selectedQueueId: '',
+  selectedPrescriptionId: '',
+  selectedLabOrderId: '',
   online: true,
   toasts: [] as ToastMsg[],
   theme: (localStorage.getItem('droryx-theme') as 'light' | 'dark' | 'contrast') || 'light',
