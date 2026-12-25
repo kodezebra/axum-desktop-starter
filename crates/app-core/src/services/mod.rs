@@ -70,6 +70,7 @@ impl Services {
         let conn = crate::db::open_ready(&paths.db_path())?;
         let store = crate::references::ReferenceStore::open(&paths.reference_db_path())?;
         store.import_builtin_if_empty(&conn)?;
+        store.import_curated_if_missing()?;
         if fresh {
             crate::db::deactivate_catalogues_for_fresh_install(&conn)?;
         }

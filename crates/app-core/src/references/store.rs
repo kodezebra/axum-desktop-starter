@@ -118,10 +118,44 @@ impl ReferenceStore {
         })
     }
 
+    /// Curated standard datasets shipped with this build (generated
+    /// from the LOINC 2.83 release and WHO ICD-11 MMS 2026-01 common
+    /// diagnoses; see references/curated/). Embedded in the binary so
+    /// clinic users never need Python, source files or API keys.
+    const CURATED_LOINC: &str =
+        include_str!("../../../../references/curated/loinc-2.83-curated.json");
+    const CURATED_ICD11: &str =
+        include_str!("../../../../references/curated/icd11-mms-2026-01-curated.json");
+
     /// Populate the library from the product's built-in seed data on
     /// first use. Returns whether an import ran.
     pub fn import_builtin_if_empty(&self, app: &Connection) -> Result<bool> {
         self.with_conn(|conn| super::builtin::import_if_empty(conn, app))
+    }
+
+    /// Import the shipped curated LOINC + ICD-11 datasets when they are
+    /// not yet present. Idempotent: a facility that already imported a
+    /// version of either dataset keeps its own data untouched.
+    pub fn import_curated_if_missing(&self) -> Result<usize> {
+        let mut imported = 0;
+        for (dataset, bytes) in [
+            ("loinc", Self::CURATED_LOINC.as_bytes()),
+            ("icd11_mms", Self::CURATED_ICD11.as_bytes()),
+        ] {
+            let present = self.with_conn(|conn| {
+                let count: i64 = conn.query_row(
+                    "SELECT COUNT(*) FROM ref_datasets WHERE dataset = ?1",
+                    [dataset],
+                    |row| row.get(0),
+                )?;
+                Ok(count > 0)
+            })?;
+            if !present {
+                self.import_dataset_json(bytes)?;
+                imported += 1;
+            }
+        }
+        Ok(imported)
     }
 
     /// Import a versioned standard dataset (JSON manifest). Atomic:
