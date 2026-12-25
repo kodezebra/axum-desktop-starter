@@ -1,11 +1,16 @@
 # Curated reference library datasets
 
-Lean, import-ready standard-library datasets for this clinic — generated
+Lean standard-library datasets shipped with this product — generated
 from the full sources, keeping only what the clinic's paper forms use.
-Exact record counts, file sizes and SHA-256 hashes are in
-`MANIFEST.json` (regenerated on every build). The dataset JSON files
-themselves are gitignored (LOINC licence); regenerate them any time with
-the command below.
+Both JSON files are committed to the repository and **embedded in the
+app binary**: on first start the server imports them into
+`references.sqlite` automatically (idempotent, so a facility's own
+later imports are never overwritten). Clinic users need no scripts,
+source files or API keys. Exact record counts, file sizes and SHA-256
+hashes are in `MANIFEST.json`.
+
+Regenerate them only when a new LOINC or WHO ICD-11 release is needed;
+then rebuild the app so the embedded copies update.
 
 | File | Source | Contents |
 |---|---|---|
@@ -18,30 +23,28 @@ executive check-up packages, and imaging studies. The full
 seed-test → LOINC mapping table is `seedToLoinc` in `MANIFEST.json`
 (and in `scripts/build_curated_references.py`).
 
-## Regenerate
+## After first start (admin, no scripts needed)
+
+The two datasets are already in **Reference Library → Reference
+datasets** — search the library (e.g. `malaria`, `cholera`) to confirm.
+Then **Enable** the laboratory tests and diagnoses your facility
+offers. Imported terms are *not* auto-enabled, and enabling a term that
+duplicates an existing local test is refused with a conflict message —
+archive or rename the local test first.
+
+Importing a replacement dataset later is still available via
+**Reference datasets → Import dataset…** (transactional: a bad file
+changes nothing and shows as `FAILED` in recent imports).
+
+## Regenerate (developer only)
 
 ```bash
 python3 scripts/build_curated_references.py
 # LOINC zip defaults to ~/Downloads/Loinc_2.83.zip (--loinc-zip to change)
 # ICD-11 credentials: ICD11_CLIENT_ID / ICD11_CLIENT_SECRET in the
 # environment or a repo-root .env file. Never printed, never committed.
+# Commit the regenerated JSONs + MANIFEST.json, then rebuild the app.
 ```
-
-## Import into the clinic host
-
-1. Sign in as an administrator and open **Reference Library**.
-2. **Reference datasets → Import dataset…** → choose
-   `loinc-2.83-curated.json`. Wait for the success outcome.
-3. Repeat for `icd11-mms-2026-01-curated.json`.
-4. Search the library (e.g. `malaria`, `cholera`) to confirm the entries
-   arrived, then **Enable** the laboratory tests and diagnoses your
-   facility offers. Imported terms are *not* auto-enabled, and enabling
-   a term that duplicates an existing local test is refused with a
-   conflict message — archive or rename the local test first.
-
-Importing is transactional: a bad file changes nothing and shows as
-`FAILED` in the recent-imports list. Re-importing a newer release of
-the same dataset upserts by stable id (`loinc:<code>`, `icd11:<code>`).
 
 ## Licences / attribution
 

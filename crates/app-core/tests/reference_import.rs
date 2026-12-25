@@ -16,6 +16,18 @@ fn count(store: &ReferenceStore, sql: &str) -> i64 {
 }
 
 #[test]
+fn curated_datasets_are_imported_once_on_startup() {
+    let store = store();
+    assert_eq!(store.import_curated_if_missing().expect("curated import"), 2);
+    assert!(count(&store, "SELECT COUNT(*) FROM ref_lab_test WHERE loinc_code IS NOT NULL") > 0);
+    assert!(count(&store, "SELECT COUNT(*) FROM ref_diagnosis WHERE icd11_code IS NOT NULL") > 0);
+    let diagnoses = count(&store, "SELECT COUNT(*) FROM ref_diagnosis");
+    // Startup is idempotent: a second call must not change existing rows.
+    assert_eq!(store.import_curated_if_missing().expect("curated re-check"), 0);
+    assert_eq!(count(&store, "SELECT COUNT(*) FROM ref_diagnosis"), diagnoses);
+}
+
+#[test]
 fn dataset_import_is_searchable_and_reimport_deprecates_without_deleting() {
     let store = store();
     let v1 = json!({
