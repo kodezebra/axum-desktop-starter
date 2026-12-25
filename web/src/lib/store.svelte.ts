@@ -14,7 +14,8 @@ export type Screen =
   | 'users'
   | 'references'
   | 'network'
-  | 'settings';
+  | 'settings'
+  | 'help';
 
 /** Fixed role -> workspace matrix; mirrors server `role_can`. */
 export function roleCan(role: string | undefined, area: string): boolean {
@@ -61,6 +62,11 @@ export type Density = 'compact' | 'comfortable' | 'large';
 export const store = $state({
   user: null as CurrentUser | null,
   screen: 'dashboard' as Screen,
+  /** Current help article slug ('' = help home). Synced to /help/<slug>. */
+  helpSlug: '',
+  /** Help opened before sign-in (e.g. direct /help visit or the
+   *  sign-in screen's help link). Cleared on sign-in / leaving help. */
+  publicHelp: false,
   patient: null as Patient | null,
   encounterId: '',
   billingInvoiceId: '',
@@ -92,8 +98,27 @@ export function dismissToast(id: number) {
   store.toasts = store.toasts.filter((t) => t.id !== id);
 }
 
-export function go(screen: Screen) {
+/** Path for a help article ('' = help home). The server already
+ *  serves the SPA shell for any non-API path, so /help/<slug> needs
+ *  no server route — App.svelte reads it back on boot/popstate. */
+export function helpPath(slug: string): string {
+  return slug ? `/help/${slug}` : '/help';
+}
+
+export function go(screen: Screen, slug?: string) {
   store.screen = screen;
+  if (screen === 'help') {
+    store.helpSlug = slug ?? '';
+    const path = helpPath(store.helpSlug);
+    if (location.pathname !== path) history.pushState(null, '', path);
+  } else {
+    store.publicHelp = false;
+    if (location.pathname.startsWith('/help')) history.pushState(null, '', '/');
+  }
+}
+
+export function goHelp(slug: string) {
+  go('help', slug);
 }
 
 export function selectPatient(patient: Patient | null) {
