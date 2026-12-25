@@ -164,6 +164,7 @@ fn full_clinic_workflow_and_idempotency() {
                     duration: "3 days".into(),
                     quantity: 6,
                     instructions: None,
+                    ..Default::default()
                 }],
             },
             &actor,
@@ -303,6 +304,7 @@ fn setup_invoice() -> (Services, String, InvoiceDetail) {
                     duration: "3 days".into(),
                     quantity: 6,
                     instructions: None,
+                    ..Default::default()
                 }],
             },
             &actor,
@@ -1328,6 +1330,7 @@ fn expired_batches_are_never_dispensed_and_zero_selling_price_is_rejected() {
                     duration: "3 days".into(),
                     quantity: 6,
                     instructions: None,
+                    ..Default::default()
                 }],
             },
             &actor,
@@ -1493,6 +1496,7 @@ fn undated_and_auto_batch_receipts_follow_fefo_and_reference_search_works() {
                     duration: "3 days".into(),
                     quantity: 25,
                     instructions: None,
+                    ..Default::default()
                 }],
             },
             &actor,

@@ -37,8 +37,10 @@
     staff: () => import('./screens/Staff.svelte'),
     payroll: () => import('./screens/Payroll.svelte'),
     users: () => import('./screens/Users.svelte'),
+    references: () => import('./screens/ReferenceLibrary.svelte'),
     network: () => import('./screens/Network.svelte'),
     settings: () => import('./screens/Settings.svelte'),
+    help: () => import('./screens/Help.svelte'),
   };
   const screenCache = new Map<Screen, Promise<{ default: Component }>>();
   function loadScreenComponent(screen: Screen) {
@@ -64,7 +66,7 @@
       });
   });
   import {
-    Activity, Bell, Building2, ChevronDown, CircleCheck, FlaskConical, IdCard, KeyRound,
+    Activity, Bell, BookOpen, Building2, ChevronDown, CircleCheck, FlaskConical, IdCard, KeyRound,
     LayoutGrid, ListOrdered, LogIn, LogOut, Menu as MenuIcon, Network as NetworkIcon, PanelLeft, Pill, Plus, Receipt,
     RotateCcw, Settings as SettingsIcon, Stethoscope, TriangleAlert, Users as UsersIcon, Wallet,
     WifiOff, X,
@@ -93,6 +95,24 @@
     return () => window.removeEventListener('keydown', onKey);
   });
 
+  // '?' or Ctrl/Cmd+/ opens help from anywhere (not while typing).
+  $effect(() => {
+    if (!store.user) return;
+    const onKey = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      const editable = !!target?.closest('input, textarea, select, [contenteditable="true"]');
+      if ((e.ctrlKey || e.metaKey) && e.key === '/') {
+        e.preventDefault();
+        go('help', store.helpSlug);
+      } else if (e.key === '?' && !editable) {
+        e.preventDefault();
+        go('help', store.helpSlug);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  });
+
   const NAV: { screen: Screen; label: string; icon: typeof Activity; area?: string; group: string }[] = [
     { screen: 'dashboard', label: 'Overview', icon: LayoutGrid, group: '' },
     { screen: 'patients', label: 'Patients', icon: UsersIcon, area: 'patients', group: 'Front desk' },
@@ -100,6 +120,7 @@
     { screen: 'consultation', label: 'Consultation', icon: Stethoscope, area: 'consultation', group: 'Clinical' },
     { screen: 'pharmacy', label: 'Pharmacy', icon: Pill, area: 'pharmacy', group: 'Clinical' },
     { screen: 'laboratory', label: 'Laboratory & Imaging', icon: FlaskConical, area: 'laboratory', group: 'Clinical' },
+    { screen: 'references', label: 'Reference Library', icon: BookOpen, area: 'references', group: 'Clinical' },
     { screen: 'billing', label: 'Billing & Finance', icon: Receipt, area: 'billing', group: 'Finance' },
     { screen: 'accounts', label: 'Accounts', icon: Building2, area: 'accounts', group: 'Finance' },
     { screen: 'payroll', label: 'Payroll', icon: Wallet, area: 'payroll', group: 'Finance' },
@@ -113,7 +134,8 @@
     dashboard: 'Overview', patients: 'Patients', queue: 'Appointments & Queue',
     consultation: 'Consultation', pharmacy: 'Pharmacy', laboratory: 'Laboratory & Imaging',
     billing: 'Billing & Finance', accounts: 'Company Accounts', staff: 'Staff',
-    payroll: 'Payroll', users: 'Users', network: 'Network', settings: 'Settings',
+    payroll: 'Payroll', users: 'Users', references: 'Reference Library',
+    network: 'Network', settings: 'Settings', help: 'Help & manual',
   };
   const SUBTITLES: Record<Screen, string> = {
     dashboard: "Today's activity, queues and exceptions",
@@ -127,8 +149,10 @@
     staff: 'Staff records',
     payroll: 'Payroll runs and previews',
     users: 'Application users and access',
+    references: 'Standard, facility and custom clinical references',
     network: 'Host, diagnostics and service control',
     settings: 'Appearance, data and diagnostics',
+    help: 'Guides for everyday tasks, plus the full manual',
   };
   const visibleNav = $derived(
     NAV.filter((n) => !n.area || roleCan(store.user?.role, n.area)),
@@ -160,6 +184,15 @@
     } catch {
       needsSetup = false;
     }
+    // Direct /help/<slug> visits (bookmarks, links shared with staff):
+    // signed-in users land in the app's Help screen; signed-out
+    // visitors get the public help view (sign-in help, no patient data).
+    const helpMatch = location.pathname.match(/^\/help(?:\/([^/]+))?\/?$/);
+    if (helpMatch) {
+      store.screen = 'help';
+      store.helpSlug = helpMatch[1] ?? '';
+      store.publicHelp = !store.user;
+    }
     booted = true;
   }
 
@@ -173,7 +206,22 @@
       }
     };
     window.addEventListener('auth-expired', onExpired);
-    return () => window.removeEventListener('auth-expired', onExpired);
+    const onPop = () => {
+      const m = location.pathname.match(/^\/help(?:\/([^/]+))?\/?$/);
+      if (m) {
+        store.screen = 'help';
+        store.helpSlug = m[1] ?? '';
+        store.publicHelp = !store.user;
+      } else if (store.screen === 'help') {
+        store.screen = 'dashboard';
+        store.publicHelp = false;
+      }
+    };
+    window.addEventListener('popstate', onPop);
+    return () => {
+      window.removeEventListener('auth-expired', onExpired);
+      window.removeEventListener('popstate', onPop);
+    };
   });
 
   $effect(() => {
@@ -216,6 +264,7 @@
     try {
       const result = await login(loginName.trim(), credential);
       store.user = result;
+      store.publicHelp = false;
       credential = '';
     } catch (e) {
       loginError = e instanceof Error ? e.message : 'Sign-in failed';
@@ -232,6 +281,7 @@
       await bootstrapAdmin({ username: bootstrapName, credential: bootstrapCred });
       const result = await login(bootstrapName, bootstrapCred);
       store.user = result;
+      store.publicHelp = false;
       needsSetup = false;
     } catch (e) {
       loginError = e instanceof Error ? e.message : 'Setup failed';
@@ -267,6 +317,9 @@
     // user's screen can strand a differently-roled login on a
     // workspace it cannot access (e.g. admin's Users → reception).
     store.screen = 'dashboard';
+    store.publicHelp = false;
+    store.helpSlug = '';
+    if (location.pathname.startsWith('/help')) history.pushState(null, '', '/');
     await boot();
   }
 
@@ -360,6 +413,17 @@
     <Logo size={56} animated />
     <p class="muted">Starting {@render wordmark()}…</p>
   </div>
+{:else if !store.user && store.publicHelp}
+  <div class="h-full overflow-y-auto p-4 sm:p-6">
+    <div class="mx-auto w-full max-w-6xl">
+      {#if activeScreen?.screen === 'help'}
+        {@const HelpComponent = activeScreen.component}
+        <HelpComponent />
+      {:else}
+        <p class="muted">Loading help…</p>
+      {/if}
+    </div>
+  </div>
 {:else if !store.user}
   <div class="grid h-full lg:grid-cols-2">
     <!-- Brand panel (large screens) -->
@@ -431,6 +495,9 @@
             </form>
           {/if}
         </div>
+        <div class="mt-3 text-center">
+          <Button variant="ghost" size="sm" onclick={() => { store.publicHelp = true; go('help', 'signing-in'); }}><BookOpen size={14} aria-hidden="true" /> Need help signing in? Open the help guide</Button>
+        </div>
         <p class="muted mt-4 text-center text-xs">{@render wordmark()} Clinic · Local-first — your data stays on this network.</p>
       </div>
     </div>
@@ -484,6 +551,7 @@
         {#if roleCan(store.user.role, 'patients')}
           <Button variant="primary" label="New Patient" title="New Patient" onclick={() => go('patients')} class="w-full justify-center"><Plus size={15} aria-hidden="true" /> <span class="nav-label">New Patient</span></Button>
         {/if}
+        <Button title="Help & manual" onclick={() => go('help', store.helpSlug)} class="mt-2 w-full justify-center"><BookOpen size={15} aria-hidden="true" /> <span class="nav-label">Help &amp; manual</span></Button>
         <p class="sidebar-user muted mt-2 truncate text-xs">{store.user.username}</p>
       </div>
     </aside>
@@ -509,6 +577,7 @@
           </button>
         {/if}
         <div class="ml-auto flex items-center gap-2">
+          <button type="button" class="btn px-2 sm:px-3" aria-label="Help and user manual" title="Help &amp; user manual (Ctrl+/)" onclick={() => go('help', store.helpSlug)}><BookOpen size={17} aria-hidden="true" /> <span class="hidden sm:inline">Help</span></button>
           <span
             class="hidden items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold sm:flex"
             style="border-color:{store.online ? 'var(--success)' : 'var(--danger)'};color:{store.online ? 'var(--success)' : 'var(--danger)'}"
@@ -554,6 +623,9 @@
               <p class="truncate text-sm font-semibold">{store.user.username}</p>
               <p class="muted text-xs">{roleLabel(store.user.role)}</p>
             </div>
+            <DropdownMenu.Item class="menu-item" onSelect={() => go('help', store.helpSlug)}>
+              <BookOpen size={15} aria-hidden="true" /> Help &amp; manual
+            </DropdownMenu.Item>
             <DropdownMenu.Item class="menu-item" onSelect={() => go('settings')}>
               <SettingsIcon size={15} aria-hidden="true" /> Settings
             </DropdownMenu.Item>

@@ -1,3 +1,4 @@
+use crate::config::AppPaths;
 use crate::error::Result;
 use rusqlite::Connection;
 use std::path::Path;
@@ -27,13 +28,41 @@ pub fn open(path: &Path) -> Result<Connection> {
 /// Highest clinic schema this build knows. `PRAGMA user_version` is
 /// stamped after `init_schema` so the backup in `open_ready` runs only
 /// once per upgrade, not on every startup.
-pub const SCHEMA_VERSION: i64 = 22;
+pub const SCHEMA_VERSION: i64 = 25;
 
 pub fn now_ms() -> i64 {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map(|d| d.as_millis() as i64)
         .unwrap_or(0)
+}
+
+/// One-time rename of the operational database from the template's
+/// `droryx.db` to the product's `app.sqlite`.
+///
+/// Guarded and idempotent: runs only when the old file exists and the
+/// new one does not. WAL is checkpointed first, a pre-rename copy is
+/// kept under `backups/`, and the old file is left untouched if any
+/// step fails.
+pub fn migrate_db_filename(paths: &AppPaths) -> Result<()> {
+    let new_path = paths.db_path();
+    let old_path = paths.data_dir.join("droryx.db");
+    if new_path.exists() || !old_path.exists() {
+        return Ok(());
+    }
+    {
+        let conn = open(&old_path)?;
+        let _ = conn.execute_batch("PRAGMA wal_checkpoint(TRUNCATE);");
+    }
+    let backups = paths.data_dir.join("backups");
+    std::fs::create_dir_all(&backups)?;
+    let copy = backups.join(format!("pre-rename-{}.db", now_ms()));
+    std::fs::copy(&old_path, &copy)?;
+    std::fs::rename(&old_path, &new_path)?;
+    for suffix in ["-wal", "-shm"] {
+        let _ = std::fs::remove_file(format!("{}{suffix}", old_path.display()));
+    }
+    Ok(())
 }
 
 /// Open, back up (when an older schema is detected), initialise, stamp.
@@ -63,6 +92,12 @@ pub fn open_ready(path: &Path) -> Result<Connection> {
         init_schema(&conn)?;
         conn.pragma_update(None, "user_version", SCHEMA_VERSION)?;
     }
+    // Idempotent column/index ensures run on every open: ALTER-based
+    // schema additions must not be stranded on databases already
+    // stamped at SCHEMA_VERSION (the v24 drug_products
+    // .standard_ref_id incident, where the ALTERs landed after the
+    // stamp had already moved to 24).
+    ensure_columns(&conn)?;
     Ok(conn)
 }
 
@@ -92,6 +127,85 @@ pub fn verify_db_file(path: &Path) -> Result<String> {
     integrity_check(&conn)
 }
 
+/// Idempotent ALTER-based schema additions (columns/indexes that
+/// cannot live in the `IF NOT EXISTS` migration files). Called from
+/// `init_schema` and unconditionally from `open_ready`, so an
+/// ALTER-only addition landing after a database was stamped at
+/// `SCHEMA_VERSION` still applies on the next startup instead of
+/// stranding that database. Table/column names are compile-time
+/// constants, never user input. The stock-batch expiry table rebuild
+/// stays in `init_schema` only (guarded one-time upgrade).
+fn ensure_columns(conn: &Connection) -> Result<()> {
+    add_column_if_missing(conn, "diagnosis_catalogue", "standard_ref_id")?;
+    add_column_if_missing(conn, "lab_tests", "standard_ref_id")?;
+    add_column_if_missing(conn, "drug_dose_rules", "standard_ref_id")?;
+    add_column_if_missing(conn, "drug_products", "standard_ref_id")?;
+    add_column_if_missing(conn, "drug_ingredients", "standard_ref_id")?;
+    add_column_if_missing(conn, "medicines", "standard_product_id")?;
+    for column in [
+        "medicine_name_snapshot",
+        "medicine_code_snapshot",
+        "medicine_strength_snapshot",
+        "medicine_form_snapshot",
+        "medicine_generic_snapshot",
+        "dose_unit",
+        "frequency_code",
+        "route_code",
+        "dose_template_id",
+        "dose_calculation",
+        "dose_warnings",
+        "override_reason",
+    ] {
+        add_column_if_missing(conn, "prescription_items", column)?;
+    }
+    for column in ["dose_amount", "max_single_dose_mg", "max_daily_dose_mg"] {
+        add_real_column_if_missing(conn, "prescription_items", column)?;
+    }
+    for column in ["interval_hours", "duration_days"] {
+        add_optional_int_column_if_missing(conn, "prescription_items", column)?;
+    }
+    add_int_column_if_missing(conn, "prescription_items", "prn")?;
+    conn.execute_batch(
+        "CREATE INDEX IF NOT EXISTS idx_rx_items_template
+             ON prescription_items (dose_template_id);",
+    )?;
+    add_column_if_missing(conn, "payments", "voided_at")?;
+    add_column_if_missing(conn, "payments", "void_reason")?;
+    add_column_if_missing(conn, "payments", "voided_by")?;
+    add_column_if_missing(conn, "account_payments", "voided_at")?;
+    add_column_if_missing(conn, "account_payments", "void_reason")?;
+    add_column_if_missing(conn, "account_payments", "voided_by")?;
+    add_catalogue_id_column_if_missing(conn)?;
+    add_int_column_if_missing(conn, "staff", "monthly_gross_ugx")?;
+    rename_column_if_present(conn, "staff", "department", "job_title")?;
+    rename_column_if_present(conn, "payroll_items", "department", "job_title")?;
+    add_column_if_missing(conn, "lab_tests", "quick_comments")?;
+    // Columns on pre-existing tables (0008): ALTER is not idempotent,
+    // so add each only when PRAGMA shows it missing.
+    add_int_column_if_missing(conn, "medicines", "selling_price")?;
+    add_column_if_missing(conn, "medicines", "drug_product_id")?;
+    add_column_if_missing(conn, "medicines", "aliases")?;
+    add_real_column_if_missing(conn, "medicines", "strength_mg")?;
+    add_track_expiry_column_if_missing(conn)?;
+    add_receipt_id_column_if_missing(conn)?;
+    add_column_if_missing(conn, "patients", "billing_account_id")?;
+    add_column_if_missing(conn, "patients", "archived_at")?;
+    add_int_column_if_missing(conn, "patients", "dob_estimated")?;
+    add_column_if_missing(conn, "invoices", "discount_reason")?;
+    add_column_if_missing(conn, "invoices", "billing_account_id")?;
+    add_column_if_missing(conn, "invoices", "due_date")?;
+    add_column_if_missing(conn, "payments", "account_payment_id")?;
+    conn.execute_batch(
+        "CREATE INDEX IF NOT EXISTS idx_invoices_account
+             ON invoices (billing_account_id, created_at);
+         CREATE INDEX IF NOT EXISTS idx_invoices_due_date
+             ON invoices (due_date);
+         CREATE INDEX IF NOT EXISTS idx_payments_account_payment
+             ON payments (account_payment_id);",
+    )?;
+    Ok(())
+}
+
 /// Product schema. Migrations are versioned files applied in order;
 /// every statement is `IF NOT EXISTS`, so re-running on an existing
 /// database is a no-op upgrade.
@@ -117,47 +231,15 @@ pub fn init_schema(conn: &Connection) -> Result<()> {
     conn.execute_batch(include_str!("migrations/0020_patients_fts.sql"))?;
     conn.execute_batch(include_str!("migrations/0021_pharmacy_expiry.sql"))?;
     conn.execute_batch(include_str!("migrations/0022_stock_receipts.sql"))?;
-    add_column_if_missing(conn, "payments", "voided_at")?;
-    add_column_if_missing(conn, "payments", "void_reason")?;
-    add_column_if_missing(conn, "payments", "voided_by")?;
-    add_column_if_missing(conn, "account_payments", "voided_at")?;
-    add_column_if_missing(conn, "account_payments", "void_reason")?;
-    add_column_if_missing(conn, "account_payments", "voided_by")?;
-    add_catalogue_id_column_if_missing(conn)?;
-    add_int_column_if_missing(conn, "staff", "monthly_gross_ugx")?;
-    rename_column_if_present(conn, "staff", "department", "job_title")?;
-    rename_column_if_present(conn, "payroll_items", "department", "job_title")?;
-    add_column_if_missing(conn, "lab_tests", "quick_comments")?;
+    conn.execute_batch(include_str!("migrations/0023_reference_facility.sql"))?;
+    conn.execute_batch(include_str!("migrations/0024_structured_prescribing.sql"))?;
+    ensure_columns(conn)?;
     crate::db::lab_seed::seed_catalogue(conn)?;
     crate::db::lab_seed::backfill_imaging_catalogue(conn)?;
     crate::db::diagnosis_seed::seed_catalogue(conn)?;
     crate::db::lab_seed::backfill_quick_comments(conn)?;
-    // Columns on pre-existing tables (0008): ALTER is not idempotent,
-    // so add each only when PRAGMA shows it missing. Table/column
-    // names here are compile-time constants, never user input.
-    add_int_column_if_missing(conn, "medicines", "selling_price")?;
-    add_column_if_missing(conn, "medicines", "drug_product_id")?;
-    add_column_if_missing(conn, "medicines", "aliases")?;
-    add_real_column_if_missing(conn, "medicines", "strength_mg")?;
-    add_track_expiry_column_if_missing(conn)?;
     make_stock_batch_expiry_nullable(conn)?;
-    add_receipt_id_column_if_missing(conn)?;
     crate::db::drug_seed::seed_drugs(conn)?;
-    add_column_if_missing(conn, "patients", "billing_account_id")?;
-    add_column_if_missing(conn, "patients", "archived_at")?;
-    add_int_column_if_missing(conn, "patients", "dob_estimated")?;
-    add_column_if_missing(conn, "invoices", "discount_reason")?;
-    add_column_if_missing(conn, "invoices", "billing_account_id")?;
-    add_column_if_missing(conn, "invoices", "due_date")?;
-    add_column_if_missing(conn, "payments", "account_payment_id")?;
-    conn.execute_batch(
-        "CREATE INDEX IF NOT EXISTS idx_invoices_account
-             ON invoices (billing_account_id, created_at);
-         CREATE INDEX IF NOT EXISTS idx_invoices_due_date
-             ON invoices (due_date);
-         CREATE INDEX IF NOT EXISTS idx_payments_account_payment
-             ON payments (account_payment_id);",
-    )?;
     Ok(())
 }
 
@@ -224,6 +306,26 @@ fn add_real_column_if_missing(conn: &Connection, table: &str, column: &str) -> R
         .collect::<std::result::Result<_, _>>()?;
     if !names.iter().any(|n| n == column) {
         conn.execute(&format!("ALTER TABLE {table} ADD COLUMN {column} REAL"), [])?;
+    }
+    Ok(())
+}
+
+/// Nullable INTEGER variant (prescription interval/duration: NULL means
+/// "not structured", which 0 cannot express).
+fn add_optional_int_column_if_missing(
+    conn: &Connection,
+    table: &str,
+    column: &str,
+) -> Result<()> {
+    let mut stmt = conn.prepare_cached(&format!("PRAGMA table_info({table})"))?;
+    let names: Vec<String> = stmt
+        .query_map([], |row| row.get::<_, String>(1))?
+        .collect::<std::result::Result<_, _>>()?;
+    if !names.iter().any(|n| n == column) {
+        conn.execute(
+            &format!("ALTER TABLE {table} ADD COLUMN {column} INTEGER"),
+            [],
+        )?;
     }
     Ok(())
 }
@@ -315,6 +417,21 @@ fn make_stock_batch_expiry_nullable(conn: &Connection) -> Result<()> {
              WHERE quantity_remaining > 0;
          COMMIT;
          PRAGMA foreign_keys=ON;",
+    )?;
+    Ok(())
+}
+
+/// Fresh installs start with the diagnosis and laboratory working
+/// catalogues disabled: the standard library is complete, and the clinic
+/// enables what it offers from the Reference Library. Rows are kept
+/// (inactive) so enabling is instant and legacy links stay intact.
+/// Existing installations are never touched by this.
+pub fn deactivate_catalogues_for_fresh_install(conn: &Connection) -> Result<()> {
+    conn.execute_batch(
+        "UPDATE diagnosis_catalogue SET is_active = 0;
+         UPDATE lab_tests SET is_active = 0;
+         UPDATE drug_products SET is_active = 0;
+         UPDATE drug_dose_rules SET is_active = 0;",
     )?;
     Ok(())
 }

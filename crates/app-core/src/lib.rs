@@ -3,6 +3,7 @@ pub mod db;
 pub mod domain;
 pub mod error;
 pub mod identity;
+pub mod references;
 pub mod services;
 
 pub use config::AppPaths;

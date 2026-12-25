@@ -82,10 +82,16 @@ test('reception: register patient and add walk-in to queue', async ({ page }) =>
   await expect(page.locator('table').getByText('Tester')).toBeVisible();
 
   // Queue them as a walk-in (picker search is debounce + FTS-backed).
-  await page.getByRole('button', { name: 'Appointments & Queue' }).click();
+  await page.getByRole('button', { name: 'Queue', exact: true }).click();
   await expect(page.getByRole('heading', { name: "Today's queue" })).toBeVisible();
-  await page.getByPlaceholder('Search name or patient number…').fill('Tester');
-  await page.getByText(/Reception\s+Tester/).first().click();
-  await page.getByRole('button', { name: 'Add to queue' }).click();
-  await expect(page.locator('table').getByText('Tester').first()).toBeVisible();
+  // Registering the patient selected them; the walk-in dialog starts
+  // with that initial value, so explicitly pick it to set pickedPatientId.
+  await page.getByRole('button', { name: 'Add walk-in' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Add walk-in' });
+  await dialog.getByRole('button', { name: 'Clear patient' }).click();
+  await dialog.locator('#qu-walkin-patient').fill('Tester');
+  // Picker popover renders in a portal outside the dialog.
+  await page.getByRole('option', { name: /Reception\s+Tester/ }).first().click();
+  await dialog.getByRole('button', { name: 'Add to queue' }).click();
+  await expect(page.locator('[aria-label="Today\'s queue"]').getByText('Tester').first()).toBeVisible();
 });

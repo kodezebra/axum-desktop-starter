@@ -106,6 +106,9 @@ pub async fn run() -> anyhow::Result<()> {
 
     // Apply a staged restore (if any) before opening the database: back up
     // the current file, drop stale WAL sidecars, swap the pending file in.
+    // Rename the legacy database file first so the restore lands on the
+    // same file the app opens.
+    app_core::db::migrate_db_filename(&paths).context("rename database file")?;
     let pending = paths.data_dir.join("restore-pending.db");
     if pending.exists() {
         let backups = paths.data_dir.join("backups");

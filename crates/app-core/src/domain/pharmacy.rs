@@ -227,6 +227,46 @@ pub struct PrescriptionItem {
     /// Quantity already dispensed (filled by the repository).
     #[serde(default)]
     pub quantity_dispensed: i64,
+    // Frozen medicine identity at prescribing time: renaming or
+    // archiving a medicine never rewrites a prescription.
+    #[serde(default)]
+    pub medicine_name_snapshot: Option<String>,
+    #[serde(default)]
+    pub medicine_code_snapshot: Option<String>,
+    #[serde(default)]
+    pub medicine_strength_snapshot: Option<String>,
+    #[serde(default)]
+    pub medicine_form_snapshot: Option<String>,
+    #[serde(default)]
+    pub medicine_generic_snapshot: Option<String>,
+    // Structured dosing (all optional; text fields above stay for
+    // display and for rows written before schema 24).
+    #[serde(default)]
+    pub dose_amount: Option<f64>,
+    #[serde(default)]
+    pub dose_unit: Option<String>,
+    #[serde(default)]
+    pub frequency_code: Option<String>,
+    #[serde(default)]
+    pub interval_hours: Option<i64>,
+    #[serde(default)]
+    pub duration_days: Option<i64>,
+    #[serde(default)]
+    pub route_code: Option<String>,
+    #[serde(default)]
+    pub prn: bool,
+    #[serde(default)]
+    pub max_single_dose_mg: Option<f64>,
+    #[serde(default)]
+    pub max_daily_dose_mg: Option<f64>,
+    #[serde(default)]
+    pub dose_template_id: Option<String>,
+    #[serde(default)]
+    pub dose_calculation: Option<String>,
+    #[serde(default)]
+    pub dose_warnings: Vec<String>,
+    #[serde(default)]
+    pub override_reason: Option<String>,
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
@@ -239,6 +279,32 @@ pub struct PrescriptionItemInput {
     pub quantity: i64,
     #[serde(default)]
     pub instructions: Option<String>,
+    #[serde(default)]
+    pub dose_amount: Option<f64>,
+    #[serde(default)]
+    pub dose_unit: Option<String>,
+    #[serde(default)]
+    pub frequency_code: Option<String>,
+    #[serde(default)]
+    pub interval_hours: Option<i64>,
+    #[serde(default)]
+    pub duration_days: Option<i64>,
+    #[serde(default)]
+    pub route_code: Option<String>,
+    #[serde(default)]
+    pub prn: Option<bool>,
+    #[serde(default)]
+    pub max_single_dose_mg: Option<f64>,
+    #[serde(default)]
+    pub max_daily_dose_mg: Option<f64>,
+    #[serde(default)]
+    pub dose_template_id: Option<String>,
+    #[serde(default)]
+    pub dose_calculation: Option<String>,
+    #[serde(default)]
+    pub dose_warnings: Option<Vec<String>>,
+    #[serde(default)]
+    pub override_reason: Option<String>,
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
@@ -429,6 +495,55 @@ pub fn validate_prescription_items(items: &[PrescriptionItemInput]) -> Result<()
         ] {
             if value.trim().is_empty() {
                 return Err(AppError::validation(format!("{name} is required")));
+            }
+        }
+        if let Some(amount) = item.dose_amount {
+            if !amount.is_finite() || amount < 0.0 {
+                return Err(AppError::validation(
+                    "structured dose must be a non-negative number",
+                ));
+            }
+            if item
+                .dose_unit
+                .as_deref()
+                .is_none_or(|unit| unit.trim().is_empty())
+            {
+                return Err(AppError::validation(
+                    "dose unit is required with a structured dose",
+                ));
+            }
+        }
+        if item.interval_hours.is_some_and(|hours| hours <= 0) {
+            return Err(AppError::validation("dosing interval must be positive"));
+        }
+        if item.duration_days.is_some_and(|days| days <= 0) {
+            return Err(AppError::validation("duration in days must be positive"));
+        }
+        let override_reason = item
+            .override_reason
+            .as_deref()
+            .map(str::trim)
+            .filter(|reason| !reason.is_empty());
+        let dose_mg = match (item.dose_amount, item.dose_unit.as_deref()) {
+            (Some(amount), Some(unit)) if unit.trim().eq_ignore_ascii_case("mg") => Some(amount),
+            _ => None,
+        };
+        if let (Some(mg), Some(max)) = (dose_mg, item.max_single_dose_mg) {
+            if max > 0.0 && mg > max + 0.001 && override_reason.is_none() {
+                return Err(AppError::validation(format!(
+                    "dose {mg}mg exceeds the maximum single dose {max}mg — an override reason is required"
+                )));
+            }
+        }
+        if let (Some(mg), Some(max), Some(interval)) =
+            (dose_mg, item.max_daily_dose_mg, item.interval_hours)
+        {
+            let doses_per_day = (24.0 / interval as f64).ceil().max(1.0);
+            if max > 0.0 && mg * doses_per_day > max + 0.001 && override_reason.is_none() {
+                return Err(AppError::validation(format!(
+                    "{}mg per day exceeds the maximum daily dose {max}mg — an override reason is required",
+                    mg * doses_per_day
+                )));
             }
         }
     }

@@ -3,7 +3,7 @@
 //! Flags and ranges are snapshotted from the catalogue at entry;
 //! verified rows are immutable — corrections amend.
 
-use crate::db::{lab_repo, lab_results_repo, lab_views_repo, patients_repo, support};
+use crate::db::{lab_interval_repo, lab_repo, lab_results_repo, lab_views_repo, patients_repo, support};
 use crate::domain::laboratory::*;
 use crate::error::{AppError, Result};
 use chrono::Utc;
@@ -29,6 +29,40 @@ impl super::lab_service::LaboratoryService {
             }
         }
         Ok(out)
+    }
+
+    /// Apply the most specific facility reference interval for this
+    /// patient (age/sex/population/method aware). Falls back to the
+    /// catalogue values when none applies. The resolved values are what
+    /// get snapshotted on the result, so later catalogue edits cannot
+    /// rewrite history.
+    fn effective_test(
+        conn: &Connection,
+        test: &LabTest,
+        patient_id: Uuid,
+    ) -> Result<LabTest> {
+        let patient = patients_repo::require(conn, patient_id)?;
+        let age_months = patient
+            .date_of_birth
+            .as_deref()
+            .and_then(lab_interval_repo::age_months);
+        let Some(interval) =
+            lab_interval_repo::resolve(conn, test, &patient.sex, age_months)?
+        else {
+            return Ok(test.clone());
+        };
+        let mut effective = test.clone();
+        if interval.unit.is_some() {
+            effective.unit = interval.unit;
+        }
+        effective.ref_low = interval.low;
+        effective.ref_high = interval.high;
+        if interval.text.is_some() {
+            effective.ref_text = interval.text;
+        }
+        effective.critical_low = interval.critical_low;
+        effective.critical_high = interval.critical_high;
+        Ok(effective)
     }
 
     fn validated_values(
@@ -170,6 +204,7 @@ impl super::lab_service::LaboratoryService {
         };
         let item = item.clone();
         let test = test.clone();
+        let test = Self::effective_test(&tx, &test, order.patient_id)?;
         let sample_id = Self::check_sample(&tx, order_id, input.sample_id)?;
         let (numeric, text, code) = Self::validated_values(
             &test,
@@ -408,6 +443,7 @@ impl super::lab_service::LaboratoryService {
             ));
         }
         let test = lab_repo::require_test(&tx, old.component_test_id)?;
+        let test = Self::effective_test(&tx, &test, old.patient_id)?;
         let (numeric, text, code) = Self::validated_values(
             &test,
             input.value_numeric,

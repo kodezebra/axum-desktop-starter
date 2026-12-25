@@ -453,10 +453,19 @@ impl PharmacyService {
         };
         prescriptions_repo::insert_prescription(&tx, &rx)?;
         for item in &input.items {
+            let medicine = pharmacy_repo::require_medicine(&tx, item.medicine_id)?;
+            let item_id = Uuid::new_v4();
+            let warnings = item.dose_warnings.clone().unwrap_or_default();
+            let override_reason = item
+                .override_reason
+                .as_deref()
+                .map(str::trim)
+                .filter(|reason| !reason.is_empty())
+                .map(str::to_string);
             prescriptions_repo::insert_item(
                 &tx,
                 &PrescriptionItem {
-                    id: Uuid::new_v4(),
+                    id: item_id,
                     prescription_id: rx.id,
                     medicine_id: item.medicine_id,
                     dose: item.dose.trim().to_string(),
@@ -470,8 +479,59 @@ impl PharmacyService {
                         .map(|s| s.trim().to_string())
                         .filter(|s| !s.is_empty()),
                     quantity_dispensed: 0,
+                    medicine_name_snapshot: Some(medicine.name.clone()),
+                    medicine_code_snapshot: Some(medicine.code.clone()),
+                    medicine_strength_snapshot: medicine.strength.clone(),
+                    medicine_form_snapshot: medicine.dosage_form.clone(),
+                    medicine_generic_snapshot: medicine.generic_name.clone(),
+                    dose_amount: item.dose_amount,
+                    dose_unit: item
+                        .dose_unit
+                        .as_ref()
+                        .map(|u| u.trim().to_string())
+                        .filter(|u| !u.is_empty()),
+                    frequency_code: item
+                        .frequency_code
+                        .as_ref()
+                        .map(|f| f.trim().to_string())
+                        .filter(|f| !f.is_empty()),
+                    interval_hours: item.interval_hours,
+                    duration_days: item.duration_days,
+                    route_code: item
+                        .route_code
+                        .as_ref()
+                        .map(|r| r.trim().to_string())
+                        .filter(|r| !r.is_empty()),
+                    prn: item.prn.unwrap_or(false),
+                    max_single_dose_mg: item.max_single_dose_mg,
+                    max_daily_dose_mg: item.max_daily_dose_mg,
+                    dose_template_id: item
+                        .dose_template_id
+                        .as_ref()
+                        .map(|t| t.trim().to_string())
+                        .filter(|t| !t.is_empty()),
+                    dose_calculation: item.dose_calculation.clone(),
+                    dose_warnings: warnings.clone(),
+                    override_reason: override_reason.clone(),
                 },
             )?;
+            if let Some(reason) = override_reason {
+                support::audit(
+                    &tx,
+                    actor,
+                    "PRESCRIPTION_DOSE_OVERRIDE",
+                    "prescription_item",
+                    &item_id.to_string(),
+                    Some(
+                        serde_json::json!({
+                            "prescriptionId": rx.id,
+                            "reason": reason,
+                            "warnings": warnings,
+                        })
+                        .to_string(),
+                    ),
+                )?;
+            }
         }
         support::audit(
             &tx,
