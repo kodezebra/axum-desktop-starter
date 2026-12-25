@@ -1,7 +1,7 @@
 <script lang="ts">
   import {
     BookOpen, ChevronDown, LayoutGrid, LogOut, Receipt, Settings as SettingsIcon,
-    Stethoscope, TriangleAlert, Users,
+    Stethoscope, TriangleAlert, Users, X,
   } from 'lucide-svelte';
   import { createQuery } from '@tanstack/svelte-query';
   import * as Sidebar from '$lib/components/ui/sidebar/index.js';
@@ -253,7 +253,20 @@
           <span>My role</span>
         </label>
       </div>
-      <Sidebar.Input bind:value={search} placeholder="Search patients or workspaces…" aria-label="Search patients or workspaces" />
+      <div class="relative flex items-center">
+        <Sidebar.Input bind:value={search} class="pr-8" placeholder="Search patients or workspaces…" aria-label="Search patients or workspaces" />
+        {#if search}
+          <button
+            type="button"
+            class="absolute right-1 flex h-6 w-6 items-center justify-center rounded-md text-muted hover:bg-surface2 hover:text-ink"
+            aria-label="Clear worklist search"
+            title="Clear search"
+            onclick={() => (search = '')}
+          >
+            <X size={13} aria-hidden="true" />
+          </button>
+        {/if}
+      </div>
     </Sidebar.Header>
 
     <Sidebar.Content class="gap-3 px-3 py-3">
@@ -372,6 +385,7 @@
                       isActive={store.screen === item.screen}
                       title={onlyMyRole ? item.blurb : `Requires: ${roleLabel(NAV.find((n) => n.screen === item.screen)?.area ?? '')}`}
                       aria-disabled={!onlyMyRole && !canSee(item) || undefined}
+                      disabled={!onlyMyRole && !canSee(item) || undefined}
                       class="min-h-10"
                       onclick={() => pickScreen(item.screen)}
                     >

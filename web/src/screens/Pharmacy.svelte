@@ -22,6 +22,7 @@
     type FacilityProfile,
   } from '../lib/api';
   import { showToast, store } from '../lib/store.svelte';
+import SearchInput from '../lib/components/ui/SearchInput.svelte';
   import Button from '../lib/components/ui/Button.svelte';
   import Field from '../lib/components/ui/Field.svelte';
   import { ArrowLeft, Plus, TriangleAlert, X } from 'lucide-svelte';
@@ -980,7 +981,7 @@
       <div class="mb-3 flex flex-wrap items-center gap-2">
         <h3 class="font-semibold">Pending prescriptions</h3>
         <span class="muted text-sm">{filteredPending.length} shown{#if allergyPendingCount} · <span class="font-semibold text-danger">{allergyPendingCount} allergy flagged</span>{/if}</span>
-        <input class="input cell-input ml-auto w-full sm:w-64" type="text" placeholder="Search patient or prescription no…" aria-label="Search pending prescriptions" bind:value={pendingSearch} />
+        <SearchInput cell class="ml-auto w-full sm:w-64" placeholder="Search patient or prescription no…" aria-label="Search pending prescriptions" clearLabel="Clear prescription search" bind:value={pendingSearch} />
       </div>
       <div class="flex flex-col gap-2" aria-label="Pending prescriptions">
         {#each filteredPending as v (v.prescription.id)}
@@ -1025,7 +1026,7 @@
       {/if}
       <p class="muted mb-2 text-xs">Archive hides a medicine from the catalogue and prescribing — its stock batches and prescription history stay intact, and archived medicines can be restored. A medicine with stock on the shelf cannot be archived until the stock is written off.</p>
       <div class="mb-2 flex flex-wrap items-center gap-2">
-        <input class="input cell-input min-w-52 flex-1" type="text" placeholder="Search name, code or generic…" aria-label="Search medicines" bind:value={catalogueSearch} />
+        <SearchInput cell class="min-w-52 flex-1" placeholder="Search name, code or generic…" aria-label="Search medicines" clearLabel="Clear medicine search" bind:value={catalogueSearch} />
         <SegmentedControl ariaLabel="Catalogue segment" bind:value={catalogueFilter} options={[{ value: 'active', label: 'Active' }, { value: 'archived', label: 'Archived' }]} />
       </div>
       <div class="table-wrap">
@@ -1094,6 +1095,9 @@
           {#if anyMedPriceInvalid}<span class="font-semibold text-danger"> · some values invalid</span>{/if}
         </span>
         <span class="muted ml-auto hidden text-xs sm:inline">Enter in a price saves that row and moves to the next medicine.</span>
+        {#if changedMedCount}
+          <Button variant="ghost" class="min-h-11" onclick={() => (priceDrafts = {})}>Discard changes</Button>
+        {/if}
         <Button variant="primary" class="min-h-11" disabled={!changedMedCount || anyMedPriceInvalid} onclick={() => saveAllMedPrices()}>
           Save all prices
         </Button>

@@ -450,6 +450,19 @@ fn setup_queue() -> (Services, String, QueueEntry, Patient) {
 }
 
 #[test]
+fn a_called_patient_can_be_recalled() {
+    let (svc, actor, queue, _patient) = setup_queue();
+    let c = &svc.clinic;
+    let first = c.visits.call_queue(queue.id, &actor).unwrap();
+    assert_eq!(first.status, "CALLED");
+    let again = c.visits.call_queue(queue.id, &actor).unwrap();
+    assert_eq!(again.status, "CALLED");
+    let encounter = c.visits.start_queue(queue.id, &actor).unwrap();
+    assert!(c.visits.call_queue(queue.id, &actor).is_err());
+    assert!(!encounter.id.is_nil());
+}
+
+#[test]
 fn triage_vitals_are_adopted_when_the_clinician_starts_the_encounter() {
     let (svc, actor, queue, patient) = setup_queue();
     let c = &svc.clinic;

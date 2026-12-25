@@ -31,6 +31,7 @@
   import NativeSelect from '../lib/components/ui/NativeSelect.svelte';
   import VitalsForm from '../lib/components/VitalsForm.svelte';
   import { selectPatient, showToast, store } from '../lib/store.svelte';
+  import SearchInput from '../lib/components/ui/SearchInput.svelte';
   import { createQuery, useQueryClient } from '@tanstack/svelte-query';
   import { ArrowLeft, Plus, TriangleAlert } from 'lucide-svelte';
   import Dialog from '../lib/components/ui/Dialog.svelte';
@@ -463,6 +464,8 @@
           <span class="ml-auto flex gap-2">
             {#if triageEntry.status === 'WAITING'}
               <Button class="min-h-11" loading={pendingKey === `call:${triageEntry.id}`} disabled={anyPending} label={`Call ${who(triageEntry)}`} onclick={() => run(() => callQueue(triageEntry.id), `Called ${who(triageEntry)}`, `call:${triageEntry.id}`)}>Call</Button>
+            {:else if triageEntry.status === 'CALLED'}
+              <Button class="min-h-11" loading={pendingKey === `call:${triageEntry.id}`} disabled={anyPending} label={`Re-call ${who(triageEntry)}`} onclick={() => run(() => callQueue(triageEntry.id), `Called ${who(triageEntry)} again`, `call:${triageEntry.id}`)}>Re-call</Button>
             {/if}
             <Button variant="primary" class="min-h-11" loading={pendingKey === `start:${triageEntry.id}`} disabled={anyPending} label={`Start encounter for ${who(triageEntry)}`} onclick={() => start(triageEntry)}>Start encounter</Button>
           </span>
@@ -475,7 +478,7 @@
         <h2 class="font-semibold">Today's queue</h2>
         <span class="muted text-sm">{filteredQueue.length} shown</span>
         <span class="muted hidden text-xs lg:inline">Called first, then EMERGENCY &gt; URGENT &gt; arrival · Auto-updates</span>
-        <input class="input cell-input ml-auto w-full sm:w-64" type="text" placeholder="Search patient…" aria-label="Search queue" bind:value={queueSearch} />
+        <SearchInput cell class="ml-auto w-full sm:w-64" placeholder="Search patient…" aria-label="Search queue" clearLabel="Clear queue search" bind:value={queueSearch} />
         <Button variant="primary" class="min-h-11" onclick={() => (addWalkinOpen = true)}><Plus size={14} aria-hidden="true" /> Add walk-in</Button>
       </div>
       {#if prepaid}
@@ -523,7 +526,7 @@
       <div class="flex flex-col gap-2" aria-label="Today's queue">
         {#each filteredQueue as q (q.id)}
           {@const w = waitInfo(q)}
-          <div class="flex min-h-[60px] items-center gap-3 rounded-lg border border-border px-4 py-2">
+          <div class="flex min-h-[60px] flex-wrap items-center gap-3 rounded-lg border border-border px-4 py-2">
             <button type="button" class="min-w-0 flex-1 text-left" title={detailTip(q)} onclick={(e) => openTriage(q, e)}>
               <span class="flex flex-wrap items-center gap-2">
                 <span class="truncate text-[15px] font-semibold">{q.patient_name}</span>
@@ -535,8 +538,36 @@
               {#if q.vitals_summary}<span class="muted block truncate text-xs">Latest: {q.vitals_summary}{#if q.vitals_recorded_at} · {fmtDate(q.vitals_recorded_at)}{/if}</span>{/if}
             </button>
             <span class="shrink-0 text-right">{@render waitBar(w)}</span>
-            {#if q.status === 'WAITING'}
-              <Button class="min-h-10 shrink-0" loading={pendingKey === `call:${q.id}`} disabled={anyPending} label={`Call ${who(q)}`} onclick={() => run(() => callQueue(q.id), `Called ${who(q)}`, `call:${q.id}`)}>Call</Button>
+            {#if confirmQueue?.id === q.id}
+              <div class="w-full rounded-lg border border-danger/50 bg-accent-soft p-2 sm:w-auto">
+                <p class="text-sm font-medium">
+                  {confirmQueue.action === 'cancel' ? 'Cancel visit' : 'Mark no-show'} for {q.patient_name}?
+                </p>
+                <div class="mt-2 flex gap-2">
+                  <Button class="min-h-10 flex-1 justify-center" autofocus onclick={() => (confirmQueue = null)}>Keep</Button>
+                  <Button
+                    class="min-h-10 flex-1 justify-center"
+                    variant="danger"
+                    loading={anyPending}
+                    label={`Yes, ${confirmQueue.action === 'cancel' ? 'cancel visit' : 'mark no-show'} for ${q.patient_name}`}
+                    onclick={confirmQueueRun}
+                  >
+                    Yes, {confirmQueue.action === 'cancel' ? 'cancel' : 'no-show'}
+                  </Button>
+                </div>
+              </div>
+            {:else}
+              <span class="flex shrink-0 flex-wrap items-center gap-1.5">
+                {#if q.status === 'WAITING'}
+                  <Button class="min-h-10" loading={pendingKey === `call:${q.id}`} disabled={anyPending} label={`Call ${who(q)}`} onclick={() => run(() => callQueue(q.id), `Called ${who(q)}`, `call:${q.id}`)}>Call</Button>
+                {:else if q.status === 'CALLED'}
+                  <Button class="min-h-10" loading={pendingKey === `call:${q.id}`} disabled={anyPending} label={`Re-call ${who(q)}`} onclick={() => run(() => callQueue(q.id), `Called ${who(q)} again`, `call:${q.id}`)}>Re-call</Button>
+                {/if}
+                {#if isActive(q)}
+                  <Button class="min-h-10" variant="ghost" disabled={anyPending} label={`Mark ${who(q)} no-show`} onclick={() => (confirmQueue = { id: q.id, action: 'noshow' })}>No-show</Button>
+                  <Button class="min-h-10" variant="danger" disabled={anyPending} label={`Cancel visit for ${who(q)}`} onclick={() => (confirmQueue = { id: q.id, action: 'cancel' })}>Cancel</Button>
+                {/if}
+              </span>
             {/if}
           </div>
         {:else}
@@ -564,7 +595,7 @@
     <div class="mb-3 flex flex-wrap items-center gap-2">
       <h2 class="font-semibold">Appointments</h2>
       <span class="muted text-sm">{filteredAppointments.length} shown</span>
-      <input class="input cell-input ml-auto w-full sm:w-64" type="text" placeholder="Search patient…" aria-label="Search appointments" bind:value={apptSearch} />
+      <SearchInput cell class="ml-auto w-full sm:w-64" placeholder="Search patient…" aria-label="Search appointments" clearLabel="Clear appointment search" bind:value={apptSearch} />
       <Button variant="primary" class="min-h-11" onclick={() => (bookApptOpen = true)}><Plus size={14} aria-hidden="true" /> Book appointment</Button>
     </div>
     <div class="mb-3">

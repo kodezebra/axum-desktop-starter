@@ -30,6 +30,7 @@
   import Dialog from '../lib/components/ui/Dialog.svelte';
   import PatientPicker from '../lib/components/PatientPicker.svelte';
   import Button from '../lib/components/ui/Button.svelte';
+import SearchInput from '../lib/components/ui/SearchInput.svelte';
   import Field from '../lib/components/ui/Field.svelte';
   import EncounterPicker from '../lib/components/EncounterPicker.svelte';
   import CommandPicker, { type CommandOption } from '../lib/components/CommandPicker.svelte';
@@ -1661,7 +1662,7 @@
       <div class="mb-3 flex flex-wrap items-center gap-2">
         <h3 class="font-semibold">Orders</h3>
         <span class="muted text-sm">{filteredOrders.length} shown</span>
-        <input class="input cell-input ml-auto w-full sm:w-64" type="text" placeholder="Search patient or order no…" aria-label="Search orders" bind:value={orderSearch} />
+        <SearchInput cell class="ml-auto w-full sm:w-64" placeholder="Search patient or order no…" aria-label="Search orders" clearLabel="Clear order search" bind:value={orderSearch} />
       </div>
       <div class="mb-3 flex flex-wrap gap-2" role="group" aria-label="Filter orders by status">
         {#each STATUS_FILTERS as f (f.value)}

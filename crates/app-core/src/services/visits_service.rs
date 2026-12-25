@@ -351,9 +351,11 @@ impl VisitsService {
     pub fn call_queue(&self, id: Uuid, actor: &str) -> Result<QueueEntry> {
         let db = self.db.lock().expect("db lock poisoned");
         let entry = queue_repo::require_queue(&db, id)?;
-        if entry.status != QUEUE_WAITING {
+        // CALLED may be re-called (announce again) and updates called_at;
+        // other statuses cannot be called from the waiting room.
+        if entry.status != QUEUE_WAITING && entry.status != QUEUE_CALLED {
             return Err(AppError::validation(format!(
-                "queue entry is {}, not WAITING",
+                "queue entry is {}, not WAITING or CALLED",
                 entry.status
             )));
         }

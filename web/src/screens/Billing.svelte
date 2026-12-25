@@ -27,6 +27,7 @@
   } from '../lib/api';
   import CommandPicker, { type CommandOption } from '../lib/components/CommandPicker.svelte';
   import Button from '../lib/components/ui/Button.svelte';
+import SearchInput from '../lib/components/ui/SearchInput.svelte';
   import Field from '../lib/components/ui/Field.svelte';
   import { showToast, store } from '../lib/store.svelte';
   import { ArrowLeft, Printer, TriangleAlert, Wallet } from 'lucide-svelte';
@@ -499,7 +500,7 @@
     <div class="mb-3 flex flex-wrap items-center gap-2">
       <h3 class="font-semibold">Invoices</h3>
       <span class="muted text-sm">{filteredInvoices.length} shown</span>
-      <input class="input cell-input ml-auto w-full sm:w-64" type="text" placeholder="Search patient or invoice no…" aria-label="Search invoices" bind:value={invoiceSearch} />
+      <SearchInput cell class="ml-auto w-full sm:w-64" placeholder="Search patient or invoice no…" aria-label="Search invoices" clearLabel="Clear invoice search" bind:value={invoiceSearch} />
     </div>
     <div class="mb-3">
       <SegmentedControl ariaLabel="Invoice status filter" bind:value={statusFilter} options={[{ value: 'OPEN', label: 'To collect' }, { value: 'PAID', label: 'Paid' }, { value: '', label: 'All' }]} />

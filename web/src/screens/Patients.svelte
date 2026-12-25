@@ -12,6 +12,7 @@
     type Patient,
   } from '../lib/api';
   import { go, selectPatient, showToast, store } from '../lib/store.svelte';
+import SearchInput from '../lib/components/ui/SearchInput.svelte';
   import { createQuery, keepPreviousData, useQueryClient } from '@tanstack/svelte-query';
   import Dialog from '../lib/components/ui/Dialog.svelte';
   import { Plus, Settings as SettingsIcon } from 'lucide-svelte';
@@ -281,7 +282,7 @@
 <div>
   <div class="card">
     <div class="mb-3 flex items-center gap-2">
-      <input class="input" placeholder="Search name or patient number (e.g. PT-000124)…" bind:value={query} />
+      <SearchInput class="w-full sm:w-80" placeholder="Search name or patient number (e.g. PT-000124)…" aria-label="Search patients" clearLabel="Clear patient search" bind:value={query} />
       <label class="flex shrink-0 items-center gap-1.5 text-sm"><input type="checkbox" bind:checked={showArchived} /> Show archived</label>
       <Button onclick={startNew}><Plus size={14} aria-hidden="true" /> New patient</Button>
     </div>

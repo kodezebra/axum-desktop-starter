@@ -254,6 +254,7 @@
     }
   });
   let closeConfirmOpen = $state(false);
+  let clearRxConfirmOpen = $state(false);
   let closingEncounter = $state(false);
   // Autosave effects must not clear drafts for an encounter loadDraft hasn't run for yet.
   let draftsLoadedFor = $state('');
@@ -1319,7 +1320,10 @@
         {/if}
         {#if stagedRxLines.length}
           <div class="mb-3 rounded-lg border border-border p-2">
-            <p class="label">Prescription for pharmacy — not sent yet</p>
+            <div class="flex flex-wrap items-center gap-2">
+              <p class="label flex-1">Prescription for pharmacy — not sent yet</p>
+              <Button variant="ghost" size="sm" onclick={() => (clearRxConfirmOpen = true)}>Clear basket</Button>
+            </div>
             <ul class="space-y-1.5 text-sm">
               {#each stagedRxLines as line, i (i)}
                 <li class="flex flex-wrap items-center gap-2 {i === editingRxIndex ? 'rounded bg-accent-soft px-1' : ''}">
@@ -1616,5 +1620,20 @@
     confirmLabel="Close encounter"
     danger
     onConfirm={() => void close()}
+  />
+  <AlertDialog
+    bind:open={clearRxConfirmOpen}
+    title="Clear staged prescriptions?"
+    description="Remove all medicines staged in the basket for this visit? Prescriptions already sent to pharmacy are not affected."
+    confirmLabel="Clear basket"
+    danger
+    onConfirm={() => {
+      stagedRxLines = [];
+      editingRxIndex = null;
+      rx = blankRx();
+      qtyPinned = false;
+      qtyEditable = false;
+      if (store.encounterId) localStorage.removeItem(`rx-lines-draft-${store.encounterId}`);
+    }}
   />
 {/if}
