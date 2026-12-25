@@ -22,6 +22,34 @@
   /* Data face: numbers, IDs and lab values only (never prose/headings),
      so every LAN machine renders digits identically. */
   --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  /* shadcn-svelte token bridge: aliases onto the clinic palette above so
+     copied shadcn components inherit our light/dark/contrast themes and
+     all four accent palettes without duplicating colour definitions. */
+  --color-background: var(--bg);
+  --color-foreground: var(--ink);
+  --color-card: var(--surface);
+  --color-card-foreground: var(--ink);
+  --color-popover: var(--surface);
+  --color-popover-foreground: var(--ink);
+  --color-primary: var(--accent);
+  --color-primary-foreground: var(--accent-ink);
+  --color-secondary: var(--surface2);
+  --color-secondary-foreground: var(--ink);
+  --color-muted-foreground: var(--muted);
+  --color-accent-foreground: var(--accent-ink);
+  --color-destructive: var(--danger);
+  --color-destructive-foreground: var(--accent-ink);
+  --color-input: var(--border);
+  --color-ring: var(--accent);
+  --color-sidebar: var(--surface);
+  --color-sidebar-foreground: var(--ink);
+  --color-sidebar-primary: var(--accent);
+  --color-sidebar-primary-foreground: var(--accent-ink);
+  --color-sidebar-accent: var(--accent-soft);
+  --color-sidebar-accent-foreground: var(--accent-ink-text);
+  --color-sidebar-border: var(--border);
+  --color-sidebar-ring: var(--accent);
 }
 
 /* Plus Jakarta Sans — same bundled subset as the desktop egui app
@@ -72,6 +100,7 @@
    for now. --accent-ink-text is the derived accent-as-text colour
    (desktop accent_ink()); --accent-ink is text drawn on --accent. */
 :root {
+  --radius: 0.5rem;
   --bg: #f6f6f4;
   --surface: #ffffff;
   --surface2: #e5e0d8;

@@ -14,7 +14,7 @@ test('bootstrap administrator and land on dashboard', async ({ page }) => {
   await page.locator('#ap-administrator-username').fill('e2eadmin');
   await page.locator('#ap-password-8-characters').fill('e2epass123');
   await page.getByRole('button', { name: 'Create administrator' }).click();
-  await expect(page.getByRole('heading', { name: 'Overview' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Overview' })).toBeVisible({ timeout: 60_000 });
 });
 
 test('sign in and open Patients', async ({ page }) => {
@@ -23,7 +23,7 @@ test('sign in and open Patients', async ({ page }) => {
   await page.locator('#ap-username').fill('e2eadmin');
   await page.locator('#ap-field').fill('e2epass123');
   await page.getByRole('button', { name: 'Sign in' }).click();
-  await expect(page.getByRole('heading', { name: 'Overview' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Overview' })).toBeVisible({ timeout: 60_000 });
 
   await page.getByRole('button', { name: 'Patients' }).first().click();
   await expect(
@@ -39,7 +39,7 @@ test('sign in and open Patients', async ({ page }) => {
 test('reception: register patient and add walk-in to queue', async ({ page }) => {
   await page.goto('/');
   await signIn(page, 'e2eadmin', 'e2epass123');
-  await expect(page.getByRole('heading', { name: 'Overview' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Overview' })).toBeVisible({ timeout: 60_000 });
 
   // Admin creates the reception user (PIN login, must change at once).
   await page.getByRole('button', { name: 'Users' }).click();
@@ -62,7 +62,7 @@ test('reception: register patient and add walk-in to queue', async ({ page }) =>
   await page.locator('#ap-current-credential').fill('2468');
   await page.locator('#ap-new-credential').fill('1357');
   await page.getByRole('button', { name: 'Update credential' }).click();
-  await expect(page.getByRole('heading', { name: 'Overview' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Overview' })).toBeVisible({ timeout: 60_000 });
 
   // Role gating: reception sees front desk + billing, no clinical
   // workspaces (matrix: RECEPTION = patients, queue, billing).

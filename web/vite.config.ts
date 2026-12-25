@@ -2,8 +2,15 @@ import { svelte } from '@sveltejs/vite-plugin-svelte';
 import tailwindcss from '@tailwindcss/vite';
 import { defineConfig } from 'vite';
 import { visualizer } from 'rollup-plugin-visualizer';
+import { fileURLToPath, URL } from 'node:url';
 
 export default defineConfig({
+  resolve: {
+    alias: {
+      // shadcn-svelte components use $lib/... imports.
+      $lib: fileURLToPath(new URL('./src/lib', import.meta.url)),
+    },
+  },
   plugins: [
     svelte(),
     tailwindcss(),

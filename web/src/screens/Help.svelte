@@ -312,14 +312,7 @@
                 <Printer size={15} aria-hidden="true" /> Print full manual
               </Button>
             </div>
-            {#if shotSrc('help-home')}
-              <img
-                src={shotSrc('help-home')}
-                alt="Screenshot of this help guide home page"
-                loading="lazy"
-                class="mt-4 w-full rounded-xl border border-border"
-              />
-            {/if}
+
           </div>
 
           <section aria-label="Common tasks">
