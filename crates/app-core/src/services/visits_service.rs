@@ -251,6 +251,12 @@ impl VisitsService {
         Ok(entry)
     }
 
+    /// Latest vitals recorded at triage for a queue entry, if any.
+    pub fn latest_triage_vitals(&self, queue_id: Uuid) -> Result<Option<TriageVitals>> {
+        let db = self.db.lock().expect("db lock poisoned");
+        Ok(visits_repo::list_triage_vitals(&db, queue_id)?.pop())
+    }
+
     /// Record vitals (+ optional chief complaint) at triage against
     /// the queue entry. No encounter exists yet: the clinician's
     /// Start creates it and adopts these rows (see `start_queue`).

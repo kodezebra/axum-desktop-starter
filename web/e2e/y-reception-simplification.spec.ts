@@ -44,4 +44,13 @@ test('reception: role-focused overview and register straight into queue', async 
   await expect(page.getByRole('button', { name: /^Call Front Desk Simplify/ })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Start encounter' })).toHaveCount(0);
   await expect(page.getByText('Open in Consultation →')).toHaveCount(0);
+
+  // Saved triage readings stay visible and populated for this visit.
+  await page.getByText('Record triage vitals').click();
+  await page.locator('#tr-temp-c').fill('38.5');
+  await page.locator('#tr-pulse').fill('110');
+  await page.getByRole('button', { name: 'Save triage vitals' }).click();
+  await expect(page.locator('#tr-temp-c')).toHaveValue('38.5');
+  await expect(page.locator('#tr-pulse')).toHaveValue('110');
+  await expect(page.getByText(/Triage vitals/)).toBeVisible();
 });

@@ -11,7 +11,9 @@
    * queue triage (reception/nurse records before the encounter
    * exists). `onsubmit` receives numeric values (plus
    * `chief_complaint` when shown) and throws on failure — the form
-   * then keeps its values; on success it resets, keeping weight/height.
+   * then keeps its values; by default it resets on success, keeping
+   * weight/height. `keepValuesAfterSubmit` leaves the saved readings
+   * visible (used for triage against a queue entry).
    * Remount (`{#key}`) per encounter/queue entry; drafts restore on mount.
    */
   let {
@@ -22,6 +24,8 @@
     showComplaint = false,
     submitLabel = 'Record vitals',
     copyForward = null,
+    initial = null,
+    keepValuesAfterSubmit = false,
   }: {
     onsubmit: (values: Record<string, unknown>) => Promise<void>;
     saving?: boolean;
@@ -30,6 +34,10 @@
     showComplaint?: boolean;
     submitLabel?: string;
     copyForward?: { weight: number | null; height: number | null } | null;
+    /** Saved readings to populate the form with (e.g. this visit's triage vitals). */
+    initial?: object | null;
+    /** Keep the submitted values visible instead of blanking the form. */
+    keepValuesAfterSubmit?: boolean;
   } = $props();
 
   const blank = () => ({
@@ -56,22 +64,34 @@
   // Parents remount per encounter/queue entry via {#key}; the guard
   // also makes a key change without remount safe.
   let restoredFor = $state('');
+  const fromInitial = (seed: object | null) => {
+    const out = blank();
+    if (!seed) return out;
+    const rec = seed as Record<string, unknown>;
+    for (const key of Object.keys(out) as (keyof typeof out)[]) {
+      const v = rec[key];
+      if (v != null && String(v).trim() !== '') out[key] = String(v);
+    }
+    return out;
+  };
   $effect(() => {
     const key = draftKey;
+    const seed = initial;
     if (!key || restoredFor === key) return;
     restoredFor = key;
+    let saved: Record<string, string> | null = null;
     try {
       const raw = localStorage.getItem(key);
-      if (raw) {
-        const saved = JSON.parse(raw) as Record<string, string>;
-        fields = { ...blank(), ...saved };
-        complaint = saved.chief_complaint ?? '';
-      } else {
-        fields = blank();
-        complaint = '';
-      }
+      if (raw) saved = JSON.parse(raw) as Record<string, string>;
     } catch {
       // ignore corrupt draft
+    }
+    if (saved) {
+      fields = { ...blank(), ...saved };
+      complaint = saved.chief_complaint ?? '';
+    } else {
+      fields = fromInitial(seed);
+      complaint = String((seed as Record<string, unknown> | null)?.chief_complaint ?? '');
     }
   });
 
@@ -101,8 +121,11 @@
     if (copyForward?.height != null && fields.height === '') fields.height = String(copyForward.height);
   });
 
+  // Set when saved values are shown from the host DB, so the draft effect
+  // does not immediately re-save them as an unsaved local draft.
+  let skipDraft = false;
   $effect(() => {
-    if (!draftKey || restoredFor !== draftKey) return;
+    if (!draftKey || restoredFor !== draftKey || skipDraft) return;
     if (coreDirty) {
       localStorage.setItem(draftKey, JSON.stringify({ ...fields, chief_complaint: complaint }));
       draftSavedAt = new Date().toLocaleTimeString();
@@ -214,11 +237,15 @@
     if (showComplaint) payload.chief_complaint = complaint.trim() || null;
     try {
       await onsubmit(payload);
-      fields = { ...blank(), weight: fields.weight, height: fields.height };
-      complaint = '';
       if (draftKey) localStorage.removeItem(draftKey);
       draftSavedAt = '';
-      requestAnimationFrame(() => document.getElementById(`${idPrefix}-temp-c`)?.focus());
+      if (keepValuesAfterSubmit) {
+        skipDraft = true;
+      } else {
+        fields = { ...blank(), weight: fields.weight, height: fields.height };
+        complaint = '';
+        requestAnimationFrame(() => document.getElementById(`${idPrefix}-temp-c`)?.focus());
+      }
     } catch {
       // Parent already toasted the failure; keep values for retry.
     }
@@ -230,7 +257,7 @@
 {/if}
 {#if showComplaint}
   <Field label="Chief complaint (optional)" forId="{idPrefix}-complaint">
-    <input id="{idPrefix}-complaint" class="input cell-input" list="{idPrefix}-complaint-list" bind:value={complaint} placeholder="e.g. fever two days, abdominal pain…" />
+    <input id="{idPrefix}-complaint" class="input cell-input" list="{idPrefix}-complaint-list" bind:value={complaint} oninput={() => (skipDraft = false)} placeholder="e.g. fever two days, abdominal pain…" />
     <datalist id="{idPrefix}-complaint-list">
       {#each COMPLAINTS as c (c)}<option value={c}></option>{/each}
     </datalist>
@@ -261,6 +288,7 @@
                 inputmode="decimal"
                 aria-label={row.label}
                 bind:value={fields[row.key]}
+                oninput={() => (skipDraft = false)}
                 onkeydown={(e) => onVitalKeydown(e, i)}
               />
             </td>

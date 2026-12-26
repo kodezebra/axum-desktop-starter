@@ -826,6 +826,9 @@ export const noShowQueue = (id: string) =>
 export const getEncounter = (id: string) => request<Encounter>(`${V1}/encounters/${enc(id)}`);
 export const encounterDetail = (id: string) =>
   request<EncounterDetail>(`${V1}/encounters/${enc(id)}/detail`);
+/** Latest vitals recorded at triage for this queue entry, if any. */
+export const getTriageVitals = (queueId: string) =>
+  request<TriageVitals | null>(`${V1}/queue/${enc(queueId)}/triage-vitals`);
 /** Triage vitals against a queue entry; adopted by the encounter on Start. */
 export const recordTriageVitals = (queueId: string, input: Record<string, unknown>) =>
   request<TriageVitals>(`${V1}/queue/${enc(queueId)}/triage-vitals`, {

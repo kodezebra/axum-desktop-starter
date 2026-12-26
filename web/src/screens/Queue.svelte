@@ -9,6 +9,7 @@
     fmtDate,
     getBillingMode,
     getEncounterBill,
+    getTriageVitals,
     listAppointments,
     listQueue,
     noShowQueue,
@@ -33,7 +34,7 @@
   import { roleCan, selectPatient, showToast, store } from '../lib/store.svelte';
   import SearchInput from '../lib/components/ui/SearchInput.svelte';
   import { createQuery, useQueryClient } from '@tanstack/svelte-query';
-  import { ArrowLeft, Plus, TriangleAlert } from 'lucide-svelte';
+  import { ArrowLeft, ChevronRight, Plus, TriangleAlert } from 'lucide-svelte';
   import Dialog from '../lib/components/ui/Dialog.svelte';
 
   let tab = $state('queue');
@@ -129,6 +130,22 @@
     if (id && id !== triageId) triageId = id;
   });
   const triageEntry = $derived(queue.find((q) => q.id === triageId) ?? null);
+  // Saved vitals for this visit: populate the form so readings stay visible
+  // and can be corrected instead of looking empty after each save.
+  const triageVitalsQuery = createQuery(() => ({
+    queryKey: ['triage-vitals', triageId],
+    queryFn: () => getTriageVitals(triageId),
+    enabled: !!triageId && triageEntry?.status !== 'IN_PROGRESS',
+  }));
+  let triageVitalsOpen = $state(false);
+  let triageVitalsOpenFor = $state('');
+  $effect(() => {
+    const id = triageEntry?.id ?? '';
+    if (id && id !== triageVitalsOpenFor) {
+      triageVitalsOpenFor = id;
+      triageVitalsOpen = Boolean(triageEntry?.vitals_summary || triageEntry?.chief_complaint);
+    }
+  });
   let triageHeading = $state<HTMLHeadingElement | null>(null);
   let listEl = $state<HTMLElement | null>(null);
   let detailEl = $state<HTMLElement | null>(null);
@@ -305,7 +322,9 @@
     savingTriage = true;
     try {
       await recordTriageVitals(triageEntry.id, values);
-      showToast('Triaged — ready. Next: Start encounter');
+      showToast(canOpenConsultation ? 'Triaged — ready. Next: Start encounter' : 'Triaged — ready for the clinician');
+      triageVitalsOpen = true;
+      await qc.invalidateQueries({ queryKey: ['triage-vitals', triageEntry.id] });
       await load();
     } catch (e) {
       showToast(e instanceof Error ? e.message : 'Triage failed', 'err');
@@ -382,6 +401,7 @@
   // Everything not shown in the row lives in the name tooltip.
   const detailTip = (q: QueueEntryView) =>
     [
+      'Click to open triage details',
       q.patient_number,
       q.department || null,
       q.priority,
@@ -475,19 +495,31 @@
             {/if}
           </span>
         </div>
-        <details class="mt-3 rounded-lg border border-border">
-          <summary class="cursor-pointer px-3 py-2 text-sm font-semibold">Record triage vitals <span class="muted font-normal">(optional)</span></summary>
+        <details class="mt-3 rounded-lg border border-border" bind:open={triageVitalsOpen}>
+          <summary class="cursor-pointer px-3 py-2 text-sm font-semibold">
+            {#if triageEntry.vitals_summary || triageEntry.chief_complaint}
+              Triage vitals <span class="muted font-normal">· recorded for this visit</span>
+            {:else}
+              Record triage vitals <span class="muted font-normal">(optional)</span>
+            {/if}
+          </summary>
           <div class="border-t border-border p-3">
-            {#key triageEntry.id}
-              <VitalsForm
-                idPrefix="tr"
-                showComplaint
-                draftKey={`triage-draft-${triageEntry.id}`}
-                submitLabel="Save triage vitals"
-                saving={savingTriage}
-                onsubmit={submitTriage}
-              />
-            {/key}
+            {#if triageVitalsQuery.isSuccess || triageVitalsQuery.isError}
+              {#key triageEntry.id}
+                <VitalsForm
+                  idPrefix="tr"
+                  showComplaint
+                  draftKey={`triage-draft-${triageEntry.id}`}
+                  submitLabel="Save triage vitals"
+                  saving={savingTriage}
+                  initial={triageVitalsQuery.data ?? null}
+                  keepValuesAfterSubmit
+                  onsubmit={submitTriage}
+                />
+              {/key}
+            {:else}
+              <p class="muted text-sm">Loading recorded vitals…</p>
+            {/if}
             <p class="muted mt-2 text-xs">The clinician receives these vitals when they start the encounter. Leave anything you did not measure blank.</p>
           </div>
         </details>
@@ -583,9 +615,16 @@
         {#each filteredQueue as q (q.id)}
           {@const w = waitInfo(q)}
           <div class="flex min-h-[60px] flex-wrap items-center gap-3 rounded-lg border border-border px-4 py-2">
-            <button type="button" class="min-w-0 flex-1 text-left" title={detailTip(q)} onclick={(e) => openTriage(q, e)}>
+            <button
+              type="button"
+              class="min-w-0 flex-1 rounded-md text-left transition-colors hover:bg-surface-2"
+              title={detailTip(q)}
+              aria-label={`Open triage details for ${q.patient_name}`}
+              onclick={(e) => openTriage(q, e)}
+            >
               <span class="flex flex-wrap items-center gap-2">
-                <span class="truncate text-[15px] font-semibold">{q.patient_name}</span>
+                <span class="truncate text-[15px] font-semibold underline decoration-dotted underline-offset-4">{q.patient_name}</span>
+                <ChevronRight size={14} class="muted shrink-0" aria-hidden="true" />
                 {@render allergyBadge(q)}
                 {@render priorityBadge(q)}
               </span>
