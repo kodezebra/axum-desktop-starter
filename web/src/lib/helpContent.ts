@@ -217,7 +217,7 @@ export const ARTICLES: HelpArticle[] = [
     ],
     steps: [
       'In Appointments & Queue, press "Call" on the patient\'s row so they know it is their turn.',
-      'Open the patient (click their name) to reach the triage view. If you work at reception, triage is optional: "Record triage vitals" stays collapsed until readings are saved, then remains open and populated for that visit. The clinician takes over from there.',
+      'Open the patient (click their name) to reach the triage view. The vitals form is always shown there and populated with any readings already saved for that visit; recording vitals is optional. The clinician takes over from there.',
       'If triaging, record the chief complaint in the patient\'s own words, then enter each vital sign you measured. Leave anything you did not measure blank — never guess a value.',
       'Check any flagged (highlighted) values. Nurses and clinicians can press "Start encounter" to open the consultation with these vitals carried over; reception completes the hand-off without opening the consultation.',
       'If the patient has left or will not be seen, open the row\'s ⋯ menu and use "Mark no-show" or "Cancel visit", then confirm.',
@@ -334,9 +334,9 @@ export const ARTICLES: HelpArticle[] = [
       'Billing collects everything for a visit in one invoice: consultation fee, lab tests and medicine. Depending on your clinic settings, the consultation fee may be collected prepaid at check-in (in the Queue) instead — the rest is still settled here.',
     ],
     steps: [
-      'Open Billing & Finance. Find the patient/invoice with the search box (name or invoice number), or start from Charges if a charge is missing.',
-      'If a service was done but not charged, add it under Charges ("Post charge") and pick the service/amount.',
-      'Open the invoice. Check the lines, any discount, total, already paid and balance due.',
+      'Open Billing & Finance → To collect. The list shows each balance with its next due step (consultation, lab test or medicine). Search by patient name or invoice number to find someone.',
+      'If a service was done but not charged, it appears under “Uncharged items” — press “Post charge” for that item.',
+      'Open the invoice. The payment card names the next due step and amount (for example “Lab test — UGX 5,000 due”); open “Charges & payments” to see every line.',
       'Record the payment: enter the amount, choose the method (for example cash), add a reference if the patient paid by phone/bank, and confirm. Change due is shown on screen.',
       'When the balance reaches zero the invoice shows "Paid in full ✓". Press "Print receipt" and hand it to the patient.',
       'Company patients: assign the invoice to the company account and/or set a due date from the invoice (see Company Accounts manual page).',
@@ -541,8 +541,8 @@ export const ARTICLES: HelpArticle[] = [
     ],
     steps: [
       'Charges: post a missing charge (service + amount) or cancel a wrong charge (confirmation required).',
-      'Invoices: search by patient or invoice number; open one to see lines, discount, total, paid and balance due.',
-      'Take payment: amount + method (+ reference if any). Partial payments are allowed; balance updates immediately. Print receipt for the patient book.',
+      'Invoices (To collect): each row shows the balance and its next due step — consultation, lab test or medicine. Search by patient or invoice number; open one to see the named next due amount above the payment form and every line under “Charges & payments”.',
+      'Take payment: amount + method (+ reference for non-cash). Partial payments are allowed; balance updates immediately. Print receipt for the patient book.',
       'Discount: apply with a reason. Assign to account: attach the invoice to a company account. Set due date for credit terms.',
       'Void a payment only for genuine mistakes — a reason is required and the void stays in the audit history.',
       'Transactions: the payment audit list for this view (voided payments excluded from totals).',

@@ -144,15 +144,6 @@
     queryFn: () => getTriageVitals(triageId),
     enabled: !!triageId && triageEntry?.status !== 'IN_PROGRESS',
   }));
-  let triageVitalsOpen = $state(false);
-  let triageVitalsOpenFor = $state('');
-  $effect(() => {
-    const id = triageEntry?.id ?? '';
-    if (id && id !== triageVitalsOpenFor) {
-      triageVitalsOpenFor = id;
-      triageVitalsOpen = Boolean(triageEntry?.vitals_summary || triageEntry?.chief_complaint);
-    }
-  });
   let triageHeading = $state<HTMLHeadingElement | null>(null);
   let listEl = $state<HTMLElement | null>(null);
   let detailEl = $state<HTMLElement | null>(null);
@@ -343,7 +334,6 @@
     try {
       await recordTriageVitals(triageEntry.id, values);
       showToast(canOpenConsultation ? 'Triaged — ready. Next: Start encounter' : 'Triaged — ready for the clinician');
-      triageVitalsOpen = true;
       await qc.invalidateQueries({ queryKey: ['triage-vitals', triageEntry.id] });
       await load();
     } catch (e) {
@@ -515,15 +505,15 @@
             {/if}
           </span>
         </div>
-        <details class="mt-3 rounded-lg border border-border" bind:open={triageVitalsOpen}>
-          <summary class="cursor-pointer px-3 py-2 text-sm font-semibold">
+        <section class="mt-3 rounded-lg border border-border">
+          <h3 class="border-b border-border px-3 py-2 text-sm font-semibold">
             {#if triageEntry.vitals_summary || triageEntry.chief_complaint}
               Triage vitals <span class="muted font-normal">· recorded for this visit</span>
             {:else}
-              Record triage vitals <span class="muted font-normal">(optional)</span>
+              Triage vitals <span class="muted font-normal">(optional)</span>
             {/if}
-          </summary>
-          <div class="border-t border-border p-3">
+          </h3>
+          <div class="p-3">
             {#if triageVitalsQuery.isSuccess || triageVitalsQuery.isError}
               {#key triageEntry.id}
                 <VitalsForm
@@ -542,7 +532,7 @@
             {/if}
             <p class="muted mt-2 text-xs">The clinician receives these vitals when they start the encounter. Leave anything you did not measure blank.</p>
           </div>
-        </details>
+        </section>
       {/if}
       {#if isActive(triageEntry)}
         {#if confirmQueue?.id === triageEntry.id}
@@ -637,7 +627,7 @@
           <div class="flex min-h-[60px] flex-wrap items-center gap-3 rounded-lg border border-border px-4 py-2">
             <button
               type="button"
-              class="min-w-0 flex-1 rounded-md text-left transition-colors hover:bg-surface-2"
+              class="min-w-0 flex-1 rounded-md text-left transition-colors hover:bg-accent-soft"
               title={detailTip(q)}
               aria-label={`Open triage details for ${q.patient_name}`}
               onclick={(e) => openTriage(q, e)}

@@ -178,16 +178,18 @@ import SearchInput from '../lib/components/ui/SearchInput.svelte';
     return out;
   }
   const steps = $derived(detail ? billSteps(detail) : []);
-  // Amount still owed on the first not-fully-covered step.
-  const nextStepDue = $derived.by(() => {
-    if (!detail) return 0;
+  // First not-fully-covered step (consultation / lab / medicine) and the
+  // amount still owed on it, so the payment card can name what is due.
+  const nextDueStep = $derived.by((): (BillStep & { due: number }) | null => {
+    if (!detail) return null;
     let left = detail.paid_total + detail.invoice.discount;
     for (const s of steps) {
       if (left >= s.total) { left -= s.total; continue; }
-      return Math.min(s.total - left, detail.balance);
+      return { ...s, due: Math.min(s.total - left, detail.balance) };
     }
-    return detail.balance;
+    return detail.balance > 0 ? { key: 'balance', label: 'Balance', total: detail.balance, ref: null, type: '', items: [], due: detail.balance } : null;
   });
+  const nextStepDue = $derived(nextDueStep?.due ?? 0);
   let cancelLabRef = $state('');
   let cancellingLab = $state(false);
   let voidingId = $state('');
@@ -510,7 +512,7 @@ import SearchInput from '../lib/components/ui/SearchInput.svelte';
             </td>
             <td><Badge variant={badgeVariant(inv.status)}>{inv.status}</Badge></td>
             <td>{ugx(inv.total)}{#if inv.discount}<br /><span class="muted text-xs">incl. −{ugx(inv.discount)} discount</span>{/if}</td>
-            <td>{#if inv.balance > 0}<strong>{ugx(inv.balance)}</strong>{:else}<span class="muted">0</span>{/if}</td>
+            <td>{#if inv.balance > 0}<strong>{ugx(inv.balance)}</strong>{#if inv.next_due_label}<br /><span class="muted text-xs">next: {inv.next_due_label}{inv.next_due_amount ? ` · ${ugx(inv.next_due_amount)}` : ''}</span>{/if}{:else}<span class="muted">0</span>{/if}</td>
             <td>{#if inv.due_date}<span class={inv.balance > 0 && inv.due_date < todayISO ? 'font-semibold text-danger' : ''}>{inv.due_date}{#if inv.balance > 0 && inv.due_date < todayISO} · overdue{/if}</span>{/if}{#if inv.billing_account_id}<br /><span class="muted text-xs">on account</span>{/if}</td>
           </tr>
         {/each}
@@ -539,6 +541,11 @@ import SearchInput from '../lib/components/ui/SearchInput.svelte';
       </div>
 
       {#if detail.invoice.status !== 'PAID'}
+        {#if nextDueStep}
+          <p class="mt-3 text-sm" role="status">
+            Next due: <strong>{nextDueStep.label}</strong> — <strong>{ugx(nextDueStep.due)}</strong> due{#if nextDueStep.due < nextDueStep.total} <span class="muted">(step total {ugx(nextDueStep.total)})</span>{/if}{#if balanceDue > nextDueStep.due}<span class="muted"> · full balance {ugx(balanceDue)}</span>{/if}
+          </p>
+        {/if}
         <form id="bi-payment-form" class="mt-3 space-y-3" onsubmit={submitPayment}>
           <div>
             <span class="label">Method</span>
@@ -558,7 +565,7 @@ import SearchInput from '../lib/components/ui/SearchInput.svelte';
           </div>
           {#if billingMode === 'per_service' && balanceDue > 0}
             <div class="flex flex-wrap gap-2">
-              <button type="button" class="btn min-h-10" aria-pressed={tendered === nextStepDue} onclick={() => (payment.amount = String(nextStepDue))}>Step due {ugx(nextStepDue)}</button>
+              <button type="button" class="btn min-h-10" aria-pressed={tendered === nextStepDue} onclick={() => (payment.amount = String(nextStepDue))}>{nextDueStep ? `${nextDueStep.label} due` : 'Step due'} {ugx(nextStepDue)}</button>
               {#if nextStepDue !== balanceDue}
                 <button type="button" class="btn min-h-10" aria-pressed={tendered === balanceDue} onclick={() => (payment.amount = String(balanceDue))}>Full balance {ugx(balanceDue)}</button>
               {/if}
@@ -580,7 +587,7 @@ import SearchInput from '../lib/components/ui/SearchInput.svelte';
           {/if}
         </form>
         <div class="sticky bottom-0 z-10 -mx-4 mt-3 flex flex-wrap items-center gap-2 border-t border-border bg-surface px-4 py-3">
-          <span class="text-sm"><strong>Balance {ugx(balanceDue)}</strong>{#if billingMode === 'per_service'}<span class="muted"> · collecting step by step</span>{/if}</span>
+          <span class="text-sm"><strong>Balance {ugx(balanceDue)}</strong>{#if nextDueStep}<span class="muted"> · next: {nextDueStep.label}</span>{/if}{#if billingMode === 'per_service'}<span class="muted"> · collecting step by step</span>{/if}</span>
           <Button variant="primary" class="ml-auto min-h-11" type="submit" form="bi-payment-form" loading={savingPayment} disabled={overpaidElectronic}><Wallet size={14} aria-hidden="true" /> {savingPayment ? 'Recording…' : billingMode === 'per_service' ? 'Collect payment' : 'Complete checkout'}</Button>
         </div>
 

@@ -1050,6 +1050,10 @@ export interface InvoiceView extends Invoice {
   patient_name: string;
   paid_total: number;
   balance: number;
+  /** First unpaid charge step (CONSULTATION / LABORATORY / MEDICINE). */
+  next_due_type?: string | null;
+  next_due_label?: string | null;
+  next_due_amount?: number;
 }
 export const listInvoices = (status = '') =>
   request<InvoiceView[]>(`${V1}/invoices${status ? `?status=${enc(status)}` : ''}`);

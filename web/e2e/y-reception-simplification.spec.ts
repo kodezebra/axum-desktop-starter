@@ -38,15 +38,15 @@ test('reception: role-focused overview and register straight into queue', async 
   await dialog.getByRole('button', { name: 'Add to queue' }).click();
   await expect(page.locator('[aria-label="Today\'s queue"]').getByText('Simplify').first()).toBeVisible();
 
-  // Triage is collapsed and optional; clinical hand-off belongs to other roles.
+  // Triage vitals are visible (optional) in the detail; clinical hand-off belongs to other roles.
   await page.locator('[aria-label="Today\'s queue"] button', { hasText: 'Front Desk Simplify' }).first().click();
-  await expect(page.getByText('Record triage vitals')).toBeVisible();
+  await expect(page.getByText(/Triage vitals/)).toBeVisible();
   await expect(page.getByRole('button', { name: /^Call Front Desk Simplify/ })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Start encounter' })).toHaveCount(0);
   await expect(page.getByText('Open in Consultation →')).toHaveCount(0);
 
   // Saved triage readings stay visible and populated for this visit.
-  await page.getByText('Record triage vitals').click();
+  await expect(page.locator('#tr-temp-c')).toBeVisible();
   await page.locator('#tr-temp-c').fill('38.5');
   await page.locator('#tr-pulse').fill('110');
   await page.getByRole('button', { name: 'Save triage vitals' }).click();

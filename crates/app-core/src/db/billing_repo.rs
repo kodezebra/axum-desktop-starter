@@ -151,6 +151,9 @@ pub fn list_invoice_views(conn: &Connection, status: Option<&str>) -> Result<Vec
             patient_number: row.get(13)?,
             patient_name: row.get(14)?,
             paid_total,
+            next_due_type: None,
+            next_due_label: None,
+            next_due_amount: 0,
         })
     }
     let mut stmt = conn.prepare_cached(&sql)?;
@@ -159,6 +162,41 @@ pub fn list_invoice_views(conn: &Connection, status: Option<&str>) -> Result<Vec
     let mut out = Vec::new();
     for row in rows {
         out.push(row?);
+    }
+    // Name the first not-fully-paid step (payments cover steps oldest
+    // first) so the cashier list can say what a balance is for —
+    // consultation, lab test, medicine, or the line description.
+    for view in &mut out {
+        if view.balance <= 0 {
+            continue;
+        }
+        let items = list_items(conn, view.invoice.id)?;
+        let mut left = view.paid_total + view.invoice.discount;
+        let mut i = 0;
+        while i < items.len() {
+            let key_of = |it: &InvoiceItem| it.reference_id.clone().unwrap_or_else(|| it.id.to_string());
+            let key = key_of(&items[i]);
+            let mut total: i64 = 0;
+            let mut j = i;
+            while j < items.len() && key_of(&items[j]) == key {
+                total += items[j].total;
+                j += 1;
+            }
+            if left < total {
+                let first = &items[i];
+                view.next_due_type = Some(first.item_type.clone());
+                view.next_due_label = Some(match first.item_type.as_str() {
+                    "CONSULTATION" => "Consultation".to_string(),
+                    "LABORATORY" => "Lab test".to_string(),
+                    "MEDICINE" => "Medicine".to_string(),
+                    _ => first.description.clone(),
+                });
+                view.next_due_amount = total.saturating_sub(left).min(view.balance);
+                break;
+            }
+            left -= total;
+            i = j;
+        }
     }
     Ok(out)
 }

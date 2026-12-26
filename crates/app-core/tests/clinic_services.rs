@@ -662,6 +662,9 @@ fn consultation_fee_applies_to_new_invoices_only() {
         .unwrap();
     assert_eq!(view.patient_name, "Amina Nakato");
     assert_eq!(view.patient_number, "PT-000001-8");
+    assert_eq!(view.next_due_type.as_deref(), Some("CONSULTATION"));
+    assert_eq!(view.next_due_label.as_deref(), Some("Consultation"));
+    assert_eq!(view.next_due_amount, 5_000);
     // Raising the fee afterwards never rewrites an existing invoice.
     c.billing.set_consultation_fee(7_000, &actor).unwrap();
     let again = c.billing.get_invoice(invoice.invoice.id).unwrap();
@@ -877,6 +880,10 @@ fn payments_list_filters_and_open_invoices_exclude_paid() {
     // Only the cash part stands, so the invoice is still open.
     let open = c.billing.list_invoice_views(Some("OPEN")).unwrap();
     assert!(open.iter().any(|v| v.invoice.id == inv.id));
+    let open_view = open.iter().find(|v| v.invoice.id == inv.id).unwrap();
+    assert_eq!(open_view.next_due_type.as_deref(), Some("MEDICINE"));
+    assert_eq!(open_view.next_due_label.as_deref(), Some("Medicine"));
+    assert_eq!(open_view.next_due_amount, 1_000);
     pay(inv.total - 800, "CASH", None, "tx-list-rest");
     let open_after = c.billing.list_invoice_views(Some("OPEN")).unwrap();
     assert!(!open_after.iter().any(|v| v.invoice.id == inv.id));
@@ -1161,6 +1168,11 @@ fn lab_verified_before_invoice_charges_automatically() {
     assert_eq!(lab_items.len(), 1, "{:?}", detail.items);
     assert_eq!(lab_items[0].total, 4_000);
     assert_eq!(detail.invoice.total, 4_000);
+    let views = c.billing.list_invoice_views(Some("OPEN")).unwrap();
+    let view = views.iter().find(|v| v.invoice.id == detail.invoice.id).unwrap();
+    assert_eq!(view.next_due_type.as_deref(), Some("LABORATORY"));
+    assert_eq!(view.next_due_label.as_deref(), Some("Lab test"));
+    assert_eq!(view.next_due_amount, 4_000);
     let again = c.billing.ensure_invoice(encounter.id, &actor).unwrap();
     assert_eq!(
         again
