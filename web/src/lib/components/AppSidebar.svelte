@@ -50,7 +50,8 @@
 
   // Live worklist data reuses the exact query keys of the workspace
   // screens, so SSE invalidation and refetches stay in sync with no
-  // extra backend routes. Overview ('') combines all stages.
+  // extra backend routes. Every row source is also gated by roleCan so
+  // cached data from a previous login can never appear for this role.
   const showQueue = $derived(activeGroup === '' || activeGroup === 'Front desk');
   const showClinical = $derived(activeGroup === '' || activeGroup === 'Clinical');
   const showFinance = $derived(activeGroup === '' || activeGroup === 'Finance');
@@ -86,15 +87,15 @@
     status: string;
     allergies: string | null;
     urgent: boolean;
+    encounterId?: string;
+  }
+  interface WorkSection {
+    label: string;
+    rows: WorkRow[];
   }
 
-  const hasWorklist = $derived(
-    (showQueue && roleCan(user.role, 'queue')) ||
-    (showClinical && (roleCan(user.role, 'pharmacy') || roleCan(user.role, 'laboratory'))) ||
-    (showFinance && roleCan(user.role, 'billing')),
-  );
-
   const queueRows = $derived.by((): WorkRow[] => {
+    if (!roleCan(user.role, 'queue')) return [];
     const statusRank: Record<string, number> = { WAITING: 0, CALLED: 1, TRIAGED: 2, IN_ENCOUNTER: 3 };
     return [...(queueQuery.data ?? [])]
       .sort((a, b) => (statusRank[a.status] ?? 9) - (statusRank[b.status] ?? 9) || a.created_at.localeCompare(b.created_at))
@@ -104,26 +105,45 @@
         detail: `${e.status.replaceAll('_', ' ')}${e.priority !== 'NORMAL' ? ` · ${e.priority}` : ''}${e.department ? ` · ${e.department}` : ''}`,
         status: e.status, allergies: e.allergies,
         urgent: e.priority === 'URGENT' || e.priority === 'EMERGENCY',
+        encounterId: e.encounter_id ?? undefined,
       }));
   });
 
-  const clinicalRows = $derived.by((): WorkRow[] => {
-    const rx = (rxQuery.data ?? []).map((p) => ({
+  const rxRows = $derived.by((): WorkRow[] => {
+    if (!roleCan(user.role, 'pharmacy')) return [];
+    return (rxQuery.data ?? []).map((p) => ({
       key: `rx:${p.prescription.id}`, screen: 'pharmacy' as Screen, id: p.prescription.id,
       name: p.patient_name, number: p.patient_number,
       detail: `Rx · ${p.prescription.prescription_number} · ${p.items.length} item${p.items.length === 1 ? '' : 's'}`,
       status: p.prescription.status, allergies: p.allergies, urgent: !!p.allergies,
     }));
-    const lab = (labQuery.data ?? []).map((o) => ({
+  });
+
+  const labRows = $derived.by((): WorkRow[] => {
+    if (!roleCan(user.role, 'laboratory')) return [];
+    return (labQuery.data ?? []).map((o) => ({
       key: `lab:${o.order.id}`, screen: 'laboratory' as Screen, id: o.order.id,
       name: o.patient_name, number: o.patient_number,
       detail: `Lab · ${o.order.order_number} · ${o.result_count}/${o.item_count} results`,
       status: o.order.status, allergies: null, urgent: o.order.priority === 'URGENT',
     }));
-    return [...rx, ...lab].sort((a, b) => (b.urgent ? 1 : 0) - (a.urgent ? 1 : 0));
+  });
+
+  const labResultRows = $derived.by((): WorkRow[] => {
+    if (!roleCan(user.role, 'laboratory')) return [];
+    return (labQuery.data ?? [])
+      .filter((o) => o.result_count > 0)
+      .sort((a, b) => b.order.created_at.localeCompare(a.order.created_at))
+      .map((o) => ({
+        key: `lab:${o.order.id}`, screen: 'laboratory' as Screen, id: o.order.id,
+        name: o.patient_name, number: o.patient_number,
+        detail: `Result · ${o.order.order_number} · ${o.result_count}/${o.item_count} entered`,
+        status: o.order.status, allergies: null, urgent: o.order.priority === 'URGENT',
+      }));
   });
 
   const invoiceRows = $derived.by((): WorkRow[] => {
+    if (!roleCan(user.role, 'billing')) return [];
     const today = new Date().toISOString().slice(0, 10);
     return (invoiceQuery.data ?? [])
       .filter((i) => i.balance > 0)
@@ -137,23 +157,90 @@
       }));
   });
 
-  const workRows = $derived.by((): WorkRow[] => {
-    let rows: WorkRow[] = [];
-    if (activeGroup === '') {
-      // Unified "Today's work" inbox across every stage this role can see.
-      rows = [...queueRows, ...clinicalRows, ...invoiceRows]
-        .sort((a, b) => (b.urgent || !!b.allergies ? 1 : 0) - (a.urgent || !!a.allergies ? 1 : 0));
-    } else if (activeGroup === 'Front desk') rows = queueRows;
-    else if (activeGroup === 'Clinical') rows = clinicalRows;
-    else if (activeGroup === 'Finance') rows = invoiceRows;
+  // Clinicians focus on their own consultations and lab results to
+  // review; dispensing and billing belong to pharmacy/billing staff.
+  const consultationRows = $derived(
+    queueRows.filter((r) => ['IN_PROGRESS', 'CALLED', 'TRIAGED'].includes(r.status)),
+  );
+  const triageRows = $derived(queueRows.filter((r) => r.status !== 'IN_PROGRESS'));
+
+  const sections = $derived.by((): WorkSection[] => {
+    let list: WorkSection[];
+    switch (user.role) {
+      case 'CLINICIAN':
+        list = [
+          { label: 'My consultations', rows: consultationRows },
+          { label: 'Lab results to review', rows: labResultRows },
+        ];
+        break;
+      case 'NURSE':
+        list = [{ label: 'Triage queue', rows: triageRows }];
+        break;
+      case 'PHARMACY':
+        list = [{ label: 'Pending dispensing', rows: rxRows }];
+        break;
+      case 'LABORATORY':
+        list = [{ label: 'Lab orders', rows: labRows }];
+        break;
+      case 'BILLING':
+        list = [{ label: 'Unpaid invoices', rows: invoiceRows }];
+        break;
+      case 'RECEPTION':
+        list = [
+          { label: "Today's queue", rows: triageRows },
+          { label: 'Unpaid invoices', rows: invoiceRows },
+        ];
+        break;
+      default:
+        // Administrator: full cross-stage inbox.
+        list = [
+          { label: "Today's queue", rows: queueRows },
+          { label: 'Pending dispensing', rows: rxRows },
+          { label: 'Lab orders', rows: labRows },
+          { label: 'Unpaid invoices', rows: invoiceRows },
+        ];
+    }
+    // Narrow to the selected rail group when a specific group is active.
+    if (activeGroup === 'Front desk') {
+      list = list.filter((s) => ["Today's queue", 'Triage queue', 'My consultations'].includes(s.label));
+    } else if (activeGroup === 'Clinical') {
+      list = list.filter((s) => ['Pending dispensing', 'Lab orders', 'Lab results to review', 'My consultations'].includes(s.label));
+    } else if (activeGroup === 'Finance') {
+      list = list.filter((s) => s.label === 'Unpaid invoices');
+    } else if (activeGroup === 'Administration' || activeGroup === 'help') {
+      list = [];
+    }
     const q = search.trim().toLowerCase();
-    return rows.filter((r) =>
-      (!q || `${r.name} ${r.number} ${r.detail} ${r.status}`.toLowerCase().includes(q)) &&
-      (!onlyUrgent || r.urgent || !!r.allergies),
-    );
+    return list
+      .map((s) => ({
+        label: s.label,
+        rows: s.rows.filter((r) =>
+          (!q || `${r.name} ${r.number} ${r.detail} ${r.status}`.toLowerCase().includes(q)) &&
+          (!onlyUrgent || r.urgent || !!r.allergies),
+        ),
+      }))
+      .filter((s) => s.rows.length > 0);
+  });
+
+  const hasWorklist = $derived(sections.length > 0);
+  const workRowsCount = $derived(sections.reduce((n, s) => n + s.rows.length, 0));
+  const visibleSections = $derived.by(() => {
+    let remaining = 40;
+    return sections
+      .map((s) => {
+        const rows = s.rows.slice(0, remaining);
+        remaining -= rows.length;
+        return { label: s.label, rows };
+      })
+      .filter((s) => s.rows.length > 0);
   });
 
   function openWorkRow(row: WorkRow) {
+    if (row.screen === 'consultation' && row.encounterId) {
+      store.encounterId = row.encounterId;
+      pickScreen('consultation');
+      return;
+    }
     if (row.screen === 'queue') store.selectedQueueId = row.id;
     else if (row.screen === 'pharmacy') store.selectedPrescriptionId = row.id;
     else if (row.screen === 'laboratory') store.selectedLabOrderId = row.id;
@@ -267,7 +354,7 @@
       {#if hasWorklist}
         <section aria-label="Live worklist">
           <div class="flex items-center justify-between gap-2 px-1.5">
-            <p class="label">Live worklist · {workRows.length}</p>
+            <p class="label">Live worklist · {workRowsCount}</p>
             <button
               type="button"
               class="rounded-full border px-2 py-0.5 text-[11px] font-semibold"
@@ -279,37 +366,40 @@
               Urgent / Allergy
             </button>
           </div>
-          {#if workRows.length}
-            <div class="mt-1.5 flex flex-col gap-1">
-              {#each workRows.slice(0, 40) as row (row.key)}
-                <button
-                  type="button"
-                  class="flex w-full flex-col gap-0.5 rounded-lg border border-border bg-surface px-2.5 py-2 text-left hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
-                  aria-label={`${row.name} ${row.number} ${row.detail}`}
-                  onclick={() => openWorkRow(row)}
-                >
-                  <span class="flex items-center gap-1.5">
-                    {#if row.allergies}<TriangleAlert size={13} class="shrink-0 text-danger" aria-hidden="true" />{/if}
-                    <span class="min-w-0 flex-1 truncate text-sm font-semibold">{row.name}</span>
-                    {#if row.urgent}<span class="shrink-0 rounded bg-danger/10 px-1 text-[10px] font-bold text-danger">PRIORITY</span>{/if}
-                  </span>
-                  <span class="muted truncate font-mono text-[11px]">{row.number}</span>
-                  <span class="muted truncate text-xs">{row.detail}</span>
-                </button>
-              {/each}
-            </div>
-            {#if workRows.length > 40}
-              <p class="muted px-1.5 pt-1 text-[11px]">Showing first 40 — open the full workspace for all.</p>
-            {/if}
-          {:else}
+          {#if workRowsCount === 0}
             <p class="muted px-1.5 pt-1 text-xs">
               {onlyUrgent ? 'No urgent or allergy cases right now.' : 'Nothing waiting in this area right now.'}
             </p>
+          {:else}
+            {#each visibleSections as section (section.label)}
+              <p class="label mt-2 px-1.5">{section.label}</p>
+              <div class="mt-1 flex flex-col gap-1">
+                {#each section.rows as row (row.key)}
+                  <button
+                    type="button"
+                    class="flex w-full flex-col gap-0.5 rounded-lg border border-border bg-surface px-2.5 py-2 text-left hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
+                    aria-label={`${row.name} ${row.number} ${row.detail}`}
+                    onclick={() => openWorkRow(row)}
+                  >
+                    <span class="flex items-center gap-1.5">
+                      {#if row.allergies}<TriangleAlert size={13} class="shrink-0 text-danger" aria-hidden="true" />{/if}
+                      <span class="min-w-0 flex-1 truncate text-sm font-semibold">{row.name}</span>
+                      {#if row.urgent}<span class="shrink-0 rounded bg-danger/10 px-1 text-[10px] font-bold text-danger">PRIORITY</span>{/if}
+                    </span>
+                    <span class="muted truncate font-mono text-[11px]">{row.number}</span>
+                    <span class="muted truncate text-xs">{row.detail}</span>
+                  </button>
+                {/each}
+              </div>
+            {/each}
+            {#if workRowsCount > 40}
+              <p class="muted px-1.5 pt-1 text-[11px]">Showing first 40 — open the full workspace for all.</p>
+            {/if}
           {/if}
         </section>
-        {#if activeGroup === '' && summary}
+        {#if activeGroup === ''}
           <button type="button" class="btn min-h-10 w-full justify-center" onclick={() => pickScreen('dashboard')}>
-            Open Overview · {ugx(summary.outstanding_ugx)} outstanding
+            Open Overview{roleCan(user.role, 'billing') && summary ? ` · ${ugx(summary.outstanding_ugx)} outstanding` : ''}
           </button>
         {/if}
       {/if}

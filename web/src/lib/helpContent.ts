@@ -360,7 +360,7 @@ export const ARTICLES: HelpArticle[] = [
     minutes: 2,
     roles: ALL,
     intro: [
-      'The Overview is the home screen after sign-in. The six cards count today\'s work: Waiting today, In consultation, Encounters today, Pending prescriptions, Pending lab orders and Unpaid invoices. Tapping a card jumps straight to that screen. The left pane shows a unified "Today\'s work" list of pending patients across every stage your role can see.',
+      'The Overview is the home screen after sign-in. The six cards count today\'s work: Waiting today, In consultation, Encounters today, Pending prescriptions, Pending lab orders and Unpaid invoices. Tapping a card jumps straight to that screen. The left pane shows a "Today\'s work" list tailored to your role — for clinicians, your consultations and lab results to review; for other roles, their own queues. Administrators see the full cross-stage view.',
       'Below the cards, Exceptions lists the things that need attention before they become problems: outstanding balance owed, stock batches expiring within 30 days, and medicines low on stock.',
     ],
     steps: [

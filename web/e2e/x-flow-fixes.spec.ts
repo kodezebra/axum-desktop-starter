@@ -112,7 +112,7 @@ test('lab order cancel and queue priority/department edit', async ({ page }) => 
   // Open from Clinical worklist (unified Today's work is also available on Overview).
   await page.getByRole('button', { name: 'Clinical', exact: true }).click();
   const worklist = page.getByRole('region', { name: 'Live worklist' });
-  await worklist.getByRole('button', { name: /Lab ·/ }).first().click();
+  await worklist.getByRole('button', { name: /Polish Demo.*Lab ·/ }).first().click();
   await expect(page.getByRole('heading', { level: 3, name: /Polish Demo/ })).toBeVisible();
   await page.getByRole('button', { name: 'Cancel order' }).click();
   await page.locator('#la-cancel-reason').fill('ordered by mistake');
