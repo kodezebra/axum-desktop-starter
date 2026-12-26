@@ -60,6 +60,13 @@
       .filter((g) => g.items.length > 0),
   );
 
+  // Rail entries for groups with nothing this role can open stay hidden
+  // (e.g. Clinical for Reception) instead of leading to an empty pane.
+  // Turning off "My role" previews other roles' groups (locked), so they return.
+  const visibleRail = $derived(
+    RAIL.filter((r) => r.id === '' || r.id === 'help' || NAV.some((n) => n.group === r.id && (onlyMyRole ? canSee(n) : true))),
+  );
+
   function badgeFor(item: NavItem): number | null {
     if (!summary) return null;
     switch (item.screen) {
@@ -102,7 +109,7 @@
 
 {#snippet railButtons()}
   <Sidebar.Menu>
-    {#each RAIL as r (r.label)}
+    {#each visibleRail as r (r.label)}
       <Sidebar.MenuItem>
         <Sidebar.MenuButton
           isActive={activeGroup === r.id || (r.id === '' && store.screen === 'dashboard') || (r.id === 'help' && store.screen === 'help')}

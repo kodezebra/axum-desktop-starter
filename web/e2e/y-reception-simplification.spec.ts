@@ -17,6 +17,9 @@ test('reception: role-focused overview and register straight into queue', async 
   await expect(page.getByRole('button', { name: /Unpaid invoices/ })).toBeVisible();
   await expect(page.getByRole('button', { name: /Pending prescriptions/ })).toHaveCount(0);
   await expect(page.getByText(/Medicines low on stock/)).toHaveCount(0);
+  // No Clinical rail entry for this role (it would only open an empty pane).
+  await expect(page.getByRole('button', { name: 'Clinical', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Front desk', exact: true })).toBeVisible();
 
   // Register a patient with only the essentials.
   await page.getByRole('button', { name: 'Patients' }).first().click();
