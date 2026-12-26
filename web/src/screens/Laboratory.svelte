@@ -6,6 +6,7 @@
     createLabOrder,
     createLabTest,
     enterLabResult,
+    getBillingMode,
     getEncounterBill,
     getLabOrder,
     getLabTest,
@@ -36,7 +37,7 @@ import SearchInput from '../lib/components/ui/SearchInput.svelte';
   import EncounterPicker from '../lib/components/EncounterPicker.svelte';
   import CommandPicker, { type CommandOption } from '../lib/components/CommandPicker.svelte';
   import { selectPatient, showToast, store } from '../lib/store.svelte';
-  import { ArrowLeft, Check, FlaskConical, Layers, Plus, Printer, TestTubeDiagonal, X } from 'lucide-svelte';
+  import { ArrowLeft, Check, FlaskConical, Layers, Plus, Printer, TestTubeDiagonal, TriangleAlert, X } from 'lucide-svelte';
   import { escapeHtml, letterhead, loadFacility, metaStrip, paperDate, patientAge } from '../lib/printReport';
   import PrintPreview from '../lib/components/PrintPreview.svelte';
   import Badge, { badgeVariant, type BadgeVariant } from '../lib/components/ui/Badge.svelte';
@@ -58,6 +59,11 @@ import SearchInput from '../lib/components/ui/SearchInput.svelte';
   const ordersQuery = createQuery(() => ({
     queryKey: ['lab-orders'],
     queryFn: () => listLabOrders(''),
+  }));
+  const modeQuery = createQuery(() => ({
+    queryKey: ['billing-mode'],
+    queryFn: () => getBillingMode(),
+    staleTime: 120_000,
   }));
   const orders = $derived(ordersQuery.data ?? []);
   // Order detail is query-owned; entry buffers below are seeded from
@@ -1636,8 +1642,14 @@ import SearchInput from '../lib/components/ui/SearchInput.svelte';
       {#if view.order.encounter_id && visitBill}
         <p class="mb-3 text-sm">
           Visit bill {visitBill.invoice.invoice_number} · Balance <strong>{ugx(visitBill.balance)}</strong>
-          {#if visitBill.balance === 0}· Paid ✓{:else}· awaiting cashier collection{/if}
+          {#if visitBill.balance === 0}· Paid ✓{:else if visitBill.invoice.billing_account_id}· Account{:else}· awaiting cashier collection{/if}
         </p>
+        {#if visitBill.balance > 0 && !visitBill.invoice.billing_account_id && modeQuery.data?.billing_mode !== 'checkout' && view.order.status === 'ORDERED' && !activeSample}
+          <p class="mb-3 flex items-center gap-2 rounded-lg border border-warning bg-accent-soft px-3 py-2 text-sm font-semibold text-warning" role="alert">
+            <TriangleAlert size={16} class="shrink-0" aria-hidden="true" />
+            Awaiting cashier payment ({ugx(visitBill.balance)}) before sample collection — confirm with Reception/Billing unless urgent.
+          </p>
+        {/if}
       {/if}
       {#if view.order.status === 'COMPLETED' && !view.order.charged_at && view.order.encounter_id}
         <p class="mb-3 rounded-lg border border-warning bg-accent-soft px-3 py-2 text-sm font-semibold text-warning">
@@ -1711,6 +1723,13 @@ import SearchInput from '../lib/components/ui/SearchInput.svelte';
               <span class="block truncate font-mono text-xs opacity-75">{o.order.order_number} · {o.patient_number}</span>
             </span>
             <span class="muted hidden shrink-0 text-xs md:inline">{o.result_count}/{o.item_count} results · Priority {o.order.priority}</span>
+            {#if o.has_billing_account}
+              <Badge variant="neutral" class="shrink-0">Account</Badge>
+            {:else if (o.invoice_balance ?? 0) > 0}
+              <Badge variant="warning" class="shrink-0">Unpaid · {ugx(o.invoice_balance!)}</Badge>
+            {:else if o.invoice_status === 'PAID'}
+              <Badge variant="success" class="shrink-0">Paid</Badge>
+            {/if}
             <Badge variant={badgeVariant(o.order.status)} class="shrink-0">{o.order.status}</Badge>
           </button>
         {/each}

@@ -102,6 +102,18 @@ pub struct QueueEntryView {
     pub vitals_recorded_at: Option<DateTime<Utc>>,
     #[serde(default)]
     pub chief_complaint: Option<String>,
+    #[serde(default)]
+    pub pending_lab_count: i64,
+    #[serde(default)]
+    pub completed_lab_count: i64,
+    #[serde(default)]
+    pub invoice_id: Option<Uuid>,
+    #[serde(default)]
+    pub invoice_status: Option<String>,
+    #[serde(default)]
+    pub invoice_balance: Option<i64>,
+    #[serde(default)]
+    pub has_billing_account: bool,
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]

@@ -61,6 +61,7 @@
       : null,
   );
   const canOpenConsultation = $derived(roleCan(store.user?.role, 'consultation'));
+  const canCollectPayment = $derived(roleCan(store.user?.role, 'billing'));
   let patientError = $state('');
   const localISO = (d: Date) =>
     `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -219,26 +220,51 @@
     }
   }
 
-  async function collectPrepaid(ev: SubmitEvent) {
-    ev.preventDefault();
-    if (!prepaid || payingPrepaid) return;
+  let collectOpen = $state(false);
+  let collectTarget = $state<{ invoiceId: string; amount: string; label: string } | null>(null);
+
+  function openCollectPayment(q: QueueEntryView) {
+    if (!q.invoice_id || (q.invoice_balance ?? 0) <= 0) return;
+    collectTarget = {
+      invoiceId: q.invoice_id,
+      amount: String(q.invoice_balance),
+      label: q.patient_name,
+    };
+    prepaidMethod = 'CASH';
+    prepaidRef = '';
+    prepaidKey = uuid();
+    collectOpen = true;
+  }
+
+  async function submitPaymentFor(target: { invoiceId: string; amount: string; label: string } | null, onDone: () => void, toastPrefix: string) {
+    if (!target || payingPrepaid) return;
     payingPrepaid = true;
     try {
       const p = await recordInvoicePayment(
-        prepaid.invoiceId,
-        { amount: Number(prepaid.amount), payment_method: prepaidMethod, reference_number: prepaidRef.trim() || null },
+        target.invoiceId,
+        { amount: Number(target.amount), payment_method: prepaidMethod, reference_number: prepaidRef.trim() || null },
         prepaidKey,
       );
-      showToast(`Consultation fee collected — ${p.receipt_number}`);
-      prepaid = null;
+      showToast(`${toastPrefix} — ${p.receipt_number}`);
       prepaidRef = '';
+      onDone();
       await qc.invalidateQueries({ queryKey: ['invoices'] });
       await load();
     } catch (e) {
-      showToast(e instanceof Error ? e.message : 'Could not collect fee', 'err');
+      showToast(e instanceof Error ? e.message : 'Could not collect payment', 'err');
     } finally {
       payingPrepaid = false;
     }
+  }
+
+  function collectPrepaid(ev: SubmitEvent) {
+    ev.preventDefault();
+    void submitPaymentFor(prepaid, () => { prepaid = null; }, 'Consultation fee collected');
+  }
+
+  function collectQueuePayment(ev: SubmitEvent) {
+    ev.preventDefault();
+    void submitPaymentFor(collectTarget, () => { collectOpen = false; collectTarget = null; }, 'Payment collected');
   }
 
   async function run(fn: () => Promise<unknown>, ok: string, key = '') {
@@ -641,6 +667,25 @@
               <span class="muted block font-mono text-xs">{q.patient_number}{#if q.department} · {q.department}{/if}</span>
               {#if q.chief_complaint}<span class="block truncate text-sm">“{q.chief_complaint}”</span>{/if}
               {#if q.vitals_summary}<span class="muted block truncate text-xs">Latest: {q.vitals_summary}{#if q.vitals_recorded_at} · {fmtDate(q.vitals_recorded_at)}{/if}</span>{/if}
+              {#if q.pending_lab_count > 0 || q.completed_lab_count > 0 || q.invoice_id}
+                <span class="mt-1 flex flex-wrap items-center gap-1.5">
+                  {#if q.pending_lab_count > 0}
+                    <Badge variant="warning">{q.pending_lab_count} lab{q.pending_lab_count === 1 ? '' : 's'} pending</Badge>
+                  {/if}
+                  {#if q.completed_lab_count > 0}
+                    <Badge variant="success">{q.completed_lab_count} lab{q.completed_lab_count === 1 ? '' : 's'} ready</Badge>
+                  {/if}
+                  {#if q.invoice_id}
+                    {#if q.has_billing_account}
+                      <Badge variant="neutral">Account</Badge>
+                    {:else if (q.invoice_balance ?? 0) > 0}
+                      <Badge variant="warning">Unpaid {ugx(q.invoice_balance!)}</Badge>
+                    {:else if q.invoice_status === 'PAID'}
+                      <Badge variant="success">Paid</Badge>
+                    {/if}
+                  {/if}
+                </span>
+              {/if}
             </button>
             <span class="shrink-0 text-right">{@render waitBar(w)}</span>
             {#if confirmQueue?.id === q.id}
@@ -663,6 +708,9 @@
               </div>
             {:else}
               <span class="flex shrink-0 flex-wrap items-center gap-1.5">
+                {#if canCollectPayment && q.invoice_id && (q.invoice_balance ?? 0) > 0 && !q.has_billing_account}
+                  <Button class="min-h-10" onclick={() => openCollectPayment(q)}>Collect payment</Button>
+                {/if}
                 {#if canOpenConsultation && q.status === 'IN_PROGRESS'}
                   <Button variant="primary" class="min-h-10" disabled={anyPending || !q.encounter_id} label={`Open encounter for ${who(q)}`} onclick={() => { if (q.encounter_id) { store.encounterId = q.encounter_id; store.screen = 'consultation'; } }}>Open encounter</Button>
                 {:else if canOpenConsultation && isActive(q)}
@@ -891,6 +939,38 @@
       {#each ['Follow-up', 'Review results', 'Medication refill', 'Consultation', 'Vaccination', 'Antenatal visit'] as r (r)}<option value={r}></option>{/each}
     </datalist>
   </form>
+</Dialog>
+
+<Dialog bind:open={collectOpen} title={collectTarget ? `Collect payment — ${collectTarget.label}` : 'Collect payment'}>
+  {#if collectTarget}
+    <form class="space-y-3" onsubmit={collectQueuePayment}>
+      <div>
+        <span class="label">Method</span>
+        <SegmentedControl
+          ariaLabel="Payment method"
+          bind:value={prepaidMethod}
+          options={[
+            { value: 'CASH', label: 'Cash' },
+            { value: 'MOBILE_MONEY', label: 'MoMo' },
+            { value: 'CARD', label: 'Card' },
+            { value: 'BANK_TRANSFER', label: 'Bank' },
+          ]}
+        />
+      </div>
+      <Field label="Amount UGX" forId="qu-collect-amount" required>
+        <input id="qu-collect-amount" class="input cell-input text-right font-mono" type="text" inputmode="numeric" required bind:value={collectTarget.amount} onfocus={(e) => e.currentTarget.select()} />
+      </Field>
+      {#if prepaidMethod !== 'CASH'}
+        <Field label="Reference" forId="qu-collect-ref" required hint="MoMo / bank transaction reference">
+          <input id="qu-collect-ref" class="input cell-input" required bind:value={prepaidRef} />
+        </Field>
+      {/if}
+      <div class="flex gap-2">
+        <Button variant="primary" class="min-h-11" type="submit" loading={payingPrepaid}>Collect payment</Button>
+        <Button variant="ghost" class="min-h-10" type="button" onclick={() => { collectOpen = false; collectTarget = null; }}>Cancel</Button>
+      </div>
+    </form>
+  {/if}
 </Dialog>
 
 {#snippet queueEditFooter(requestClose: () => void)}

@@ -93,6 +93,12 @@ export interface QueueEntryView extends QueueEntry {
   vitals_summary: string | null;
   vitals_recorded_at: string | null;
   chief_complaint: string | null;
+  pending_lab_count: number;
+  completed_lab_count: number;
+  invoice_id: string | null;
+  invoice_status: string | null;
+  invoice_balance: number | null;
+  has_billing_account: boolean;
 }
 
 /** Vitals recorded at triage against a queue entry (no encounter yet). */
@@ -530,6 +536,9 @@ export interface LabOrderSummary {
   item_count: number;
   sample_count: number;
   result_count: number;
+  invoice_status: string | null;
+  invoice_balance: number | null;
+  has_billing_account: boolean;
 }
 
 export interface LabOrderView {

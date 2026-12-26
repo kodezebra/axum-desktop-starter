@@ -7,6 +7,7 @@
     createLabOrder,
     createPrescription,
     encounterDetail,
+    getBillingMode,
     getEncounterBill,
     listDiagnosisCatalogue,
     listLabTests,
@@ -56,6 +57,11 @@
     queryKey: ['encounter-detail', store.encounterId],
     queryFn: () => encounterDetail(store.encounterId),
     enabled: !!store.encounterId,
+  }));
+  const modeQuery = createQuery(() => ({
+    queryKey: ['billing-mode'],
+    queryFn: () => getBillingMode(),
+    staleTime: 120_000,
   }));
   const detail = $derived(detailQuery.data ?? null);
   // Read-only visit-bill pill (cashier collects; this screen never does).
@@ -339,7 +345,7 @@
         },
         key: labOrderKey,
       });
-      showToast('Lab order created');
+      showToast(modeQuery.data?.billing_mode === 'checkout' ? 'Lab order created' : 'Lab order created — sent to billing & lab');
       pickedLabTests = [];
       labReason = '';
       labPriority = 'ROUTINE';

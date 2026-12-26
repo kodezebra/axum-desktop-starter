@@ -213,11 +213,18 @@ pub fn list_queue_day(conn: &Connection, date: &str) -> Result<Vec<QueueEntryVie
                  WHERE tv2.queue_id = q.id AND tv2.chief_complaint IS NOT NULL
                    AND trim(tv2.chief_complaint) <> ''
                  ORDER BY tv2.recorded_at DESC LIMIT 1),
-                 p.allergies
+                 p.allergies,
+                 (SELECT COUNT(*) FROM lab_orders lo WHERE lo.encounter_id = q.encounter_id AND lo.status IN ('ORDERED', 'IN_PROGRESS')),
+                 (SELECT COUNT(*) FROM lab_orders lo WHERE lo.encounter_id = q.encounter_id AND lo.status = 'COMPLETED'),
+                 inv.id,
+                 inv.status,
+                 CASE WHEN inv.id IS NOT NULL THEN inv.total - coalesce((SELECT SUM(pay.amount) FROM payments pay WHERE pay.invoice_id = inv.id AND pay.voided_at IS NULL), 0) ELSE NULL END,
+                 inv.billing_account_id IS NOT NULL
          FROM queue_entries q JOIN patients p ON p.id = q.patient_id
          LEFT JOIN triage_vitals tv ON tv.id = (
              SELECT tv3.id FROM triage_vitals tv3 WHERE tv3.queue_id = q.id
              ORDER BY tv3.recorded_at DESC LIMIT 1)
+         LEFT JOIN invoices inv ON inv.encounter_id = q.encounter_id
          WHERE q.queue_date = ?1
            AND q.status IN ('WAITING', 'TRIAGED', 'CALLED', 'IN_PROGRESS')
          ORDER BY CASE q.status WHEN 'WAITING' THEN 0 WHEN 'TRIAGED' THEN 1
@@ -256,6 +263,12 @@ pub fn list_queue_day(conn: &Connection, date: &str) -> Result<Vec<QueueEntryVie
             },
             vitals_recorded_at: row.get::<_, Option<String>>(17)?.map(parse_time),
             chief_complaint: row.get(18)?,
+            pending_lab_count: row.get::<_, Option<i64>>(20)?.unwrap_or(0),
+            completed_lab_count: row.get::<_, Option<i64>>(21)?.unwrap_or(0),
+            invoice_id: row.get::<_, Option<String>>(22)?.map(parse_uuid),
+            invoice_status: row.get(23)?,
+            invoice_balance: row.get(24)?,
+            has_billing_account: row.get::<_, Option<i64>>(25)?.unwrap_or(0) != 0,
         })
     })?;
     let mut out = Vec::new();
