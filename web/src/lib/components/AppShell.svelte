@@ -11,9 +11,9 @@
   import AppSidebar from './AppSidebar.svelte';
   import { NAV, TITLES } from '$lib/nav';
   import {
-    dismissToast, go, roleCan, roleLabel, type Screen, type ToastMsg,
+    dismissToast, go, roleLabel, type Screen, type ToastMsg,
   } from '$lib/store.svelte';
-  import type { CurrentUser, DashboardSummary, Patient } from '$lib/api';
+  import type { CurrentUser, DashboardSummary } from '$lib/api';
   import type { Snippet } from 'svelte';
 
   let {
@@ -21,7 +21,6 @@
     screen,
     summary = null,
     online,
-    patient = null,
     toasts,
     onNavigate,
     onHelp,
@@ -33,7 +32,6 @@
     screen: Screen;
     summary?: DashboardSummary | null;
     online: boolean;
-    patient?: Patient | null;
     toasts: ToastMsg[];
     onNavigate: (screen: Screen) => void;
     onHelp: (slug?: string) => void;
@@ -63,7 +61,7 @@
   };
 </script>
 
-<Sidebar.Provider style="--sidebar-width: 26rem; --sidebar-width-icon: 4.25rem;">
+<Sidebar.Provider style="--sidebar-width: 18rem; --sidebar-width-icon: 4.25rem;">
   <AppSidebar
     {user}
     {screen}
@@ -95,18 +93,6 @@
           </Breadcrumb.Item>
         </Breadcrumb.List>
       </Breadcrumb.Root>
-      {#if patient && screen !== 'consultation' && screen !== 'patients' && roleCan(user.role, 'consultation')}
-        <button
-          class="ml-2 hidden items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-1 text-sm lg:flex border-border bg-surface-2"
-          title="Open patient in Consultation"
-          onclick={() => onNavigate('consultation')}
-        >
-          <span class="max-w-40 truncate font-medium">{patient.first_name} {patient.last_name}</span>
-          <span class="muted shrink-0 text-xs">{patient.patient_number}</span>
-          {#if patient.allergies}<span class="flex items-center gap-0.5 font-semibold text-danger"><TriangleAlert size={12} aria-hidden="true" /> Allergy</span>{/if}
-        </button>
-      {/if}
-
       <div class="ml-auto flex items-center gap-2">
         <span
           class="hidden items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold sm:flex"

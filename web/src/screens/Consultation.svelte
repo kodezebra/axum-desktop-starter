@@ -1049,7 +1049,7 @@
     <PatientPicker onselect={(p) => selectPatient(p)} onclear={() => selectPatient(null)} />
   </div>
 {:else}
-  <div class="card mb-4 flex flex-wrap items-end gap-3">
+  <div class="card mb-4 flex flex-wrap items-center gap-3">
     <div>
       <p class="text-lg font-semibold">
         <NameId
@@ -1076,26 +1076,24 @@
         </p>
       {/if}
     </div>
+    {#if store.patient?.allergies}
+      <p class="mt-1 flex items-center gap-1.5 text-xs font-semibold text-danger"><TriangleAlert size={14} aria-hidden="true" /> Allergy: {store.patient.allergies} — check before prescribing</p>
+    {/if}
     {#if detail?.encounter.status === 'IN_PROGRESS'}
-      <Button class="min-h-11" onclick={viewBill}>View visit bill</Button>
+      <Button size="sm" onclick={viewBill}>Visit bill</Button>
     {/if}
   </div>
-  {#if store.patient?.allergies}
-    <p class="card mb-4 flex items-center gap-2 border-danger font-semibold text-danger"><TriangleAlert size={16} aria-hidden="true" /> Allergy: {store.patient.allergies} — check before prescribing</p>
-  {/if}
-  <div class="card mb-4">
-    <details>
-      <summary class="min-h-11 cursor-pointer text-sm font-semibold">Switch patient or encounter</summary>
-      <div class="mt-2 flex flex-wrap gap-3">
-        <div class="min-w-64 flex-1">
-          <PatientPicker label="Change patient" onselect={(p) => selectPatient(p)} onclear={() => selectPatient(null)} />
-        </div>
-        <div class="min-w-56">
-          <EncounterPicker />
-        </div>
+  <details class="mb-3">
+    <summary class="min-h-9 cursor-pointer text-xs font-semibold text-muted">Switch patient or encounter</summary>
+    <div class="mt-2 flex flex-wrap gap-3 rounded-lg border border-border bg-surface p-3">
+      <div class="min-w-64 flex-1">
+        <PatientPicker label="Change patient" onselect={(p) => selectPatient(p)} onclear={() => selectPatient(null)} />
       </div>
-    </details>
-  </div>
+      <div class="min-w-56">
+        <EncounterPicker />
+      </div>
+    </div>
+  </details>
 {/if}
 
 {#if error}
@@ -1611,6 +1609,7 @@
 {/if}
 
 <PrintPreview bind:open={printOpen} title={printTitle} bodyHtml={printBody} docKind="invoice" facility={printFacility} />
+
 
 {#if detail}
   <AlertDialog

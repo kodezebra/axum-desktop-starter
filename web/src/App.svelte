@@ -413,7 +413,6 @@
     screen={store.screen}
     summary={summaryQuery.data ?? null}
     online={store.online}
-    patient={store.patient}
     toasts={store.toasts}
     onNavigate={(screen) => { void loadScreenComponent(screen); go(screen); }}
     onHelp={(slug) => { void loadScreenComponent('help'); go('help', slug ?? store.helpSlug); }}

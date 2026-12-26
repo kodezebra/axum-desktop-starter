@@ -109,10 +109,9 @@ test('lab order cancel and queue priority/department edit', async ({ page }) => 
     test_ids: [test.id], priority: 'ROUTINE', reason: 'Polish demo',
   });
 
-  // Open from Clinical worklist (unified Today's work is also available on Overview).
-  await page.getByRole('button', { name: 'Clinical', exact: true }).click();
-  const worklist = page.getByRole('region', { name: 'Live worklist' });
-  await worklist.getByRole('button', { name: /Polish Demo.*Lab ·/ }).first().click();
+  // Navigate via the workspace menu and open the order from the worklist.
+  await page.getByRole('button', { name: 'Laboratory & Imaging', exact: true }).first().click();
+  await page.locator('[aria-label="Lab orders"] button', { hasText: 'Polish Demo' }).first().click();
   await expect(page.getByRole('heading', { level: 3, name: /Polish Demo/ })).toBeVisible();
   await page.getByRole('button', { name: 'Cancel order' }).click();
   await page.locator('#la-cancel-reason').fill('ordered by mistake');
@@ -130,9 +129,9 @@ test('lab order cancel and queue priority/department edit', async ({ page }) => 
   await api(page, 'POST', '/api/v1/queue', {
     patient_id: p2.id, appointment_id: null, department: 'General', priority: 'NORMAL',
   });
-  await page.getByRole('button', { name: 'Front desk', exact: true }).click();
-  await worklist.getByRole('button', { name: /Queue Edit Demo/ }).first().click();
-  // Worklist opens triage detail; edit priority/department from there.
+  await page.getByRole('button', { name: 'Queue', exact: true }).first().click();
+  await page.locator('[aria-label="Today\'s queue"] button', { hasText: 'Queue Edit Demo' }).first().click();
+  // Triage detail has the Edit priority / department action.
   await page.getByRole('button', { name: 'Edit priority / department' }).click();
   const editDialog = page.getByRole('dialog');
   await editDialog.getByRole('button', { name: 'Urgent', exact: true }).click();
