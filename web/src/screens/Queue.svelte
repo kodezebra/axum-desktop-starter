@@ -34,8 +34,9 @@
   import { roleCan, selectPatient, showToast, store } from '../lib/store.svelte';
   import SearchInput from '../lib/components/ui/SearchInput.svelte';
   import { createQuery, useQueryClient } from '@tanstack/svelte-query';
-  import { ArrowLeft, ChevronRight, Plus, TriangleAlert } from 'lucide-svelte';
+  import { ArrowLeft, ChevronRight, MoreHorizontal, Plus, TriangleAlert } from 'lucide-svelte';
   import Dialog from '../lib/components/ui/Dialog.svelte';
+  import * as DropdownMenu from '../lib/components/ui/dropdown-menu/index.js';
 
   let tab = $state('queue');
   const qc = useQueryClient();
@@ -50,9 +51,15 @@
   }));
   const queue = $derived(queueQuery.data ?? []);
   const loaded = $derived(!queueQuery.isPending && !appointmentsQuery.isPending);
+  const ACTIVE_QUEUE_STATUSES = ['WAITING', 'TRIAGED', 'CALLED', 'IN_PROGRESS'];
   // The shell's selected patient is the single source of truth for the
   // walk-in and booking dialogs — no second "pickedPatientId" to fall out of sync.
   const pickedPatientId = $derived(store.patient?.id ?? '');
+  const existingQueueEntry = $derived(
+    pickedPatientId
+      ? (queue.find((q) => q.patient_id === pickedPatientId && ACTIVE_QUEUE_STATUSES.includes(q.status)) ?? null)
+      : null,
+  );
   const canOpenConsultation = $derived(roleCan(store.user?.role, 'consultation'));
   let patientError = $state('');
   const localISO = (d: Date) =>
@@ -284,8 +291,21 @@
     bookApptOpen = false;
   }
 
+  function openExistingQueueEntry() {
+    if (!existingQueueEntry) return;
+    const id = existingQueueEntry.id;
+    addWalkinOpen = false;
+    triageId = id;
+    store.selectedQueueId = id;
+    requestAnimationFrame(() => triageHeading?.focus());
+  }
+
   async function walkIn() {
     if (!requirePatient('qu-walkin-patient')) return;
+    if (existingQueueEntry) {
+      patientError = `${store.patient?.first_name ?? 'This patient'} is already in today's queue (${existingQueueEntry.status.replaceAll('_', ' ')}).`;
+      return;
+    }
     await checkIn(
       () =>
         createQueueEntry({
@@ -659,9 +679,34 @@
                   <Button class="min-h-10" loading={pendingKey === `call:${q.id}`} disabled={anyPending} label={`Re-call ${who(q)}`} onclick={() => run(() => callQueue(q.id), `Called ${who(q)} again`, `call:${q.id}`)}>Re-call</Button>
                 {/if}
                 {#if isActive(q)}
-                  <Button class="min-h-10" variant="ghost" disabled={anyPending} label={`Edit priority or department for ${who(q)}`} onclick={() => openQueueEdit(q)}>Edit</Button>
-                  <Button class="min-h-10" variant="ghost" disabled={anyPending} title="Patient did not arrive — remove from today's queue" label={`Mark ${who(q)} no-show`} onclick={() => (confirmQueue = { id: q.id, action: 'noshow' })}>No-show</Button>
-                  <Button class="min-h-10" variant="danger" disabled={anyPending} title="Cancel this visit entirely" label={`Cancel visit for ${who(q)}`} onclick={() => (confirmQueue = { id: q.id, action: 'cancel' })}>Cancel</Button>
+                  <DropdownMenu.Root>
+                    <DropdownMenu.Trigger>
+                      {#snippet child({ props })}
+                        <button
+                          type="button"
+                          class="btn min-h-10 px-2"
+                          aria-label={`More actions for ${who(q)}`}
+                          title="More actions"
+                          disabled={anyPending}
+                          {...props}
+                        >
+                          <MoreHorizontal size={17} aria-hidden="true" />
+                        </button>
+                      {/snippet}
+                    </DropdownMenu.Trigger>
+                    <DropdownMenu.Content class="w-60 rounded-lg" align="end">
+                      <DropdownMenu.Item class="menu-item" onSelect={() => openQueueEdit(q)}>
+                        Edit priority / department
+                      </DropdownMenu.Item>
+                      <DropdownMenu.Item class="menu-item" onSelect={() => (confirmQueue = { id: q.id, action: 'noshow' })}>
+                        Mark no-show
+                      </DropdownMenu.Item>
+                      <DropdownMenu.Separator class="menu-separator" />
+                      <DropdownMenu.Item class="menu-item text-danger" onSelect={() => (confirmQueue = { id: q.id, action: 'cancel' })}>
+                        Cancel visit
+                      </DropdownMenu.Item>
+                    </DropdownMenu.Content>
+                  </DropdownMenu.Root>
                 {/if}
               </span>
             {/if}
@@ -757,7 +802,7 @@
 {#snippet walkinFooter(requestClose: () => void)}
   <div class="flex justify-end gap-2">
     <Button type="button" class="min-h-11" onclick={requestClose}>Cancel</Button>
-    <Button variant="primary" class="min-h-11" loading={pendingKey === 'walkin'} disabled={anyPending} onclick={() => void walkIn()}><Plus size={14} aria-hidden="true" /> Add to queue</Button>
+    <Button variant="primary" class="min-h-11" loading={pendingKey === 'walkin'} disabled={anyPending || !!existingQueueEntry} onclick={() => void walkIn()}><Plus size={14} aria-hidden="true" /> Add to queue</Button>
   </div>
 {/snippet}
 
@@ -783,6 +828,13 @@
       <p class="flex items-center gap-1 text-sm text-danger" role="alert">
         <TriangleAlert size={14} aria-hidden="true" />{patientError}
       </p>
+    {/if}
+    {#if existingQueueEntry}
+      <div class="flex flex-wrap items-center gap-2 rounded-lg border border-warning bg-accent-soft p-2 text-sm" role="alert">
+        <TriangleAlert size={14} aria-hidden="true" />
+        <span>Already in today's queue ({existingQueueEntry.status.replaceAll('_', ' ')}).</span>
+        <Button size="sm" class="ml-auto" onclick={openExistingQueueEntry}>Open existing entry</Button>
+      </div>
     {/if}
     <Field label="Department" forId="qu-department">
       <input id="qu-department" class="input" list="qu-dept-list" bind:value={department} placeholder="General, Dental…" onkeydown={(e) => { if (e.key === 'Enter') { e.preventDefault(); void walkIn(); } }} />

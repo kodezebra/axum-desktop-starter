@@ -50,15 +50,16 @@ test('queue inline actions, re-call and clearable search', async ({ page }) => {
   await page.getByRole('button', { name: 'Queue', exact: true }).first().click();
   await expect(page.getByRole('heading', { name: "Today's queue" })).toBeVisible();
 
-  // Inline No-show / Cancel on the queue row (not hidden in triage detail).
+  // Secondary row actions live behind one overflow menu; Call stays primary.
   const row1 = page.locator('[aria-label="Today\'s queue"] > div', { hasText: 'Queue Actions' });
-  await expect(row1.getByRole('button', { name: 'No-show' })).toBeVisible();
-  await expect(row1.getByRole('button', { name: 'Cancel' })).toBeVisible();
-  await row1.getByRole('button', { name: 'No-show' }).click();
+  await row1.getByRole('button', { name: 'More actions for Queue Actions' }).click();
+  await expect(page.getByRole('menuitem', { name: 'Mark no-show' })).toBeVisible();
+  await expect(page.getByRole('menuitem', { name: 'Cancel visit' })).toBeVisible();
+  await page.getByRole('menuitem', { name: 'Mark no-show' }).click();
   await expect(page.getByText('Mark no-show for Queue Actions?')).toBeVisible();
   await page.getByRole('button', { name: 'Keep' }).click();
-  await expect(row1.getByRole('button', { name: 'No-show' })).toBeVisible();
-  await row1.getByRole('button', { name: 'No-show' }).click();
+  await row1.getByRole('button', { name: 'More actions for Queue Actions' }).click();
+  await page.getByRole('menuitem', { name: 'Mark no-show' }).click();
   await page.getByRole('button', { name: /Yes, mark no-show for Queue Actions/ }).click();
   await expect(row1).toHaveCount(0);
 

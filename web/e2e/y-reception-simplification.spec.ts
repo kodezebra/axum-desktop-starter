@@ -53,4 +53,13 @@ test('reception: role-focused overview and register straight into queue', async 
   await expect(page.locator('#tr-temp-c')).toHaveValue('38.5');
   await expect(page.locator('#tr-pulse')).toHaveValue('110');
   await expect(page.getByText(/Triage vitals/)).toBeVisible();
+
+  // Adding the same patient again is blocked before submit by the duplicate guard.
+  await page.getByRole('button', { name: 'Queue', exact: true }).last().click();
+  await page.getByRole('button', { name: 'Add walk-in' }).click();
+  const dupDialog = page.getByRole('dialog', { name: 'Add walk-in' });
+  await expect(dupDialog.getByText(/Already in today's queue/)).toBeVisible();
+  await expect(dupDialog.getByRole('button', { name: 'Add to queue' })).toBeDisabled();
+  await dupDialog.getByRole('button', { name: 'Open existing entry' }).click();
+  await expect(page.locator('#qu-triage-heading')).toContainText('Front Desk Simplify');
 });
