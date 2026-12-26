@@ -383,3 +383,21 @@ pub fn list_diagnoses(conn: &Connection, encounter_id: Uuid) -> Result<Vec<Diagn
     }
     Ok(out)
 }
+
+pub fn find_diagnosis_by_id(conn: &Connection, diagnosis_id: Uuid) -> Result<Option<Diagnosis>> {
+    Ok(conn
+        .query_row(
+            &format!("SELECT {DIAGNOSIS_COLUMNS} FROM diagnoses WHERE id = ?1"),
+            params![diagnosis_id.to_string()],
+            row_to_diagnosis,
+        )
+        .optional()?)
+}
+
+pub fn delete_diagnosis(conn: &Connection, diagnosis_id: Uuid) -> Result<bool> {
+    let n = conn.execute(
+        "DELETE FROM diagnoses WHERE id = ?1",
+        params![diagnosis_id.to_string()],
+    )?;
+    Ok(n > 0)
+}

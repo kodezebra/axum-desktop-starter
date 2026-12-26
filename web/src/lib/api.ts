@@ -898,6 +898,10 @@ export const addDiagnosis = (id: string, input: Record<string, unknown>) =>
     method: 'POST',
     body: JSON.stringify(input),
   });
+export const removeDiagnosis = (id: string, diagnosisId: string) =>
+  request<{ deleted: boolean }>(`${V1}/encounters/${enc(id)}/diagnoses/${enc(diagnosisId)}`, {
+    method: 'DELETE',
+  });
 export const listDiagnosisCatalogue = (q = '', category = '') => {
   const params = new URLSearchParams();
   if (q) params.set('q', q);

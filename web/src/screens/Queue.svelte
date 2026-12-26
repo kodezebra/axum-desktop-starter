@@ -663,6 +663,11 @@
               </div>
             {:else}
               <span class="flex shrink-0 flex-wrap items-center gap-1.5">
+                {#if canOpenConsultation && q.status === 'IN_PROGRESS'}
+                  <Button variant="primary" class="min-h-10" disabled={anyPending || !q.encounter_id} label={`Open encounter for ${who(q)}`} onclick={() => { if (q.encounter_id) { store.encounterId = q.encounter_id; store.screen = 'consultation'; } }}>Open encounter</Button>
+                {:else if canOpenConsultation && isActive(q)}
+                  <Button variant="primary" class="min-h-10" loading={pendingKey === `start:${q.id}`} disabled={anyPending} label={`Start encounter for ${who(q)}`} onclick={() => start(q)}>Start encounter</Button>
+                {/if}
                 {#if q.status === 'WAITING'}
                   <Button class="min-h-10" loading={pendingKey === `call:${q.id}`} disabled={anyPending} label={`Call ${who(q)}`} onclick={() => run(() => callQueue(q.id), `Called ${who(q)}`, `call:${q.id}`)}>Call</Button>
                 {:else if q.status === 'CALLED'}

@@ -86,12 +86,10 @@ test('capture help screenshots with demo data', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Start encounter' }).first()).toBeVisible();
   await page.getByRole('button', { name: 'Start encounter' }).first().click();
   // Subjective/Objective render collapsed; Assessment + Plan are the
-  // visible note fields on this path. Fill those, save, then sign.
+  // visible note fields on this path. Fill those, then sign.
   await expect(page.getByRole('textbox', { name: 'Assessment', exact: true })).toBeVisible();
   await page.getByRole('textbox', { name: 'Assessment', exact: true }).fill('Likely malaria — demo assessment for screenshots.');
   await page.getByRole('textbox', { name: 'Plan', exact: true }).fill('Malaria test today, paracetamol, return if fever persists. Demo plan.');
-  await page.getByRole('button', { name: 'Save draft' }).click();
-  await page.waitForTimeout(1200);
   await page.getByRole('button', { name: 'Sign note' }).click().catch(() => undefined);
   await page.waitForTimeout(1200);
   await shot(page, 'consultation');

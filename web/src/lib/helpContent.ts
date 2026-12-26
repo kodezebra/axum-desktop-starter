@@ -437,7 +437,7 @@ export const ARTICLES: HelpArticle[] = [
       'Notes are SOAP: Subjective, Objective (examination; triage vitals can be inserted), Assessment, Plan. Phrase shortcuts (.code + space) expand saved clinic phrases. Drafts autosave on this device; signing needs the connection.',
     ],
     steps: [
-      'Note: write the four sections, insert latest vitals into Objective when useful, Save draft, then Sign note.',
+      'Note: write the four sections, insert latest vitals into Objective when useful, then Sign note.',
       'Diagnoses: search the catalogue (ICD-10 descriptions, also matched synonyms) and add all diagnoses for the visit.',
       'Lab orders: search and add tests with priority and reason (order tests first so results can guide treatment).',
       'Prescriptions: build prescription lines (medicine, dose, frequency, duration, quantity, instructions) then send to pharmacy or print.',

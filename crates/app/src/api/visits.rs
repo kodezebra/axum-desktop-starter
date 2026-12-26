@@ -73,6 +73,10 @@ pub fn routes() -> Router<AppState> {
             axum::routing::post(add_diagnosis),
         )
         .route(
+            "/api/v1/encounters/{id}/diagnoses/{diagnosis_id}",
+            axum::routing::delete(remove_diagnosis),
+        )
+        .route(
             "/api/v1/diagnoses/catalogue",
             get(list_diagnosis_catalogue).post(create_diagnosis_catalogue),
         )
@@ -367,6 +371,20 @@ async fn delete_note_phrase(
 ) -> ApiResult<Json<serde_json::Value>> {
     let uid = user.user_id.to_string();
     crate::api::blocking(state.clinic.clone(), move |c| c.clinical.delete_note_phrase(&uid, id)).await?;
+    Ok(Json(serde_json::json!({ "deleted": true })))
+}
+
+async fn remove_diagnosis(
+    State(state): State<AppState>,
+    Extension(user): Extension<CurrentUser>,
+    Path(id): Path<Uuid>,
+    Path(diagnosis_id): Path<Uuid>,
+) -> ApiResult<Json<serde_json::Value>> {
+    let uid = user.user_id.to_string();
+    crate::api::blocking(state.clinic.clone(), move |c| {
+        c.clinical.remove_diagnosis(id, diagnosis_id, &uid)
+    })
+    .await?;
     Ok(Json(serde_json::json!({ "deleted": true })))
 }
 
