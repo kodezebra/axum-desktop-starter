@@ -1462,6 +1462,7 @@
           <p class="muted text-sm">A clinician adds lab orders for this encounter.</p>
         {/if}
       </section>
+      </div>
     </div>
     <div class:hidden={section !== 'rx'}>
       <section class="card">
@@ -1679,8 +1680,7 @@
         {/if}
       </section>
     </div>
-      </div>
-    </div>
+  </div>
 
     <div class:hidden={section !== 'review'}>
       <section class="card">
