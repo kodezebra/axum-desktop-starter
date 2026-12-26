@@ -129,6 +129,8 @@ test('lab order cancel and queue priority/department edit', async ({ page }) => 
   await api(page, 'POST', '/api/v1/queue', {
     patient_id: p2.id, appointment_id: null, department: 'General', priority: 'NORMAL',
   });
+  // The workspace menu shows the active rail group, so switch to Front desk first.
+  await page.getByRole('button', { name: 'Front desk', exact: true }).click();
   await page.getByRole('button', { name: 'Queue', exact: true }).first().click();
   await page.locator('[aria-label="Today\'s queue"] button', { hasText: 'Queue Edit Demo' }).first().click();
   // Triage detail has the Edit priority / department action.

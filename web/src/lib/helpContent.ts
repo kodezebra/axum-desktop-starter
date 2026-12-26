@@ -164,7 +164,7 @@ export const ARTICLES: HelpArticle[] = [
     steps: [
       'Open Appointments & Queue → Appointments → "Book appointment".',
       'Search and select the patient (type name or patient number, then click/Enter).',
-      'Choose the department (for example General or Dental), the reason for the visit if asked, then the Date and Time.',
+      'Date and Time default to today and the next quarter-hour (quick chips for 09:00 and 14:00). Add a short reason if useful — for example "Follow-up".',
       'Press "Book appointment". The appointment now appears in the Appointments list.',
       'On the day, find the appointment and press "Check in". The patient joins today\'s queue.',
       'If the patient cannot come, press "Cancel" on the appointment and confirm.',
@@ -190,7 +190,7 @@ export const ARTICLES: HelpArticle[] = [
     steps: [
       'Open Appointments & Queue → "Today\'s queue" → "Add walk-in".',
       'Search and select the patient (type name or patient number, then click/Enter to choose).',
-      'Fill in the department and priority if asked, and a short reason for the visit.',
+      'Department defaults to General (quick chips: General, Dental, Outpatient). Leave Priority as Normal unless the patient is Urgent or Emergency.',
       'Press "Add to queue". The patient appears in today\'s queue right away.',
       'If your clinic collects the consultation fee up front, a "Collect fee" step may appear: take the payment there, or choose "Later — collect at billing" to take it in Billing instead.',
     ],
@@ -217,9 +217,9 @@ export const ARTICLES: HelpArticle[] = [
     ],
     steps: [
       'In Appointments & Queue, press "Call" on the patient\'s row so they know it is their turn.',
-      'Open the patient (click their row) to reach the triage view, or use "Start encounter" straight away if vitals were already taken elsewhere.',
-      'Record the chief complaint in the patient\'s own words, then enter each vital sign you measured. Leave anything you did not measure blank — never guess a value.',
-      'Check any flagged (highlighted) values, then continue: "Start encounter" opens the consultation with these vitals carried over.',
+      'Open the patient (click their name) to reach the triage view. If you work at reception, triage is optional: "Record triage vitals" is collapsed until you need it, and the clinician takes over from there.',
+      'If triaging, record the chief complaint in the patient\'s own words, then enter each vital sign you measured. Leave anything you did not measure blank — never guess a value.',
+      'Check any flagged (highlighted) values. Nurses and clinicians can press "Start encounter" to open the consultation with these vitals carried over; reception completes the hand-off without opening the consultation.',
       'If the patient has left or will not be seen, use "Mark no-show" or "Cancel visit" on their row and confirm.',
     ],
     tips: [
@@ -710,7 +710,7 @@ export const ARTICLES: HelpArticle[] = [
     ],
     steps: [
       'Administrator — everything: all clinical and finance screens, plus Users, Reference Library datasets, Network, Settings, backups and restores.',
-      'Reception — Patients, Appointments & Queue, Billing (registration, bookings, queue, taking payments). No consultation, pharmacy or lab screens.',
+      'Reception — Patients, Appointments & Queue, Billing (registration, bookings, queue, taking payments, optional triage vitals). No consultation, pharmacy or lab screens — clinical hand-off stays with nurses and clinicians.',
       'Clinician — Patients, Queue, Consultation, Laboratory & Imaging and Reference Library (notes, diagnoses, orders, results follow-up). No billing counters or pharmacy dispensing.',
       'Nurse — Queue and Consultation (triage/vitals and assisting in encounters, as your clinic arranges).',
       'Pharmacy — Patients, Pharmacy and Reference Library (dispensing and stock).',

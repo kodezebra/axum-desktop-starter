@@ -143,13 +143,22 @@
 
     <Sidebar.Content class="gap-2 px-2 py-2">
       {#if store.patient}
+        {@const nextAction = roleCan(user.role, 'consultation')
+          ? { label: 'Open in Consultation →', screen: 'consultation' as Screen, title: 'Open patient in Consultation' }
+          : roleCan(user.role, 'queue')
+            ? { label: 'Add to queue →', screen: 'queue' as Screen, title: 'Add this patient to the queue' }
+            : null}
         <button
           type="button"
           class="w-full rounded-lg border p-2.5 text-left hover:border-border-strong"
           class:border-danger={!!store.patient.allergies}
           class:border-border={!store.patient.allergies}
-          title="Open patient in Consultation"
-          onclick={() => pickScreen('consultation')}
+          title={nextAction?.title ?? 'Selected patient'}
+          onclick={() => {
+            if (!nextAction) return;
+            if (nextAction.screen === 'queue') store.walkinOpen = true;
+            pickScreen(nextAction.screen);
+          }}
         >
           <span class="flex items-center gap-1.5">
             <span class="min-w-0 flex-1 truncate text-sm font-semibold">{store.patient.first_name} {store.patient.last_name}</span>
@@ -157,7 +166,7 @@
           </span>
           <span class="muted block truncate font-mono text-[11px]">{store.patient.patient_number}</span>
           {#if store.patient.allergies}<span class="mt-0.5 block text-[11px] font-semibold leading-snug text-danger">Allergy: {store.patient.allergies}</span>{/if}
-          <span class="mt-1 block text-[11px] font-semibold text-accent-ink-text">Open in Consultation →</span>
+          {#if nextAction}<span class="mt-1 block text-[11px] font-semibold text-accent-ink-text">{nextAction.label}</span>{/if}
         </button>
       {/if}
 

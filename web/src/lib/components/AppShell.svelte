@@ -1,6 +1,6 @@
 <script lang="ts">
   import {
-    Bell, BookOpen, ChevronDown, CircleCheck, LogOut, RotateCcw, Settings as SettingsIcon,
+    BookOpen, ChevronDown, CircleCheck, LogOut, RotateCcw, Settings as SettingsIcon,
     TriangleAlert, WifiOff, X,
   } from 'lucide-svelte';
   import Button from '$lib/components/ui/Button.svelte';
@@ -105,39 +105,6 @@
         <button type="button" class="btn px-2 sm:px-3" aria-label="Help and user manual" title="Help &amp; user manual (Ctrl+/)" onclick={() => onHelp()}>
           <BookOpen size={17} aria-hidden="true" /> <span class="hidden sm:inline">Help</span>
         </button>
-        <DropdownMenu.Root>
-          <DropdownMenu.Trigger>
-            {#snippet child({ props })}
-              <button type="button" class="btn relative px-2" aria-label="Notifications" title="Notifications" {...props}>
-                <Bell size={17} aria-hidden="true" />
-                {#if !online || toasts.length > 0}
-                  <span class="absolute top-1 right-1 h-2 w-2 rounded-full bg-danger" aria-hidden="true"></span>
-                {/if}
-              </button>
-            {/snippet}
-          </DropdownMenu.Trigger>
-          <DropdownMenu.Content class="w-80 max-w-[92vw] rounded-lg" align="end">
-            <p class="px-2 pt-1 pb-1 text-sm font-semibold">Notifications</p>
-            {#if !online}
-              <div class="menu-note text-danger"><WifiOff size={15} aria-hidden="true" /> <span>Disconnected from the host. Showing last loaded data; changes will fail until it reconnects.</span></div>
-            {:else}
-              <div class="menu-note text-success"><CircleCheck size={15} aria-hidden="true" /> <span>Connected to the host.</span></div>
-            {/if}
-            {#if toasts.length > 0}
-              {@const t = toasts[toasts.length - 1]}
-              <div class="menu-note" class:text-danger={t.kind === 'err'} class:text-accent-ink-text={t.kind === 'ok'}>
-                {#if t.kind === 'err'}<TriangleAlert size={15} aria-hidden="true" />{:else}<CircleCheck size={15} aria-hidden="true" />{/if}
-                <span>{t.message}</span>
-              </div>
-            {:else if online}
-              <div class="menu-note muted"><span>No new notifications.</span></div>
-            {/if}
-            <DropdownMenu.Separator class="menu-separator" />
-            <DropdownMenu.Item class="menu-item" onSelect={() => onNavigate('settings')}>
-              <SettingsIcon size={15} aria-hidden="true" /> Open settings
-            </DropdownMenu.Item>
-          </DropdownMenu.Content>
-        </DropdownMenu.Root>
         <DropdownMenu.Root>
           <DropdownMenu.Trigger>
             {#snippet child({ props })}
