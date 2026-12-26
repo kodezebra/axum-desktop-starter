@@ -218,7 +218,8 @@
   const SECTIONS = [
     { id: 'note', label: 'Note' },
     { id: 'diagnoses', label: 'Diagnoses' },
-    { id: 'orders', label: 'Orders' },
+    { id: 'lab', label: 'Lab orders' },
+    { id: 'rx', label: 'Prescriptions' },
     { id: 'review', label: 'Review' },
   ] as const;
   type SectionId = (typeof SECTIONS)[number]['id'];
@@ -236,9 +237,11 @@
       ? 'note'
       : !detail.diagnoses.length
         ? 'diagnoses'
-        : detail.prescriptions.length + detail.lab_orders.length === 0
-          ? 'orders'
-          : 'review';
+        : !detail.lab_orders.length
+          ? 'lab'
+          : !detail.prescriptions.length
+            ? 'rx'
+            : 'review';
   });
 
   $effect(() => {
@@ -420,7 +423,7 @@
         await signClinicalNote(noteId);
         showToast('Note signed');
         await loadDetail(store.encounterId);
-        goSection('orders');
+        goSection('lab');
         return;
       }
       showToast(wasEditing ? 'Note updated' : 'Note added');
@@ -1106,9 +1109,11 @@
           ? detail.notes.some((n) => n.status === 'SIGNED')
           : s.id === 'diagnoses'
             ? detail.diagnoses.length > 0
-            : s.id === 'orders'
-              ? detail.prescriptions.length + detail.lab_orders.length > 0
-              : false}
+            : s.id === 'lab'
+              ? detail.lab_orders.length > 0
+              : s.id === 'rx'
+                ? detail.prescriptions.length > 0
+                : false}
       <button
         type="button"
         role="tab"
@@ -1123,8 +1128,11 @@
         {#if s.id === 'diagnoses' && detail.diagnoses.length}
           <span class="text-xs opacity-75">{detail.diagnoses.length}</span>
         {/if}
-        {#if s.id === 'orders' && detail.prescriptions.length + detail.lab_orders.length > 0}
-          <span class="text-xs opacity-75">{detail.prescriptions.length + detail.lab_orders.length}</span>
+        {#if s.id === 'lab' && detail.lab_orders.length > 0}
+          <span class="text-xs opacity-75">{detail.lab_orders.length}</span>
+        {/if}
+        {#if s.id === 'rx' && detail.prescriptions.length > 0}
+          <span class="text-xs opacity-75">{detail.prescriptions.length}</span>
         {/if}
       </button>
     {/each}
@@ -1257,7 +1265,7 @@
       </section>
     </div>
 
-    <div class:hidden={section !== 'orders'}>
+    <div class:hidden={section !== 'lab'}>
       <div class="space-y-4">
       {#if activeRules.some((a) => !dismissedRules.includes(a.rule.label))}
         <section class="card" aria-label="Suggested orders">
@@ -1301,6 +1309,43 @@
           {/each}
         </section>
       {/if}
+      <section class="card">
+        <h4 class="mb-2 font-semibold">Lab orders</h4>
+        {#if detail.lab_orders.length}
+          <ul class="mb-3 space-y-1.5 text-sm">
+            {#each detail.lab_orders as lo (lo.order.id)}
+              <li>
+                <span class="font-mono text-xs text-muted">{lo.order.order_number}</span> <Badge variant={badgeVariant(lo.order.status)}>{lo.order.status}</Badge>
+                <span class="block font-medium">{lo.items.map((x) => x.display_name_snapshot).join(' · ')}</span>
+                <span class="muted block text-xs">{lo.order.priority}{#if lo.order.reason} · {lo.order.reason}{/if}</span>
+              </li>
+            {/each}
+          </ul>
+        {/if}
+        {#if canOrderLab && detail.encounter.status === 'IN_PROGRESS'}
+          <form onsubmit={submitLabOrder} class="space-y-2">
+            {#key detail.encounter.id}
+              <LabTestPicker bind:picked={pickedLabTests} inputId="co-lab-search" pricedOnly />
+            {/key}
+            <div>
+              <span class="label">Priority</span>
+              <SegmentedControl ariaLabel="Lab priority" size="sm" bind:value={labPriority} options={[
+                { value: 'ROUTINE', label: 'Routine' },
+                { value: 'STAT', label: 'Stat' },
+                { value: 'URGENT', label: 'Urgent' },
+              ]} />
+            </div>
+            <Field label="Reason (optional)" forId="co-lab-reason"><input id="co-lab-reason" class="input cell-input" bind:value={labReason} placeholder="e.g. fever workup" /></Field>
+            <Button variant="primary" type="submit" loading={savingLabOrder}><FlaskConical size={14} aria-hidden="true" /> {savingLabOrder ? 'Ordering…' : 'Order lab tests'}</Button>
+          </form>
+        {:else if detail.encounter.status !== 'IN_PROGRESS'}
+          <p class="muted text-sm">Encounter closed — lab orders can only be added while it is open.</p>
+        {:else}
+          <p class="muted text-sm">A clinician adds lab orders for this encounter.</p>
+        {/if}
+      </section>
+    </div>
+    <div class:hidden={section !== 'rx'}>
       <section class="card">
         <h4 class="mb-2 font-semibold">Prescriptions</h4>
         {#if rxDirty}
@@ -1487,42 +1532,7 @@
           </div>
         </form>
       </section>
-
-      <section class="card">
-        <h4 class="mb-2 font-semibold">Lab orders</h4>
-        {#if detail.lab_orders.length}
-          <ul class="mb-3 space-y-1.5 text-sm">
-            {#each detail.lab_orders as lo (lo.order.id)}
-              <li>
-                <span class="font-mono text-xs text-muted">{lo.order.order_number}</span> <Badge variant={badgeVariant(lo.order.status)}>{lo.order.status}</Badge>
-                <span class="block font-medium">{lo.items.map((x) => x.display_name_snapshot).join(' · ')}</span>
-                <span class="muted block text-xs">{lo.order.priority}{#if lo.order.reason} · {lo.order.reason}{/if}</span>
-              </li>
-            {/each}
-          </ul>
-        {/if}
-        {#if canOrderLab && detail.encounter.status === 'IN_PROGRESS'}
-          <form onsubmit={submitLabOrder} class="space-y-2">
-            {#key detail.encounter.id}
-              <LabTestPicker bind:picked={pickedLabTests} inputId="co-lab-search" pricedOnly />
-            {/key}
-            <div>
-              <span class="label">Priority</span>
-              <SegmentedControl ariaLabel="Lab priority" size="sm" bind:value={labPriority} options={[
-                { value: 'ROUTINE', label: 'Routine' },
-                { value: 'STAT', label: 'Stat' },
-                { value: 'URGENT', label: 'Urgent' },
-              ]} />
-            </div>
-            <Field label="Reason (optional)" forId="co-lab-reason"><input id="co-lab-reason" class="input cell-input" bind:value={labReason} placeholder="e.g. fever workup" /></Field>
-            <Button variant="primary" type="submit" loading={savingLabOrder}><FlaskConical size={14} aria-hidden="true" /> {savingLabOrder ? 'Ordering…' : 'Order lab tests'}</Button>
-          </form>
-        {:else if detail.encounter.status !== 'IN_PROGRESS'}
-          <p class="muted text-sm">Encounter closed — lab orders can only be added while it is open.</p>
-        {:else}
-          <p class="muted text-sm">A clinician adds lab orders for this encounter.</p>
-        {/if}
-      </section>
+    </div>
       </div>
     </div>
 
@@ -1549,22 +1559,22 @@
             <Button class="min-h-10" variant="ghost" onclick={() => goSection('diagnoses')}>Open</Button>
           </div>
           <div class="flex flex-wrap items-center gap-2">
-            <strong class="w-28 shrink-0">Prescriptions</strong>
-            <span class="min-w-0 flex-1">
-              {#if detail.prescriptions.length}
-                {#each detail.prescriptions as p, i (p.prescription.id)}{#if i > 0}, {/if}<span class="font-mono text-xs text-muted">{p.prescription.prescription_number}</span> {p.items.map((it) => `${medName(it.medicine_id)} ${it.dose}`).join(', ')} <span class="muted">({p.prescription.status})</span>{/each}
-              {:else}None prescribed{/if}
-            </span>
-            <Button class="min-h-10" variant="ghost" onclick={() => goSection('orders')}>Open</Button>
-          </div>
-          <div class="flex flex-wrap items-center gap-2">
             <strong class="w-28 shrink-0">Lab orders</strong>
             <span class="min-w-0 flex-1">
               {#if detail.lab_orders.length}
                 {#each detail.lab_orders as lo, i (lo.order.id)}{#if i > 0}, {/if}<span class="font-mono text-xs text-muted">{lo.order.order_number}</span> {lo.items.map((x) => x.display_name_snapshot).join(', ')} <span class="muted">({lo.order.status})</span>{/each}
               {:else}None ordered{/if}
             </span>
-            <Button class="min-h-10" variant="ghost" onclick={() => goSection('orders')}>Open</Button>
+            <Button class="min-h-10" variant="ghost" onclick={() => goSection('lab')}>Open</Button>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <strong class="w-28 shrink-0">Prescriptions</strong>
+            <span class="min-w-0 flex-1">
+              {#if detail.prescriptions.length}
+                {#each detail.prescriptions as p, i (p.prescription.id)}{#if i > 0}, {/if}<span class="font-mono text-xs text-muted">{p.prescription.prescription_number}</span> {p.items.map((it) => `${medName(it.medicine_id)} ${it.dose}`).join(', ')} <span class="muted">({p.prescription.status})</span>{/each}
+              {:else}None prescribed{/if}
+            </span>
+            <Button class="min-h-10" variant="ghost" onclick={() => goSection('rx')}>Open</Button>
           </div>
         </div>
 
@@ -1578,15 +1588,15 @@
         </div>
       </section>
     </div>
-  </div>
 
   {#if detail.encounter.status === 'IN_PROGRESS'}
     <div class="sticky bottom-0 z-10 mt-3 flex items-center gap-2 rounded-lg border border-border bg-surface px-3 py-2 shadow-[0_-2px_8px_rgba(0,0,0,0.06)]" role="region" aria-label="Next step">
       <span class="min-w-0 flex-1 truncate text-sm">
-        {#if section === 'note'}{#if signedNote}<strong>Note signed ✓</strong> <span class="muted">· next: diagnoses</span>{:else if unsignedNote}<strong>Note saved — unsigned</strong> <span class="muted">· sign it to continue</span>{:else}<strong>Step 1 of 4 · Note</strong> <span class="muted">· assessment &amp; plan, history from triage</span>{/if}
-        {:else if section === 'diagnoses'}<strong>Step 2 of 4 · Diagnoses</strong> <span class="muted">· {detail.diagnoses.length} recorded</span>
-        {:else if section === 'orders'}<strong>Step 3 of 4 · Orders</strong> <span class="muted">· {detail.prescriptions.length + detail.lab_orders.length} placed</span>
-        {:else}<strong>Step 4 of 4 · Review &amp; close</strong> <span class="muted">· {signedNote ? 'ready to close when you are' : 'sign a note before closing'}</span>{/if}
+        {#if section === 'note'}{#if signedNote}<strong>Note signed ✓</strong> <span class="muted">· next: diagnoses</span>{:else if unsignedNote}<strong>Note saved — unsigned</strong> <span class="muted">· sign it to continue</span>{:else}<strong>Step 1 of 5 · Note</strong> <span class="muted">· assessment &amp; plan, history from triage</span>{/if}
+        {:else if section === 'diagnoses'}<strong>Step 2 of 5 · Diagnoses</strong> <span class="muted">· {detail.diagnoses.length} recorded</span>
+        {:else if section === 'lab'}<strong>Step 3 of 5 · Lab orders</strong> <span class="muted">· {detail.lab_orders.length ? `${detail.lab_orders.length} placed` : 'optional, order tests for this visit'}</span>
+        {:else if section === 'rx'}<strong>Step 4 of 5 · Prescriptions</strong> <span class="muted">· {detail.prescriptions.length ? `${detail.prescriptions.length} sent` : 'optional, prescribe medicines for this visit'}</span>
+        {:else}<strong>Step 5 of 5 · Review &amp; close</strong> <span class="muted">· {signedNote ? 'ready to close when you are' : 'sign a note before closing'}</span>{/if}
       </span>
       {#if section === 'note'}
         {#if unsignedNote && !signedNote}
@@ -1595,8 +1605,10 @@
           <Button variant="primary" class="min-h-10 shrink-0" onclick={() => goSection('diagnoses')}>Next: Diagnoses</Button>
         {/if}
       {:else if section === 'diagnoses'}
-        <Button class="min-h-10 shrink-0" onclick={() => goSection('orders')}>Next: Orders</Button>
-      {:else if section === 'orders'}
+        <Button class="min-h-10 shrink-0" onclick={() => goSection('lab')}>Next: Lab orders</Button>
+      {:else if section === 'lab'}
+        <Button class="min-h-10 shrink-0" onclick={() => goSection('rx')}>Next: Prescriptions</Button>
+      {:else if section === 'rx'}
         <Button class="min-h-10 shrink-0" onclick={() => goSection('review')}>Next: Review &amp; close</Button>
       {:else}
         <Button class="min-h-10 shrink-0" onclick={viewBill}>View visit bill</Button>
