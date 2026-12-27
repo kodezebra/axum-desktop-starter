@@ -84,7 +84,7 @@
 {/snippet}
 
 <Tabs.Root bind:value={rxTab}>
-  <Tabs.List class="mb-4">
+  <Tabs.List variant="line" class="mb-5">
     <Tabs.Trigger value="dispense">Dispense queue</Tabs.Trigger>
     <Tabs.Trigger value="catalogue">Medicines &amp; stock</Tabs.Trigger>
     <Tabs.Trigger value="receive">Receive stock</Tabs.Trigger>

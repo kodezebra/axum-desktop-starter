@@ -117,7 +117,7 @@
 {/snippet}
 
 <Tabs.Root bind:value={labTab}>
-  <Tabs.List class="mb-4">
+  <Tabs.List variant="line" class="mb-5">
     <Tabs.Trigger value="worklist">Worklist</Tabs.Trigger>
     <Tabs.Trigger value="results">Patient results</Tabs.Trigger>
     <Tabs.Trigger value="catalogue">Catalogue &amp; prices</Tabs.Trigger>
