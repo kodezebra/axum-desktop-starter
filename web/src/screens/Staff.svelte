@@ -12,7 +12,8 @@
   import Select from '../lib/components/ui/Select.svelte';
   import { Button } from '../lib/components/ui/button/index.js';
   import Field from '../lib/components/ui/Field.svelte';
-  import Badge, { badgeVariant } from '../lib/components/ui/Badge.svelte';
+  import { badgeVariant } from '../lib/statusBadge.js';
+import { Badge } from '../lib/components/ui/badge/index.js';
   import Dialog from '../lib/components/ui/Dialog.svelte';
   import { createQuery, keepPreviousData, useQueryClient } from '@tanstack/svelte-query';
 

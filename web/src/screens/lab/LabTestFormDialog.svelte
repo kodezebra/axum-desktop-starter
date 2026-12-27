@@ -1,6 +1,6 @@
 <script lang="ts">
   import { createLabTest, getLabTest, ugx, updateLabTest, uuid, type LabTest, type LabTestDetail } from '../../lib/api';
-  import Badge from '../../lib/components/ui/Badge.svelte';
+  import { Badge } from '../../lib/components/ui/badge/index.js';
   import { Button } from '../../lib/components/ui/button/index.js';
   import Dialog from '../../lib/components/ui/Dialog.svelte';
   import Field from '../../lib/components/ui/Field.svelte';
@@ -375,7 +375,7 @@
               <div class="flex items-center gap-2">
                 <span class="min-w-0 flex-1 font-semibold">{part.name}</span>
                 {#if part.existingId}
-                  <Badge variant="neutral">{typeLabel(part.valueType)}</Badge>
+                  <Badge variant="outline">{typeLabel(part.valueType)}</Badge>
                 {:else}
                   <span class="flex shrink-0 gap-1" role="group" aria-label={`Result type for ${part.name}`}>
                     <button type="button" aria-pressed={part.valueType === 'NUMERIC'} class="min-h-10 min-w-10 rounded border px-2 font-mono text-sm {part.valueType === 'NUMERIC' ? 'border-accent bg-primary text-accent-ink' : 'border-border'}" onclick={() => (parts = parts.map((p) => (p.key === part.key ? { ...p, valueType: 'NUMERIC' } : p)))}>123</button>

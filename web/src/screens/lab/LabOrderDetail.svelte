@@ -18,7 +18,8 @@
   } from '../../lib/api';
   import PrintPreview from '../../lib/components/PrintPreview.svelte';
   import AlertDialog from '../../lib/components/ui/AlertDialog.svelte';
-  import Badge, { badgeVariant, type BadgeVariant } from '../../lib/components/ui/Badge.svelte';
+  import { badgeVariant, type BadgeVariant } from '../../lib/statusBadge.js';
+import { Badge } from '../../lib/components/ui/badge/index.js';
   import { Button } from '../../lib/components/ui/button/index.js';
   import Dialog from '../../lib/components/ui/Dialog.svelte';
   import Field from '../../lib/components/ui/Field.svelte';
@@ -191,15 +192,15 @@
   }): FlagInfo | null {
     const raw = String(resultValues[t.id] ?? '').trim();
     if (!raw) return null;
-    if (t.value_type !== 'NUMERIC') return { label: 'Entered', variant: 'neutral', bar: 'bg-primary' };
+    if (t.value_type !== 'NUMERIC') return { label: 'Entered', variant: 'outline', bar: 'bg-primary' };
     const n = Number(raw);
     if (Number.isNaN(n)) return null;
-    if (t.critical_low != null && n < t.critical_low) return { label: 'Critical low', variant: 'bad', bar: 'bg-danger' };
-    if (t.critical_high != null && n > t.critical_high) return { label: 'Critical high', variant: 'bad', bar: 'bg-danger' };
-    if (t.ref_low != null && n < t.ref_low) return { label: 'Low', variant: 'warn', bar: 'bg-warning' };
-    if (t.ref_high != null && n > t.ref_high) return { label: 'High', variant: 'warn', bar: 'bg-warning' };
+    if (t.critical_low != null && n < t.critical_low) return { label: 'Critical low', variant: 'destructive', bar: 'bg-danger' };
+    if (t.critical_high != null && n > t.critical_high) return { label: 'Critical high', variant: 'destructive', bar: 'bg-danger' };
+    if (t.ref_low != null && n < t.ref_low) return { label: 'Low', variant: 'warning', bar: 'bg-warning' };
+    if (t.ref_high != null && n > t.ref_high) return { label: 'High', variant: 'warning', bar: 'bg-warning' };
     if (t.ref_low == null && t.ref_high == null) return null;
-    return { label: 'Normal', variant: 'ok', bar: 'bg-success' };
+    return { label: 'Normal', variant: 'success', bar: 'bg-success' };
   }
 
   function entryEl(t: { id: string; display_name: string }) {

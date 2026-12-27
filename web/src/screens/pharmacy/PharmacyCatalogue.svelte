@@ -24,7 +24,7 @@
   import Select from '../../lib/components/ui/Select.svelte';
   import CommandPicker, { type CommandOption } from '../../lib/components/CommandPicker.svelte';
   import { createPickerSearch } from '../../lib/pickerSearch.svelte';
-  import Badge from '../../lib/components/ui/Badge.svelte';
+  import { Badge } from '../../lib/components/ui/badge/index.js';
   import { createMutation } from '@tanstack/svelte-query';
   import { EXP_MONTHS, EXP_YEARS, expiryDateFromMonthYear } from './pharmacyHelpers';
 
@@ -920,7 +920,7 @@
               <span class="muted block text-xs">{[row.strength, row.dosageForm, row.unit].filter(Boolean).join(' · ')}{#if row.code} · <span class="font-mono">{row.code}</span>{/if}</span>
               {#if row.reason}<span class="block text-xs {row.status === 'failed' || row.status === 'invalid' ? 'font-semibold text-danger' : 'muted'}">{row.reason}</span>{/if}
             </div>
-            <Badge variant={row.status === 'new' || row.status === 'done' ? 'ok' : row.status === 'exists' ? 'neutral' : 'bad'}>
+            <Badge variant={row.status === 'new' || row.status === 'done' ? 'success' : row.status === 'exists' ? 'outline' : 'destructive'}>
               {row.status === 'new' ? 'New' : row.status === 'exists' ? 'Already exists' : row.status === 'invalid' ? 'Invalid' : row.status === 'done' ? 'Imported' : 'Failed'}
             </Badge>
             <input

@@ -14,7 +14,7 @@
   import { createQuery, keepPreviousData, useQueryClient } from '@tanstack/svelte-query';
   import { Button } from '../lib/components/ui/button/index.js';
 import { LoaderCircle } from '@lucide/svelte';
-  import Badge from '../lib/components/ui/Badge.svelte';
+  import { Badge } from '../lib/components/ui/badge/index.js';
   import Field from '../lib/components/ui/Field.svelte';
   import Dialog from '../lib/components/ui/Dialog.svelte';
 
@@ -206,15 +206,15 @@ import { LoaderCircle } from '@lucide/svelte';
               <td class="muted">{hit.code ?? '—'}</td>
               <td>
                 {#if hit.origin === 'custom'}
-                  <Badge variant="neutral">Custom</Badge>
+                  <Badge variant="outline">Custom</Badge>
                 {:else if hit.overridden}
-                  <Badge variant="warn">Customised</Badge>
+                  <Badge variant="warning">Customised</Badge>
                 {:else}
-                  <Badge variant="ok">Standard</Badge>
+                  <Badge variant="success">Standard</Badge>
                 {/if}
               </td>
               <td>
-                <Badge variant={hit.enabled ? 'ok' : 'bad'}>{hit.enabled ? 'Enabled' : 'Disabled'}</Badge>
+                <Badge variant={hit.enabled ? 'success' : 'destructive'}>{hit.enabled ? 'Enabled' : 'Disabled'}</Badge>
               </td>
               <td>
                 {#if canWrite && hit.origin === 'standard'}
@@ -279,7 +279,7 @@ import { LoaderCircle } from '@lucide/svelte';
       <ul class="space-y-1 text-xs">
         {#each (datasetsQuery.data?.imports ?? []).slice(0, 8) as row (row.id)}
           <li class="flex flex-wrap items-center gap-2 border-b border-border pb-1">
-            <Badge variant={row.status === 'COMPLETED' ? 'ok' : 'bad'}>{row.status}</Badge>
+            <Badge variant={row.status === 'COMPLETED' ? 'success' : 'destructive'}>{row.status}</Badge>
             <span>{row.dataset} {row.version}</span>
             <span class="muted">{when(row.finishedAt ?? row.startedAt)}</span>
             {#if row.error}<span class="text-bad">{row.error}</span>{/if}

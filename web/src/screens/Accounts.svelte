@@ -13,7 +13,8 @@
   import { Button } from '../lib/components/ui/button/index.js';
   import Field from '../lib/components/ui/Field.svelte';
   import { Plus, Wallet, LoaderCircle } from '@lucide/svelte';
-  import Badge, { badgeVariant } from '../lib/components/ui/Badge.svelte';
+  import { badgeVariant } from '../lib/statusBadge.js';
+import { Badge } from '../lib/components/ui/badge/index.js';
   import Select from '../lib/components/ui/Select.svelte';
   import Dialog from '../lib/components/ui/Dialog.svelte';
   import SegmentedControl from '../lib/components/ui/SegmentedControl.svelte';
@@ -157,7 +158,7 @@
             <td><span class="font-semibold">{a.account.name}</span><br /><span class="muted font-mono text-xs">{a.account.account_number}</span></td>
             <td>{ugx(a.total_billed)}</td><td>{ugx(a.total_paid)}</td>
             <td>{ugx(a.balance_owed)}</td>
-            <td>{#if a.overdue_count}<Badge variant="bad">{a.overdue_count}</Badge>{:else}0{/if}</td>
+            <td>{#if a.overdue_count}<Badge variant="destructive">{a.overdue_count}</Badge>{:else}0{/if}</td>
           </tr>
         {/each}
         {#if !accounts.length}<tr><td colspan="5" class="muted">No accounts yet.</td></tr>{/if}

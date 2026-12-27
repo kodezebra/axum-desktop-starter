@@ -3,7 +3,8 @@
   import { fmtDate, patientLabResults, patientLabTrend, type LabTest } from '../../lib/api';
   import CommandPicker, { type CommandOption } from '../../lib/components/CommandPicker.svelte';
   import PatientPicker from '../../lib/components/PatientPicker.svelte';
-  import Badge, { badgeVariant } from '../../lib/components/ui/Badge.svelte';
+  import { badgeVariant } from '../../lib/statusBadge.js';
+import { Badge } from '../../lib/components/ui/badge/index.js';
   import Field from '../../lib/components/ui/Field.svelte';
   import { selectPatient, store } from '../../lib/store.svelte';
   import { formatResult } from './labHelpers';

@@ -16,7 +16,8 @@
   import AlertDialog from '../../lib/components/ui/AlertDialog.svelte';
   import PrintPreview from '../../lib/components/PrintPreview.svelte';
   import { loadFacility, prescriptionBody } from '../../lib/printReport';
-  import Badge, { badgeVariant, type BadgeVariant } from '../../lib/components/ui/Badge.svelte';
+  import { badgeVariant, type BadgeVariant } from '../../lib/statusBadge.js';
+import { Badge } from '../../lib/components/ui/badge/index.js';
   import { createMutation } from '@tanstack/svelte-query';
 
   let {
@@ -46,9 +47,9 @@
 
   // Visit-bill state, mirroring the lab worklist badges.
   function billBadge(v: PrescriptionView): { label: string; variant: BadgeVariant } | null {
-    if (v.has_billing_account) return { label: 'Account', variant: 'neutral' };
-    if ((v.invoice_balance ?? 0) > 0) return { label: `Unpaid · ${ugx(v.invoice_balance!)}`, variant: 'warn' };
-    if (v.invoice_status === 'PAID') return { label: 'Paid', variant: 'ok' };
+    if (v.has_billing_account) return { label: 'Account', variant: 'outline' };
+    if ((v.invoice_balance ?? 0) > 0) return { label: `Unpaid · ${ugx(v.invoice_balance!)}`, variant: 'warning' };
+    if (v.invoice_status === 'PAID') return { label: 'Paid', variant: 'success' };
     return null;
   }
 
@@ -258,9 +259,9 @@
               <td>
                 <span class="font-semibold">{med?.name ?? 'Unknown medicine'}</span>
                 {#if med && med.quantity_remaining === 0}
-                  <Badge variant="bad" class="ml-2">Out of stock</Badge>
+                  <Badge variant="destructive" class="ml-2">Out of stock</Badge>
                 {:else if med && med.quantity_remaining < left}
-                  <Badge variant="warn" class="ml-2">Partial stock — {med.quantity_remaining} available</Badge>
+                  <Badge variant="warning" class="ml-2">Partial stock — {med.quantity_remaining} available</Badge>
                 {/if}
                 <span class="muted block text-sm">{it.dose} {it.route} {it.frequency}</span>
                 {#if it.instructions}<span class="block text-sm">{it.instructions}</span>{/if}

@@ -44,7 +44,8 @@
   import { go, roleCan, selectPatient, showToast, store } from '../lib/store.svelte';
   import { FlaskConical, Pill, Plus, Settings as SettingsIcon, X, TriangleAlert, LoaderCircle } from '@lucide/svelte';
   import AlertDialog from '../lib/components/ui/AlertDialog.svelte';
-  import Badge, { badgeVariant } from '../lib/components/ui/Badge.svelte';
+  import { badgeVariant } from '../lib/statusBadge.js';
+import { Badge } from '../lib/components/ui/badge/index.js';
   import PrintPreview from '../lib/components/PrintPreview.svelte';
   import { loadFacility, prescriptionBody } from '../lib/printReport';
   import { createQuery, createMutation, useQueryClient } from '@tanstack/svelte-query';
@@ -1499,7 +1500,7 @@
                     <strong>{line.medicine_name}</strong> {line.dose} · {line.frequency} · {line.duration} · qty {line.quantity}
                     {#if line.instructions}<span class="muted block text-xs">{line.instructions}</span>{/if}
                   </span>
-                  {#if i === editingRxIndex}<Badge variant="neutral">Editing</Badge>{/if}
+                  {#if i === editingRxIndex}<Badge variant="outline">Editing</Badge>{/if}
                   <Button variant="secondary" class="min-h-10" disabled={editingRxIndex !== null || readOnly} onclick={() => editRxLine(i)}>Edit</Button>
                   <button type="button" class="btn min-h-10 min-w-10 px-2" aria-label={`Remove ${line.medicine_name}`} disabled={editingRxIndex !== null || readOnly} onclick={() => removeRxLine(i)}><X size={16} aria-hidden="true" /></button>
                 </li>

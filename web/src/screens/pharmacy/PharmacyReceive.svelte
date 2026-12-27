@@ -16,7 +16,7 @@
   import Select from '../../lib/components/ui/Select.svelte';
   import CommandPicker, { type CommandOption } from '../../lib/components/CommandPicker.svelte';
   import { createPickerSearch } from '../../lib/pickerSearch.svelte';
-  import Badge from '../../lib/components/ui/Badge.svelte';
+  import { Badge } from '../../lib/components/ui/badge/index.js';
   import { createMutation } from '@tanstack/svelte-query';
   import { EXP_MONTHS, EXP_YEARS, expiryDateFromMonthYear, monthYearFromDate } from './pharmacyHelpers';
 
@@ -367,7 +367,7 @@
           <tbody>
             {#each receiptLines as l, i (i)}
               <tr class={i === editingIndex ? 'bg-accent-soft' : ''}>
-                <td>{l.medicine_name}{#if i === editingIndex} <Badge variant="neutral">Editing</Badge>{/if}</td>
+                <td>{l.medicine_name}{#if i === editingIndex} <Badge variant="outline">Editing</Badge>{/if}</td>
                 <td>{l.auto_batch_number ? `${l.batch_number || 'RCV####'} (suggested)` : l.batch_number}</td>
                 <td>{l.no_expiry_on_pack || !l.expiry_date ? 'no date' : l.expiry_date}</td>
                 <td>{l.quantity}</td>

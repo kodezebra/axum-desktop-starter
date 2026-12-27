@@ -34,7 +34,8 @@ import SearchInput from '../lib/components/ui/SearchInput.svelte';
   import { escapeHtml, letterhead, loadFacility, metaStrip, paperDate, patientAge } from '../lib/printReport';
   import PrintPreview from '../lib/components/PrintPreview.svelte';
   import DatePicker from '../lib/components/ui/DatePicker.svelte';
-  import Badge, { badgeVariant } from '../lib/components/ui/Badge.svelte';
+  import { badgeVariant } from '../lib/statusBadge.js';
+import { Badge } from '../lib/components/ui/badge/index.js';
   import Select from '../lib/components/ui/Select.svelte';
   import Tabs from '../lib/components/ui/Tabs.svelte';
   import SegmentedControl from '../lib/components/ui/SegmentedControl.svelte';
@@ -641,7 +642,7 @@ import SearchInput from '../lib/components/ui/SearchInput.svelte';
                 <div class="flex flex-wrap items-center gap-2">
                   <span class="font-semibold">{step.label}</span>
                   <span class="font-mono">{ugx(step.total)}</span>
-                  <Badge variant={stepDone ? 'ok' : stepPart ? 'warn' : 'neutral'}>{stepDone ? 'Paid' : stepPart ? `Part paid — due ${ugx(Math.max(0, cumBefore + step.total - covered))}` : 'Due at cashier'}</Badge>
+                  <Badge variant={stepDone ? 'success' : stepPart ? 'warning' : 'outline'}>{stepDone ? 'Paid' : stepPart ? `Part paid — due ${ugx(Math.max(0, cumBefore + step.total - covered))}` : 'Due at cashier'}</Badge>
                 </div>
                 <ul class="muted mt-1 space-y-0.5 text-sm">
                   {#each step.items as it (it.id)}
