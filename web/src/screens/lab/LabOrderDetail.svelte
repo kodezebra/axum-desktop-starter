@@ -518,14 +518,14 @@ import { Badge } from '../../lib/components/ui/badge/index.js';
               : entered && ['H', 'L', 'A'].includes(entered.flag)
                 ? ' class="row-abnormal"'
                 : '';
-          return `<tr${rowClass}><TableCell><strong>${escapeHtml(t.display_name)}</strong>${t.unit ? ` <span class="muted">(${escapeHtml(t.unit)})</span>` : ''}</TableCell><TableCell class="mono">${escapeHtml(value)}</TableCell>${hasRef ? `<TableCell class="mono">${escapeHtml(refOf(t))}</TableCell>` : ''}${hasFlag ? `<TableCell>${flag}</TableCell>` : ''}</TableRow>`;
+          return `<tr${rowClass}><TableCell><strong>${escapeHtml(t.display_name)}</strong>${t.unit ? ` <span class="text-muted-foreground">(${escapeHtml(t.unit)})</span>` : ''}</TableCell><TableCell class="mono">${escapeHtml(value)}</TableCell>${hasRef ? `<TableCell class="mono">${escapeHtml(refOf(t))}</TableCell>` : ''}${hasFlag ? `<TableCell>${flag}</TableCell>` : ''}</TableRow>`;
         })
         .join('');
       const itemComment = itemTest?.plain_explanation;
       blocks.push(
         `<h3 class="section">${escapeHtml(item.display_name_snapshot)}</h3>` +
-        (itemComment ? `<p class="muted" style="margin:0 0 4px;">${escapeHtml(itemComment)}</p>` : '') +
-        `<table class="report"><TableHeader><TableRow><TableHead>Test</TableHead><TableHead>Result</TableHead>${hasRef ? '<TableHead>Reference</TableHead>' : ''}${hasFlag ? '<TableHead>Flag</TableHead>' : ''}</TableRow></TableHeader><TableBody>${compRows || `<TableRow><TableCell colspan="${2 + (hasRef ? 1 : 0) + (hasFlag ? 1 : 0)}" class="muted">No components</TableCell></TableRow>`}</TableBody></Table>`,
+        (itemComment ? `<p class="text-muted-foreground" style="margin:0 0 4px;">${escapeHtml(itemComment)}</p>` : '') +
+        `<table class="report"><TableHeader><TableRow><TableHead>Test</TableHead><TableHead>Result</TableHead>${hasRef ? '<TableHead>Reference</TableHead>' : ''}${hasFlag ? '<TableHead>Flag</TableHead>' : ''}</TableRow></TableHeader><TableBody>${compRows || `<TableRow><TableCell colspan="${2 + (hasRef ? 1 : 0) + (hasFlag ? 1 : 0)}" class="text-muted-foreground">No components</TableCell></TableRow>`}</TableBody></Table>`,
       );
     }
 
@@ -560,10 +560,10 @@ import { Badge } from '../../lib/components/ui/badge/index.js';
 </script>
 
 <Card class="gap-0 p-4 scroll-mt-2" bind:ref={detailEl}>
-  <div class="sticky top-0 z-10 -mx-4 -mt-4 mb-3 flex flex-wrap items-center gap-2 border-b border-border bg-surface px-4 pt-4 pb-3">
+  <div class="sticky top-0 z-10 -mx-4 -mt-4 mb-3 flex flex-wrap items-center gap-2 border-b border-border bg-card px-4 pt-4 pb-3">
     <Button variant="secondary" class="min-h-11" onclick={onBack}><ArrowLeft size={14} aria-hidden="true" /> Orders</Button>
     <h3 class="font-semibold">
-      {view.patient_name} <span class="muted text-sm font-normal">{view.order.order_number} · {view.patient_number}</span>
+      {view.patient_name} <span class="text-muted-foreground text-sm font-normal">{view.order.order_number} · {view.patient_number}</span>
     </h3>
     <span class="ml-auto flex items-center gap-2">
       {#if view.order.status === 'ORDERED' && !view.samples.length}
@@ -571,12 +571,12 @@ import { Badge } from '../../lib/components/ui/badge/index.js';
       {/if}
       <Button variant="secondary" class="min-h-10" onclick={() => void printLabResult()}><Printer size={14} aria-hidden="true" /> Print</Button>
       <Badge variant={badgeVariant(view.order.status)}>{view.order.status}</Badge>
-      <span class="muted hidden text-sm sm:inline">{view.order.priority}</span>
+      <span class="text-muted-foreground hidden text-sm sm:inline">{view.order.priority}</span>
     </span>
   </div>
 
   {#if view.order.status === 'CANCELLED'}
-    <p class="mb-3 text-sm font-semibold text-danger">This order was cancelled.</p>
+    <p class="mb-3 text-sm font-semibold text-destructive">This order was cancelled.</p>
   {:else}
     <ol class="mb-3 flex flex-wrap items-center gap-2" aria-label="Order steps">
       {#each stepDefs as step, i (step.key)}
@@ -584,11 +584,7 @@ import { Badge } from '../../lib/components/ui/badge/index.js';
           <button
             type="button"
             aria-current={i === currentStep ? 'step' : undefined}
-            class="inline-flex min-h-11 items-center gap-1.5 rounded-full border px-4 text-sm {i === currentStep
-              ? 'border-transparent bg-primary font-semibold text-accent-ink'
-              : step.done
-                ? 'border-border bg-accent-soft font-semibold text-accent-ink-text'
-                : 'border-border text-muted-foreground'}"
+            class="inline-flex min-h-11 items-center gap-1.5 rounded-full border px-4 text-sm {i === currentStep ? 'border-transparent bg-primary font-semibold text-primary-foreground' : step.done ? 'border-border bg-accent font-semibold text-accent-foreground' : 'border-border text-muted-foreground'}"
             onclick={() => scrollToStep(step.key)}
           >
             {step.done ? '✓ ' : ''}{i + 1}. {step.label}{#if step.key === 'results'} ({enteredCount}/{view.tests.length}){/if}
@@ -604,7 +600,7 @@ import { Badge } from '../../lib/components/ui/badge/index.js';
       {#if visitBill.balance === 0}· Paid ✓{:else if visitBill.invoice.billing_account_id}· Account{:else}· awaiting cashier collection{/if}
     </p>
     {#if visitBill.balance > 0 && !visitBill.invoice.billing_account_id && modeQuery.data?.billing_mode !== 'checkout' && view.order.status === 'ORDERED' && !activeSample}
-      <p class="mb-3 flex items-center gap-2 rounded-lg border border-warning bg-accent-soft px-3 py-2 text-sm font-semibold text-warning" role="alert">
+      <p class="mb-3 flex items-center gap-2 rounded-lg border border-warning bg-accent px-3 py-2 text-sm font-semibold text-warning" role="alert">
         <TriangleAlert size={16} class="shrink-0" aria-hidden="true" />
         Unpaid bill ({ugx(visitBill.balance)}) — patient should pay at Reception first unless urgent.
       </p>
@@ -695,11 +691,11 @@ import { Badge } from '../../lib/components/ui/badge/index.js';
   <section id="la-sec-results" class="scroll-mt-24 mt-3 border-t border-border pt-3">
     <h4 class="font-semibold">2 · {isImaging ? 'Report' : 'Results'} — {enteredCount} of {view.tests.length} entered</h4>
     {#if !activeSample && !locked}
-      <p class="mt-1 mb-2 text-sm muted">Tap <strong>{isImaging ? 'Study performed (OK)' : 'Sample received'}</strong> above to unlock result entry.</p>
+      <p class="mt-1 mb-2 text-sm text-muted-foreground">Tap <strong>{isImaging ? 'Study performed (OK)' : 'Sample received'}</strong> above to unlock result entry.</p>
     {/if}
     {#each view.items as it (it.id)}
       {@const itemComment = tests.find((x) => x.id === it.test_id)?.plain_explanation}
-      {#if itemComment}<p class="mb-1 text-sm"><span class="font-semibold">{it.display_name_snapshot}:</span> <span class="muted">{itemComment}</span></p>{/if}
+      {#if itemComment}<p class="mb-1 text-sm"><span class="font-semibold">{it.display_name_snapshot}:</span> <span class="text-muted-foreground">{itemComment}</span></p>{/if}
     {/each}
 
     {#if view.tests.length}
@@ -721,16 +717,16 @@ import { Badge } from '../../lib/components/ui/badge/index.js';
             <TableRow>
               <TableCell>
                 <span class="font-semibold">{t.display_name}</span>
-                {#if t.unit}<span class="muted"> ({t.unit})</span>{/if}
+                {#if t.unit}<span class="text-muted-foreground"> ({t.unit})</span>{/if}
                 {#if t.ref_low != null || t.ref_high != null || t.ref_text}
-                  <span class="muted block font-mono text-xs">Ref {#if t.ref_low != null || t.ref_high != null}{t.ref_low ?? '—'}–{t.ref_high ?? '—'}{:else}{t.ref_text}{/if}</span>
+                  <span class="text-muted-foreground block font-mono text-xs">Ref {#if t.ref_low != null || t.ref_high != null}{t.ref_low ?? '—'}–{t.ref_high ?? '—'}{:else}{t.ref_text}{/if}</span>
                 {/if}
-                {#if t.plain_explanation}<span class="muted block text-xs italic">{t.plain_explanation}</span>{/if}
+                {#if t.plain_explanation}<span class="text-muted-foreground block text-xs italic">{t.plain_explanation}</span>{/if}
               </TableCell>
               <TableCell>
                 {#if t.value_type === 'NUMERIC'}
                   <Input id={`la-result-${t.id}`} class="min-h-11 text-[15px] font-mono w-44 text-right" type="text" inputmode="decimal" placeholder={t.unit ? `e.g. 12.5 ${t.unit}` : 'e.g. 12.5'} aria-label={`Result for ${t.display_name}`} aria-invalid={invalidNum || undefined} disabled={rowLocked || savingResults || !activeSample} bind:value={resultValues[t.id]} onkeydown={(e) => onResultKeydown(e, t)} onfocus={(e) => e.currentTarget.select()} onblur={() => void commitIfChanged(t)} />
-                  {#if invalidNum}<p class="mt-1 text-xs font-semibold text-danger">Numbers only</p>{/if}
+                  {#if invalidNum}<p class="mt-1 text-xs font-semibold text-destructive">Numbers only</p>{/if}
                 {:else if t.value_type === 'CODED' && t.allowed_values.length === 1}
                   <label class="flex min-h-11 cursor-pointer items-center gap-3 px-1 text-[15px]">
                     <Checkbox
@@ -772,7 +768,7 @@ import { Badge } from '../../lib/components/ui/badge/index.js';
                     {#if t.quick_comments?.length}
                       <div class="flex max-w-72 flex-wrap gap-2">
                         {#each t.quick_comments as qcItem (qcItem)}
-                          <button type="button" class="inline-flex min-h-9 items-center rounded-full border border-border px-3 text-xs hover:bg-surface2" disabled={rowLocked || !activeSample} onclick={() => { const cur = String(resultDetails[t.id] ?? '').trim(); resultDetails[t.id] = cur && !cur.includes(qcItem) ? `${cur} ${qcItem}` : qcItem; void saveOne(t, 'none'); }}>{qcItem}</button>
+                          <button type="button" class="inline-flex min-h-9 items-center rounded-full border border-border px-3 text-xs hover:bg-secondary" disabled={rowLocked || !activeSample} onclick={() => { const cur = String(resultDetails[t.id] ?? '').trim(); resultDetails[t.id] = cur && !cur.includes(qcItem) ? `${cur} ${qcItem}` : qcItem; void saveOne(t, 'none'); }}>{qcItem}</button>
                         {/each}
                       </div>
                     {/if}
@@ -783,7 +779,7 @@ import { Badge } from '../../lib/components/ui/badge/index.js';
                     {#if t.quick_comments?.length}
                       <div class="flex max-w-72 flex-wrap gap-2">
                         {#each t.quick_comments as qcItem (qcItem)}
-                          <button type="button" class="inline-flex min-h-9 items-center rounded-full border border-border px-3 text-xs hover:bg-surface2" disabled={rowLocked || !activeSample} onclick={() => { const cur = String(resultValues[t.id] ?? '').trim(); resultValues[t.id] = cur && !cur.includes(qcItem) ? `${cur} ${qcItem}` : qcItem; void saveOne(t, 'none'); }}>{qcItem}</button>
+                          <button type="button" class="inline-flex min-h-9 items-center rounded-full border border-border px-3 text-xs hover:bg-secondary" disabled={rowLocked || !activeSample} onclick={() => { const cur = String(resultValues[t.id] ?? '').trim(); resultValues[t.id] = cur && !cur.includes(qcItem) ? `${cur} ${qcItem}` : qcItem; void saveOne(t, 'none'); }}>{qcItem}</button>
                         {/each}
                       </div>
                     {/if}
@@ -800,12 +796,12 @@ import { Badge } from '../../lib/components/ui/badge/index.js';
                   {:else if entered?.flag_label}
                     <Badge variant={badgeVariant(entered.flag)}>{entered.flag_label}</Badge>
                   {:else if !entered}
-                    <span class="muted">—</span>
+                    <span class="text-muted-foreground">—</span>
                   {/if}
                   {#if entered}
                     <Badge variant={badgeVariant(entered.status)}>{entered.status}</Badge>
                   {:else}
-                    <span class="muted text-xs">Not entered</span>
+                    <span class="text-muted-foreground text-xs">Not entered</span>
                   {/if}
                 </span>
               </TableCell>
@@ -822,10 +818,10 @@ import { Badge } from '../../lib/components/ui/badge/index.js';
             </TableRow>
             {#if entered?.status === 'VERIFIED' && amendOpenFor === entered.id}
               <TableRow>
-                <TableCell colspan={4} class="bg-accent-soft">
+                <TableCell colspan={4} class="bg-accent">
                   <form onsubmit={submitAmend} class="space-y-2">
-                    <p class="label">Amend {entered.display_name_snapshot} (creates a corrected row)</p>
-                    <p class="muted text-sm">Current: <strong>{formatResult(entered)}</strong>{#if entered.flag_label} ({entered.flag_label}){/if}</p>
+                    <p class="mb-1 block text-[11px] font-semibold uppercase tracking-[0.04em] text-muted-foreground">Amend {entered.display_name_snapshot} (creates a corrected row)</p>
+                    <p class="text-muted-foreground text-sm">Current: <strong>{formatResult(entered)}</strong>{#if entered.flag_label} ({entered.flag_label}){/if}</p>
                     <div class="grid grid-cols-1 @sm:grid-cols-2 gap-2">
                       <Field label="Reason" forId={`la-reason-${entered.id}`} required><Input id={`la-reason-${entered.id}`} required bind:value={amend.reason} /></Field>
                       {#if t.value_type === 'NUMERIC'}
@@ -871,7 +867,7 @@ import { Badge } from '../../lib/components/ui/badge/index.js';
         </TableBody>
       </Table>
     {:else}
-      <p class="muted text-sm">No components on this order.</p>
+      <p class="text-muted-foreground text-sm">No components on this order.</p>
     {/if}
   </section>
 
@@ -890,35 +886,35 @@ import { Badge } from '../../lib/components/ui/badge/index.js';
         </div>
       </form>
     {:else if view.order.status === 'COMPLETED'}
-      <p class="mt-1 text-sm muted">
+      <p class="mt-1 text-sm text-muted-foreground">
         Completed · {orderTotal > 0 ? `${ugx(orderTotal)} on visit bill` : 'no charge'}{view.verified_by_name ? ` · verified by ${view.verified_by_name}` : ''}
       </p>
     {/if}
   </section>
 
-  <div class="sticky bottom-0 z-10 -mx-4 mt-4 flex flex-wrap items-center gap-2 border-t border-border bg-surface px-4 py-3">
+  <div class="sticky bottom-0 z-10 -mx-4 mt-4 flex flex-wrap items-center gap-2 border-t border-border bg-card px-4 py-3">
     {#if view.order.status === 'COMPLETED'}
-      <span class="text-sm"><strong>Results released ✓</strong> <span class="muted">· {orderTotal > 0 ? ugx(orderTotal) : 'UGX 0'}</span></span>
+      <span class="text-sm"><strong>Results released ✓</strong> <span class="text-muted-foreground">· {orderTotal > 0 ? ugx(orderTotal) : 'UGX 0'}</span></span>
       <Button variant="default" class="ml-auto min-h-11" onclick={() => void printLabResult()}><Printer size={14} aria-hidden="true" /> Print result</Button>
     {:else if view.order.status === 'CANCELLED'}
-      <span class="text-sm font-semibold text-danger">This order was cancelled.</span>
+      <span class="text-sm font-semibold text-destructive">This order was cancelled.</span>
     {:else if !activeSample}
-      <span class="text-sm"><strong>Step 1:</strong> <span class="muted">confirm the {isImaging ? 'study' : 'sample'} to unlock results.</span></span>
+      <span class="text-sm"><strong>Step 1:</strong> <span class="text-muted-foreground">confirm the {isImaging ? 'study' : 'sample'} to unlock results.</span></span>
       <Button variant="default" class="ml-auto min-h-11" onclick={() => void quickReceiveSample()} disabled={savingSample} aria-busy={savingSample || undefined}>{#if savingSample}<LoaderCircle class="animate-spin" />{/if}
         <TestTubeDiagonal size={14} aria-hidden="true" /> {isImaging ? 'Study performed (OK)' : 'Sample received (OK)'}
       </Button>
     {:else if typedCount > 0}
-      <span class="text-sm"><strong>{enteredCount} of {view.tests.length} saved</strong> <span class="muted">· {typedCount} unsaved</span></span>
+      <span class="text-sm"><strong>{enteredCount} of {view.tests.length} saved</strong> <span class="text-muted-foreground">· {typedCount} unsaved</span></span>
       <Button variant="default" class="ml-auto min-h-11" onclick={() => void saveAllEntered()} disabled={savingResults} aria-busy={savingResults || undefined}>{#if savingResults}<LoaderCircle class="animate-spin" />{/if}
         <FlaskConical size={14} aria-hidden="true" /> Save entered values
       </Button>
     {:else if enteredCount < view.tests.length}
-      <span class="text-sm"><strong>{enteredCount} of {view.tests.length} saved</strong> <span class="muted">· Enter/Tab saves and moves on.</span></span>
+      <span class="text-sm"><strong>{enteredCount} of {view.tests.length} saved</strong> <span class="text-muted-foreground">· Enter/Tab saves and moves on.</span></span>
       <Button variant="default" class="ml-auto min-h-11" onclick={() => { scrollToStep('results'); focusNextUnentered(); }}>
         <FlaskConical size={14} aria-hidden="true" /> Continue entering results
       </Button>
     {:else}
-      <span class="text-sm"><strong>All {view.tests.length} results saved ✓</strong> <span class="muted">· ready to release.</span></span>
+      <span class="text-sm"><strong>All {view.tests.length} results saved ✓</strong> <span class="text-muted-foreground">· ready to release.</span></span>
       <Button variant="default" class="ml-auto min-h-11" onclick={() => requestVerify()} disabled={savingVerify} aria-busy={savingVerify || undefined}>{#if savingVerify}<LoaderCircle class="animate-spin" />{/if}
         Complete &amp; release results
       </Button>

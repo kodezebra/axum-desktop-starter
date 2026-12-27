@@ -193,14 +193,14 @@
             </TableCell>
           </TableRow>
         {/each}
-        {#if !users.length}<TableRow><TableCell colspan={6} class="muted">No users.</TableCell></TableRow>{/if}
+        {#if !users.length}<TableRow><TableCell colspan={6} class="text-muted-foreground">No users.</TableCell></TableRow>{/if}
       </TableBody>
     </Table>
     </div>
 
     {#if resetFor}
       <form class="mt-4 border-t pt-3 border-border" onsubmit={doReset}>
-        <p class="label">Reset credential for {resetFor.username} ({resetFor.credential_kind})</p>
+        <p class="mb-1 block text-[11px] font-semibold uppercase tracking-[0.04em] text-muted-foreground">Reset credential for {resetFor.username} ({resetFor.credential_kind})</p>
         <div class="flex flex-wrap gap-2">
           <Input class="min-w-48 flex-1" type="password" autocomplete="new-password" inputmode={resetFor.credential_kind === 'PIN' ? 'numeric' : undefined} aria-label={`New credential for ${resetFor.username}`} required bind:value={resetValue} oninput={() => { if (resetGeneratedPin && resetValue !== resetGeneratedPin) resetGeneratedPin = ''; }} placeholder={resetFor.credential_kind === 'PIN' ? 'New PIN (4–8 digits)' : 'New password (8+ chars)'} />
           {#if resetFor.credential_kind === 'PIN'}
@@ -210,7 +210,7 @@
           <Button variant="secondary" type="button" onclick={() => { resetFor = null; resetGeneratedPin = ''; }}>Cancel</Button>
         </div>
         {#if resetGeneratedPin}
-          <p class="muted mt-2 text-xs" role="status">
+          <p class="text-muted-foreground mt-2 text-xs" role="status">
             Temporary PIN <span class="font-mono font-semibold">{resetGeneratedPin}</span> — give it to the user; they must change it at next login.
             <Button variant="secondary" size="sm" type="button" onclick={() => void copyPin(resetGeneratedPin)}>Copy</Button>
           </p>
@@ -290,7 +290,7 @@
               </Select.Content>
             </Select.Portal>
           </Select.Root>
-          <span class="muted text-xs">{HINTS[form.role]}</span>
+          <span class="text-muted-foreground text-xs">{HINTS[form.role]}</span>
         </Field>
         <Field label="Linked staff member (optional)">
           <CommandPicker
@@ -311,7 +311,7 @@
             {/if}
           </div>
           {#if createGeneratedPin}
-            <p class="muted mt-2 text-xs" role="status">
+            <p class="text-muted-foreground mt-2 text-xs" role="status">
               Temporary PIN <span class="font-mono font-semibold">{createGeneratedPin}</span> — give it to the user; they must change it at first login.
               <Button variant="secondary" size="sm" type="button" onclick={() => void copyPin(createGeneratedPin)}>Copy</Button>
             </p>

@@ -158,24 +158,24 @@
         {#each byCategory as cat (cat.id)}
           {#if cat.items.length > 0}
             <nav aria-label={cat.label}>
-              <h3 class="navgroup">{cat.label}</h3>
+              <h3 class="px-2.5 pt-3 pb-1 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">{cat.label}</h3>
               {#each cat.items as a (a.slug)}
-                <button
+                <Button
                   type="button"
-                  class="navitem"
-                  class:active={store.helpSlug === a.slug}
+                  variant={store.helpSlug === a.slug ? 'secondary' : 'ghost'}
+                  class="w-full justify-start gap-2.5 px-3"
                   aria-current={store.helpSlug === a.slug ? 'page' : undefined}
                   onclick={() => openArticle(a.slug)}
                 >
                   <span class="min-w-0 flex-1 truncate text-left">{a.title}</span>
                   {#if forYou(a)}<span class="shrink-0 text-[11px] font-semibold text-success">For you</span>{/if}
-                </button>
+                </Button>
               {/each}
             </nav>
           {/if}
         {/each}
         {#if byCategory.every((c) => c.items.length === 0)}
-          <p class="muted text-sm">No topics match your search. Try a shorter word, like “pay” or “queue”.</p>
+          <p class="text-muted-foreground text-sm">No topics match your search. Try a shorter word, like “pay” or “queue”.</p>
         {/if}
       </div>
     </aside>
@@ -187,7 +187,7 @@
             <Button variant="ghost" size="sm" onclick={() => openArticle('')}>
               <ArrowLeft size={14} aria-hidden="true" /> All help topics
             </Button>
-            <p class="muted mt-3 text-xs font-semibold uppercase tracking-wide">
+            <p class="text-muted-foreground mt-3 text-xs font-semibold uppercase tracking-wide">
               {CATEGORIES.find((c) => c.id === article.category)?.label}
             </p>
             <div class="mt-1 flex flex-wrap items-start gap-3">
@@ -196,7 +196,7 @@
                 <Printer size={14} aria-hidden="true" /> Print this guide
               </Button>
             </div>
-            <p class="muted mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+            <p class="text-muted-foreground mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
               <span class="inline-flex items-center gap-1"><Clock size={13} aria-hidden="true" /> {article.minutes} min read</span>
               <span>For: {article.roles.join(', ')}</span>
               {#if forYou(article)}<span class="font-semibold text-success">For you</span>{/if}
@@ -215,7 +215,7 @@
                 loading="lazy"
                 class="w-full rounded-xl border border-border"
               />
-              <figcaption class="muted mt-1.5 text-xs">
+              <figcaption class="text-muted-foreground mt-1.5 text-xs">
                 {article.screenshotCaption ?? `Screenshot: ${article.title}`}
               </figcaption>
             </figure>
@@ -227,7 +227,7 @@
               {#each article.steps as step, i (i)}
                 <li class="flex gap-3">
                   <span
-                    class="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-bold bg-primary text-accent-ink"
+                    class="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-bold bg-primary text-primary-foreground"
                     aria-hidden="true">{i + 1}</span
                   >
                   <span class="leading-relaxed">{step}</span>
@@ -249,7 +249,7 @@
 
           {#if article.warning}
             <Card class="gap-0 p-4 border-l-4" style="border-left-color: var(--destructive)" role="note">
-              <h3 class="mb-1 flex items-center gap-2 font-semibold text-danger">
+              <h3 class="mb-1 flex items-center gap-2 font-semibold text-destructive">
                 <TriangleAlert size={16} aria-hidden="true" /> Take care
               </h3>
               <p class="leading-relaxed">{article.warning}</p>
@@ -294,7 +294,7 @@
       {:else}
         <div class="space-y-5">
           {#if store.helpSlug}
-            <p class="text-danger" role="status">
+            <p class="text-destructive" role="status">
               We couldn’t find a topic called “{store.helpSlug}” — showing all help topics instead.
             </p>
           {/if}
@@ -319,7 +319,7 @@
           <section aria-label="Common tasks">
             <h3 class="mb-2 text-lg font-semibold">{hasActiveFilter ? 'Matching common tasks' : 'Common tasks'}</h3>
             {#if taskArticles.length === 0}
-              <p class="muted text-sm">No common-task guides match. Try clearing the search.</p>
+              <p class="text-muted-foreground text-sm">No common-task guides match. Try clearing the search.</p>
             {:else}
               <div class="grid gap-3 sm:grid-cols-2">
                 {#each taskArticles as a (a.slug)}
@@ -328,8 +328,8 @@
                       <span class="min-w-0 flex-1">{a.title}</span>
                       {#if forYou(a)}<span class="shrink-0 text-[11px] font-semibold text-success">For you</span>{/if}
                     </span>
-                    <span class="muted mt-1 block text-sm leading-relaxed">{a.summary}</span>
-                    <span class="muted mt-2 flex items-center gap-1 text-xs">
+                    <span class="text-muted-foreground mt-1 block text-sm leading-relaxed">{a.summary}</span>
+                    <span class="text-muted-foreground mt-2 flex items-center gap-1 text-xs">
                       <Clock size={12} aria-hidden="true" /> {a.minutes} min · For {a.roles[0]}{a.roles.length > 2 ? '…' : ''}
                     </span>
                   </button>
@@ -342,7 +342,7 @@
             {#if cat.id !== 'tasks' && cat.items.length > 0}
               <section aria-label={cat.label}>
                 <h3 class="text-lg font-semibold">{cat.label}</h3>
-                <p class="muted mb-2 text-sm">{cat.blurb}</p>
+                <p class="text-muted-foreground mb-2 text-sm">{cat.blurb}</p>
                 <div class="flex flex-wrap gap-2">
                   {#each cat.items as a (a.slug)}
                     <Button variant="secondary" type="button" onclick={() => openArticle(a.slug)}>

@@ -162,13 +162,13 @@ import { Badge } from '../lib/components/ui/badge/index.js';
       <TableBody>
         {#each accounts as a (a.account.id)}
           <TableRow class="cursor-pointer" onclick={() => open(a.account.id)}>
-            <TableCell><span class="font-semibold">{a.account.name}</span><br /><span class="muted font-mono text-xs">{a.account.account_number}</span></TableCell>
+            <TableCell><span class="font-semibold">{a.account.name}</span><br /><span class="text-muted-foreground font-mono text-xs">{a.account.account_number}</span></TableCell>
             <TableCell>{ugx(a.total_billed)}</TableCell><TableCell>{ugx(a.total_paid)}</TableCell>
             <TableCell>{ugx(a.balance_owed)}</TableCell>
             <TableCell>{#if a.overdue_count}<Badge variant="destructive">{a.overdue_count}</Badge>{:else}0{/if}</TableCell>
           </TableRow>
         {/each}
-        {#if !accounts.length}<TableRow><TableCell colspan={5} class="muted">No accounts yet.</TableCell></TableRow>{/if}
+        {#if !accounts.length}<TableRow><TableCell colspan={5} class="text-muted-foreground">No accounts yet.</TableCell></TableRow>{/if}
       </TableBody>
     </Table>
     </div>
@@ -177,8 +177,8 @@ import { Badge } from '../lib/components/ui/badge/index.js';
 
   <Card class="gap-0 p-4 h-fit">
     {#if selected}
-      <h3 class="font-semibold">{selected.account.name} <span class="muted text-sm font-normal">{selected.account.account_number}</span></h3>
-      <p class="muted text-sm">
+      <h3 class="font-semibold">{selected.account.name} <span class="text-muted-foreground text-sm font-normal">{selected.account.account_number}</span></h3>
+      <p class="text-muted-foreground text-sm">
         Billed {ugx(selected.total_billed)} · Paid {ugx(selected.total_paid)} ·
         <strong>Owed {ugx(selected.balance_owed)}</strong> · Unallocated credit {ugx(selected.unallocated_credit)} ·
         Open invoices {selected.open_invoice_count} · Overdue {selected.overdue_count}
@@ -224,7 +224,7 @@ import { Badge } from '../lib/components/ui/badge/index.js';
         <div class="@md:col-span-3"><Button variant="default" type="submit" disabled={savingPayment} aria-busy={savingPayment || undefined}>{#if savingPayment}<LoaderCircle class="animate-spin" />{/if}<Wallet size={14} aria-hidden="true" /> {savingPayment ? 'Recording…' : 'Record account payment'}</Button></div>
       </form>
     {:else}
-      <p class="muted">Select an account to see its statement.</p>
+      <p class="text-muted-foreground">Select an account to see its statement.</p>
     {/if}
   </Card>
 </div>

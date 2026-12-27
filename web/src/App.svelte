@@ -293,7 +293,7 @@
 {#if !booted}
   <div class="flex h-full flex-col items-center justify-center gap-4">
     <Logo size={56} animated />
-    <p class="muted">Starting {@render wordmark()}…</p>
+    <p class="text-muted-foreground">Starting {@render wordmark()}…</p>
   </div>
 {:else if !store.user && store.publicHelp}
   <div class="h-full overflow-y-auto p-4 sm:p-6">
@@ -302,7 +302,7 @@
         {@const HelpComponent = activeScreen.component}
         <HelpComponent />
       {:else}
-        <p class="muted">Loading help…</p>
+        <p class="text-muted-foreground">Loading help…</p>
       {/if}
     </div>
   </div>
@@ -346,21 +346,21 @@
           <Logo size={46} animated />
           <div>
             <p class="text-lg font-bold leading-tight">{@render wordmark()}</p>
-            <p class="muted text-xs">Clinic</p>
+            <p class="text-muted-foreground text-xs">Clinic</p>
           </div>
         </div>
         <Card class="gap-0 p-4 login-card shadow-xl">
           <h1 class="mb-1 text-2xl font-bold">{needsSetup ? 'Create the administrator' : 'Welcome back'}</h1>
           {#if needsSetup}
-            <p class="muted mb-5 text-sm">First run on this computer: create the administrator account (on this machine only).</p>
+            <p class="text-muted-foreground mb-5 text-sm">First run on this computer: create the administrator account (on this machine only).</p>
             <form class="space-y-3" onsubmit={submitBootstrap}>
               <Field label="Administrator username" forId="ap-administrator-username" required><Input id="ap-administrator-username" required bind:value={bootstrapName} autocomplete="username" /></Field>
               <Field label="Password (8+ characters)" forId="ap-password-8-characters" required><Input id="ap-password-8-characters" type="password" required minlength={8} bind:value={bootstrapCred} autocomplete="new-password" /></Field>
-              {#if loginError}<p class="text-danger">{loginError}</p>{/if}
+              {#if loginError}<p class="text-destructive">{loginError}</p>{/if}
               <Button variant="default" disabled={busy} type="submit" class="w-full justify-center">Create administrator</Button>
             </form>
           {:else}
-            <p class="muted mb-4 text-sm">Sign in with your username and password or PIN.</p>
+            <p class="text-muted-foreground mb-4 text-sm">Sign in with your username and password or PIN.</p>
             <form class="space-y-3" onsubmit={submitLogin}>
               <Field label="Username" forId="ap-username" required>
                 <Input id="ap-username" type="text" required bind:value={loginName} autocomplete="username" placeholder="e.g. reception1" />
@@ -368,7 +368,7 @@
               <Field label="Password / PIN" forId="ap-field" required>
                 <Input id="ap-field" type="password" required bind:value={credential} autocomplete="current-password" placeholder="Your password or PIN" />
               </Field>
-              {#if loginError}<p class="text-danger">{loginError}</p>{/if}
+              {#if loginError}<p class="text-destructive">{loginError}</p>{/if}
               <Button variant="default" disabled={busy || !loginName.trim()} type="submit" class="w-full justify-center"><LogIn size={15} aria-hidden="true" /> Sign in</Button>
             </form>
           {/if}
@@ -376,7 +376,7 @@
         <div class="mt-3 text-center">
           <Button variant="ghost" size="sm" onclick={() => { store.publicHelp = true; go('help', 'signing-in'); }}><BookOpen size={14} aria-hidden="true" /> Need help signing in? Open the help guide</Button>
         </div>
-        <p class="muted mt-4 text-center text-xs">{@render wordmark()} Clinic · Local-first — your data stays on this network.</p>
+        <p class="text-muted-foreground mt-4 text-center text-xs">{@render wordmark()} Clinic · Local-first — your data stays on this network.</p>
       </div>
     </div>
   </div>
@@ -387,11 +387,11 @@
         <Logo size={40} />
         <h1 class="text-xl font-bold">Set a new credential</h1>
       </div>
-      <p class="muted mb-4 text-sm">Signed in as {store.user.username}. Please replace the temporary credential before continuing.</p>
+      <p class="text-muted-foreground mb-4 text-sm">Signed in as {store.user.username}. Please replace the temporary credential before continuing.</p>
       <form class="space-y-3" onsubmit={submitChange}>
         <Field label="Current credential" forId="ap-current-credential" required><Input id="ap-current-credential" type="password" required bind:value={curCred} autocomplete="current-password" /></Field>
         <Field label="New credential" forId="ap-new-credential" required><Input id="ap-new-credential" type="password" required bind:value={newCred} autocomplete="new-password" /></Field>
-        {#if loginError}<p class="text-danger">{loginError}</p>{/if}
+        {#if loginError}<p class="text-destructive">{loginError}</p>{/if}
         <Button variant="default" disabled={busy} type="submit" class="w-full justify-center">Update credential</Button>
         <Button variant="secondary" type="button" onclick={doLogout} class="w-full justify-center">Sign out</Button>
       </form>
@@ -409,7 +409,7 @@
   >
     {#key store.screen}
       {#if screenError}
-        <Card class="gap-0 p-4 text-danger">
+        <Card class="gap-0 p-4 text-destructive">
           <p>Couldn’t load this screen — the app may have been updated.</p>
           <Button variant="secondary" class="mt-2" onclick={() => window.location.reload()}>Reload app</Button>
         </Card>
@@ -417,7 +417,7 @@
         {@const ScreenComponent = activeScreen.component}
         <ScreenComponent />
       {:else}
-        <p class="muted">Loading…</p>
+        <p class="text-muted-foreground">Loading…</p>
       {/if}
     {/key}
   </AppShell>

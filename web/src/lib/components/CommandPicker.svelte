@@ -256,7 +256,7 @@
 
 {#snippet highlighted(text: string)}
   {#each highlightSegments(text, query) as seg (seg.text + String(seg.match))}
-    {#if seg.match}<strong class="font-semibold text-ink">{seg.text}</strong>{:else}{seg.text}{/if}
+    {#if seg.match}<strong class="font-semibold text-foreground">{seg.text}</strong>{:else}{seg.text}{/if}
   {/each}
 {/snippet}
 
@@ -264,24 +264,24 @@
   <span class="w-4 shrink-0">{#if isChecked(option.id)}<Check size={14} />{/if}</span>
   <span class="min-w-0 truncate">
     <span>{@render highlighted(option.label)}</span>
-    {#if option.detail}<span class="muted"> · {@render highlighted(option.detail)}</span>{/if}
+    {#if option.detail}<span class="text-muted-foreground"> · {@render highlighted(option.detail)}</span>{/if}
   </span>
   {@render itemExtra?.({ option })}
   {#if option.price != null}
-    <span class="muted ml-auto shrink-0 text-xs">{ugx(option.price)}</span>
+    <span class="text-muted-foreground ml-auto shrink-0 text-xs">{ugx(option.price)}</span>
   {/if}
 {/snippet}
 
 {#snippet statusRows()}
   {#if error}
     <div class="flex items-center justify-center gap-2 px-3 py-2 text-sm" role="alert">
-      <span class="text-danger">{error}</span>
+      <span class="text-destructive">{error}</span>
       {#if onRetry}<Button variant="secondary" type="button" class="shrink-0 px-2 py-0.5 text-xs" onclick={() => onRetry?.()}>Retry</Button>{/if}
     </div>
   {:else if loading}
     <div class="flex items-center justify-center gap-2 py-6 text-sm" role="status">
       <Loader2 size={16} class="animate-spin" aria-hidden="true" />
-      <span class="muted">Searching…</span>
+      <span class="text-muted-foreground">Searching…</span>
     </div>
   {/if}
 {/snippet}
@@ -317,14 +317,14 @@
         onfocus={handleComboFocus}
         oninput={handleComboInput}
       />
-      {#if loading}<Loader2 size={14} class="muted shrink-0 animate-spin" aria-hidden="true" />{/if}
+      {#if loading}<Loader2 size={14} class="text-muted-foreground shrink-0 animate-spin" aria-hidden="true" />{/if}
       {#if value && selectedOption}
         <Button variant="secondary" type="button" class="shrink-0 px-1.5" aria-label={`Clear ${ariaLabel.toLowerCase()}`} onclick={clearCombo}>
           <X size={14} />
         </Button>
       {/if}
       <Button variant="secondary" type="button" tabindex={-1} class="shrink-0 px-1.5" aria-label="Show suggestions" onclick={toggleCombo}>
-        <ChevronDown size={15} class="muted" aria-hidden="true" />
+        <ChevronDown size={15} class="text-muted-foreground" aria-hidden="true" />
       </Button>
     </div>
     <Combobox.Portal>
@@ -334,7 +334,7 @@
         sideOffset={6}
         avoidCollisions={false}
         collisionPadding={{ top: 12, bottom: 12, left: 12, right: 12 }}
-        class="z-50 w-(--bits-combobox-anchor-width) min-w-56 max-w-[92vw] overflow-hidden rounded-xl border border-border bg-surface text-ink shadow-xl outline-none"
+        class="z-50 w-(--bits-combobox-anchor-width) min-w-56 max-w-[92vw] overflow-hidden rounded-xl border border-border bg-card text-foreground shadow-xl outline-none"
       >
         <div class="flex max-h-[min(20rem,var(--bits-combobox-content-available-height,20rem))] flex-col">
           {#if loading && !visibleOptions.length}
@@ -344,20 +344,20 @@
           {:else}
             {#if loading || error}
               <div class="flex items-center gap-2 border-b border-border px-3 py-1.5 text-xs" role="status">
-                {#if loading}<Loader2 size={12} class="animate-spin" aria-hidden="true" /><span class="muted">Searching…</span>{/if}
+                {#if loading}<Loader2 size={12} class="animate-spin" aria-hidden="true" /><span class="text-muted-foreground">Searching…</span>{/if}
                 {#if error}
-                  <span class="text-danger">{error}</span>
+                  <span class="text-destructive">{error}</span>
                   {#if onRetry}<Button variant="secondary" type="button" class="ml-auto shrink-0 px-2 py-0.5 text-xs" onclick={() => onRetry?.()}>Retry</Button>{/if}
                 {/if}
               </div>
             {/if}
             <Combobox.Viewport class="overflow-y-auto p-1 outline-none">
               {#if !visibleOptions.length}
-                <div class="muted py-6 text-center text-sm" role="status">{emptyText}</div>
+                <div class="text-muted-foreground py-6 text-center text-sm" role="status">{emptyText}</div>
               {:else}
                 {#each visibleGroups as group, gi (group.label ?? gi)}
                   {#if group.label}
-                    <div class="muted px-2 pt-2 pb-1 text-xs font-semibold">{group.label}</div>
+                    <div class="text-muted-foreground px-2 pt-2 pb-1 text-xs font-semibold">{group.label}</div>
                   {/if}
                   {#each group.items as option (option.id)}
                     <Combobox.Item
@@ -390,12 +390,12 @@
           {#if picked.length}
             <span class="truncate">{picked.length} selected</span>
           {:else}
-            <span class="muted truncate">{placeholder}</span>
+            <span class="text-muted-foreground truncate">{placeholder}</span>
           {/if}
         </span>
-        <ChevronDown size={15} class="muted shrink-0" aria-hidden="true" />
+        <ChevronDown size={15} class="text-muted-foreground shrink-0" aria-hidden="true" />
       </Popover.Trigger>
-      {#if loading}<Loader2 size={14} class="muted shrink-0 animate-spin" aria-hidden="true" />{/if}
+      {#if loading}<Loader2 size={14} class="text-muted-foreground shrink-0 animate-spin" aria-hidden="true" />{/if}
     </div>
     <Popover.Portal>
       <Popover.Content
@@ -404,11 +404,11 @@
         sideOffset={6}
         avoidCollisions={false}
         collisionPadding={{ top: 12, bottom: 12, left: 12, right: 12 }}
-        class="z-50 w-(--bits-floating-anchor-width) min-w-56 max-w-[92vw] overflow-hidden rounded-xl border border-border bg-surface text-ink shadow-xl outline-none"
+        class="z-50 w-(--bits-floating-anchor-width) min-w-56 max-w-[92vw] overflow-hidden rounded-xl border border-border bg-card text-foreground shadow-xl outline-none"
       >
         <Command.Root shouldFilter={!asyncSearch} loop disableInitialScroll class="flex flex-col">
           <div class="flex h-10 items-center gap-2 border-b border-border px-3">
-            <Search size={16} class="muted shrink-0" aria-hidden="true" />
+            <Search size={16} class="text-muted-foreground shrink-0" aria-hidden="true" />
             <Command.Input
               bind:value={query}
               ref={inputEl}
@@ -418,28 +418,28 @@
               autocomplete="off"
               oninput={(e) => handleInput((e.currentTarget as HTMLInputElement).value)}
             />
-            {#if loading}<Loader2 size={14} class="muted shrink-0 animate-spin" aria-hidden="true" />{/if}
+            {#if loading}<Loader2 size={14} class="text-muted-foreground shrink-0 animate-spin" aria-hidden="true" />{/if}
           </div>
           <Command.List class="max-h-[min(20rem,var(--bits-floating-available-height,20rem))] overflow-y-auto p-1 outline-none">
             {#if loading && !options.length}
               <div class="flex items-center justify-center gap-2 py-6 text-sm" role="status">
                 <Loader2 size={16} class="animate-spin" aria-hidden="true" />
-                <span class="muted">Searching…</span>
+                <span class="text-muted-foreground">Searching…</span>
               </div>
             {:else if error && !options.length}
               {@render statusRows()}
             {:else}
               {#if error}
                 <div class="flex items-center justify-center gap-2 px-3 py-2 text-sm" role="alert">
-                  <span class="text-danger">{error}</span>
+                  <span class="text-destructive">{error}</span>
                   {#if onRetry}<Button variant="secondary" type="button" class="shrink-0 px-2 py-0.5 text-xs" onclick={() => onRetry?.()}>Retry</Button>{/if}
                 </div>
               {/if}
-              <Command.Empty class="muted py-6 text-center text-sm">{emptyText}</Command.Empty>
+              <Command.Empty class="text-muted-foreground py-6 text-center text-sm">{emptyText}</Command.Empty>
               {#each popoverGroups as group, gi (group.label ?? gi)}
                 <Command.Group value={group.label ?? `group-${gi}`}>
                   {#if group.label}
-                    <Command.GroupHeading class="muted px-2 pt-2 pb-1 text-xs font-semibold">{group.label}</Command.GroupHeading>
+                    <Command.GroupHeading class="text-muted-foreground px-2 pt-2 pb-1 text-xs font-semibold">{group.label}</Command.GroupHeading>
                   {/if}
                   <Command.GroupItems>
                     {#each group.items as option (option.id)}
@@ -465,13 +465,13 @@
 
   {#if picked.length}
     <div class="mt-2 flex flex-wrap items-center gap-1">
-      <span class="muted text-xs">Selected:</span>
+      <span class="text-muted-foreground text-xs">Selected:</span>
       {#each picked as id (id)}
         {@const option = findOption(id)}
         {#if option}
           <button
             type="button"
-            class="flex items-center gap-1 rounded-full border border-border px-2 py-0.5 text-xs hover:bg-surface2"
+            class="flex items-center gap-1 rounded-full border border-border px-2 py-0.5 text-xs hover:bg-secondary"
             aria-label={`Remove ${option.label}`}
             onclick={() => (picked = picked.filter((x) => x !== id))}
           >

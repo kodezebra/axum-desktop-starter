@@ -235,10 +235,10 @@ import { Badge } from '../../lib/components/ui/badge/index.js';
 {#if selected}
   {@const bill = billBadge(selected)}
   <Card class="gap-0 p-4 scroll-mt-2" bind:ref={detailEl}>
-    <div class="sticky top-0 z-10 -mx-4 -mt-4 mb-3 flex flex-wrap items-center gap-2 border-b border-border bg-surface px-4 pt-4 pb-3">
+    <div class="sticky top-0 z-10 -mx-4 -mt-4 mb-3 flex flex-wrap items-center gap-2 border-b border-border bg-card px-4 pt-4 pb-3">
       <Button variant="secondary" class="min-h-11" onclick={onBack}><ArrowLeft size={14} aria-hidden="true" /> Pending prescriptions</Button>
       <h3 class="font-semibold">
-        {selected.patient_name} <span class="muted text-sm font-normal">{selected.prescription.prescription_number} · {selected.patient_number}</span>
+        {selected.patient_name} <span class="text-muted-foreground text-sm font-normal">{selected.prescription.prescription_number} · {selected.patient_number}</span>
       </h3>
       <Button variant="secondary" class="min-h-10" onclick={() => void printPrescriptionFor(selected)}>Print prescription</Button>
       <span class="ml-auto flex items-center gap-2">
@@ -247,9 +247,9 @@ import { Badge } from '../../lib/components/ui/badge/index.js';
       </span>
     </div>
     {#if selected.allergies}
-      <p class="mb-2 flex items-center gap-1.5 rounded-lg border border-danger bg-accent-soft px-3 py-2 text-sm font-semibold text-danger"><TriangleAlert size={16} aria-hidden="true" /> Allergy: {selected.allergies} — check before dispensing</p>
+      <p class="mb-2 flex items-center gap-1.5 rounded-lg border border-destructive bg-accent px-3 py-2 text-sm font-semibold text-destructive"><TriangleAlert size={16} aria-hidden="true" /> Allergy: {selected.allergies} — check before dispensing</p>
     {/if}
-    <p class="muted mb-2 text-sm">Quantities are pre-filled to what is in stock. Lower a quantity for a partial supply — the rest stays pending. Selling prices are snapshotted onto the invoice at dispense time.</p>
+    <p class="text-muted-foreground mb-2 text-sm">Quantities are pre-filled to what is in stock. Lower a quantity for a partial supply — the rest stays pending. Selling prices are snapshotted onto the invoice at dispense time.</p>
     <div class="table-wrap">
       <Table>
         <TableHeader><TableRow><TableHead>Medicine</TableHead><TableHead>Left to dispense</TableHead><TableHead>Dispense now</TableHead></TableRow></TableHeader>
@@ -266,33 +266,33 @@ import { Badge } from '../../lib/components/ui/badge/index.js';
                 {:else if med && med.quantity_remaining < left}
                   <Badge variant="warning" class="ml-2">Partial stock — {med.quantity_remaining} available</Badge>
                 {/if}
-                <span class="muted block text-sm">{it.dose} {it.route} {it.frequency}</span>
+                <span class="text-muted-foreground block text-sm">{it.dose} {it.route} {it.frequency}</span>
                 {#if it.instructions}<span class="block text-sm">{it.instructions}</span>{/if}
                 {#if med}
-                  <span class="block text-xs {med.quantity_remaining < left ? 'font-semibold text-danger' : 'muted'}">
+                  <span class="block text-xs {med.quantity_remaining < left ? 'font-semibold text-destructive' : 'muted'}">
                     In stock: {med.quantity_remaining}{med.quantity_remaining < left ? ` — only enough for part of this item` : ''}
                   </span>
                 {:else}
-                  <span class="muted block text-xs">Stock unknown</span>
+                  <span class="text-muted-foreground block text-xs">Stock unknown</span>
                 {/if}
               </TableCell>
               <TableCell class="whitespace-nowrap">
                 <span class="block font-mono font-semibold">{left}</span>
-                <span class="muted block text-xs">of {it.quantity} prescribed{#if it.quantity_dispensed > 0} · {it.quantity_dispensed} already given{/if}</span>
+                <span class="text-muted-foreground block text-xs">of {it.quantity} prescribed{#if it.quantity_dispensed > 0} · {it.quantity_dispensed} already given{/if}</span>
               </TableCell>
               <TableCell class="whitespace-nowrap">
-                <Input id={`ph-dispense-${it.id}`} class={`min-h-11 text-[15px] w-28 text-right font-mono ${invalidMsg ? 'ring-2 ring-danger' : ''}`} type="text" inputmode="numeric" aria-label={`Quantity to dispense for ${med?.name ?? 'medicine'}`} aria-invalid={invalidMsg ? true : undefined} value={dispenseQty[it.id] ?? String(defaultQty(it))} oninput={(e) => (dispenseQty = { ...dispenseQty, [it.id]: (e.currentTarget as HTMLInputElement).value })} onfocus={(e) => e.currentTarget.select()} onkeydown={(e) => onDispenseKeydown(e, it)} />
-                {#if invalidMsg}<span class="mt-1 block text-xs font-semibold text-danger">{invalidMsg}</span>{/if}
+                <Input id={`ph-dispense-${it.id}`} class={`min-h-11 text-[15px] w-28 text-right font-mono ${invalidMsg ? 'ring-2 ring-destructive' : ''}`} type="text" inputmode="numeric" aria-label={`Quantity to dispense for ${med?.name ?? 'medicine'}`} aria-invalid={invalidMsg ? true : undefined} value={dispenseQty[it.id] ?? String(defaultQty(it))} oninput={(e) => (dispenseQty = { ...dispenseQty, [it.id]: (e.currentTarget as HTMLInputElement).value })} onfocus={(e) => e.currentTarget.select()} onkeydown={(e) => onDispenseKeydown(e, it)} />
+                {#if invalidMsg}<span class="mt-1 block text-xs font-semibold text-destructive">{invalidMsg}</span>{/if}
               </TableCell>
             </TableRow>
           {/each}
         </TableBody>
       </Table>
     </div>
-    <div class="sticky bottom-0 z-10 -mx-4 mt-3 flex flex-wrap items-center gap-2 border-t border-border bg-surface px-4 py-3">
+    <div class="sticky bottom-0 z-10 -mx-4 mt-3 flex flex-wrap items-center gap-2 border-t border-border bg-card px-4 py-3">
       <span class="text-sm">
         <strong>{dispenseTotalQty} to dispense</strong>
-        {#if anyDispenseInvalid}<span class="font-semibold text-danger"> · fix the highlighted quantities first</span>{/if}
+        {#if anyDispenseInvalid}<span class="font-semibold text-destructive"> · fix the highlighted quantities first</span>{/if}
       </span>
       <Button variant="default" class="ml-auto min-h-11" disabled={(dispensing) || (anyDispenseInvalid || !dispenseTotalQty)} onclick={onDispenseClick} aria-busy={dispensing || undefined}>{#if dispensing}<LoaderCircle class="animate-spin" />{/if}
         Dispense — oldest expiry first
@@ -303,7 +303,7 @@ import { Badge } from '../../lib/components/ui/badge/index.js';
   <Card class="gap-0 p-4" bind:ref={listEl}>
     <div class="mb-3 flex flex-wrap items-center gap-2">
       <h3 class="font-semibold">Pending prescriptions</h3>
-      <span class="muted text-sm">{filteredPending.length} shown{#if allergyPendingCount} · <span class="font-semibold text-danger">{allergyPendingCount} allergy flagged</span>{/if}</span>
+      <span class="text-muted-foreground text-sm">{filteredPending.length} shown{#if allergyPendingCount} · <span class="font-semibold text-destructive">{allergyPendingCount} allergy flagged</span>{/if}</span>
       <div class="relative ml-auto flex w-full items-center sm:w-64">
         <Input bind:ref={searchRef} bind:value={pendingSearch} class="min-h-11 pr-8 text-[15px]" placeholder="Search patient or prescription no…" aria-label="Search pending prescriptions" />
         {#if pendingSearch}
@@ -321,16 +321,16 @@ import { Badge } from '../../lib/components/ui/badge/index.js';
             <span class="block truncate text-[15px] font-semibold" title={`${v.prescription.prescription_number} · ${v.patient_number}`}>{v.patient_name}</span>
             <span class="block truncate font-mono text-xs opacity-75">{v.prescription.prescription_number} · {v.patient_number}</span>
           </span>
-          <span class="muted hidden shrink-0 text-xs md:inline">{v.items.length} item{v.items.length === 1 ? '' : 's'}</span>
-          {#if v.allergies}<span class="shrink-0 rounded-full border border-danger px-2 py-0.5 text-[11px] font-semibold text-danger">Allergy</span>{/if}
+          <span class="text-muted-foreground hidden shrink-0 text-xs md:inline">{v.items.length} item{v.items.length === 1 ? '' : 's'}</span>
+          {#if v.allergies}<span class="shrink-0 rounded-full border border-destructive px-2 py-0.5 text-[11px] font-semibold text-destructive">Allergy</span>{/if}
           {#if bill}<Badge variant={bill.variant} class="shrink-0">{bill.label}</Badge>{/if}
           <Badge variant={badgeVariant(v.prescription.status)} class="shrink-0">{v.prescription.status}</Badge>
         </Button>
       {/each}
       {#if pendingLoading}
-        <p class="muted py-6 text-center text-sm">Loading pending prescriptions…</p>
+        <p class="text-muted-foreground py-6 text-center text-sm">Loading pending prescriptions…</p>
       {:else if !filteredPending.length}
-        <p class="muted py-6 text-center text-sm">{pending.length ? 'No prescriptions match your search.' : 'Nothing pending — all prescriptions have been dispensed.'}</p>
+        <p class="text-muted-foreground py-6 text-center text-sm">{pending.length ? 'No prescriptions match your search.' : 'Nothing pending — all prescriptions have been dispensed.'}</p>
       {/if}
     </div>
   </Card>

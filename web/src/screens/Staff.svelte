@@ -106,14 +106,14 @@ import { Badge } from '../lib/components/ui/badge/index.js';
       <TableBody>
         {#each staff as s (s.id)}
           <TableRow>
-            <TableCell>{s.full_name}{#if s.phone}<br /><span class="muted">{s.phone}</span>{/if}</TableCell>
+            <TableCell>{s.full_name}{#if s.phone}<br /><span class="text-muted-foreground">{s.phone}</span>{/if}</TableCell>
             <TableCell>{s.job_title}</TableCell>
             <TableCell><Badge variant={badgeVariant(s.status)}>{s.status}</Badge></TableCell>
             <TableCell>{ugx(s.monthly_gross_ugx)}</TableCell>
             <TableCell><Button variant="secondary" size="sm" onclick={() => startEdit(s)}><SettingsIcon size={13} aria-hidden="true" /> Edit</Button></TableCell>
           </TableRow>
         {/each}
-        {#if !staff.length}<TableRow><TableCell colspan={5} class="muted">No staff found.</TableCell></TableRow>{/if}
+        {#if !staff.length}<TableRow><TableCell colspan={5} class="text-muted-foreground">No staff found.</TableCell></TableRow>{/if}
       </TableBody>
     </Table>
     </div>

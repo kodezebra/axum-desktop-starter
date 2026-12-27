@@ -255,7 +255,7 @@
 </script>
 
 {#if draftKey && coreDirty}
-  <p class="muted mb-2 text-xs">Draft saved locally{draftSavedAt ? ` · ${draftSavedAt}` : ''} — restored if you leave and return.</p>
+  <p class="text-muted-foreground mb-2 text-xs">Draft saved locally{draftSavedAt ? ` · ${draftSavedAt}` : ''} — restored if you leave and return.</p>
 {/if}
 {#if showComplaint}
   <Field label="Chief complaint (optional)" forId="{idPrefix}-complaint">
@@ -281,13 +281,13 @@
           {@const flag = rowFlag(row.key)}
           <TableRow>
             <TableCell><span class="font-medium">{row.label}</span></TableCell>
-            <TableCell class="muted font-mono text-xs">{refFor(row.key)}</TableCell>
+            <TableCell class="text-muted-foreground font-mono text-xs">{refFor(row.key)}</TableCell>
             <TableCell>
               <Input id={`${idPrefix}-${row.suffix}`} class="min-h-11 text-[15px] font-mono tabular-nums w-36" type="text" inputmode="decimal" aria-label={row.label} bind:value={fields[row.key]} oninput={() => (skipDraft = false)} onkeydown={(e) => onVitalKeydown(e, i)} />
             </TableCell>
             <TableCell class="w-10 text-center">
               {#if flag}
-                <span class={`status-dot ${flag.bad ? 'status-dot-bad' : 'status-dot-warn'}`} title={flag.label} aria-hidden="true"></span>
+                <span class={`h-2.5 w-2.5 shrink-0 rounded-full ${flag.bad ? 'bg-destructive shadow-[0_0_0_3px_color-mix(in_srgb,var(--destructive)_25%,transparent)]' : 'bg-warning'}`} title={flag.label} aria-hidden="true"></span>
                 <span class="sr-only">{flag.label}</span>
               {/if}
             </TableCell>
@@ -298,10 +298,10 @@
   </div>
   <div class="mt-2 flex flex-wrap items-center gap-2 border-t border-border pt-2">
     <span class="text-sm"><strong>{enteredCount} of {ROWS.length} entered</strong></span>
-    <span class="muted ml-auto hidden text-xs sm:inline">Enter moves to the next vital.</span>
+    <span class="text-muted-foreground ml-auto hidden text-xs sm:inline">Enter moves to the next vital.</span>
     <Button variant="default" type="submit" disabled={saving} aria-busy={saving || undefined}>{#if saving}<LoaderCircle class="animate-spin" />{/if}<Activity size={14} aria-hidden="true" /> {saving ? 'Recording…' : submitLabel}</Button>
   </div>
 </form>
 {#if warnings.length}
-  <p class="mt-2 flex items-center gap-1 text-xs font-semibold text-danger"><TriangleAlert size={13} aria-hidden="true" /> Check: {warnings.join(' · ')}</p>
+  <p class="mt-2 flex items-center gap-1 text-xs font-semibold text-destructive"><TriangleAlert size={13} aria-hidden="true" /> Check: {warnings.join(' · ')}</p>
 {/if}

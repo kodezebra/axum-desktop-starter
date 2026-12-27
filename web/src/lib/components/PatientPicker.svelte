@@ -60,7 +60,7 @@
 
 {#snippet allergyExtra({ option }: { option: CommandOption })}
   {#if option.allergies}
-    <span class="ml-auto flex shrink-0 items-center gap-1 rounded-full border border-danger px-1.5 py-0.5 text-[11px] font-semibold text-danger">
+    <span class="ml-auto flex shrink-0 items-center gap-1 rounded-full border border-destructive px-1.5 py-0.5 text-[11px] font-semibold text-destructive">
       <TriangleAlert size={11} aria-hidden="true" /> Allergy
     </span>
   {/if}
@@ -71,10 +71,10 @@
     <div class="input flex items-center gap-2">
       <span class="min-w-0 truncate">
         <span class="font-semibold">{selected.first_name} {selected.last_name}</span>
-        <span class="muted"> · {selected.patient_number} · {selected.sex}{#if selected.date_of_birth} · {selected.date_of_birth}{/if}</span>
+        <span class="text-muted-foreground"> · {selected.patient_number} · {selected.sex}{#if selected.date_of_birth} · {selected.date_of_birth}{/if}</span>
       </span>
       {#if selected.allergies}
-        <span class="flex shrink-0 items-center gap-1 rounded-full border border-danger px-1.5 py-0.5 text-[11px] font-semibold text-danger">
+        <span class="flex shrink-0 items-center gap-1 rounded-full border border-destructive px-1.5 py-0.5 text-[11px] font-semibold text-destructive">
           <TriangleAlert size={11} aria-hidden="true" /> Allergy
         </span>
       {/if}

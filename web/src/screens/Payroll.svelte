@@ -113,9 +113,9 @@
         </tfoot>
       </Table>
       </div>
-      <p class="muted mt-2 text-sm">Employer NSSF: {ugx(preview.total_nssf_employer_ugx)}</p>
+      <p class="text-muted-foreground mt-2 text-sm">Employer NSSF: {ugx(preview.total_nssf_employer_ugx)}</p>
     {:else}
-      <p class="muted mt-3 text-sm">Choose a period and preview before finalizing.</p>
+      <p class="text-muted-foreground mt-3 text-sm">Choose a period and preview before finalizing.</p>
     {/if}
   </Card>
 
@@ -129,13 +129,13 @@
           <TableRow><TableCell class="font-semibold">{r.period}</TableCell><TableCell>{ugx(r.total_gross_ugx)}</TableCell><TableCell>{ugx(r.total_net_ugx)}</TableCell>
           <TableCell><Button variant="secondary" onclick={() => openRun(r.id)}>View</Button></TableCell></TableRow>
         {/each}
-        {#if !runs.length}<TableRow><TableCell colspan={4} class="muted">No runs yet.</TableCell></TableRow>{/if}
+        {#if !runs.length}<TableRow><TableCell colspan={4} class="text-muted-foreground">No runs yet.</TableCell></TableRow>{/if}
       </TableBody>
     </Table>
     </div>
 
     {#if detail}
-      <p class="label mt-4">Run {detail.run.period}</p>
+      <p class="mb-1 block text-[11px] font-semibold uppercase tracking-[0.04em] text-muted-foreground mt-4">Run {detail.run.period}</p>
       <div class="table-wrap">
       <Table>
         <TableHeader><TableRow><TableHead>Staff</TableHead><TableHead>Gross</TableHead><TableHead>PAYE</TableHead><TableHead>NSSF</TableHead><TableHead>Net</TableHead></TableRow></TableHeader>

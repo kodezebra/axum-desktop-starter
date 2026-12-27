@@ -465,7 +465,7 @@ import { Badge } from '../lib/components/ui/badge/index.js';
 {#snippet allergyBadge(q: QueueEntryView)}
   {#if q.allergies}
     <span
-      class="inline-flex items-center gap-1 rounded-full border border-danger px-1.5 py-0.5 text-[11px] font-semibold text-danger"
+      class="inline-flex items-center gap-1 rounded-full border border-destructive px-1.5 py-0.5 text-[11px] font-semibold text-destructive"
       title={q.allergies}
     >
       <TriangleAlert size={11} aria-hidden="true" /> Allergy<span class="sr-only">: {q.allergies}</span>
@@ -480,11 +480,11 @@ import { Badge } from '../lib/components/ui/badge/index.js';
 {/snippet}
 
 {#snippet waitBar(w: { mins: number; over: boolean; pct: number })}
-  <span class={`font-mono tabular-nums ${w.over ? 'font-semibold text-danger' : ''}`}>
+  <span class={`font-mono tabular-nums ${w.over ? 'font-semibold text-destructive' : ''}`}>
     {w.mins}m{#if w.over} <span class="text-xs font-semibold">over {WAIT_TARGET_MIN} min</span>{/if}
   </span>
-  <span class="mt-1 block h-1.5 w-16 overflow-hidden rounded bg-surface-2" aria-hidden="true">
-    <span class="block h-full {w.over ? 'bg-danger' : 'bg-primary'}" style="width:{w.pct}%"></span>
+  <span class="mt-1 block h-1.5 w-16 overflow-hidden rounded bg-secondary" aria-hidden="true">
+    <span class="block h-full {w.over ? 'bg-destructive' : 'bg-primary'}" style="width:{w.pct}%"></span>
   </span>
 {/snippet}
 
@@ -492,20 +492,20 @@ import { Badge } from '../lib/components/ui/badge/index.js';
 {#snippet queuePanel()}
   {#if triageEntry}
     <Card class="gap-0 p-4 scroll-mt-2" bind:ref={detailEl}>
-      <div class="sticky top-0 z-10 -mx-4 -mt-4 mb-3 flex flex-wrap items-center gap-2 border-b border-border bg-surface px-4 pt-4 pb-3">
+      <div class="sticky top-0 z-10 -mx-4 -mt-4 mb-3 flex flex-wrap items-center gap-2 border-b border-border bg-card px-4 pt-4 pb-3">
         <Button variant="secondary" class="min-h-11" onclick={closeTriage}><ArrowLeft size={14} aria-hidden="true" /> Queue</Button>
         <h2 id="qu-triage-heading" tabindex="-1" bind:this={triageHeading} class="font-semibold">
-          {triageEntry.patient_name} <span class="muted text-sm font-normal">{triageEntry.patient_number}</span>
+          {triageEntry.patient_name} <span class="text-muted-foreground text-sm font-normal">{triageEntry.patient_number}</span>
         </h2>
         {@render allergyBadge(triageEntry)}
         {@render priorityBadge(triageEntry)}
         <span class="ml-auto text-right">{@render waitBar(waitInfo(triageEntry))}</span>
       </div>
-      <p class="muted text-sm">
+      <p class="text-muted-foreground text-sm">
         {triageEntry.department || 'General'} · {triageEntry.priority} · {triageEntry.status.replaceAll('_', ' ')}
       </p>
       {#if triageEntry.chief_complaint || triageEntry.vitals_summary}
-        <p class="muted mt-1 text-sm">
+        <p class="text-muted-foreground mt-1 text-sm">
           {#if triageEntry.chief_complaint}Complaint: “{triageEntry.chief_complaint}”{/if}
           {#if triageEntry.vitals_summary}
             {#if triageEntry.chief_complaint} · {/if}Latest: {triageEntry.vitals_summary}{#if triageEntry.vitals_recorded_at} · {fmtDate(triageEntry.vitals_recorded_at)}{/if}
@@ -514,20 +514,20 @@ import { Badge } from '../lib/components/ui/badge/index.js';
       {/if}
       {#if triageEntry.status === 'IN_PROGRESS'}
         <div class="mt-3 flex flex-wrap items-center gap-2">
-          <p class="text-sm"><strong>In encounter</strong> <span class="muted">· started, not yet closed</span></p>
+          <p class="text-sm"><strong>In encounter</strong> <span class="text-muted-foreground">· started, not yet closed</span></p>
           {#if canOpenConsultation}
             <Button variant="default" class="ml-auto min-h-11" onclick={() => { if (triageEntry.encounter_id) { store.encounterId = triageEntry.encounter_id; store.screen = 'consultation'; } }}>Open encounter</Button>
           {/if}
         </div>
-        <p class="muted mt-2 text-sm">
+        <p class="text-muted-foreground mt-2 text-sm">
           {#if triageEntry.vitals_summary}Vitals recorded at triage are shown above and handed to the clinician.{:else}No vitals were recorded for this visit.{/if}
         </p>
       {:else}
         <div class="mt-3 flex flex-wrap items-center gap-2 rounded-lg border border-border px-3 py-2">
           <span class="text-sm">
-            {#if triageEntry.status === 'TRIAGED'}<strong>Triaged ✓</strong> <span class="muted">· {canOpenConsultation ? 'next: start the encounter' : 'ready for the clinician'}</span>
-            {:else if triageEntry.status === 'CALLED'}<strong>Patient called</strong> <span class="muted">· {canOpenConsultation ? 'next: start the encounter' : 'waiting for the clinician'}</span>
-            {:else}<strong>Waiting</strong> <span class="muted">· triage is optional</span>{/if}
+            {#if triageEntry.status === 'TRIAGED'}<strong>Triaged ✓</strong> <span class="text-muted-foreground">· {canOpenConsultation ? 'next: start the encounter' : 'ready for the clinician'}</span>
+            {:else if triageEntry.status === 'CALLED'}<strong>Patient called</strong> <span class="text-muted-foreground">· {canOpenConsultation ? 'next: start the encounter' : 'waiting for the clinician'}</span>
+            {:else}<strong>Waiting</strong> <span class="text-muted-foreground">· triage is optional</span>{/if}
           </span>
           <span class="ml-auto flex gap-2">
             {#if triageEntry.status === 'WAITING'}
@@ -543,9 +543,9 @@ import { Badge } from '../lib/components/ui/badge/index.js';
         <section class="mt-3 rounded-lg border border-border">
           <h3 class="border-b border-border px-3 py-2 text-sm font-semibold">
             {#if triageEntry.vitals_summary || triageEntry.chief_complaint}
-              Triage vitals <span class="muted font-normal">· recorded for this visit</span>
+              Triage vitals <span class="text-muted-foreground font-normal">· recorded for this visit</span>
             {:else}
-              Triage vitals <span class="muted font-normal">(optional)</span>
+              Triage vitals <span class="text-muted-foreground font-normal">(optional)</span>
             {/if}
           </h3>
           <div class="p-3">
@@ -563,15 +563,15 @@ import { Badge } from '../lib/components/ui/badge/index.js';
                 />
               {/key}
             {:else}
-              <p class="muted text-sm">Loading recorded vitals…</p>
+              <p class="text-muted-foreground text-sm">Loading recorded vitals…</p>
             {/if}
-            <p class="muted mt-2 text-xs">The clinician receives these vitals when they start the encounter. Leave anything you did not measure blank.</p>
+            <p class="text-muted-foreground mt-2 text-xs">The clinician receives these vitals when they start the encounter. Leave anything you did not measure blank.</p>
           </div>
         </section>
       {/if}
       {#if isActive(triageEntry)}
         {#if confirmQueue?.id === triageEntry.id}
-          <div class="mt-3 rounded-lg border border-danger/50 bg-accent-soft p-2">
+          <div class="mt-3 rounded-lg border border-destructive/50 bg-accent p-2">
             <p class="text-sm font-medium">
               {confirmQueue.action === 'cancel' ? 'Cancel' : 'Mark no-show'} {who(triageEntry)}?
             </p>
@@ -595,8 +595,8 @@ import { Badge } from '../lib/components/ui/badge/index.js';
     <Card class="gap-0 p-4" bind:ref={listEl}>
       <div class="mb-3 flex flex-wrap items-center gap-2">
         <h2 class="font-semibold">Today's queue</h2>
-        <span class="muted text-sm">{filteredQueue.length} shown</span>
-        <span class="muted hidden text-xs lg:inline">Called first, then EMERGENCY &gt; URGENT &gt; arrival · Auto-updates</span>
+        <span class="text-muted-foreground text-sm">{filteredQueue.length} shown</span>
+        <span class="text-muted-foreground hidden text-xs lg:inline">Called first, then EMERGENCY &gt; URGENT &gt; arrival · Auto-updates</span>
         <div class="relative ml-auto flex w-full items-center sm:w-64">
           <Input bind:ref={searchRef} bind:value={queueSearch} class="min-h-11 pr-8 text-[15px]" placeholder="Search patient…" aria-label="Search queue" />
           {#if queueSearch}
@@ -608,7 +608,7 @@ import { Badge } from '../lib/components/ui/badge/index.js';
         <Button variant="default" class="min-h-11" onclick={() => (addWalkinOpen = true)}><Plus size={14} aria-hidden="true" /> Add walk-in</Button>
       </div>
       {#if prepaid}
-        <div class="mb-3 rounded-lg border border-warning bg-accent-soft p-3">
+        <div class="mb-3 rounded-lg border border-warning bg-accent p-3">
           <div class="flex flex-wrap items-center gap-2">
             <p class="font-semibold">Consultation fee — {prepaid.label} · {ugx(Number(prepaid.amount) || 0)}</p>
             {#if !showPrepaidForm}
@@ -671,20 +671,20 @@ import { Badge } from '../lib/components/ui/badge/index.js';
           <div class="flex min-h-[60px] flex-wrap items-center gap-3 rounded-lg border border-border px-4 py-2">
             <button
               type="button"
-              class="min-w-0 flex-1 rounded-md text-left transition-colors hover:bg-accent-soft"
+              class="min-w-0 flex-1 rounded-md text-left transition-colors hover:bg-accent"
               title={detailTip(q)}
               aria-label={`Open triage details for ${q.patient_name}`}
               onclick={(e) => openTriage(q, e)}
             >
               <span class="flex flex-wrap items-center gap-2">
                 <span class="truncate text-[15px] font-semibold underline decoration-dotted underline-offset-4">{q.patient_name}</span>
-                <ChevronRight size={14} class="muted shrink-0" aria-hidden="true" />
+                <ChevronRight size={14} class="text-muted-foreground shrink-0" aria-hidden="true" />
                 {@render allergyBadge(q)}
                 {@render priorityBadge(q)}
               </span>
-              <span class="muted block font-mono text-xs">{q.patient_number}{#if q.department} · {q.department}{/if}</span>
+              <span class="text-muted-foreground block font-mono text-xs">{q.patient_number}{#if q.department} · {q.department}{/if}</span>
               {#if q.chief_complaint}<span class="block truncate text-sm">“{q.chief_complaint}”</span>{/if}
-              {#if q.vitals_summary}<span class="muted block truncate text-xs">Latest: {q.vitals_summary}{#if q.vitals_recorded_at} · {fmtDate(q.vitals_recorded_at)}{/if}</span>{/if}
+              {#if q.vitals_summary}<span class="text-muted-foreground block truncate text-xs">Latest: {q.vitals_summary}{#if q.vitals_recorded_at} · {fmtDate(q.vitals_recorded_at)}{/if}</span>{/if}
               {#if q.pending_lab_count > 0 || q.completed_lab_count > 0 || q.invoice_id}
                 <span class="mt-1 flex flex-wrap items-center gap-1.5">
                   {#if q.pending_lab_count > 0}
@@ -707,7 +707,7 @@ import { Badge } from '../lib/components/ui/badge/index.js';
             </button>
             <span class="shrink-0 text-right">{@render waitBar(w)}</span>
             {#if confirmQueue?.id === q.id}
-              <div class="w-full rounded-lg border border-danger/50 bg-accent-soft p-2 sm:w-auto">
+              <div class="w-full rounded-lg border border-destructive/50 bg-accent p-2 sm:w-auto">
                 <p class="text-sm font-medium">
                   {confirmQueue.action === 'cancel' ? 'Cancel visit' : 'Mark no-show'} for {q.patient_name}?
                 </p>
@@ -743,14 +743,14 @@ import { Badge } from '../lib/components/ui/badge/index.js';
                       {/snippet}
                     </DropdownMenu.Trigger>
                     <DropdownMenu.Content class="w-60 rounded-lg" align="end">
-                      <DropdownMenu.Item class="menu-item" onSelect={() => openQueueEdit(q)}>
+                      <DropdownMenu.Item onSelect={() => openQueueEdit(q)}>
                         Edit priority / department
                       </DropdownMenu.Item>
-                      <DropdownMenu.Item class="menu-item" onSelect={() => (confirmQueue = { id: q.id, action: 'noshow' })}>
+                      <DropdownMenu.Item onSelect={() => (confirmQueue = { id: q.id, action: 'noshow' })}>
                         Mark no-show
                       </DropdownMenu.Item>
-                      <DropdownMenu.Separator class="menu-separator" />
-                      <DropdownMenu.Item class="menu-item text-danger" onSelect={() => (confirmQueue = { id: q.id, action: 'cancel' })}>
+                      <DropdownMenu.Separator />
+                      <DropdownMenu.Item class="text-destructive" onSelect={() => (confirmQueue = { id: q.id, action: 'cancel' })}>
                         Cancel visit
                       </DropdownMenu.Item>
                     </DropdownMenu.Content>
@@ -763,15 +763,15 @@ import { Badge } from '../lib/components/ui/badge/index.js';
           {#if !loaded}
             {#each [1, 2, 3] as i (i)}
               <div class="animate-pulse rounded-lg border border-border p-3" aria-hidden="true">
-                <div class="bg-surface-2 h-4 w-2/3 rounded"></div>
-                <div class="bg-surface-2 mt-2 h-4 w-1/2 rounded"></div>
+                <div class="bg-secondary h-4 w-2/3 rounded"></div>
+                <div class="bg-secondary mt-2 h-4 w-1/2 rounded"></div>
               </div>
             {/each}
             <span class="sr-only">Loading queue…</span>
           {:else if !queue.length}
-            <p class="muted py-6 text-center text-sm">Queue is empty. Add a walk-in to get started.</p>
+            <p class="text-muted-foreground py-6 text-center text-sm">Queue is empty. Add a walk-in to get started.</p>
           {:else}
-            <p class="muted py-6 text-center text-sm">No patients in this group.</p>
+            <p class="text-muted-foreground py-6 text-center text-sm">No patients in this group.</p>
           {/if}
         {/each}
       </div>
@@ -783,7 +783,7 @@ import { Badge } from '../lib/components/ui/badge/index.js';
   <Card class="gap-0 p-4">
     <div class="mb-3 flex flex-wrap items-center gap-2">
       <h2 class="font-semibold">Appointments</h2>
-      <span class="muted text-sm">{filteredAppointments.length} shown</span>
+      <span class="text-muted-foreground text-sm">{filteredAppointments.length} shown</span>
       <div class="relative ml-auto flex w-full items-center sm:w-64">
           <Input bind:ref={searchRef2} bind:value={apptSearch} class="min-h-11 pr-8 text-[15px]" placeholder="Search patient…" aria-label="Search appointments" />
           {#if apptSearch}
@@ -821,12 +821,12 @@ import { Badge } from '../lib/components/ui/badge/index.js';
               <span class="font-mono font-semibold">{a.appointment_date}{a.appointment_time ? ` ${a.appointment_time}` : ''}</span>
               <Badge variant={badgeVariant(a.status)}>{a.status}</Badge>
             </span>
-            <span class="block truncate text-[15px] font-semibold">{a.patient_name} <span class="muted font-mono text-xs">{a.patient_number}</span></span>
-            {#if a.reason}<span class="muted block truncate text-sm">{a.reason}</span>{/if}
+            <span class="block truncate text-[15px] font-semibold">{a.patient_name} <span class="text-muted-foreground font-mono text-xs">{a.patient_number}</span></span>
+            {#if a.reason}<span class="text-muted-foreground block truncate text-sm">{a.reason}</span>{/if}
           </div>
           {#if a.status === 'BOOKED'}
             {#if confirmApptId === a.id}
-              <div class="w-full rounded-lg border border-danger/50 bg-accent-soft p-2 sm:w-auto">
+              <div class="w-full rounded-lg border border-destructive/50 bg-accent p-2 sm:w-auto">
                 <p class="text-sm font-medium">Cancel appointment for {a.patient_name}?</p>
                 <div class="mt-2 flex gap-2">
                   <Button variant="secondary" class="min-h-10 flex-1 justify-center" autofocus onclick={() => (confirmApptId = '')}>Keep</Button>
@@ -845,9 +845,9 @@ import { Badge } from '../lib/components/ui/badge/index.js';
         </div>
       {:else}
         {#if !loaded}
-          <p class="muted py-6 text-center text-sm">Loading appointments…</p>
+          <p class="text-muted-foreground py-6 text-center text-sm">Loading appointments…</p>
         {:else}
-          <p class="muted py-6 text-center text-sm">No appointments match this view.</p>
+          <p class="text-muted-foreground py-6 text-center text-sm">No appointments match this view.</p>
         {/if}
       {/each}
     </div>
@@ -857,7 +857,7 @@ import { Badge } from '../lib/components/ui/badge/index.js';
 {#if store.patient}
   <Card class="gap-0 p-4 mb-4 flex flex-wrap items-center gap-2">
     <p class="text-sm">
-      <span class="font-semibold">{store.patient.first_name} {store.patient.last_name}</span> <span class="muted font-mono text-xs">{store.patient.patient_number}</span>
+      <span class="font-semibold">{store.patient.first_name} {store.patient.last_name}</span> <span class="text-muted-foreground font-mono text-xs">{store.patient.patient_number}</span>
       <span class="font-semibold text-success">— selected for walk-in &amp; booking</span>
     </p>
     <Button variant="ghost" size="sm" class="ml-auto" onclick={() => selectPatient(null)}>Clear</Button>
@@ -926,12 +926,12 @@ import { Badge } from '../lib/components/ui/badge/index.js';
       onclear={() => { patientError = ''; selectPatient(null); }}
     />
     {#if patientError}
-      <p class="flex items-center gap-1 text-sm text-danger" role="alert">
+      <p class="flex items-center gap-1 text-sm text-destructive" role="alert">
         <TriangleAlert size={14} aria-hidden="true" />{patientError}
       </p>
     {/if}
     {#if existingQueueEntry}
-      <div class="flex flex-wrap items-center gap-2 rounded-lg border border-warning bg-accent-soft p-2 text-sm" role="alert">
+      <div class="flex flex-wrap items-center gap-2 rounded-lg border border-warning bg-accent p-2 text-sm" role="alert">
         <TriangleAlert size={14} aria-hidden="true" />
         <span>Already in today's queue ({existingQueueEntry.status.replaceAll('_', ' ')}).</span>
         <Button variant="secondary" size="sm" class="ml-auto" onclick={openExistingQueueEntry}>Open existing entry</Button>
@@ -941,7 +941,7 @@ import { Badge } from '../lib/components/ui/badge/index.js';
       <Input id="qu-department" list="qu-dept-list" bind:value={department} placeholder="General, Dental…" onkeydown={(e) => { if (e.key === 'Enter') { e.preventDefault(); void walkIn(); } }} />
       <span class="mt-1 flex flex-wrap gap-1">
         {#each ['General', 'Dental', 'Outpatient'] as d (d)}
-          <button type="button" aria-pressed={department === d} class="min-h-9 rounded-full border border-border px-3 text-xs {department === d ? 'border-accent bg-primary text-accent-ink' : ''}" onclick={() => (department = d)}>{d}</button>
+          <button type="button" aria-pressed={department === d} class="min-h-9 rounded-full border border-border px-3 text-xs {department === d ? 'border-primary bg-primary text-primary-foreground' : ''}" onclick={() => (department = d)}>{d}</button>
         {/each}
       </span>
     </Field>
@@ -1044,7 +1044,7 @@ import { Badge } from '../lib/components/ui/badge/index.js';
       onclear={() => { patientError = ''; selectPatient(null); }}
     />
     {#if patientError}
-      <p class="flex items-center gap-1 text-sm text-danger" role="alert">
+      <p class="flex items-center gap-1 text-sm text-destructive" role="alert">
         <TriangleAlert size={14} aria-hidden="true" />{patientError}
       </p>
     {/if}
@@ -1054,7 +1054,7 @@ import { Badge } from '../lib/components/ui/badge/index.js';
         <Input id="qu-appt-time" type="time" step="900" aria-label="Appointment time" bind:value={apptTime} />
         <span class="mt-1 flex flex-wrap gap-1">
           {#each ['09:00', '14:00'] as t (t)}
-            <button type="button" aria-pressed={apptTime === t} class="min-h-9 rounded-full border border-border px-3 text-xs {apptTime === t ? 'border-accent bg-primary text-accent-ink' : ''}" onclick={() => (apptTime = t)}>{t}</button>
+            <button type="button" aria-pressed={apptTime === t} class="min-h-9 rounded-full border border-border px-3 text-xs {apptTime === t ? 'border-primary bg-primary text-primary-foreground' : ''}" onclick={() => (apptTime = t)}>{t}</button>
           {/each}
         </span>
       </Field>
@@ -1063,7 +1063,7 @@ import { Badge } from '../lib/components/ui/badge/index.js';
       <Input id="qu-reason" list="qu-appt-reason-list" bind:value={apptReason} />
       <span class="mt-1 flex flex-wrap gap-1">
         {#each ['Follow-up', 'Review results', 'Medication refill', 'Consultation', 'Vaccination', 'Antenatal visit'] as r (r)}
-          <button type="button" aria-pressed={apptReason === r} class="min-h-9 rounded-full border border-border px-3 text-xs {apptReason === r ? 'border-accent bg-primary text-accent-ink' : ''}" onclick={() => (apptReason = r)}>{r}</button>
+          <button type="button" aria-pressed={apptReason === r} class="min-h-9 rounded-full border border-border px-3 text-xs {apptReason === r ? 'border-primary bg-primary text-primary-foreground' : ''}" onclick={() => (apptReason = r)}>{r}</button>
         {/each}
       </span>
     </Field>

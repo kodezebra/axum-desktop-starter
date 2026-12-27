@@ -45,7 +45,7 @@ import { Badge } from '../../lib/components/ui/badge/index.js';
   <h4 class="mb-2 font-semibold">Patient results &amp; trend</h4>
   {#if store.patient}
     {#if patientResultsQuery.isLoading}
-      <p class="muted mb-2 text-sm">Loading results for {store.patient.first_name} {store.patient.last_name}…</p>
+      <p class="text-muted-foreground mb-2 text-sm">Loading results for {store.patient.first_name} {store.patient.last_name}…</p>
     {:else if patientResults.length}
       <div class="table-wrap">
         <Table>
@@ -57,7 +57,7 @@ import { Badge } from '../../lib/components/ui/badge/index.js';
                 <TableCell class="font-mono">{formatResult(r)}</TableCell>
                 <TableCell>
                   {#if r.flag_label}<Badge variant={badgeVariant(r.flag)}>{r.flag_label}</Badge>{/if}
-                  <span class="muted text-xs">{r.status}</span>
+                  <span class="text-muted-foreground text-xs">{r.status}</span>
                 </TableCell>
                 <TableCell>{fmtDate(r.created_at)}</TableCell>
               </TableRow>
@@ -66,7 +66,7 @@ import { Badge } from '../../lib/components/ui/badge/index.js';
         </Table>
       </div>
     {:else}
-      <p class="muted mb-2 text-sm">No lab results yet for {store.patient.first_name} {store.patient.last_name}.</p>
+      <p class="text-muted-foreground mb-2 text-sm">No lab results yet for {store.patient.first_name} {store.patient.last_name}.</p>
     {/if}
     <div class="mt-3 flex items-end gap-2">
       <Field label="Trend by test" class="flex-1">
@@ -82,7 +82,7 @@ import { Badge } from '../../lib/components/ui/badge/index.js';
       </Field>
     </div>
     {#if trendQuery.isLoading && trendTestId}
-      <p class="muted mt-2 text-sm">Loading trend…</p>
+      <p class="text-muted-foreground mt-2 text-sm">Loading trend…</p>
     {:else if trend.length}
       <div class="table-wrap mt-2">
         <Table>

@@ -56,7 +56,7 @@ import { Badge } from '../../lib/components/ui/badge/index.js';
 <Card class="gap-0 p-4">
   <div class="mb-3 flex flex-wrap items-center gap-2">
     <h3 class="font-semibold">Orders</h3>
-    <span class="muted text-sm">{filteredOrders.length} shown</span>
+    <span class="text-muted-foreground text-sm">{filteredOrders.length} shown</span>
     <div class="relative ml-auto flex w-full items-center sm:w-64">
       <Input bind:ref={searchRef} bind:value={orderSearch} class="min-h-11 pr-8 text-[15px]" placeholder="Search patient or order no…" aria-label="Search orders" />
       {#if orderSearch}
@@ -84,7 +84,7 @@ import { Badge } from '../../lib/components/ui/badge/index.js';
             {o.order.order_number} · {o.patient_number}
           </span>
         </span>
-        <span class="muted hidden shrink-0 text-xs md:inline">
+        <span class="text-muted-foreground hidden shrink-0 text-xs md:inline">
           {o.result_count}/{o.item_count} results · {o.order.priority}
         </span>
         {#if o.has_billing_account}
@@ -98,11 +98,11 @@ import { Badge } from '../../lib/components/ui/badge/index.js';
       </Button>
     {/each}
     {#if loading}
-      <p class="muted py-6 text-center text-sm">Loading orders…</p>
+      <p class="text-muted-foreground py-6 text-center text-sm">Loading orders…</p>
     {:else if !filteredOrders.length}
       <div class="flex flex-col items-center gap-3 py-10 text-center">
-        <FlaskConical size={28} class="muted" aria-hidden="true" />
-        <p class="muted text-sm">No orders match.</p>
+        <FlaskConical size={28} class="text-muted-foreground" aria-hidden="true" />
+        <p class="text-muted-foreground text-sm">No orders match.</p>
         {#if !orders.length}
           <Button variant="default" class="min-h-11" onclick={onneworder}>
             <Plus size={14} aria-hidden="true" /> New order

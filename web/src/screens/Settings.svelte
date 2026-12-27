@@ -492,7 +492,7 @@
             <ToggleGroup.Item value={opt.value}>{opt.label}</ToggleGroup.Item>
           {/each}
         </ToggleGroup.Root>
-        <p class="muted mt-1 text-xs">Row spacing for all tables. Large is easiest to read at a distance.</p>
+        <p class="text-muted-foreground mt-1 text-xs">Row spacing for all tables. Large is easiest to read at a distance.</p>
       </div>
       <div class="mt-3 flex items-center gap-2">
         <Label>Display zoom</Label>
@@ -506,7 +506,7 @@
     {#if store.user?.role === 'ADMIN'}
       <Card class="gap-0 p-4">
         <h3 class="mb-2 font-semibold">Pricing</h3>
-        <p class="muted mb-3 text-sm">
+        <p class="text-muted-foreground mb-3 text-sm">
           Consultation fee on new visit bills from now on; existing invoices keep their amounts.
           In step-by-step mode it is collected at check-in when set above zero. Lab and medicine
           prices are edited in the Laboratory and Pharmacy screens.
@@ -536,7 +536,7 @@
               <ToggleGroup.Item value={opt.value}>{opt.label}</ToggleGroup.Item>
             {/each}
           </ToggleGroup.Root>
-          <p class="muted mt-1 text-xs">
+          <p class="text-muted-foreground mt-1 text-xs">
             Step by step: cashier collects consultation fee at check-in, lab fee when the test is
             ordered, medicine fee when prepared — doctors, lab and pharmacy never handle money.
             Checkout: one payment at the end of the visit. The bill itself is automatic in both modes.
@@ -549,7 +549,7 @@
     {#if store.user?.role === 'ADMIN'}
       <Card class="gap-0 p-4">
         <h3 class="mb-2 font-semibold">Facility &amp; documents</h3>
-        <p class="muted mb-3 text-sm">
+        <p class="text-muted-foreground mb-3 text-sm">
           Name, contacts and logo printed on invoices, receipts and lab results.
           Leave a field empty to hide it on documents.
         </p>
@@ -581,29 +581,29 @@
               <input type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" class="hidden" onchange={onLogoFile} />
             </label>
             {#if facility.logo_data_url}
-              <img src={facility.logo_data_url} alt="Facility logo preview" class="h-10 w-auto rounded border border-border bg-surface px-1" />
+              <img src={facility.logo_data_url} alt="Facility logo preview" class="h-10 w-auto rounded border border-border bg-card px-1" />
               <Button type="button" size="sm" variant="ghost" onclick={() => (facility.logo_data_url = null)}>Remove</Button>
             {/if}
-            <span class="muted text-xs">PNG/JPG/WebP/SVG, under 2 MB; large images are shrunk automatically.</span>
+            <span class="text-muted-foreground text-xs">PNG/JPG/WebP/SVG, under 2 MB; large images are shrunk automatically.</span>
           </div>
-          <div class="mt-3 rounded-lg border border-border bg-surface p-3" aria-hidden="true">
-            <div class="flex items-center gap-3 border-b-[3px] border-accent pb-2">
+          <div class="mt-3 rounded-lg border border-border bg-card p-3" aria-hidden="true">
+            <div class="flex items-center gap-3 border-b-[3px] border-primary pb-2">
               {#if facility.logo_data_url}
                 <img src={facility.logo_data_url} alt="" class="h-10 w-auto object-contain" />
               {/if}
               <div class="min-w-0">
                 <p class="truncate font-extrabold">{facility.name || 'Dr Oryx'}</p>
-                <p class="muted truncate text-[11px]">
+                <p class="text-muted-foreground truncate text-[11px]">
                   {[facilityAddressLine(facility.address, facility.city), [facility.phone, facility.email, facility.website].filter(Boolean).join(' · ')].filter(Boolean).join(' · ') || 'Clinic · Laboratory · Pharmacy'}
                 </p>
               </div>
-              <span class="muted ml-auto shrink-0 text-xs">Invoice INV-…</span>
+              <span class="text-muted-foreground ml-auto shrink-0 text-xs">Invoice INV-…</span>
             </div>
-            <p class="muted mt-1 text-[11px]">Letterhead preview</p>
+            <p class="text-muted-foreground mt-1 text-[11px]">Letterhead preview</p>
           </div>
           <label class="mt-3 flex min-h-11 items-center gap-2 text-sm">
             <Checkbox class="h-5 w-5 shrink-0" bind:checked={facility.show_icd_refs} />
-            <span>Show ICD-10 references <span class="muted text-xs">(in consultation diagnoses and printed documents; codes are still stored and used for suggestions)</span></span>
+            <span>Show ICD-10 references <span class="text-muted-foreground text-xs">(in consultation diagnoses and printed documents; codes are still stored and used for suggestions)</span></span>
           </label>
           <Button variant="default" type="submit" class="mt-3" disabled={savingFacility} aria-busy={savingFacility || undefined}>{#if savingFacility}<LoaderCircle class="animate-spin" />{/if}Save facility details</Button>
         </form>
@@ -613,7 +613,7 @@
     {#if store.user?.role === 'ADMIN'}
       <Card class="gap-0 p-4">
         <h3 class="mb-2 font-semibold">Vitals reference ranges</h3>
-        <p class="muted mb-3 text-sm">
+        <p class="text-muted-foreground mb-3 text-sm">
           Normal ranges shown beside vitals entry; values outside flag amber (SpO₂ far below flags red).
           Changes apply to new entries everywhere.
         </p>
@@ -626,7 +626,7 @@
               <Field label={label}>
                 <span class="flex items-center gap-1">
                   <Input class="font-mono" type="text" inputmode="decimal" aria-label={`${label} low`} bind:value={vitalsForm[lowKey]} />
-                  <span class="muted" aria-hidden="true">–</span>
+                  <span class="text-muted-foreground" aria-hidden="true">–</span>
                   <Input class="font-mono" type="text" inputmode="decimal" aria-label={`${label} high`} bind:value={vitalsForm[highKey]} />
                 </span>
               </Field>
@@ -645,7 +645,7 @@
         <h3 class="font-semibold">Note phrases</h3>
         <Button size="sm" variant="ghost" class="ml-auto" onclick={() => void printPhraseReference()}>Print reference</Button>
       </div>
-      <p class="muted mb-3 text-sm">
+      <p class="text-muted-foreground mb-3 text-sm">
         Type <span class="font-mono">.abbreviation</span> followed by Space or Enter in a SOAP note to expand it.
         Your phrases follow your login; system phrases are available to everyone.
       </p>
@@ -660,14 +660,14 @@
           {/each}
         </ul>
       {:else}
-        <p class="muted mb-3 text-sm">No personal phrases yet.</p>
+        <p class="text-muted-foreground mb-3 text-sm">No personal phrases yet.</p>
       {/if}
       <form class="grid gap-2 sm:grid-cols-[180px_1fr_auto] sm:items-end" onsubmit={submitPhrase}>
         <Field label="Abbreviation" forId="se-phrase-abbr"><Input id="se-phrase-abbr" class="font-mono" required maxlength={24} bind:value={phraseForm.abbreviation} placeholder="malaria-plan" /></Field>
         <Field label="Expansion" forId="se-phrase-expansion"><Input id="se-phrase-expansion" required maxlength={1000} bind:value={phraseForm.expansion} placeholder="Text inserted into the note…" /></Field>
         <Button variant="default" type="submit" disabled={savingPhrase} aria-busy={savingPhrase || undefined}>{#if savingPhrase}<LoaderCircle class="animate-spin" />{/if}Save phrase</Button>
       </form>
-      <p class="muted mt-3 text-xs">
+      <p class="text-muted-foreground mt-3 text-xs">
         System phrases:
         {#each Object.keys(SYSTEM_PHRASES) as abbr (abbr)}
           <span class="font-mono">.{abbr}</span>{' '}
@@ -677,7 +677,7 @@
 
     <Card class="gap-0 p-4">
       <h3 class="mb-2 font-semibold">Your data</h3>
-      <p class="muted mb-3 text-sm">
+      <p class="text-muted-foreground mb-3 text-sm">
         Export writes all patients as JSON. Import creates them as <strong>new</strong> patients with
         fresh numbers. Backups/restores are whole-database snapshots (administrator only).
       </p>
@@ -695,8 +695,8 @@
       </div>
       {#if diag}
         <dl class="mt-3 grid grid-cols-[130px_1fr] gap-y-1 text-sm">
-          <dt class="muted">Data folder</dt><dd class="break-all">{diag.dataDir}</dd>
-          <dt class="muted">Integrity</dt><dd>{diag.integrity}</dd>
+          <dt class="text-muted-foreground">Data folder</dt><dd class="break-all">{diag.dataDir}</dd>
+          <dt class="text-muted-foreground">Integrity</dt><dd>{diag.integrity}</dd>
         </dl>
       {/if}
     </Card>
@@ -707,7 +707,7 @@
       <h3 class="font-semibold">Recent log</h3>
       <Button variant="secondary" onclick={loadDiag} class="ml-auto">Refresh</Button>
     </div>
-    <pre class="max-h-[480px] overflow-auto rounded-lg border p-3 text-xs border-border bg-surface-2">{logs || 'Select Refresh to load diagnostics and logs (administrator sign-in required).'}</pre>
+    <pre class="max-h-[480px] overflow-auto rounded-lg border p-3 text-xs border-border bg-secondary">{logs || 'Select Refresh to load diagnostics and logs (administrator sign-in required).'}</pre>
   </Card>
 </div>
 

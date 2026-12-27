@@ -44,7 +44,7 @@
 </script>
 
 {#if error}
-  <Card class="gap-0 p-4 mb-4 text-danger">{error} — check connection, then refresh.</Card>
+  <Card class="gap-0 p-4 mb-4 text-destructive">{error} — check connection, then refresh.</Card>
 {/if}
 
 {#if summary}
@@ -53,7 +53,7 @@
       <button class="card text-left hover:opacity-90" onclick={() => go(c.screen)}>
         <div class="flex items-center justify-between">
           <Label>{c.label}</Label>
-          <c.icon size={18} class="muted" />
+          <c.icon size={18} class="text-muted-foreground" />
         </div>
         <div class="text-3xl font-semibold">{c.value}</div>
       </button>
@@ -73,5 +73,5 @@
     </Card>
   {/if}
 {:else if !error}
-  <p class="muted">Loading…</p>
+  <p class="text-muted-foreground">Loading…</p>
 {/if}

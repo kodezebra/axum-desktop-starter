@@ -74,9 +74,9 @@
         {/if}
       </ul>
     {:else}
-      <p class="text-danger">Server not reachable.</p>
+      <p class="text-destructive">Server not reachable.</p>
     {/if}
-    <p class="muted mt-3 text-sm">
+    <p class="text-muted-foreground mt-3 text-sm">
       On other computers on the same private network, type the address above
       into a browser and sign in with their own user account. Nothing needs
       to be installed there.
@@ -87,7 +87,7 @@
       <Button variant="secondary" onclick={() => { pending = 'restart'; confirmOpen = true; }}><RotateCcw size={14} aria-hidden="true" /> Restart server</Button>
       <Button variant="destructive" onclick={() => { pending = 'quit'; confirmOpen = true; }}><Power size={14} aria-hidden="true" /> Shut down server</Button>
     </div>
-    <p class="muted mt-1 text-xs">Restart/shutdown only work from this computer (loopback) as an administrator.</p>
+    <p class="text-muted-foreground mt-1 text-xs">Restart/shutdown only work from this computer (loopback) as an administrator.</p>
   </Card>
 
   <Card class="gap-0 p-4">
@@ -97,14 +97,14 @@
     </div>
     {#if diag}
       <dl class="grid grid-cols-[130px_1fr] gap-y-1 text-sm">
-        <dt class="muted">Data folder</dt><dd class="break-all">{diag.dataDir}</dd>
-        <dt class="muted">Database</dt><dd class="break-all">{diag.dbPath} ({diag.dbSizeBytes.toLocaleString()} bytes)</dd>
-        <dt class="muted">Patients</dt><dd>{diag.patientCount}</dd>
-        <dt class="muted">Integrity</dt><dd>{diag.integrity}</dd>
-        <dt class="muted">Uptime</dt><dd>{Math.floor(diag.uptimeSecs / 60)} min</dd>
+        <dt class="text-muted-foreground">Data folder</dt><dd class="break-all">{diag.dataDir}</dd>
+        <dt class="text-muted-foreground">Database</dt><dd class="break-all">{diag.dbPath} ({diag.dbSizeBytes.toLocaleString()} bytes)</dd>
+        <dt class="text-muted-foreground">Patients</dt><dd>{diag.patientCount}</dd>
+        <dt class="text-muted-foreground">Integrity</dt><dd>{diag.integrity}</dd>
+        <dt class="text-muted-foreground">Uptime</dt><dd>{Math.floor(diag.uptimeSecs / 60)} min</dd>
       </dl>
     {:else}
-      <p class="muted text-sm">{error || 'Diagnostics need an administrator sign-in.'}</p>
+      <p class="text-muted-foreground text-sm">{error || 'Diagnostics need an administrator sign-in.'}</p>
     {/if}
   </Card>
 

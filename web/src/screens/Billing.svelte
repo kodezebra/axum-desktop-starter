@@ -351,7 +351,7 @@ import { Badge } from '../lib/components/ui/badge/index.js';
         const rows = step.items
           .map(
             (it) =>
-              `<TableRow><TableCell><strong>${escapeHtml(it.description)}</strong> <span class="muted a4-only">· ${escapeHtml(it.item_type)}</span>${it.quantity > 1 ? `<span class="thermal-only"> × ${it.quantity}</span>` : ''}</TableCell><TableCell class="num col-qty">${it.quantity}</TableCell><TableCell class="num col-unit">${escapeHtml(ugx(it.unit_price))}</TableCell><TableCell class="num">${escapeHtml(ugx(it.total))}</TableCell></TableRow>`,
+              `<TableRow><TableCell><strong>${escapeHtml(it.description)}</strong> <span class="text-muted-foreground a4-only">· ${escapeHtml(it.item_type)}</span>${it.quantity > 1 ? `<span class="thermal-only"> × ${it.quantity}</span>` : ''}</TableCell><TableCell class="num col-qty">${it.quantity}</TableCell><TableCell class="num col-unit">${escapeHtml(ugx(it.unit_price))}</TableCell><TableCell class="num">${escapeHtml(ugx(it.total))}</TableCell></TableRow>`,
           )
           .join('');
         return `<div class="bill-group"><div class="bill-group-head"><span class="bill-group-title">${escapeHtml(title)}</span><span class="bill-group-total">${escapeHtml(ugx(step.total))}</span></div><table class="report"><TableBody>${rows}</TableBody></Table></div>`;
@@ -378,7 +378,7 @@ import { Badge } from '../lib/components/ui/badge/index.js';
        <div class="totals">
          <div class="row"><span>Subtotal</span><span>${escapeHtml(ugx(inv.subtotal))}</span></div>` +
       (inv.discount
-        ? `<div class="row"><span>Discount${inv.discount_reason ? ` <span class="muted">(${escapeHtml(inv.discount_reason)})</span>` : ''}</span><span>−${escapeHtml(ugx(inv.discount))}</span></div>`
+        ? `<div class="row"><span>Discount${inv.discount_reason ? ` <span class="text-muted-foreground">(${escapeHtml(inv.discount_reason)})</span>` : ''}</span><span>−${escapeHtml(ugx(inv.discount))}</span></div>`
         : '') +
       `<div class="row grand"><span>Total</span><span>${escapeHtml(ugx(inv.total))}</span></div>
          <div class="row"><span>Paid</span><span>${escapeHtml(ugx(detail.paid_total))}</span></div>
@@ -467,7 +467,7 @@ import { Badge } from '../lib/components/ui/badge/index.js';
   }
 </script>
 
-<p class="muted mb-4 text-sm">
+<p class="text-muted-foreground mb-4 text-sm">
   {billingMode === 'per_service'
     ? 'Bills open automatically at check-in. Collect each step here as the patient moves through departments.'
     : 'Bills open automatically with the visit. Collect the balance here at checkout.'}
@@ -481,12 +481,12 @@ import { Badge } from '../lib/components/ui/badge/index.js';
         <h3 class="mb-1 flex items-center gap-1.5 font-semibold">
           <TriangleAlert size={15} class="text-warning" aria-hidden="true" /> Uncharged items ({uncharged.length})
         </h3>
-        <p class="muted mb-2 text-sm">Verified labs / dispensed medicines never reached an invoice (usually because it was already paid). Post each to reopen its balance.</p>
+        <p class="text-muted-foreground mb-2 text-sm">Verified labs / dispensed medicines never reached an invoice (usually because it was already paid). Post each to reopen its balance.</p>
         <ul class="space-y-1.5 text-sm">
           {#each uncharged as u (u.kind + u.ref_id)}
             <li class="flex flex-wrap items-center gap-2">
               <span class="font-medium">{u.kind === 'lab_order' ? 'Lab order' : 'Dispensing'} {u.ref_number}</span>
-              <span class="muted">{u.patient_name}</span>
+              <span class="text-muted-foreground">{u.patient_name}</span>
               <span class="font-mono">{ugx(u.amount)}</span>
               <Button variant="secondary" class="ml-auto min-h-10" disabled={(postingRef === `${u.kind}:${u.ref_id}`) || (!!postingRef)} onclick={() => postUnchargedCharge(u)} aria-busy={postingRef === `${u.kind}:${u.ref_id}` || undefined}>{#if postingRef === `${u.kind}:${u.ref_id}`}<LoaderCircle class="animate-spin" />{/if}
                 Post charge
@@ -498,7 +498,7 @@ import { Badge } from '../lib/components/ui/badge/index.js';
     {/if}
     <div class="mb-3 flex flex-wrap items-center gap-2">
       <h3 class="font-semibold">Invoices</h3>
-      <span class="muted text-sm">{filteredInvoices.length} shown</span>
+      <span class="text-muted-foreground text-sm">{filteredInvoices.length} shown</span>
       <div class="relative ml-auto flex w-full items-center sm:w-64">
         <Input bind:ref={searchRef} bind:value={invoiceSearch} class="min-h-11 pr-8 text-[15px]" placeholder="Search patient or invoice no…" aria-label="Search invoices" />
         {#if invoiceSearch}
@@ -535,15 +535,15 @@ import { Badge } from '../lib/components/ui/badge/index.js';
           <TableRow class="cursor-pointer" onclick={() => openInvoice(inv.id)}>
             <TableCell>
               <span class="font-semibold" title={inv.invoice_number}>{inv.patient_name}</span>
-              <span class="muted block font-mono text-xs">{inv.invoice_number}</span>
+              <span class="text-muted-foreground block font-mono text-xs">{inv.invoice_number}</span>
             </TableCell>
             <TableCell><Badge variant={badgeVariant(inv.status)}>{inv.status}</Badge></TableCell>
-            <TableCell>{ugx(inv.total)}{#if inv.discount}<br /><span class="muted text-xs">incl. −{ugx(inv.discount)} discount</span>{/if}</TableCell>
-            <TableCell>{#if inv.balance > 0}<strong>{ugx(inv.balance)}</strong>{#if inv.next_due_label}<br /><span class="muted text-xs">next: {inv.next_due_label}{inv.next_due_amount ? ` · ${ugx(inv.next_due_amount)}` : ''}</span>{/if}{:else}<span class="muted">0</span>{/if}</TableCell>
-            <TableCell>{#if inv.due_date}<span class={inv.balance > 0 && inv.due_date < todayISO ? 'font-semibold text-danger' : ''}>{inv.due_date}{#if inv.balance > 0 && inv.due_date < todayISO} · overdue{/if}</span>{/if}{#if inv.billing_account_id}<br /><span class="muted text-xs">on account</span>{/if}</TableCell>
+            <TableCell>{ugx(inv.total)}{#if inv.discount}<br /><span class="text-muted-foreground text-xs">incl. −{ugx(inv.discount)} discount</span>{/if}</TableCell>
+            <TableCell>{#if inv.balance > 0}<strong>{ugx(inv.balance)}</strong>{#if inv.next_due_label}<br /><span class="text-muted-foreground text-xs">next: {inv.next_due_label}{inv.next_due_amount ? ` · ${ugx(inv.next_due_amount)}` : ''}</span>{/if}{:else}<span class="text-muted-foreground">0</span>{/if}</TableCell>
+            <TableCell>{#if inv.due_date}<span class={inv.balance > 0 && inv.due_date < todayISO ? 'font-semibold text-danger' : ''}>{inv.due_date}{#if inv.balance > 0 && inv.due_date < todayISO} · overdue{/if}</span>{/if}{#if inv.billing_account_id}<br /><span class="text-muted-foreground text-xs">on account</span>{/if}</TableCell>
           </TableRow>
         {/each}
-        {#if !filteredInvoices.length}<TableRow><TableCell colspan={5} class="muted">{invoices.length ? 'No invoices match your search.' : 'No invoices here.'}</TableCell></TableRow>{/if}
+        {#if !filteredInvoices.length}<TableRow><TableCell colspan={5} class="text-muted-foreground">{invoices.length ? 'No invoices match your search.' : 'No invoices here.'}</TableCell></TableRow>{/if}
       </TableBody>
     </Table>
     </div>
@@ -552,14 +552,14 @@ import { Badge } from '../lib/components/ui/badge/index.js';
 
   {#if detail}
     <Card class="gap-0 p-4 scroll-mt-2" bind:ref={detailEl}>
-      <div class="sticky top-0 z-10 -mx-4 -mt-4 mb-3 flex flex-wrap items-center gap-2 border-b border-border bg-surface px-4 pt-4 pb-3">
+      <div class="sticky top-0 z-10 -mx-4 -mt-4 mb-3 flex flex-wrap items-center gap-2 border-b border-border bg-card px-4 pt-4 pb-3">
         <Button variant="secondary" class="min-h-11" onclick={backToInvoices}><ArrowLeft size={14} aria-hidden="true" /> To collect</Button>
         <div class="min-w-0 flex-1">
           <h3 class="font-semibold">
             {detailPatient ? `${detailPatient.first_name} ${detailPatient.last_name} ` : ''}
-            <span class="muted text-sm font-normal">{detail.invoice.invoice_number}</span>
+            <span class="text-muted-foreground text-sm font-normal">{detail.invoice.invoice_number}</span>
           </h3>
-          <p class="muted text-sm">
+          <p class="text-muted-foreground text-sm">
             {detail.invoice.status} · Total {ugx(detail.invoice.total)} · Paid {ugx(detail.paid_total)} ·
             <strong>Balance {ugx(detail.balance)}</strong>
           </p>
@@ -570,7 +570,7 @@ import { Badge } from '../lib/components/ui/badge/index.js';
       {#if detail.invoice.status !== 'PAID'}
         {#if nextDueStep}
           <p class="mt-3 text-sm" role="status">
-            Next due: <strong>{nextDueStep.label}</strong> — <strong>{ugx(nextDueStep.due)}</strong> due{#if nextDueStep.due < nextDueStep.total} <span class="muted">(step total {ugx(nextDueStep.total)})</span>{/if}{#if balanceDue > nextDueStep.due}<span class="muted"> · full balance {ugx(balanceDue)}</span>{/if}
+            Next due: <strong>{nextDueStep.label}</strong> — <strong>{ugx(nextDueStep.due)}</strong> due{#if nextDueStep.due < nextDueStep.total} <span class="text-muted-foreground">(step total {ugx(nextDueStep.total)})</span>{/if}{#if balanceDue > nextDueStep.due}<span class="text-muted-foreground"> · full balance {ugx(balanceDue)}</span>{/if}
           </p>
         {/if}
         <form id="bi-payment-form" class="mt-3 space-y-3" onsubmit={submitPayment}>
@@ -615,23 +615,23 @@ import { Badge } from '../lib/components/ui/badge/index.js';
               {#if changeDue > 0 && payment.payment_method === 'CASH'}
                 Covers the balance in full — change to return: <strong>{ugx(changeDue)}</strong>
               {:else if overpaidElectronic}
-                <span class="text-danger font-semibold">Amount is above the balance of {ugx(balanceDue)}.</span>
-                <span class="muted">{methodLabel(payment.payment_method)} must match the balance exactly — use Cash if change is needed.</span>
+                <span class="text-destructive font-semibold">Amount is above the balance of {ugx(balanceDue)}.</span>
+                <span class="text-muted-foreground">{methodLabel(payment.payment_method)} must match the balance exactly — use Cash if change is needed.</span>
               {:else if balanceAfter > 0}
-                <span class="muted">Balance after payment: {ugx(balanceAfter)}</span>
+                <span class="text-muted-foreground">Balance after payment: {ugx(balanceAfter)}</span>
               {:else}
-                <span class="muted">Covers the balance in full</span>
+                <span class="text-muted-foreground">Covers the balance in full</span>
               {/if}
             </p>
           {/if}
         </form>
-        <div class="sticky bottom-0 z-10 -mx-4 mt-3 flex flex-wrap items-center gap-2 border-t border-border bg-surface px-4 py-3">
-          <span class="text-sm"><strong>Balance {ugx(balanceDue)}</strong>{#if nextDueStep}<span class="muted"> · next: {nextDueStep.label}</span>{/if}{#if billingMode === 'per_service'}<span class="muted"> · collecting step by step</span>{/if}</span>
+        <div class="sticky bottom-0 z-10 -mx-4 mt-3 flex flex-wrap items-center gap-2 border-t border-border bg-card px-4 py-3">
+          <span class="text-sm"><strong>Balance {ugx(balanceDue)}</strong>{#if nextDueStep}<span class="text-muted-foreground"> · next: {nextDueStep.label}</span>{/if}{#if billingMode === 'per_service'}<span class="text-muted-foreground"> · collecting step by step</span>{/if}</span>
           <Button variant="default" class="ml-auto min-h-11" type="submit" form="bi-payment-form" disabled={(savingPayment) || (overpaidElectronic)} aria-busy={savingPayment || undefined}>{#if savingPayment}<LoaderCircle class="animate-spin" />{/if}<Wallet size={14} aria-hidden="true" /> {savingPayment ? 'Recording…' : billingMode === 'per_service' ? 'Collect payment' : 'Complete checkout'}</Button>
         </div>
 
         <details class="mt-3 rounded-lg border border-border">
-          <summary class="cursor-pointer px-3 py-2 text-sm font-semibold">More actions <span class="muted font-normal">(discount, account, due date)</span></summary>
+          <summary class="cursor-pointer px-3 py-2 text-sm font-semibold">More actions <span class="text-muted-foreground font-normal">(discount, account, due date)</span></summary>
           <div class="space-y-4 border-t border-border p-3">
             <form class="grid grid-cols-1 @sm:grid-cols-2 gap-2" onsubmit={(e) => { e.preventDefault(); void submitDiscount(); }}>
               <Field label="Discount UGX" forId="bi-discount-ugx" required><Input id="bi-discount-ugx" type="text" inputmode="numeric" required bind:value={discount.amount} /></Field>
@@ -660,16 +660,16 @@ import { Badge } from '../lib/components/ui/badge/index.js';
           </div>
         </details>
       {:else}
-        <div class="sticky bottom-0 z-10 -mx-4 mt-3 flex flex-wrap items-center gap-2 border-t border-border bg-surface px-4 py-3">
+        <div class="sticky bottom-0 z-10 -mx-4 mt-3 flex flex-wrap items-center gap-2 border-t border-border bg-card px-4 py-3">
           <span class="text-sm"><strong>Paid in full ✓</strong></span>
           <Button variant="default" class="ml-auto min-h-11" onclick={() => void printInvoice()}><Printer size={14} aria-hidden="true" /> Print receipt</Button>
         </div>
       {/if}
 
       <details class="mt-3 rounded-lg border border-border">
-        <summary class="cursor-pointer px-3 py-2 text-sm font-semibold">Charges &amp; payments <span class="muted font-normal">({steps.length} charge step{steps.length === 1 ? '' : 's'})</span></summary>
+        <summary class="cursor-pointer px-3 py-2 text-sm font-semibold">Charges &amp; payments <span class="text-muted-foreground font-normal">({steps.length} charge step{steps.length === 1 ? '' : 's'})</span></summary>
         <div class="border-t border-border p-3">
-          <p class="label mt-2">Charges</p>
+          <p class="mb-1 block text-[11px] font-semibold uppercase tracking-[0.04em] text-muted-foreground mt-2">Charges</p>
           <div class="space-y-2">
             {#each steps as step, i (step.key)}
               {@const covered = detail.paid_total + detail.invoice.discount}
@@ -682,7 +682,7 @@ import { Badge } from '../lib/components/ui/badge/index.js';
                   <span class="font-mono">{ugx(step.total)}</span>
                   <Badge variant={stepDone ? 'success' : stepPart ? 'warning' : 'outline'}>{stepDone ? 'Paid' : stepPart ? `Part paid — due ${ugx(Math.max(0, cumBefore + step.total - covered))}` : 'Due at cashier'}</Badge>
                 </div>
-                <ul class="muted mt-1 space-y-0.5 text-sm">
+                <ul class="text-muted-foreground mt-1 space-y-0.5 text-sm">
                   {#each step.items as it (it.id)}
                     <li class="flex flex-wrap items-center gap-2">
                       <span class="min-w-0 flex-1">{it.description}{#if it.item_type === 'LABORATORY' && it.reference_id && detail.invoice.status !== 'PAID'} <Button class="min-h-10" variant="ghost" onclick={() => { cancelLabRef = cancelLabRef === it.reference_id ? '' : it.reference_id!; }}>Cancel charge</Button>{/if}</span>
@@ -696,7 +696,7 @@ import { Badge } from '../lib/components/ui/badge/index.js';
           </div>
 
           {#if cancelLabRef}
-            <div class="mt-2 flex flex-wrap items-center gap-2 rounded-lg border border-danger/50 bg-accent-soft p-2 text-sm">
+            <div class="mt-2 flex flex-wrap items-center gap-2 rounded-lg border border-destructive/50 bg-accent p-2 text-sm">
               <span>Cancel this pending lab charge? Only before the sample is received; if already collected, void the payment first.</span>
               <Button size="sm" variant="destructive" onclick={() => void confirmCancelLabCharge()} disabled={cancellingLab} aria-busy={cancellingLab || undefined}>{#if cancellingLab}<LoaderCircle class="animate-spin" />{/if}Confirm cancel</Button>
               <Button size="sm" variant="ghost" onclick={() => (cancelLabRef = '')}>Keep charge</Button>
@@ -704,21 +704,21 @@ import { Badge } from '../lib/components/ui/badge/index.js';
           {/if}
 
           {#if detail.payments.length}
-            <p class="label mt-3">Payments</p>
+            <p class="mb-1 block text-[11px] font-semibold uppercase tracking-[0.04em] text-muted-foreground mt-3">Payments</p>
             <ul class="space-y-1 text-sm">
               {#each detail.payments as p (p.id)}
                 <li class="flex flex-wrap items-center gap-2">
-                  <span class={`font-mono text-xs ${p.voided_at ? 'text-danger line-through' : 'muted'}`}>{p.receipt_number}</span>
+                  <span class={`font-mono text-xs ${p.voided_at ? 'text-destructive line-through' : 'text-muted-foreground'}`}>{p.receipt_number}</span>
                   <span class={p.voided_at ? 'text-danger' : ''}>{ugx(p.amount)}</span>
-                  <span class="muted">{methodLabel(p.payment_method)}{p.reference_number ? ` · ${p.reference_number}` : ''}</span>
+                  <span class="text-muted-foreground">{methodLabel(p.payment_method)}{p.reference_number ? ` · ${p.reference_number}` : ''}</span>
                   {#if p.voided_at}
-                    <span class="text-danger">Voided{p.void_reason ? ` · ${p.void_reason}` : ''}</span>
+                    <span class="text-destructive">Voided{p.void_reason ? ` · ${p.void_reason}` : ''}</span>
                   {:else}
                     <Button size="sm" variant="ghost" class="ml-auto" onclick={() => { voidingId = voidingId === p.id ? '' : p.id; voidReason = ''; }}>Void</Button>
                   {/if}
                 </li>
                 {#if voidingId === p.id}
-                  <li class="flex flex-wrap items-center gap-2 rounded-lg border border-danger/50 bg-accent-soft p-2">
+                  <li class="flex flex-wrap items-center gap-2 rounded-lg border border-destructive/50 bg-accent p-2">
                     <Input class="min-w-48 flex-1" placeholder="Reason for voiding (required)" aria-label="Void reason" bind:value={voidReason} />
                     <Button size="sm" variant="destructive" disabled={!voidReason.trim()} onclick={() => confirmVoidPayment()}>Confirm void</Button>
                     <Button size="sm" variant="ghost" onclick={() => (voidingId = '')}>Cancel</Button>
@@ -737,7 +737,7 @@ import { Badge } from '../lib/components/ui/badge/index.js';
   <Card class="gap-0 p-4">
     <div class="mb-3 flex flex-wrap items-center gap-2">
       <h3 class="font-semibold">Transactions</h3>
-      <span class="muted text-sm">{txPayments.length} shown</span>
+      <span class="text-muted-foreground text-sm">{txPayments.length} shown</span>
       <span class="ml-auto">
         <ToggleGroup.Root
           type="single"
@@ -784,15 +784,15 @@ import { Badge } from '../lib/components/ui/badge/index.js';
     </div>
     <div class="mb-3 flex flex-wrap items-center gap-2" role="status" aria-label="Totals for this view, voided payments excluded">
       {#each txTotals as t (t.method)}
-        <span class="rounded-full border border-border px-3 py-1.5 text-sm"><strong>{methodLabel(t.method)}</strong> {ugx(t.total)} <span class="muted">· {t.count}</span></span>
+        <span class="rounded-full border border-border px-3 py-1.5 text-sm"><strong>{methodLabel(t.method)}</strong> {ugx(t.total)} <span class="text-muted-foreground">· {t.count}</span></span>
       {/each}
-      <span class="rounded-full border border-border bg-accent-soft px-3 py-1.5 text-sm"><strong>All methods {ugx(txGrand)}</strong> <span class="muted">· {txCount} payment{txCount === 1 ? '' : 's'}</span></span>
-      {#if txVoidedCount}<span class="text-sm font-semibold text-danger">{txVoidedCount} voided excluded</span>{/if}
+      <span class="rounded-full border border-border bg-accent px-3 py-1.5 text-sm"><strong>All methods {ugx(txGrand)}</strong> <span class="text-muted-foreground">· {txCount} payment{txCount === 1 ? '' : 's'}</span></span>
+      {#if txVoidedCount}<span class="text-sm font-semibold text-destructive">{txVoidedCount} voided excluded</span>{/if}
     </div>
     {#if txQuery.isLoading}
-      <p class="muted py-6 text-center text-sm">Loading transactions…</p>
+      <p class="text-muted-foreground py-6 text-center text-sm">Loading transactions…</p>
     {:else if !txPayments.length}
-      <p class="muted py-6 text-center text-sm">No payments match this view.</p>
+      <p class="text-muted-foreground py-6 text-center text-sm">No payments match this view.</p>
     {:else}
       <div class="table-wrap">
         <Table>
@@ -804,11 +804,11 @@ import { Badge } from '../lib/components/ui/badge/index.js';
                 <TableCell class="whitespace-nowrap">{fmtDate(p.created_at)}</TableCell>
                 <TableCell>
                   <span class={p.voided_at ? 'line-through' : 'font-semibold'}>{p.patient_name}</span>
-                  <span class="muted block font-mono text-xs">{p.patient_number}</span>
+                  <span class="text-muted-foreground block font-mono text-xs">{p.patient_number}</span>
                 </TableCell>
                 <TableCell><Button variant="secondary" type="button" class="min-h-10 px-2 font-mono text-xs" onclick={() => { billingTab = 'collect'; openInvoice(p.invoice_id); }}>{p.invoice_number}</Button></TableCell>
                 <TableCell>
-                  {methodLabel(p.payment_method)}{#if p.reference_number}<span class="muted block text-xs">{p.reference_number}</span>{/if}
+                  {methodLabel(p.payment_method)}{#if p.reference_number}<span class="text-muted-foreground block text-xs">{p.reference_number}</span>{/if}
                   {#if p.voided_at}<span class="block text-xs font-semibold">Voided{#if p.void_reason} · {p.void_reason}{/if}</span>{/if}
                 </TableCell>
                 <TableCell class="text-right font-mono font-semibold {p.voided_at ? 'line-through' : ''}">{ugx(p.amount)}</TableCell>

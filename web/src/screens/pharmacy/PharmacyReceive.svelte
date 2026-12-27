@@ -261,9 +261,9 @@
 <div class="max-w-4xl">
   <Card class="gap-0 p-4">
     <h4 class="mb-2 font-semibold">Receive stock</h4>
-    <p class="muted mb-3 text-xs">One receipt per delivery: stage each batch as a line, check them against the delivery note, then post — all lines land in stock together or not at all.</p>
+    <p class="text-muted-foreground mb-3 text-xs">One receipt per delivery: stage each batch as a line, check them against the delivery note, then post — all lines land in stock together or not at all.</p>
     {#if editingIndex !== null}
-      <p class="mb-2 rounded-lg border border-border bg-accent-soft px-3 py-2 text-sm" role="status">Editing line {editingIndex + 1} below — <strong>Save changes</strong> updates it in place, or Cancel to leave it as staged.</p>
+      <p class="mb-2 rounded-lg border border-border bg-accent px-3 py-2 text-sm" role="status">Editing line {editingIndex + 1} below — <strong>Save changes</strong> updates it in place, or Cancel to leave it as staged.</p>
     {/if}
     <form class="grid grid-cols-1 @sm:grid-cols-2 gap-2" onsubmit={addLine}>
       <div class="@sm:col-span-2">
@@ -285,7 +285,7 @@
           />
         </Field>
         {#if selectedReceiveMed}
-          <p class="muted mt-1 text-xs">
+          <p class="text-muted-foreground mt-1 text-xs">
             Stock {selectedReceiveMed.quantity_remaining}{#if selectedReceiveMed.undated_quantity > 0} ({selectedReceiveMed.undated_quantity} with no expiry date){/if}
             · nearest expiry {selectedReceiveMed.nearest_expiry ?? '—'}
           </p>
@@ -299,9 +299,9 @@
         {/if}
       </div>
       {#if selectedReceiveMed && !selectedReceiveMed.track_expiry}
-        <Field label="Expiry" class="@sm:col-span-2"><p class="muted text-sm">Expiry is not tracked for this medicine.</p></Field>
+        <Field label="Expiry" class="@sm:col-span-2"><p class="text-muted-foreground text-sm">Expiry is not tracked for this medicine.</p></Field>
       {:else if stock.no_expiry_on_pack}
-        <Field label="Expiry" class="@sm:col-span-2"><p class="muted text-sm">No expiry date will be recorded for this batch.</p></Field>
+        <Field label="Expiry" class="@sm:col-span-2"><p class="text-muted-foreground text-sm">No expiry date will be recorded for this batch.</p></Field>
       {:else if exactExpiry}
         <div class="@sm:col-span-2">
           <Field label="Expiry" required hint="Pick the exact date printed on the pack">
@@ -310,7 +310,7 @@
         </div>
       {:else}
         <div class="@sm:col-span-2">
-          <p class="label">Expiry (month &amp; year on the pack)</p>
+          <p class="mb-1 block text-[11px] font-semibold uppercase tracking-[0.04em] text-muted-foreground">Expiry (month &amp; year on the pack)</p>
           <div class="grid grid-cols-2 gap-2">
             <Select.Root
               type="single"
@@ -365,7 +365,7 @@
         open={moreOpen}
         ontoggle={(e) => (moreOpen = (e.currentTarget as HTMLDetailsElement).open)}
       >
-        <summary class="cursor-pointer px-3 py-2 text-sm font-semibold">More details <span class="muted font-normal">(batch, supplier, buying price)</span></summary>
+        <summary class="cursor-pointer px-3 py-2 text-sm font-semibold">More details <span class="text-muted-foreground font-normal">(batch, supplier, buying price)</span></summary>
         {#if moreOpen}
         <div class="grid grid-cols-1 gap-2 border-t border-border p-3 @sm:grid-cols-2">
           <Field label="Delivery note ref (optional)" forId="ph-receipt-ref"><Input id="ph-receipt-ref" placeholder="e.g. DN-1042" bind:value={receiptRef} /></Field>
@@ -393,7 +393,7 @@
                 bind:checked={stock.no_expiry_on_pack}
                 onCheckedChange={(v) => { if (v) moreOpen = true; }}
               />
-              <span>No expiry date on pack <span class="muted text-xs">(only when the pack truly shows none — never invent a date)</span></span>
+              <span>No expiry date on pack <span class="text-muted-foreground text-xs">(only when the pack truly shows none — never invent a date)</span></span>
             </label>
           </div>
         </div>
@@ -402,7 +402,7 @@
       <div class="flex flex-wrap items-center gap-2 @sm:col-span-2">
         <Button type="submit" variant="default" class="min-h-11"><Plus size={14} aria-hidden="true" /> {editingIndex !== null ? 'Save changes' : 'Add line'}</Button>
         {#if editingIndex !== null}<Button type="button" variant="ghost" class="min-h-11" onclick={cancelEditLine}>Cancel editing</Button>{/if}
-        <span class="muted text-xs">Enter in a field stages the line and moves to the next batch.</span>
+        <span class="text-muted-foreground text-xs">Enter in a field stages the line and moves to the next batch.</span>
       </div>
     </form>
     {#if receiptLines.length}
@@ -411,7 +411,7 @@
           <TableHeader><TableRow><TableHead>Medicine</TableHead><TableHead>Batch</TableHead><TableHead>Expiry</TableHead><TableHead>Qty</TableHead><TableHead>Purchase</TableHead><TableHead>Selling</TableHead><TableHead>Total</TableHead><TableHead><span class="sr-only">Actions</span></TableHead></TableRow></TableHeader>
           <TableBody>
             {#each receiptLines as l, i (i)}
-              <TableRow class={i === editingIndex ? 'bg-accent-soft' : ''}>
+              <TableRow class={i === editingIndex ? 'bg-accent' : ''}>
                 <TableCell>{l.medicine_name}{#if i === editingIndex} <Badge variant="outline">Editing</Badge>{/if}</TableCell>
                 <TableCell>{l.auto_batch_number ? `${l.batch_number || 'RCV####'} (suggested)` : l.batch_number}</TableCell>
                 <TableCell>{l.no_expiry_on_pack || !l.expiry_date ? 'no date' : l.expiry_date}</TableCell>
@@ -429,9 +429,9 @@
         </Table>
       </div>
     {:else}
-      <p class="muted mt-4 text-sm">No lines staged yet — add each batch from the delivery note, then post the receipt.</p>
+      <p class="text-muted-foreground mt-4 text-sm">No lines staged yet — add each batch from the delivery note, then post the receipt.</p>
     {/if}
-    <div class="sticky bottom-0 mt-3 flex flex-wrap items-center gap-2 border-t border-border bg-surface py-2">
+    <div class="sticky bottom-0 mt-3 flex flex-wrap items-center gap-2 border-t border-border bg-card py-2">
       <span class="text-sm">
         <strong>{receiptLines.length} line{receiptLines.length === 1 ? '' : 's'}</strong>
         {#if receiptLines.length} · {receiptTotalQty} units · {ugx(receiptTotalCost)} bought{/if}

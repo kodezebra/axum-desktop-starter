@@ -66,7 +66,7 @@
   />
   <Sidebar.Inset class="min-w-0">
     <a href="#main-content" class="skip-link">Skip to main content</a>
-    <header class="flex h-14 shrink-0 items-center gap-2 border-b px-3 lg:px-4 bg-surface border-border">
+    <header class="flex h-14 shrink-0 items-center gap-2 border-b px-3 lg:px-4 bg-card border-border">
       <div class="flex items-center gap-2 px-1">
         <Sidebar.Trigger class="-ms-1" aria-label="Toggle navigation" title="Toggle navigation" />
         <Separator orientation="vertical" class="h-5" />
@@ -102,24 +102,24 @@
           <DropdownMenu.Trigger>
             {#snippet child({ props })}
               <Button variant="secondary" type="button" class="px-2" aria-label="Account menu for {user.username}" title={user.username} {...props}>
-                <span class="flex h-7 w-7 items-center justify-center rounded-full text-xs font-bold bg-primary text-accent-ink" aria-hidden="true">{initials(user.username)}</span>
+                <span class="flex h-7 w-7 items-center justify-center rounded-full text-xs font-bold bg-primary text-primary-foreground" aria-hidden="true">{initials(user.username)}</span>
                 <span class="hidden text-sm font-medium md:inline">{user.username}</span>
-                <ChevronDown size={14} class="muted" aria-hidden="true" />
+                <ChevronDown size={14} class="text-muted-foreground" aria-hidden="true" />
               </Button>
             {/snippet}
           </DropdownMenu.Trigger>
           <DropdownMenu.Content class="w-56 rounded-lg" align="end">
             <div class="border-b border-border px-3 py-2">
               <p class="truncate text-sm font-semibold">{user.username}</p>
-              <p class="muted text-xs">{roleLabel(user.role)}</p>
+              <p class="text-muted-foreground text-xs">{roleLabel(user.role)}</p>
             </div>
-            <DropdownMenu.Item class="menu-item" onSelect={() => onHelp()}>
+            <DropdownMenu.Item onSelect={() => onHelp()}>
               <BookOpen size={15} aria-hidden="true" /> Help &amp; manual
             </DropdownMenu.Item>
-            <DropdownMenu.Item class="menu-item" onSelect={() => onNavigate('settings')}>
+            <DropdownMenu.Item onSelect={() => onNavigate('settings')}>
               <SettingsIcon size={15} aria-hidden="true" /> Settings
             </DropdownMenu.Item>
-            <DropdownMenu.Item class="menu-item" onSelect={onLogout}>
+            <DropdownMenu.Item onSelect={onLogout}>
               <LogOut size={15} aria-hidden="true" /> Log out
             </DropdownMenu.Item>
           </DropdownMenu.Content>
@@ -128,7 +128,7 @@
     </header>
 
     {#if !online}
-      <div class="flex items-center gap-2 px-4 py-2 text-sm bg-surface-2 text-danger" role="status">
+      <div class="flex items-center gap-2 px-4 py-2 text-sm bg-secondary text-destructive" role="status">
         <WifiOff size={15} aria-hidden="true" /> Disconnected from the host — showing last loaded data. Changes will fail until it reconnects.
       </div>
     {/if}

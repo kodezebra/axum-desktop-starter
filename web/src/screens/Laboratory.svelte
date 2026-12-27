@@ -80,7 +80,7 @@
   <div class="mb-4 flex flex-wrap items-center gap-3">
     <div>
       <h3 class="font-semibold">Orders worklist</h3>
-      <p class="muted text-sm">Pick an order to confirm sample, enter results, and release.</p>
+      <p class="text-muted-foreground text-sm">Pick an order to confirm sample, enter results, and release.</p>
     </div>
     <Button variant="default" class="ml-auto min-h-11" onclick={() => (newOrderOpen = true)}>
       <Plus size={14} aria-hidden="true" /> New order

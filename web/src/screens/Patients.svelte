@@ -362,7 +362,7 @@ let searchRef = $state<HTMLInputElement | null>(null);
                     ]}
                   />
                   {#if p.allergies}
-                    <span class="inline-flex items-center gap-1 rounded-full border border-danger px-1.5 py-0.5 text-[11px] font-semibold text-danger" title={`Allergy: ${p.allergies}`}>
+                    <span class="inline-flex items-center gap-1 rounded-full border border-destructive px-1.5 py-0.5 text-[11px] font-semibold text-destructive" title={`Allergy: ${p.allergies}`}>
                       <TriangleAlert size={11} aria-hidden="true" /> Allergy<span class="sr-only">: {p.allergies}</span>
                     </span>
                   {/if}
@@ -374,7 +374,7 @@ let searchRef = $state<HTMLInputElement | null>(null);
               <TableCell>{p.blood_group ?? '—'}</TableCell>
               <TableCell class="whitespace-nowrap">
                 {#if p.archived_at}
-                  <span class="muted mr-1 text-xs font-semibold">Archived</span>
+                  <span class="text-muted-foreground mr-1 text-xs font-semibold">Archived</span>
                   <Button variant="secondary" size="sm" onclick={() => void submitRestore(p)}>Restore</Button>
                 {:else}
                   {#if !canConsult && canQueue}
@@ -388,7 +388,7 @@ let searchRef = $state<HTMLInputElement | null>(null);
               </TableCell>
             </TableRow>
           {/each}
-          {#if !patients.length}<TableRow><TableCell colspan={6} class="muted">No patients found.</TableCell></TableRow>{/if}
+          {#if !patients.length}<TableRow><TableCell colspan={6} class="text-muted-foreground">No patients found.</TableCell></TableRow>{/if}
         </TableBody>
       </Table>
     </div>
@@ -412,7 +412,7 @@ let searchRef = $state<HTMLInputElement | null>(null);
           {/if}
         </div>
         {#if canConsult}
-          <p class="label mt-2">Past encounters</p>
+          <p class="mb-1 block text-[11px] font-semibold uppercase tracking-[0.04em] text-muted-foreground mt-2">Past encounters</p>
           {#if encounters.length}
             <ul class="space-y-1 text-sm">
               {#each encounters as e (e.id)}
@@ -424,7 +424,7 @@ let searchRef = $state<HTMLInputElement | null>(null);
               {/each}
             </ul>
           {:else}
-            <p class="muted text-sm">No encounters yet. Add the patient to the queue to start one.</p>
+            <p class="text-muted-foreground text-sm">No encounters yet. Add the patient to the queue to start one.</p>
           {/if}
         {/if}
       </div>
@@ -484,13 +484,13 @@ let searchRef = $state<HTMLInputElement | null>(null);
           <Field label="Last name" forId="pf-last-name" required><Input id="pf-last-name" required bind:value={form.last_name} /></Field>
         </div>
         {#if !editing && possibleDuplicates.length}
-          <div class="rounded-lg border border-warning bg-accent-soft p-2 text-xs">
+          <div class="rounded-lg border border-warning bg-accent p-2 text-xs">
             <p class="mb-1 flex items-center gap-1 font-semibold"><TriangleAlert size={13} aria-hidden="true" /> Possible existing records — check before registering a duplicate:</p>
             <ul class="space-y-1">
               {#each possibleDuplicates as d (d.id)}
                 <li class="flex flex-wrap items-center gap-2">
                   <span class="font-medium">{d.first_name} {d.last_name}</span>
-                  <span class="muted font-mono">{d.patient_number}</span>
+                  <span class="text-muted-foreground font-mono">{d.patient_number}</span>
                   <Button size="sm" variant="ghost" class="ml-auto" onclick={() => { selectPatient(d); dialogOpen = false; showToast(`Selected existing patient ${d.first_name} ${d.last_name}`); }}>Use this patient</Button>
                 </li>
               {/each}
@@ -554,7 +554,7 @@ let searchRef = $state<HTMLInputElement | null>(null);
             <Input inputmode="numeric" placeholder="Years" aria-label="Age in years" bind:value={ageYears} />
             <Input inputmode="numeric" placeholder="Months" aria-label="Age in months" bind:value={ageMonths} />
           </div>
-          <p class="muted text-xs">An approximate date of birth will be recorded from this age.</p>
+          <p class="text-muted-foreground text-xs">An approximate date of birth will be recorded from this age.</p>
         {:else}
           <Field label="Birth date" hint={ageFromDob ? `Age: ${ageFromDob}` : undefined}>
             <DatePicker bind:value={form.date_of_birth} label="Date of birth" maxValue={todayLocal} />
@@ -562,7 +562,7 @@ let searchRef = $state<HTMLInputElement | null>(null);
         {/if}
       </section>
       <details class="rounded-lg border border-border" bind:open={moreOpen}>
-        <summary class="cursor-pointer px-3 py-2 text-sm font-semibold">More details <span class="muted font-normal">(optional — safety, contact, next of kin)</span></summary>
+        <summary class="cursor-pointer px-3 py-2 text-sm font-semibold">More details <span class="text-muted-foreground font-normal">(optional — safety, contact, next of kin)</span></summary>
         <div class="space-y-4 border-t border-border p-3">
           <section class="space-y-2">
             <h4 class="font-semibold">Clinical safety</h4>

@@ -373,25 +373,25 @@
     </Field>
 
     <div class="@sm:col-span-2">
-      <p class="label">Is this…</p>
+      <p class="mb-1 block text-[11px] font-semibold uppercase tracking-[0.04em] text-muted-foreground">Is this…</p>
       <div class="grid grid-cols-2 gap-2" role="group" aria-label="Single test or group">
         <button
           type="button"
           aria-pressed={form.value_type !== 'PANEL'}
-          class="min-h-[64px] rounded-lg border p-3 text-left {form.value_type !== 'PANEL' ? 'border-accent bg-accent-soft' : 'border-border'}"
+          class="min-h-[64px] rounded-lg border p-3 text-left {form.value_type !== 'PANEL' ? 'border-primary bg-accent' : 'border-border'}"
           onclick={() => { if (form.value_type === 'PANEL') form.value_type = 'NUMERIC'; }}
         >
           <span class="flex items-center gap-2 font-semibold"><FlaskConical size={16} aria-hidden="true" /> One result</span>
-          <span class="muted mt-1 block text-xs">Lab types ONE answer (Hb, Malaria slide)</span>
+          <span class="text-muted-foreground mt-1 block text-xs">Lab types ONE answer (Hb, Malaria slide)</span>
         </button>
         <button
           type="button"
           aria-pressed={form.value_type === 'PANEL'}
-          class="min-h-[64px] rounded-lg border p-3 text-left {form.value_type === 'PANEL' ? 'border-accent bg-accent-soft' : 'border-border'}"
+          class="min-h-[64px] rounded-lg border p-3 text-left {form.value_type === 'PANEL' ? 'border-primary bg-accent' : 'border-border'}"
           onclick={() => (form.value_type = 'PANEL')}
         >
           <span class="flex items-center gap-2 font-semibold"><Layers size={16} aria-hidden="true" /> Group of results</span>
-          <span class="muted mt-1 block text-xs">Many answers, one price (Urinalysis)</span>
+          <span class="text-muted-foreground mt-1 block text-xs">Many answers, one price (Urinalysis)</span>
         </button>
       </div>
     </div>
@@ -399,7 +399,7 @@
     {#if form.value_type === 'PANEL'}
       {#if !isEdit}
         <div class="@sm:col-span-2">
-          <p class="label">Start fast (optional)</p>
+          <p class="mb-1 block text-[11px] font-semibold uppercase tracking-[0.04em] text-muted-foreground">Start fast (optional)</p>
           <div class="flex flex-wrap gap-2">
             {#each GROUP_TEMPLATES as tpl (tpl.name)}
               <Button variant="secondary" class="min-h-11" onclick={() => applyTemplate(tpl)}>{tpl.name}</Button>
@@ -408,8 +408,8 @@
         </div>
       {/if}
       <div class="@sm:col-span-2">
-        <p class="label">What's inside?</p>
-        {#if !parts.length}<p class="muted mb-2 text-sm">No parts yet — tap a template above or add below.</p>{/if}
+        <p class="mb-1 block text-[11px] font-semibold uppercase tracking-[0.04em] text-muted-foreground">What's inside?</p>
+        {#if !parts.length}<p class="text-muted-foreground mb-2 text-sm">No parts yet — tap a template above or add below.</p>{/if}
         <div class="mb-2 space-y-2">
           {#each parts as part (part.key)}
             <div class="space-y-2 rounded-lg border border-border p-2">
@@ -419,9 +419,9 @@
                   <Badge variant="outline">{typeLabel(part.valueType)}</Badge>
                 {:else}
                   <span class="flex shrink-0 gap-1" role="group" aria-label={`Result type for ${part.name}`}>
-                    <button type="button" aria-pressed={part.valueType === 'NUMERIC'} class="min-h-10 min-w-10 rounded border px-2 font-mono text-sm {part.valueType === 'NUMERIC' ? 'border-accent bg-primary text-accent-ink' : 'border-border'}" onclick={() => (parts = parts.map((p) => (p.key === part.key ? { ...p, valueType: 'NUMERIC' } : p)))}>123</button>
-                    <button type="button" aria-pressed={part.valueType === 'TEXT'} class="min-h-10 min-w-10 rounded border px-2 text-sm {part.valueType === 'TEXT' ? 'border-accent bg-primary text-accent-ink' : 'border-border'}" onclick={() => (parts = parts.map((p) => (p.key === part.key ? { ...p, valueType: 'TEXT' } : p)))}>Abc</button>
-                    <button type="button" aria-pressed={part.valueType === 'CODED'} class="min-h-10 min-w-12 rounded border px-2 text-sm {part.valueType === 'CODED' ? 'border-accent bg-primary text-accent-ink' : 'border-border'}" onclick={() => (parts = parts.map((p) => (p.key === part.key ? { ...p, valueType: 'CODED' } : p)))}>Pick</button>
+                    <button type="button" aria-pressed={part.valueType === 'NUMERIC'} class="min-h-10 min-w-10 rounded border px-2 font-mono text-sm {part.valueType === 'NUMERIC' ? 'border-primary bg-primary text-primary-foreground' : 'border-border'}" onclick={() => (parts = parts.map((p) => (p.key === part.key ? { ...p, valueType: 'NUMERIC' } : p)))}>123</button>
+                    <button type="button" aria-pressed={part.valueType === 'TEXT'} class="min-h-10 min-w-10 rounded border px-2 text-sm {part.valueType === 'TEXT' ? 'border-primary bg-primary text-primary-foreground' : 'border-border'}" onclick={() => (parts = parts.map((p) => (p.key === part.key ? { ...p, valueType: 'TEXT' } : p)))}>Abc</button>
+                    <button type="button" aria-pressed={part.valueType === 'CODED'} class="min-h-10 min-w-12 rounded border px-2 text-sm {part.valueType === 'CODED' ? 'border-primary bg-primary text-primary-foreground' : 'border-border'}" onclick={() => (parts = parts.map((p) => (p.key === part.key ? { ...p, valueType: 'CODED' } : p)))}>Pick</button>
                   </span>
                 {/if}
                 <Button variant="ghost" class="min-h-10 shrink-0" aria-label={`Remove ${part.name}`} onclick={() => (parts = parts.filter((p) => p.key !== part.key))}><X size={16} aria-hidden="true" /></Button>
@@ -429,7 +429,7 @@
               {#if !part.existingId && part.valueType === 'NUMERIC'}
                 <div class="flex flex-wrap items-center gap-1">
                   {#each UNIT_CHIPS as u (u)}
-                    <button type="button" aria-pressed={part.unit === u} class="min-h-9 rounded-full border border-border px-3 text-xs {part.unit === u ? 'border-accent bg-primary text-accent-ink' : ''}" onclick={() => (parts = parts.map((p) => (p.key === part.key ? { ...p, unit: u } : p)))}>{u}</button>
+                    <button type="button" aria-pressed={part.unit === u} class="min-h-9 rounded-full border border-border px-3 text-xs {part.unit === u ? 'border-primary bg-primary text-primary-foreground' : ''}" onclick={() => (parts = parts.map((p) => (p.key === part.key ? { ...p, unit: u } : p)))}>{u}</button>
                   {/each}
                   <Input class="w-24" value={part.unit} aria-label={`Unit for ${part.name}`} placeholder="Unit" oninput={(e) => (parts = parts.map((p) => (p.key === part.key ? { ...p, unit: e.currentTarget.value } : p)))} />
                 </div>
@@ -440,7 +440,7 @@
               {:else if !part.existingId && part.valueType === 'TEXT'}
                 <div class="flex flex-wrap gap-1">
                   {#each QUICK_PRESETS as q (q)}
-                    <button type="button" aria-pressed={part.quick.includes(q)} class="min-h-9 rounded-full border border-border px-3 text-xs {part.quick.includes(q) ? 'border-accent bg-primary text-accent-ink' : ''}" onclick={() => (parts = parts.map((p) => (p.key === part.key ? { ...p, quick: p.quick.includes(q) ? p.quick.filter((x) => x !== q) : [...p.quick, q] } : p)))}>{q}</button>
+                    <button type="button" aria-pressed={part.quick.includes(q)} class="min-h-9 rounded-full border border-border px-3 text-xs {part.quick.includes(q) ? 'border-primary bg-primary text-primary-foreground' : ''}" onclick={() => (parts = parts.map((p) => (p.key === part.key ? { ...p, quick: p.quick.includes(q) ? p.quick.filter((x) => x !== q) : [...p.quick, q] } : p)))}>{q}</button>
                   {/each}
                 </div>
               {:else if !part.existingId && part.valueType === 'CODED'}
@@ -462,38 +462,38 @@
         </div>
       </div>
       <div class="@sm:col-span-2">
-        <p class="label">Preview — how lab will enter it</p>
-        <div class="space-y-1 rounded-lg border border-border bg-surface2 p-3">
-          <p class="text-sm font-semibold">{form.display_name.trim() || 'Group'} · {ugx(Number(form.price_ugx) || 0)} <span class="muted font-normal">(charged once)</span></p>
+        <p class="mb-1 block text-[11px] font-semibold uppercase tracking-[0.04em] text-muted-foreground">Preview — how lab will enter it</p>
+        <div class="space-y-1 rounded-lg border border-border bg-secondary p-3">
+          <p class="text-sm font-semibold">{form.display_name.trim() || 'Group'} · {ugx(Number(form.price_ugx) || 0)} <span class="text-muted-foreground font-normal">(charged once)</span></p>
           {#each parts as part (part.key)}
             <div class="flex items-center gap-2 text-sm">
               <span class="min-w-0 flex-1 truncate">{part.name}</span>
               {#if part.valueType === 'NUMERIC'}
-                <span class="inline-block min-w-28 rounded border border-border bg-surface px-2 py-1 text-right font-mono text-xs">12.5{part.unit ? ` ${part.unit}` : ''}</span>
+                <span class="inline-block min-w-28 rounded border border-border bg-card px-2 py-1 text-right font-mono text-xs">12.5{part.unit ? ` ${part.unit}` : ''}</span>
               {:else if part.valueType === 'CODED'}
-                <span class="inline-block min-w-28 rounded border border-border bg-surface px-2 py-1 text-xs">{parseLineList(part.codedText)[0] ?? 'Pick…'}</span>
+                <span class="inline-block min-w-28 rounded border border-border bg-card px-2 py-1 text-xs">{parseLineList(part.codedText)[0] ?? 'Pick…'}</span>
               {:else}
-                <span class="inline-block min-w-28 rounded border border-border bg-surface px-2 py-1 text-xs">Type…</span>
+                <span class="inline-block min-w-28 rounded border border-border bg-card px-2 py-1 text-xs">Type…</span>
               {/if}
             </div>
           {/each}
-          {#if !parts.length}<p class="muted text-xs">No parts yet.</p>{/if}
+          {#if !parts.length}<p class="text-muted-foreground text-xs">No parts yet.</p>{/if}
         </div>
       </div>
     {:else}
       <div class="@sm:col-span-2">
-        <p class="label">How will lab type the answer?</p>
+        <p class="mb-1 block text-[11px] font-semibold uppercase tracking-[0.04em] text-muted-foreground">How will lab type the answer?</p>
         <div class="grid grid-cols-3 gap-2" role="group" aria-label="Result type">
-          <button type="button" aria-pressed={form.value_type === 'NUMERIC'} class="min-h-[76px] rounded-lg border p-3 text-center {form.value_type === 'NUMERIC' ? 'border-accent bg-accent-soft' : 'border-border'}" onclick={() => (form.value_type = 'NUMERIC')}>
-            <span class="inline-block rounded border border-border-strong bg-surface2 px-2 py-1 font-mono text-sm">13.5</span>
+          <button type="button" aria-pressed={form.value_type === 'NUMERIC'} class="min-h-[76px] rounded-lg border p-3 text-center {form.value_type === 'NUMERIC' ? 'border-primary bg-accent' : 'border-border'}" onclick={() => (form.value_type = 'NUMERIC')}>
+            <span class="inline-block rounded border border-border-strong bg-secondary px-2 py-1 font-mono text-sm">13.5</span>
             <span class="mt-1 block font-semibold">A number</span>
           </button>
-          <button type="button" aria-pressed={form.value_type === 'TEXT'} class="min-h-[76px] rounded-lg border p-3 text-center {form.value_type === 'TEXT' ? 'border-accent bg-accent-soft' : 'border-border'}" onclick={() => (form.value_type = 'TEXT')}>
-            <span class="inline-block rounded border border-border-strong bg-surface2 px-2 py-1 text-sm">Positive</span>
+          <button type="button" aria-pressed={form.value_type === 'TEXT'} class="min-h-[76px] rounded-lg border p-3 text-center {form.value_type === 'TEXT' ? 'border-primary bg-accent' : 'border-border'}" onclick={() => (form.value_type = 'TEXT')}>
+            <span class="inline-block rounded border border-border-strong bg-secondary px-2 py-1 text-sm">Positive</span>
             <span class="mt-1 block font-semibold">Words</span>
           </button>
-          <button type="button" aria-pressed={form.value_type === 'CODED'} class="min-h-[76px] rounded-lg border p-3 text-center {form.value_type === 'CODED' ? 'border-accent bg-accent-soft' : 'border-border'}" onclick={() => (form.value_type = 'CODED')}>
-            <span class="inline-block rounded border border-border-strong bg-surface2 px-2 py-1 text-sm">Positive ▾</span>
+          <button type="button" aria-pressed={form.value_type === 'CODED'} class="min-h-[76px] rounded-lg border p-3 text-center {form.value_type === 'CODED' ? 'border-primary bg-accent' : 'border-border'}" onclick={() => (form.value_type = 'CODED')}>
+            <span class="inline-block rounded border border-border-strong bg-secondary px-2 py-1 text-sm">Positive ▾</span>
             <span class="mt-1 block font-semibold">Pick one</span>
           </button>
         </div>
@@ -501,12 +501,12 @@
 
       {#if form.value_type === 'NUMERIC'}
         <div class="@sm:col-span-2">
-          <p class="label">Unit</p>
+          <p class="mb-1 block text-[11px] font-semibold uppercase tracking-[0.04em] text-muted-foreground">Unit</p>
           <div class="flex flex-wrap gap-1">
             {#each UNIT_CHIPS as u (u)}
-              <button type="button" aria-pressed={form.unit === u} class="min-h-9 rounded-full border border-border px-3 text-xs {form.unit === u ? 'border-accent bg-primary text-accent-ink' : ''}" onclick={() => (form.unit = u)}>{u}</button>
+              <button type="button" aria-pressed={form.unit === u} class="min-h-9 rounded-full border border-border px-3 text-xs {form.unit === u ? 'border-primary bg-primary text-primary-foreground' : ''}" onclick={() => (form.unit = u)}>{u}</button>
             {/each}
-            <button type="button" aria-pressed={form.unit === ''} class="min-h-9 rounded-full border border-border px-3 text-xs {form.unit === '' ? 'border-accent bg-primary text-accent-ink' : ''}" onclick={() => (form.unit = '')}>none</button>
+            <button type="button" aria-pressed={form.unit === ''} class="min-h-9 rounded-full border border-border px-3 text-xs {form.unit === '' ? 'border-primary bg-primary text-primary-foreground' : ''}" onclick={() => (form.unit = '')}>none</button>
           </div>
         </div>
         <Field label="Unit (or type your own)" forId="la-unit" class="@sm:col-span-2"><Input id="la-unit" list="la-unit-list" bind:value={form.unit} /></Field>
@@ -515,10 +515,10 @@
         <Field label="Normal to (optional)" forId="la-ref-high"><Input id="la-ref-high" class="font-mono" type="text" inputmode="decimal" placeholder="Leave blank if unsure" bind:value={form.ref_high} /></Field>
       {:else if form.value_type === 'TEXT'}
         <div class="@sm:col-span-2">
-          <p class="label">Quick words lab can tap (optional)</p>
+          <p class="mb-1 block text-[11px] font-semibold uppercase tracking-[0.04em] text-muted-foreground">Quick words lab can tap (optional)</p>
           <div class="flex flex-wrap gap-1">
             {#each QUICK_PRESETS as q (q)}
-              <button type="button" aria-pressed={parseLineList(quickText).includes(q)} class="min-h-9 rounded-full border border-border px-3 text-xs {parseLineList(quickText).includes(q) ? 'border-accent bg-primary text-accent-ink' : ''}" onclick={() => (quickText = toggleQuickIn(quickText, q))}>{q}</button>
+              <button type="button" aria-pressed={parseLineList(quickText).includes(q)} class="min-h-9 rounded-full border border-border px-3 text-xs {parseLineList(quickText).includes(q) ? 'border-primary bg-primary text-primary-foreground' : ''}" onclick={() => (quickText = toggleQuickIn(quickText, q))}>{q}</button>
             {/each}
           </div>
         </div>
@@ -527,7 +527,7 @@
         </Field>
       {:else}
         <div class="@sm:col-span-2">
-          <p class="label">Choices lab can pick</p>
+          <p class="mb-1 block text-[11px] font-semibold uppercase tracking-[0.04em] text-muted-foreground">Choices lab can pick</p>
           <div class="mb-2 flex flex-wrap gap-2">
             <Button variant="secondary" class="min-h-10" onclick={() => (codedText = [...new Set([...parseLineList(codedText), 'Positive', 'Negative'])].join('\n'))}>Positive / Negative</Button>
             <Button variant="secondary" class="min-h-10" onclick={() => (codedText = [...new Set([...parseLineList(codedText), 'Present', 'Absent'])].join('\n'))}>Present / Absent</Button>
@@ -535,10 +535,10 @@
           </div>
           <Textarea id="la-coded-values" rows={3} aria-label="Choices, one per line" bind:value={codedText} placeholder={"One choice per line\nPositive\nNegative"} />
           {#if parseLineList(codedText).length}
-            <p class="label mt-2">Normal answers (optional — tap)</p>
+            <p class="mb-1 block text-[11px] font-semibold uppercase tracking-[0.04em] text-muted-foreground mt-2">Normal answers (optional — tap)</p>
             <div class="flex flex-wrap gap-1">
               {#each parseLineList(codedText) as opt (opt)}
-                <button type="button" aria-pressed={codedNormal.includes(opt)} class="min-h-9 rounded-full border border-border px-3 text-xs {codedNormal.includes(opt) ? 'border-accent bg-primary text-accent-ink' : ''}" onclick={() => (codedNormal = codedNormal.includes(opt) ? codedNormal.filter((x) => x !== opt) : [...codedNormal, opt])}>{opt}</button>
+                <button type="button" aria-pressed={codedNormal.includes(opt)} class="min-h-9 rounded-full border border-border px-3 text-xs {codedNormal.includes(opt) ? 'border-primary bg-primary text-primary-foreground' : ''}" onclick={() => (codedNormal = codedNormal.includes(opt) ? codedNormal.filter((x) => x !== opt) : [...codedNormal, opt])}>{opt}</button>
               {/each}
             </div>
           {/if}
@@ -548,23 +548,23 @@
         </div>
       {/if}
       <div class="@sm:col-span-2">
-        <p class="label">Preview — how lab will enter it</p>
-        <div class="flex items-center gap-2 rounded-lg border border-border bg-surface2 p-3 text-sm">
+        <p class="mb-1 block text-[11px] font-semibold uppercase tracking-[0.04em] text-muted-foreground">Preview — how lab will enter it</p>
+        <div class="flex items-center gap-2 rounded-lg border border-border bg-secondary p-3 text-sm">
           <span class="min-w-0 flex-1 truncate font-semibold">{form.display_name.trim() || 'New test'}</span>
           {#if form.value_type === 'NUMERIC'}
-            <span class="inline-block min-w-28 rounded border border-border bg-surface px-2 py-1 text-right font-mono text-xs">12.5{form.unit ? ` ${form.unit}` : ''}</span>
+            <span class="inline-block min-w-28 rounded border border-border bg-card px-2 py-1 text-right font-mono text-xs">12.5{form.unit ? ` ${form.unit}` : ''}</span>
           {:else if form.value_type === 'CODED'}
-            <span class="inline-block min-w-28 rounded border border-border bg-surface px-2 py-1 text-xs">{parseLineList(codedText)[0] ?? 'Pick…'}</span>
+            <span class="inline-block min-w-28 rounded border border-border bg-card px-2 py-1 text-xs">{parseLineList(codedText)[0] ?? 'Pick…'}</span>
           {:else}
-            <span class="inline-block min-w-28 rounded border border-border bg-surface px-2 py-1 text-xs">Type…</span>
+            <span class="inline-block min-w-28 rounded border border-border bg-card px-2 py-1 text-xs">Type…</span>
           {/if}
-          <span class="muted text-xs">{ugx(Number(form.price_ugx) || 0)}</span>
+          <span class="text-muted-foreground text-xs">{ugx(Number(form.price_ugx) || 0)}</span>
         </div>
       </div>
     {/if}
 
     <div class="@sm:col-span-2">
-      <button type="button" class="min-h-11 text-sm font-semibold text-accent-ink-text" aria-expanded={detailsOpen} onclick={() => (detailsOpen = !detailsOpen)}>
+      <button type="button" class="min-h-11 text-sm font-semibold text-accent-foreground" aria-expanded={detailsOpen} onclick={() => (detailsOpen = !detailsOpen)}>
         {detailsOpen ? 'Hide details' : 'More details'} (optional): specimen &amp; tube
       </button>
       <datalist id="la-category-list">{#each categoryOptions as c (c)}<option value={c}></option>{/each}</datalist>

@@ -1127,7 +1127,7 @@ import { Badge } from '../lib/components/ui/badge/index.js';
 {#if !store.patient}
   <Card class="gap-0 p-4 max-w-xl">
     <h3 class="mb-3 font-semibold">Consultation</h3>
-    <p class="muted mb-3">Pick a patient, or start from today's queue.</p>
+    <p class="text-muted-foreground mb-3">Pick a patient, or start from today's queue.</p>
     <PatientPicker onselect={(p) => selectPatient(p)} onclear={() => selectPatient(null)} />
     <Button variant="secondary" class="mt-3" onclick={() => go('queue')}>Open today's queue</Button>
   </Card>
@@ -1146,13 +1146,13 @@ import { Badge } from '../lib/components/ui/badge/index.js';
           ]}
         />
       </p>
-      <p class="muted text-sm">
+      <p class="text-muted-foreground text-sm">
         {store.patient.sex} · {store.patient.date_of_birth ?? 'DOB —'} · {store.patient.blood_group ?? 'Blood group —'}
 
         {#if store.patient.chronic_conditions} · {store.patient.chronic_conditions}{/if}
       </p>
       {#if detail}
-        <p class="muted text-sm">
+        <p class="text-muted-foreground text-sm">
           {detail.encounter.status} · {fmtDate(detail.encounter.started_at)} · <span class="font-mono text-xs" title="Encounter number">{detail.encounter.encounter_number}</span>
           {#if visitBill} · Visit bill {ugx(visitBill.invoice.total)} · Balance <strong>{ugx(visitBill.balance)}</strong> (cashier){/if}
           {#if detail.triage_complaint} · Triage: “{detail.triage_complaint}”{/if}
@@ -1160,7 +1160,7 @@ import { Badge } from '../lib/components/ui/badge/index.js';
       {/if}
     </div>
     {#if store.patient?.allergies}
-      <p class="mt-1 flex items-center gap-1.5 text-xs font-semibold text-danger"><TriangleAlert size={14} aria-hidden="true" /> Allergy: {store.patient.allergies} — check before prescribing</p>
+      <p class="mt-1 flex items-center gap-1.5 text-xs font-semibold text-destructive"><TriangleAlert size={14} aria-hidden="true" /> Allergy: {store.patient.allergies} — check before prescribing</p>
     {/if}
     {#if detail?.encounter.status === 'IN_PROGRESS' && canBilling}
       <Button variant="secondary" size="sm" onclick={viewBill}>Visit bill</Button>
@@ -1168,7 +1168,7 @@ import { Badge } from '../lib/components/ui/badge/index.js';
   </Card>
   <details class="mb-3">
     <summary class="min-h-9 cursor-pointer text-xs font-semibold text-muted-foreground">Switch patient or encounter</summary>
-    <div class="mt-2 flex flex-wrap gap-3 rounded-lg border border-border bg-surface p-3">
+    <div class="mt-2 flex flex-wrap gap-3 rounded-lg border border-border bg-card p-3">
       <div class="min-w-64 flex-1">
         <PatientPicker label="Change patient" onselect={(p) => selectPatient(p)} onclear={() => selectPatient(null)} />
       </div>
@@ -1181,7 +1181,7 @@ import { Badge } from '../lib/components/ui/badge/index.js';
 
 {#if error}
   <Card class="gap-0 p-4">
-    <p class="text-danger">{error}</p>
+    <p class="text-destructive">{error}</p>
     <div class="mt-2 flex flex-wrap gap-2">
       <Button variant="secondary" onclick={() => void detailQuery.refetch()}>Retry</Button>
       <Button variant="ghost" onclick={() => go('queue')}>Go to queue</Button>
@@ -1189,17 +1189,17 @@ import { Badge } from '../lib/components/ui/badge/index.js';
   </Card>
 {:else if store.encounterId && detailQuery.isPending}
   <Card class="gap-0 p-4" role="status" aria-label="Loading encounter">
-    <p class="muted text-sm">Loading encounter…</p>
+    <p class="text-muted-foreground text-sm">Loading encounter…</p>
     <div class="animate-pulse mt-3 space-y-2" aria-hidden="true">
-      <div class="bg-surface-2 h-4 w-2/3 rounded"></div>
-      <div class="bg-surface-2 h-4 w-1/2 rounded"></div>
-      <div class="bg-surface-2 h-20 rounded"></div>
+      <div class="bg-secondary h-4 w-2/3 rounded"></div>
+      <div class="bg-secondary h-4 w-1/2 rounded"></div>
+      <div class="bg-secondary h-20 rounded"></div>
     </div>
   </Card>
 {:else if detail}
   {#if readOnly}
     <Card class="gap-0 p-4 mb-4 flex flex-wrap items-center gap-2" role="status">
-      <span class="text-sm"><strong>Encounter closed — read-only.</strong> <span class="muted">Start a new visit from the Queue for further changes.</span></span>
+      <span class="text-sm"><strong>Encounter closed — read-only.</strong> <span class="text-muted-foreground">Start a new visit from the Queue for further changes.</span></span>
       <span class="ml-auto flex gap-2">
         {#if pendingLabOrders > 0 && canOrderLab}
           <Button variant="secondary" size="sm" onclick={() => go('laboratory')}>Pending labs ({pendingLabOrders})</Button>
@@ -1208,7 +1208,7 @@ import { Badge } from '../lib/components/ui/badge/index.js';
       </span>
     </Card>
   {/if}
-  <div class="sticky top-0 z-20 mb-4 flex flex-wrap gap-1 rounded-lg border border-border bg-surface p-1" role="tablist" aria-label="Consultation sections">
+  <div class="sticky top-0 z-20 mb-4 flex flex-wrap gap-1 rounded-lg border border-border bg-card p-1" role="tablist" aria-label="Consultation sections">
     {#each SECTIONS as s, i (s.id)}
       {@const done =
         s.id === 'note'
@@ -1229,7 +1229,7 @@ import { Badge } from '../lib/components/ui/badge/index.js';
         onclick={() => { section = s.id; sectionManual = true; }}
       >
         {#if s.id !== 'review'}
-          <span class="h-2 w-2 shrink-0 rounded-full {done ? 'bg-success' : s.id === 'note' || s.id === 'diagnoses' ? 'bg-warning' : 'bg-surface2'}" aria-hidden="true"></span>
+          <span class="h-2 w-2 shrink-0 rounded-full {done ? 'bg-success' : s.id === 'note' || s.id === 'diagnoses' ? 'bg-warning' : 'bg-secondary'}" aria-hidden="true"></span>
         {/if}
         {#if done}<span aria-hidden="true">✓</span>{/if}{i + 1}. {s.label}
         {#if s.id === 'diagnoses' && detail.diagnoses.length}
@@ -1252,11 +1252,11 @@ import { Badge } from '../lib/components/ui/badge/index.js';
         {#if detail.diagnoses.length}
           <ul class="mb-3 space-y-1 text-sm">
             {#each detail.diagnoses as d (d.id)}
-              <li><span class="font-medium">{d.description}</span>{#if showIcdRefs} <span class="muted font-mono text-xs">{d.icd10_code ?? 'uncoded'}</span>{/if} <span class="muted">({d.diagnosis_type})</span>{#if canRemoveDiagnosis(d) && !readOnly}<Button size="sm" variant="ghost" onclick={() => { diagRemoveTarget = { id: d.id, description: d.description, icd10_code: d.icd10_code }; diagRemoveConfirmOpen = true; }}>Remove</Button>{/if}</li>
+              <li><span class="font-medium">{d.description}</span>{#if showIcdRefs} <span class="text-muted-foreground font-mono text-xs">{d.icd10_code ?? 'uncoded'}</span>{/if} <span class="text-muted-foreground">({d.diagnosis_type})</span>{#if canRemoveDiagnosis(d) && !readOnly}<Button size="sm" variant="ghost" onclick={() => { diagRemoveTarget = { id: d.id, description: d.description, icd10_code: d.icd10_code }; diagRemoveConfirmOpen = true; }}>Remove</Button>{/if}</li>
             {/each}
           </ul>
         {:else}
-          <p class="muted mb-3 text-sm">No diagnoses recorded yet.</p>
+          <p class="text-muted-foreground mb-3 text-sm">No diagnoses recorded yet.</p>
         {/if}
         {#if !readOnly}
         <form onsubmit={submitDiagnosis} class="space-y-2">
@@ -1264,19 +1264,19 @@ import { Badge } from '../lib/components/ui/badge/index.js';
             <Input id="co-description" class="min-h-11 text-[15px]" required bind:value={diagnosis.description} placeholder="Search or type e.g. malaria…" oninput={() => { if (diagnosis.catalogue_id && diagnosis.description !== lastPickedText) diagnosis.catalogue_id = ''; searchCatalogue(diagnosis.description); }} onkeydown={onDiagKeydown} />
           </Field>
           {#if diagnosis.description.trim().length === 1}
-            <p class="muted text-xs">Type at least 2 characters to search the catalogue — or just type the wording and add it as-is.</p>
+            <p class="text-muted-foreground text-xs">Type at least 2 characters to search the catalogue — or just type the wording and add it as-is.</p>
           {:else if catalogueSearch.loading}
-            <p class="muted text-xs" role="status">Searching catalogue…</p>
+            <p class="text-muted-foreground text-xs" role="status">Searching catalogue…</p>
           {:else if catalogueSearch.error}
-            <p class="flex flex-wrap items-center gap-2 text-xs text-danger" role="alert">{catalogueSearch.error} <Button size="sm" variant="ghost" onclick={() => catalogueSearch.retry()}>Retry</Button></p>
+            <p class="flex flex-wrap items-center gap-2 text-xs text-destructive" role="alert">{catalogueSearch.error} <Button size="sm" variant="ghost" onclick={() => catalogueSearch.retry()}>Retry</Button></p>
           {:else if diagnosis.description.trim().length >= 2 && !catalogueHits.length}
-            <p class="muted text-xs">No catalogue matches — “Add diagnosis” saves the wording as typed.</p>
+            <p class="text-muted-foreground text-xs">No catalogue matches — “Add diagnosis” saves the wording as typed.</p>
           {/if}
           {#if catalogueHits.length}
             <div class="max-h-40 overflow-auto rounded-lg border border-border" role="listbox" aria-label="Diagnosis catalogue">
               {#each catalogueHits.slice(0, 8) as h, i (h.id)}
-                <button type="button" class="block min-h-10 w-full px-3 py-2 text-left hover:opacity-80 {i === diagHighlight ? 'bg-accent-soft' : ''}" onmouseenter={() => (diagHighlight = i)} onclick={() => pickCatalogue(h)}>
-                  <span class="font-medium">{h.description}</span>{#if showIcdRefs} <span class="muted font-mono text-xs">{h.icd10_code ?? '—'}</span>{/if} <span class="muted">{h.category}</span>
+                <button type="button" class="block min-h-10 w-full px-3 py-2 text-left hover:opacity-80 {i === diagHighlight ? 'bg-accent' : ''}" onmouseenter={() => (diagHighlight = i)} onclick={() => pickCatalogue(h)}>
+                  <span class="font-medium">{h.description}</span>{#if showIcdRefs} <span class="text-muted-foreground font-mono text-xs">{h.icd10_code ?? '—'}</span>{/if} <span class="text-muted-foreground">{h.category}</span>
                 </button>
               {/each}
             </div>
@@ -1305,7 +1305,7 @@ import { Badge } from '../lib/components/ui/badge/index.js';
           <Button variant="secondary" type="submit"><Plus size={14} aria-hidden="true" /> Add diagnosis</Button>
         </form>
         {:else}
-          <p class="muted text-sm" role="status">Encounter closed — diagnoses are read-only.</p>
+          <p class="text-muted-foreground text-sm" role="status">Encounter closed — diagnoses are read-only.</p>
         {/if}
       </Card>
     </div>
@@ -1313,39 +1313,39 @@ import { Badge } from '../lib/components/ui/badge/index.js';
     <div class:hidden={section !== 'note'}>
       <Card class="gap-0 p-4">
         <h4 class="mb-2 font-semibold">SOAP note {editingNoteId ? '(editing)' : ''}</h4>
-        <div class="mb-2 rounded-lg border border-border bg-surface2 px-3 py-2 text-xs">
-          {#if latestVitalsText}<span class="muted">Triage vitals:</span> {latestVitalsText}{:else}<span class="muted">No vitals recorded at triage.</span>{/if}
+        <div class="mb-2 rounded-lg border border-border bg-secondary px-3 py-2 text-xs">
+          {#if latestVitalsText}<span class="text-muted-foreground">Triage vitals:</span> {latestVitalsText}{:else}<span class="text-muted-foreground">No vitals recorded at triage.</span>{/if}
         </div>
         <details class="mb-2">
-          <summary class="muted cursor-pointer list-none text-xs underline decoration-dotted underline-offset-4">Phrase shortcuts (.code + space)</summary>
+          <summary class="text-muted-foreground cursor-pointer list-none text-xs underline decoration-dotted underline-offset-4">Phrase shortcuts (.code + space)</summary>
           <ul class="mt-1 max-h-40 space-y-0.5 overflow-y-auto text-xs">
             {#each [...phraseMap.entries()].sort(([a], [b]) => a.localeCompare(b)) as [abbr, expansion] (abbr)}
-              <li><span class="font-mono font-semibold">.{abbr}</span> <span class="muted">— {expansion.length > 90 ? `${expansion.slice(0, 90)}…` : expansion}</span>{#if personalPhrases.some((x) => x.abbreviation === abbr)} <span class="text-accent-ink-text">· yours</span>{/if}</li>
+              <li><span class="font-mono font-semibold">.{abbr}</span> <span class="text-muted-foreground">— {expansion.length > 90 ? `${expansion.slice(0, 90)}…` : expansion}</span>{#if personalPhrases.some((x) => x.abbreviation === abbr)} <span class="text-accent-foreground">· yours</span>{/if}</li>
             {/each}
           </ul>
         </details>
         {#if editingNoteId}
-          <p class="muted mb-2 text-xs">Editing a saved note — changes are not autosaved. Save or cancel to return to a draft.</p>
+          <p class="text-muted-foreground mb-2 text-xs">Editing a saved note — changes are not autosaved. Save or cancel to return to a draft.</p>
         {:else if noteDirty}
-          <p class="muted mb-2 text-xs">Draft saved locally{draftSavedAt ? ` · ${draftSavedAt}` : ''} — restored if you leave and return.</p>
+          <p class="text-muted-foreground mb-2 text-xs">Draft saved locally{draftSavedAt ? ` · ${draftSavedAt}` : ''} — restored if you leave and return.</p>
         {/if}
         {#if !readOnly}
         <form class="space-y-2" onsubmit={(e) => void submitNote(e, (e.submitter as HTMLButtonElement | null)?.value === 'sign')} onkeydown={(e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); void submitNote(null, true); } }}>
           <details class="rounded-lg border border-border px-3 py-2" open>
-            <summary class="cursor-pointer text-sm font-semibold">History &amp; examination <span class="muted font-normal">(from triage)</span></summary>
+            <summary class="cursor-pointer text-sm font-semibold">History &amp; examination <span class="text-muted-foreground font-normal">(from triage)</span></summary>
             <div class="mt-2 space-y-2">
           <Field label="Subjective" forId="co-subjective" hint="Tap a chip below, or type .code + space to insert a phrase.">
             <Textarea id="co-subjective" class="min-h-11 text-[15px]" rows={2} placeholder="Patient's story — symptoms, duration, what helps or worsens…" bind:value={note.subjective} onkeydown={(e) => onNoteKeydown(e, 'subjective')} />
             <div class="mt-1 flex flex-wrap gap-1">
               {#each SUBJECTIVE_CHIPS as chip (chip)}
-                <button type="button" class="rounded-full border border-border min-h-9 px-3 text-xs hover:bg-surface2" onclick={() => appendNote('subjective', chip)}>{chip}</button>
+                <button type="button" class="rounded-full border border-border min-h-9 px-3 text-xs hover:bg-secondary" onclick={() => appendNote('subjective', chip)}>{chip}</button>
               {/each}
             </div>
           </Field>
           <Field label="Objective" forId="co-objective">
             <Textarea id="co-objective" class="min-h-11 text-[15px]" rows={2} placeholder="Examination findings — vitals are pre-filled where recorded…" bind:value={note.objective} onkeydown={(e) => onNoteKeydown(e, 'objective')} />
             <div class="mt-1">
-              <button type="button" class="rounded-full border border-border min-h-9 px-3 text-xs hover:bg-surface2 disabled:opacity-50" disabled={!latestVitalsText} onclick={() => appendNote('objective', latestVitalsText)}>Insert latest vitals</button>
+              <button type="button" class="rounded-full border border-border min-h-9 px-3 text-xs hover:bg-secondary disabled:opacity-50" disabled={!latestVitalsText} onclick={() => appendNote('objective', latestVitalsText)}>Insert latest vitals</button>
             </div>
           </Field>
             </div>
@@ -1354,14 +1354,14 @@ import { Badge } from '../lib/components/ui/badge/index.js';
             <Textarea id="co-assessment" class="min-h-11 text-[15px]" rows={2} placeholder="Your impression — most likely diagnoses, differentials…" bind:value={note.assessment} onkeydown={(e) => onNoteKeydown(e, 'assessment')} />
             <Input class="min-h-11 text-[15px] mt-1" placeholder="Search catalogue to insert…" aria-label="Search diagnosis catalogue to insert into assessment" bind:value={assessQuery} oninput={() => searchAssess(assessQuery)} />
             {#if assessQuery.trim().length >= 2 && assessSearch.loading}
-              <p class="muted mt-1 text-xs" role="status">Searching catalogue…</p>
+              <p class="text-muted-foreground mt-1 text-xs" role="status">Searching catalogue…</p>
             {:else if assessSearch.error}
-              <p class="mt-1 flex flex-wrap items-center gap-2 text-xs text-danger" role="alert">{assessSearch.error} <Button size="sm" variant="ghost" onclick={() => assessSearch.retry()}>Retry</Button></p>
+              <p class="mt-1 flex flex-wrap items-center gap-2 text-xs text-destructive" role="alert">{assessSearch.error} <Button size="sm" variant="ghost" onclick={() => assessSearch.retry()}>Retry</Button></p>
             {/if}
             {#if assessHits.length}
               <div class="mt-1 flex flex-wrap gap-1">
                 {#each assessHits.slice(0, 6) as h (h.id)}
-                  <button type="button" class="rounded-full border border-border min-h-9 px-3 text-xs hover:bg-surface2" onclick={() => void insertAssessment(h)}>{h.description}{showIcdRefs && h.icd10_code ? ` (${h.icd10_code})` : ''}</button>
+                  <button type="button" class="rounded-full border border-border min-h-9 px-3 text-xs hover:bg-secondary" onclick={() => void insertAssessment(h)}>{h.description}{showIcdRefs && h.icd10_code ? ` (${h.icd10_code})` : ''}</button>
                 {/each}
               </div>
             {/if}
@@ -1370,25 +1370,25 @@ import { Badge } from '../lib/components/ui/badge/index.js';
             <Textarea id="co-plan" class="min-h-11 text-[15px]" rows={2} placeholder="Treatment, tests ordered, follow-up and safety-net advice…" bind:value={note.plan} onkeydown={(e) => onNoteKeydown(e, 'plan')} />
             <div class="mt-1 flex flex-wrap gap-1">
               {#each PLAN_CHIPS as chip (chip)}
-                <button type="button" class="rounded-full border border-border min-h-9 px-3 text-xs hover:bg-surface2" onclick={() => appendNote('plan', chip)}>{chip}</button>
+                <button type="button" class="rounded-full border border-border min-h-9 px-3 text-xs hover:bg-secondary" onclick={() => appendNote('plan', chip)}>{chip}</button>
               {/each}
             </div>
           </Field>
           <div class="flex flex-wrap items-center gap-2">
             
             <Button type="submit" value="sign" variant="default" disabled={savingNote} aria-busy={savingNote || undefined}>{#if savingNote}<LoaderCircle class="animate-spin" />{/if}Sign note</Button>
-            <span class="muted text-xs">Ctrl+Enter signs</span>
+            <span class="text-muted-foreground text-xs">Ctrl+Enter signs</span>
             {#if editingNoteId}<Button variant="secondary" type="button" onclick={cancelEditNote}>Cancel edit</Button>{/if}
           </div>
         </form>
         {:else}
-          <p class="muted text-sm" role="status">Encounter closed — notes are read-only.</p>
+          <p class="text-muted-foreground text-sm" role="status">Encounter closed — notes are read-only.</p>
         {/if}
         {#each (allNotesShown ? detail.notes : detail.notes.slice(-1)) as n (n.id)}
           <div class="mt-3 border-t pt-2 border-border">
             <p class="text-sm">
               <Badge variant={badgeVariant(n.status)}>{n.status}</Badge>
-              <span class="muted">{fmtDate(n.created_at)}</span>
+              <span class="text-muted-foreground">{fmtDate(n.created_at)}</span>
             </p>
             {#if n.subjective}<p class="text-sm"><strong>S:</strong> {n.subjective}</p>{/if}
             {#if n.objective}<p class="text-sm"><strong>O:</strong> {n.objective}</p>{/if}
@@ -1403,7 +1403,7 @@ import { Badge } from '../lib/components/ui/badge/index.js';
           </div>
         {/each}
         {#if detail.notes.length > 1}
-          <button type="button" class="muted mt-2 text-xs underline" onclick={() => (allNotesShown = !allNotesShown)}>
+          <button type="button" class="text-muted-foreground mt-2 text-xs underline" onclick={() => (allNotesShown = !allNotesShown)}>
             {allNotesShown ? 'Show latest only' : `Show all ${detail.notes.length} notes`}
           </button>
         {/if}
@@ -1415,7 +1415,7 @@ import { Badge } from '../lib/components/ui/badge/index.js';
       {#if activeRules.some((a) => !dismissedRules.includes(a.rule.label))}
         <Card class="gap-0 p-4" aria-label="Suggested orders">
           <h4 class="mb-1 font-semibold">Suggested for your diagnoses</h4>
-          <p class="muted mb-2 text-xs">Tap to prefill the forms below — check and edit before submitting. Nothing is ordered automatically. Guide only — the prescriber's decision prevails.</p>
+          <p class="text-muted-foreground mb-2 text-xs">Tap to prefill the forms below — check and edit before submitting. Nothing is ordered automatically. Guide only — the prescriber's decision prevails.</p>
           {#each activeRules.filter((a) => !dismissedRules.includes(a.rule.label)) as a (a.rule.label)}
             <div class="mb-2 flex flex-wrap items-center gap-1.5">
               <span class="text-sm font-medium">{a.rule.label}:</span>
@@ -1424,7 +1424,7 @@ import { Badge } from '../lib/components/ui/badge/index.js';
                 {#if lab}
                   <button
                     type="button"
-                    class="rounded-full border border-border min-h-9 px-3 text-xs hover:bg-surface2 {pickedLabTests.includes(lab.id) ? 'bg-accent-soft font-semibold' : ''}"
+                    class="rounded-full border border-border min-h-9 px-3 text-xs hover:bg-secondary {pickedLabTests.includes(lab.id) ? 'bg-accent font-semibold' : ''}"
                     aria-label={`Add ${lab.display_name} to lab order`}
                     onclick={() => {
                       if (!pickedLabTests.includes(lab.id)) pickedLabTests = [...pickedLabTests, lab.id];
@@ -1450,7 +1450,7 @@ import { Badge } from '../lib/components/ui/badge/index.js';
               <li>
                 <span class="font-mono text-xs text-muted-foreground">{lo.order.order_number}</span> <Badge variant={badgeVariant(lo.order.status)}>{lo.order.status}</Badge>
                 <span class="block font-medium">{lo.items.map((x) => x.display_name_snapshot).join(' · ')}</span>
-                <span class="muted block text-xs">{lo.order.priority}{#if lo.order.reason} · {lo.order.reason}{/if}</span>
+                <span class="text-muted-foreground block text-xs">{lo.order.priority}{#if lo.order.reason} · {lo.order.reason}{/if}</span>
                 {#if results.length}
                   <ul class="mt-1 space-y-0.5 text-xs">
                     {#each results as r (r.id)}
@@ -1495,9 +1495,9 @@ import { Badge } from '../lib/components/ui/badge/index.js';
             <Button variant="default" type="submit" disabled={savingLabOrder} aria-busy={savingLabOrder || undefined}>{#if savingLabOrder}<LoaderCircle class="animate-spin" />{/if}<FlaskConical size={14} aria-hidden="true" /> {savingLabOrder ? 'Ordering…' : 'Order lab tests'}</Button>
           </form>
         {:else if detail.encounter.status !== 'IN_PROGRESS'}
-          <p class="muted text-sm">Encounter closed — lab orders can only be added while it is open.</p>
+          <p class="text-muted-foreground text-sm">Encounter closed — lab orders can only be added while it is open.</p>
         {:else}
-          <p class="muted text-sm">A clinician adds lab orders for this encounter.</p>
+          <p class="text-muted-foreground text-sm">A clinician adds lab orders for this encounter.</p>
         {/if}
       </Card>
       </div>
@@ -1506,14 +1506,14 @@ import { Badge } from '../lib/components/ui/badge/index.js';
       <Card class="gap-0 p-4">
         <h4 class="mb-2 font-semibold">Prescriptions</h4>
         {#if rxDirty}
-          <p class="muted mb-2 text-xs">Draft saved locally{rxSavedAt ? ` · ${rxSavedAt}` : ''} — restored if you leave and return.</p>
+          <p class="text-muted-foreground mb-2 text-xs">Draft saved locally{rxSavedAt ? ` · ${rxSavedAt}` : ''} — restored if you leave and return.</p>
         {/if}
         {#if detail.prescriptions.length}
           <ul class="mb-3 space-y-1.5 text-sm">
             {#each detail.prescriptions as p (p.prescription.id)}
               <li>
                 <span class="font-mono text-xs text-muted-foreground">{p.prescription.prescription_number}</span> <Badge variant={badgeVariant(p.prescription.status)}>{p.prescription.status}</Badge> <Button class="min-h-10" variant="ghost" onclick={() => void printPrescriptionView(p)}>Print</Button>
-                {#each p.items as it (it.id)}<span class="block"><strong>{medName(it.medicine_id)}</strong> {it.dose} · {it.frequency} · qty {it.quantity} <span class="muted">({it.quantity_dispensed} given)</span></span>{/each}
+                {#each p.items as it (it.id)}<span class="block"><strong>{medName(it.medicine_id)}</strong> {it.dose} · {it.frequency} · qty {it.quantity} <span class="text-muted-foreground">({it.quantity_dispensed} given)</span></span>{/each}
               </li>
             {/each}
           </ul>
@@ -1521,15 +1521,15 @@ import { Badge } from '../lib/components/ui/badge/index.js';
         {#if stagedRxLines.length}
           <div class="mb-3 rounded-lg border border-border p-2">
             <div class="flex flex-wrap items-center gap-2">
-              <p class="label flex-1">Prescription for pharmacy — not sent yet</p>
+              <p class="mb-1 block text-[11px] font-semibold uppercase tracking-[0.04em] text-muted-foreground flex-1">Prescription for pharmacy — not sent yet</p>
               <Button variant="ghost" size="sm" disabled={readOnly} onclick={() => (clearRxConfirmOpen = true)}>Clear basket</Button>
             </div>
             <ul class="space-y-1.5 text-sm">
               {#each stagedRxLines as line, i (i)}
-                <li class="flex flex-wrap items-center gap-2 {i === editingRxIndex ? 'rounded bg-accent-soft px-1' : ''}">
+                <li class="flex flex-wrap items-center gap-2 {i === editingRxIndex ? 'rounded bg-accent px-1' : ''}">
                   <span class="min-w-0 flex-1">
                     <strong>{line.medicine_name}</strong> {line.dose} · {line.frequency} · {line.duration} · qty {line.quantity}
-                    {#if line.instructions}<span class="muted block text-xs">{line.instructions}</span>{/if}
+                    {#if line.instructions}<span class="text-muted-foreground block text-xs">{line.instructions}</span>{/if}
                   </span>
                   {#if i === editingRxIndex}<Badge variant="outline">Editing</Badge>{/if}
                   <Button variant="secondary" class="min-h-10" disabled={editingRxIndex !== null || readOnly} onclick={() => editRxLine(i)}>Edit</Button>
@@ -1547,7 +1547,7 @@ import { Badge } from '../lib/components/ui/badge/index.js';
         {/if}
         {#if !readOnly && activeRules.some((a) => !dismissedRules.includes(a.rule.label) && a.rule.meds.some((t) => resolveMed(t.search)))}
           <div class="mb-3 rounded-lg border border-border p-2">
-            <p class="label">Suggested for your diagnoses — tap to prefill below</p>
+            <p class="mb-1 block text-[11px] font-semibold uppercase tracking-[0.04em] text-muted-foreground">Suggested for your diagnoses — tap to prefill below</p>
             {#each activeRules.filter((a) => !dismissedRules.includes(a.rule.label)) as a (a.rule.label)}
               <div class="mt-1.5 flex flex-wrap items-center gap-1.5">
                 <span class="text-sm font-medium">{a.rule.label}:</span>
@@ -1556,7 +1556,7 @@ import { Badge } from '../lib/components/ui/badge/index.js';
                   {#if med}
                     <button
                       type="button"
-                      class="rounded-full border border-border min-h-9 px-3 text-xs hover:bg-surface2 {rx.medicine_id === med.id ? 'bg-accent-soft font-semibold' : ''}"
+                      class="rounded-full border border-border min-h-9 px-3 text-xs hover:bg-secondary {rx.medicine_id === med.id ? 'bg-accent font-semibold' : ''}"
                       aria-label={`Prefill prescription from ${med.name} template`}
                       onclick={() => applyRxTemplate(med, tpl)}
                     >
@@ -1577,7 +1577,7 @@ import { Badge } from '../lib/components/ui/badge/index.js';
             {#if rx.medicine_id}
               <div class="input flex items-center gap-2">
                 <span class="min-w-0 truncate font-medium">{selectedMed?.name ?? medName(rx.medicine_id)}</span>
-                {#if selectedMed}<span class={`shrink-0 text-xs ${selectedMed.quantity_remaining === 0 ? 'font-semibold text-danger' : 'muted'}`}>stock {selectedMed.quantity_remaining}</span>{/if}
+                {#if selectedMed}<span class={`shrink-0 text-xs ${selectedMed.quantity_remaining === 0 ? 'font-semibold text-destructive' : 'text-muted-foreground'}`}>stock {selectedMed.quantity_remaining}</span>{/if}
                 <Button variant="secondary" type="button" class="min-h-10 min-w-10 ml-auto shrink-0 px-2" aria-label="Clear medicine" onclick={clearMed}><X size={14} /></Button>
               </div>
             {:else}
@@ -1598,7 +1598,7 @@ import { Badge } from '../lib/components/ui/badge/index.js';
             {/if}
           </Field>
           {#if allergyMatch}
-            <p class="flex items-center gap-1 text-sm font-semibold text-danger" role="alert">
+            <p class="flex items-center gap-1 text-sm font-semibold text-destructive" role="alert">
               <TriangleAlert size={14} aria-hidden="true" /> Possible allergy match ({allergyMatch}) — check before prescribing {selectedMed?.name}.
             </p>
           {/if}
@@ -1611,12 +1611,12 @@ import { Badge } from '../lib/components/ui/badge/index.js';
             <Field label="Dose" forId="co-dose" required>
               <div class="flex items-center gap-1.5">
                 <Input id="co-dose" class="min-h-11 text-[15px] min-w-0 flex-1" required inputmode="decimal" bind:value={rx.dose} placeholder="1" />
-                <span class="muted shrink-0 text-sm">{pluralUnit(rx.doseUnit)}</span>
+                <span class="text-muted-foreground shrink-0 text-sm">{pluralUnit(rx.doseUnit)}</span>
               </div>
               {#if doseConversionHint}
-                <span class="muted mt-1 block text-xs">{doseConversionHint}</span>
+                <span class="text-muted-foreground mt-1 block text-xs">{doseConversionHint}</span>
               {:else if selectedMed?.strength}
-                <span class="muted mt-1 block text-xs">{selectedMed.strength} each</span>
+                <span class="text-muted-foreground mt-1 block text-xs">{selectedMed.strength} each</span>
               {/if}
               {#if selectedMed?.strength_mg && rx.doseUnit !== 'mg' && !/mg$/i.test(rx.dose.trim()) && Number(rx.dose) >= 20}
                 <span class="mt-1 block text-xs text-warning">That's {rx.dose} {pluralUnit(rx.doseUnit)} per dose — if you meant mg, set the dose unit to mg under More details.</span>
@@ -1625,11 +1625,11 @@ import { Badge } from '../lib/components/ui/badge/index.js';
             <Field label="How often" required>
               <div class="flex flex-wrap gap-1">
                 {#each FREQ_CHIPS as f (f.value)}
-                  <button type="button" class="rounded-full border border-border min-h-9 px-3 text-xs hover:bg-surface2 {rx.frequency === f.value ? 'bg-accent-soft font-semibold' : ''}" onclick={() => (rx.frequency = f.value)}>{f.label}</button>
+                  <button type="button" class="rounded-full border border-border min-h-9 px-3 text-xs hover:bg-secondary {rx.frequency === f.value ? 'bg-accent font-semibold' : ''}" onclick={() => (rx.frequency = f.value)}>{f.label}</button>
                 {/each}
               </div>
               {#if rx.frequency && !FREQ_CHIPS.some((f) => f.value === rx.frequency)}
-                <span class="muted mt-1 block text-xs">Using “{rx.frequency}”</span>
+                <span class="text-muted-foreground mt-1 block text-xs">Using “{rx.frequency}”</span>
               {/if}
             </Field>
             {#if isPrn}
@@ -1640,34 +1640,34 @@ import { Badge } from '../lib/components/ui/badge/index.js';
             <Field label="For how long" required>
               <div class="flex flex-wrap gap-1">
                 {#each DURATION_CHIPS as d (d)}
-                  <button type="button" class="rounded-full border border-border min-h-9 px-3 text-xs hover:bg-surface2 {rx.duration === d ? 'bg-accent-soft font-semibold' : ''}" onclick={() => (rx.duration = d)}>{d}</button>
+                  <button type="button" class="rounded-full border border-border min-h-9 px-3 text-xs hover:bg-secondary {rx.duration === d ? 'bg-accent font-semibold' : ''}" onclick={() => (rx.duration = d)}>{d}</button>
                 {/each}
               </div>
               {#if rx.duration && !DURATION_CHIPS.includes(rx.duration)}
-                <span class="muted mt-1 block text-xs">Using “{rx.duration}”</span>
+                <span class="text-muted-foreground mt-1 block text-xs">Using “{rx.duration}”</span>
               {/if}
             </Field>
             <Field label="Dispense" forId="co-quantity" required hint="Calculated from dose × frequency × duration — edit to override">
               <div class="flex items-center gap-1">
                 <Input id="co-quantity" class="min-h-11 text-[15px] font-mono" type="text" inputmode="numeric" required bind:value={rx.quantity} oninput={() => (qtyPinned = true)} />
-                <span class="muted shrink-0 text-xs">{pluralUnit(qtyUnit)}</span>
+                <span class="text-muted-foreground shrink-0 text-xs">{pluralUnit(qtyUnit)}</span>
               </div>
               {#if suggestedQty != null}
-                <p class="muted mt-1 text-xs">
+                <p class="text-muted-foreground mt-1 text-xs">
                   {normalizedDose.amount || 1} × {isPrn ? `max ${rx.maxPerDay || '?'}/day` : `${dosesPerDay(rx.frequency) ?? '?'}/day`} × {durationDays(rx.duration) ?? '?'} days = {suggestedQty}
                 </p>
                 {#if Number(rx.quantity) !== suggestedQty}
-                  <button type="button" class="mt-1 rounded-full border border-border min-h-9 px-3 text-xs hover:bg-surface2" onclick={() => { qtyPinned = false; qtyEditable = false; rx.quantity = String(suggestedQty); }}>
+                  <button type="button" class="mt-1 rounded-full border border-border min-h-9 px-3 text-xs hover:bg-secondary" onclick={() => { qtyPinned = false; qtyEditable = false; rx.quantity = String(suggestedQty); }}>
                     Use {suggestedQty}
                   </button>
                 {/if}
               {:else if rx.frequency || rx.duration}
-                <p class="muted mt-1 text-xs">Can't calculate from “{normalizedDose.amount || 1} · {rx.frequency || '?'} · {rx.duration || '?'}”{isPrn ? ' without a max/day' : ''}.</p>
+                <p class="text-muted-foreground mt-1 text-xs">Can't calculate from “{normalizedDose.amount || 1} · {rx.frequency || '?'} · {rx.duration || '?'}”{isPrn ? ' without a max/day' : ''}.</p>
               {/if}
             </Field>
           </div>
           <details class="mt-1" open={Boolean(editingRxIndex) || rxHasCustomDetails}>
-            <summary class="muted cursor-pointer text-xs">More details (custom frequency or duration, dose unit, route, instructions)</summary>
+            <summary class="text-muted-foreground cursor-pointer text-xs">More details (custom frequency or duration, dose unit, route, instructions)</summary>
             <div class="mt-2 grid grid-cols-1 @md:grid-cols-3 gap-2">
               <Field label="Frequency (custom)" forId="co-frequency">
                 <Input id="co-frequency" class="min-h-11 text-[15px]" list="rx-freq-list" bind:value={rx.frequency} placeholder="BD" />
@@ -1698,7 +1698,7 @@ import { Badge } from '../lib/components/ui/badge/index.js';
                 <Input id="co-route" class="min-h-11 text-[15px]" list="rx-route-list" bind:value={rx.route} />
                 <div class="mt-1 flex flex-wrap gap-1">
                   {#each ROUTE_CHIPS as r (r.value)}
-                    <button type="button" class="rounded-full border border-border min-h-9 px-3 text-xs hover:bg-surface2 {rx.route === r.value ? 'bg-accent-soft font-semibold' : ''}" onclick={() => (rx.route = r.value)}>{r.label}</button>
+                    <button type="button" class="rounded-full border border-border min-h-9 px-3 text-xs hover:bg-secondary {rx.route === r.value ? 'bg-accent font-semibold' : ''}" onclick={() => (rx.route = r.value)}>{r.label}</button>
                   {/each}
                 </div>
               </Field>
@@ -1709,7 +1709,7 @@ import { Badge } from '../lib/components/ui/badge/index.js';
                 <Input id="co-instructions" class="min-h-11 text-[15px]" bind:value={rx.instructions} />
                 <div class="mt-1 flex flex-wrap gap-1">
                   {#each INSTRUCTION_CHIPS as chip (chip)}
-                    <button type="button" class="rounded-full border border-border min-h-9 px-3 text-xs hover:bg-surface2" onclick={() => appendInstruction(chip)}>{chip}</button>
+                    <button type="button" class="rounded-full border border-border min-h-9 px-3 text-xs hover:bg-secondary" onclick={() => appendInstruction(chip)}>{chip}</button>
                   {/each}
                 </div>
               </Field>
@@ -1722,7 +1722,7 @@ import { Badge } from '../lib/components/ui/badge/index.js';
           </div>
         </form>
         {:else}
-          <p class="muted text-sm" role="status">Encounter closed — prescriptions are read-only.</p>
+          <p class="text-muted-foreground text-sm" role="status">Encounter closed — prescriptions are read-only.</p>
         {/if}
       </Card>
     </div>
@@ -1745,7 +1745,7 @@ import { Badge } from '../lib/components/ui/badge/index.js';
             <strong class="w-28 shrink-0">Diagnoses</strong>
             <span class="min-w-0 flex-1">
               {#if detail.diagnoses.length}
-                {#each detail.diagnoses as d, i (d.id)}{#if i > 0}, {/if}{d.description} <span class="muted">({d.diagnosis_type})</span>{/each}
+                {#each detail.diagnoses as d, i (d.id)}{#if i > 0}, {/if}{d.description} <span class="text-muted-foreground">({d.diagnosis_type})</span>{/each}
               {:else}None recorded{/if}
             </span>
             <Button class="min-h-10" variant="ghost" onclick={() => goSection('diagnoses')}>Open</Button>
@@ -1754,7 +1754,7 @@ import { Badge } from '../lib/components/ui/badge/index.js';
             <strong class="w-28 shrink-0">Lab orders</strong>
             <span class="min-w-0 flex-1">
               {#if detail.lab_orders.length}
-                {#each detail.lab_orders as lo, i (lo.order.id)}{#if i > 0}, {/if}<span class="font-mono text-xs text-muted-foreground">{lo.order.order_number}</span> {lo.items.map((x) => x.display_name_snapshot).join(', ')} <span class="muted">({lo.order.status})</span>{/each}
+                {#each detail.lab_orders as lo, i (lo.order.id)}{#if i > 0}, {/if}<span class="font-mono text-xs text-muted-foreground">{lo.order.order_number}</span> {lo.items.map((x) => x.display_name_snapshot).join(', ')} <span class="text-muted-foreground">({lo.order.status})</span>{/each}
               {:else}None ordered{/if}
             </span>
             <Button class="min-h-10" variant="ghost" onclick={() => goSection('lab')}>Open</Button>
@@ -1763,7 +1763,7 @@ import { Badge } from '../lib/components/ui/badge/index.js';
             <strong class="w-28 shrink-0">Prescriptions</strong>
             <span class="min-w-0 flex-1">
               {#if detail.prescriptions.length}
-                {#each detail.prescriptions as p, i (p.prescription.id)}{#if i > 0}, {/if}<span class="font-mono text-xs text-muted-foreground">{p.prescription.prescription_number}</span> {p.items.map((it) => `${medName(it.medicine_id)} ${it.dose}`).join(', ')} <span class="muted">({p.prescription.status})</span>{/each}
+                {#each detail.prescriptions as p, i (p.prescription.id)}{#if i > 0}, {/if}<span class="font-mono text-xs text-muted-foreground">{p.prescription.prescription_number}</span> {p.items.map((it) => `${medName(it.medicine_id)} ${it.dose}`).join(', ')} <span class="text-muted-foreground">({p.prescription.status})</span>{/each}
               {:else}None prescribed{/if}
             </span>
             <Button class="min-h-10" variant="ghost" onclick={() => goSection('rx')}>Open</Button>
@@ -1772,7 +1772,7 @@ import { Badge } from '../lib/components/ui/badge/index.js';
             <strong class="w-28 shrink-0">Visit bill</strong>
             <span class="min-w-0 flex-1">
               {#if visitBill}
-                Total {ugx(visitBill.invoice.total)} · Paid {ugx(visitBill.paid_total)} · Balance <strong>{ugx(visitBill.balance)}</strong> <span class="muted">(cashier collects)</span>
+                Total {ugx(visitBill.invoice.total)} · Paid {ugx(visitBill.paid_total)} · Balance <strong>{ugx(visitBill.balance)}</strong> <span class="text-muted-foreground">(cashier collects)</span>
               {:else}No charges yet{/if}
             </span>
             {#if canBilling}
@@ -1790,7 +1790,7 @@ import { Badge } from '../lib/components/ui/badge/index.js';
               <li class="text-warning">! {stagedRxLines.length} staged medicine{stagedRxLines.length === 1 ? '' : 's'} not sent to pharmacy yet</li>
             {/if}
             {#if pendingLabOrders > 0}
-              <li class="muted">{pendingLabOrders} lab order{pendingLabOrders === 1 ? '' : 's'} still pending results</li>
+              <li class="text-muted-foreground">{pendingLabOrders} lab order{pendingLabOrders === 1 ? '' : 's'} still pending results</li>
             {/if}
             <li>{detail.encounter.status === 'IN_PROGRESS' ? `Encounter ${detail.encounter.encounter_number} is open` : `Encounter ${detail.encounter.encounter_number} is ${detail.encounter.status}`}</li>
           </ul>
@@ -1800,13 +1800,13 @@ import { Badge } from '../lib/components/ui/badge/index.js';
     </div>
 
   {#if detail.encounter.status === 'IN_PROGRESS'}
-    <div class="sticky bottom-0 z-10 mt-3 flex items-center gap-2 rounded-lg border border-border bg-surface px-3 py-2 shadow-[0_-2px_8px_rgba(0,0,0,0.06)]" role="region" aria-label="Next step">
+    <div class="sticky bottom-0 z-10 mt-3 flex items-center gap-2 rounded-lg border border-border bg-card px-3 py-2 shadow-[0_-2px_8px_rgba(0,0,0,0.06)]" role="region" aria-label="Next step">
       <span class="min-w-0 flex-1 truncate text-sm">
-        {#if section === 'note'}{#if signedNote}<strong>Note signed ✓</strong> <span class="muted">· next: diagnoses</span>{:else if unsignedNote}<strong>Note saved — unsigned</strong> <span class="muted">· sign it to continue</span>{:else}<strong>Step 1 of 5 · Note</strong> <span class="muted">· assessment &amp; plan, history from triage</span>{/if}
-        {:else if section === 'diagnoses'}<strong>Step 2 of 5 · Diagnoses</strong> <span class="muted">· {detail.diagnoses.length} recorded</span>
-        {:else if section === 'lab'}<strong>Step 3 of 5 · Lab orders</strong> <span class="muted">· {detail.lab_orders.length ? `${detail.lab_orders.length} placed` : 'optional, order tests for this visit'}</span>
-        {:else if section === 'rx'}<strong>Step 4 of 5 · Prescriptions</strong> <span class="muted">· {detail.prescriptions.length ? `${detail.prescriptions.length} sent` : 'optional, prescribe medicines for this visit'}</span>
-        {:else}<strong>Step 5 of 5 · Review &amp; close</strong> <span class="muted">· {signedNote ? 'ready to close when you are' : 'sign a note before closing'}</span>{/if}
+        {#if section === 'note'}{#if signedNote}<strong>Note signed ✓</strong> <span class="text-muted-foreground">· next: diagnoses</span>{:else if unsignedNote}<strong>Note saved — unsigned</strong> <span class="text-muted-foreground">· sign it to continue</span>{:else}<strong>Step 1 of 5 · Note</strong> <span class="text-muted-foreground">· assessment &amp; plan, history from triage</span>{/if}
+        {:else if section === 'diagnoses'}<strong>Step 2 of 5 · Diagnoses</strong> <span class="text-muted-foreground">· {detail.diagnoses.length} recorded</span>
+        {:else if section === 'lab'}<strong>Step 3 of 5 · Lab orders</strong> <span class="text-muted-foreground">· {detail.lab_orders.length ? `${detail.lab_orders.length} placed` : 'optional, order tests for this visit'}</span>
+        {:else if section === 'rx'}<strong>Step 4 of 5 · Prescriptions</strong> <span class="text-muted-foreground">· {detail.prescriptions.length ? `${detail.prescriptions.length} sent` : 'optional, prescribe medicines for this visit'}</span>
+        {:else}<strong>Step 5 of 5 · Review &amp; close</strong> <span class="text-muted-foreground">· {signedNote ? 'ready to close when you are' : 'sign a note before closing'}</span>{/if}
       </span>
       {#if section === 'note'}
         {#if unsignedNote && !signedNote}

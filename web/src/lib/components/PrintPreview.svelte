@@ -64,7 +64,7 @@ import { LoaderCircle, X } from '@lucide/svelte';
 
 {#snippet footer(requestClose: () => void)}
   <div class="flex items-center gap-2">
-    <span class="muted hidden text-xs sm:inline">Check the preview, then print — or save as PDF in the print dialog.</span>
+    <span class="text-muted-foreground hidden text-xs sm:inline">Check the preview, then print — or save as PDF in the print dialog.</span>
     <span class="ml-auto flex gap-2">
       <Button variant="secondary" onclick={requestClose}>Cancel</Button>
       <Button variant="default" onclick={printNow} disabled={printing} aria-busy={printing || undefined}>{#if printing}<LoaderCircle class="animate-spin" />{/if}Print</Button>

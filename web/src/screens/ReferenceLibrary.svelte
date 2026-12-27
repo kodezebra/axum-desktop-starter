@@ -204,9 +204,9 @@ import { LoaderCircle, X } from '@lucide/svelte';
             <TableRow>
               <TableCell>
                 {hit.title}
-                {#if hit.subtitle}<br /><span class="muted text-xs">{hit.subtitle}</span>{/if}
+                {#if hit.subtitle}<br /><span class="text-muted-foreground text-xs">{hit.subtitle}</span>{/if}
               </TableCell>
-              <TableCell class="muted">{hit.code ?? '—'}</TableCell>
+              <TableCell class="text-muted-foreground">{hit.code ?? '—'}</TableCell>
               <TableCell>
                 {#if hit.origin === 'custom'}
                   <Badge variant="outline">Custom</Badge>
@@ -228,13 +228,13 @@ import { LoaderCircle, X } from '@lucide/svelte';
                     </Button>
                   </div>
                 {:else if hit.origin === 'custom'}
-                  <span class="muted text-xs">Managed in its workspace</span>
+                  <span class="text-muted-foreground text-xs">Managed in its workspace</span>
                 {/if}
               </TableCell>
             </TableRow>
           {/each}
           {#if !visibleHits.length}
-            <TableRow><TableCell colspan={5} class="muted">
+            <TableRow><TableCell colspan={5} class="text-muted-foreground">
               {searchQuery.isLoading ? 'Loading…' : 'No references match this view.'}
             </TableCell></TableRow>
           {/if}
@@ -265,14 +265,14 @@ import { LoaderCircle, X } from '@lucide/svelte';
         <TableBody>
           {#each datasetsQuery.data?.datasets ?? [] as d (d.dataset)}
             <TableRow>
-              <TableCell>{d.dataset}<br /><span class="muted text-xs">{d.source}</span></TableCell>
+              <TableCell>{d.dataset}<br /><span class="text-muted-foreground text-xs">{d.source}</span></TableCell>
               <TableCell>{d.version}</TableCell>
               <TableCell>{d.recordCount}</TableCell>
-              <TableCell class="muted">{when(d.importedAt)}</TableCell>
+              <TableCell class="text-muted-foreground">{when(d.importedAt)}</TableCell>
             </TableRow>
           {/each}
           {#if !(datasetsQuery.data?.datasets ?? []).length}
-            <TableRow><TableCell colspan={4} class="muted">No datasets imported.</TableCell></TableRow>
+            <TableRow><TableCell colspan={4} class="text-muted-foreground">No datasets imported.</TableCell></TableRow>
           {/if}
         </TableBody>
       </Table>
@@ -284,7 +284,7 @@ import { LoaderCircle, X } from '@lucide/svelte';
           <li class="flex flex-wrap items-center gap-2 border-b border-border pb-1">
             <Badge variant={row.status === 'COMPLETED' ? 'success' : 'destructive'}>{row.status}</Badge>
             <span>{row.dataset} {row.version}</span>
-            <span class="muted">{when(row.finishedAt ?? row.startedAt)}</span>
+            <span class="text-muted-foreground">{when(row.finishedAt ?? row.startedAt)}</span>
             {#if row.error}<span class="text-bad">{row.error}</span>{/if}
           </li>
         {/each}
@@ -340,7 +340,7 @@ import { LoaderCircle, X } from '@lucide/svelte';
         </div>
         <div class="min-h-0 flex-1 overflow-y-auto px-5 pb-5 @container">
     <div class="space-y-2">
-      <p class="muted text-sm">
+      <p class="text-muted-foreground text-sm">
         These settings apply to this facility only. The standard library is never modified.
       </p>
       <Field label="Display name" forId="rl-name" hint="Leave empty to use the standard name">
@@ -359,7 +359,7 @@ import { LoaderCircle, X } from '@lucide/svelte';
           {#each history as row (row.id)}
             <li class="flex flex-wrap justify-between gap-2 border-b border-border pb-1">
               <span>{row.action}</span>
-              <span class="muted">{row.actor_device_id.slice(0, 8)} · {when(row.created_at)}</span>
+              <span class="text-muted-foreground">{row.actor_device_id.slice(0, 8)} · {when(row.created_at)}</span>
             </li>
           {/each}
         </ul>

@@ -144,7 +144,7 @@
   <div class="flex flex-wrap items-start gap-2">
     <div class="min-w-0 flex-1">
       <h4 class="mb-1 font-semibold">Lab &amp; imaging prices</h4>
-      <p class="muted mb-2 text-xs">
+      <p class="text-muted-foreground mb-2 text-xs">
         Tests priced UGX 0 are hidden from ordering. Set prices below to enable them; changes apply to future orders.
       </p>
     </div>
@@ -186,14 +186,14 @@
           {@const draft = priceDrafts[t.id]}
           {@const changed = priceChanged(t)}
           {@const invalid = priceInvalid(t)}
-          <TableRow class={changed ? 'bg-accent-soft' : ''}>
+          <TableRow class={changed ? 'bg-accent' : ''}>
             <TableCell>
-              <span class="font-semibold">{t.display_name}</span>{#if !t.is_active}<span class="muted ml-1 text-xs font-semibold">Archived</span>{/if}<br />
-              <span class="muted text-xs">{t.local_code} · {t.category}{t.is_panel ? ' · panel' : ''}</span>
+              <span class="font-semibold">{t.display_name}</span>{#if !t.is_active}<span class="text-muted-foreground ml-1 text-xs font-semibold">Archived</span>{/if}<br />
+              <span class="text-muted-foreground text-xs">{t.local_code} · {t.category}{t.is_panel ? ' · panel' : ''}</span>
             </TableCell>
             <TableCell class="font-mono">{ugx(t.price_ugx)}</TableCell>
             <TableCell>
-              <Input id={`la-price-${t.id}`} class={`min-h-11 text-[15px] w-36 text-right font-mono ${invalid ? 'ring-2 ring-danger' : ''}`} type="text" inputmode="numeric" aria-label={`Price for ${t.display_name}`} aria-invalid={invalid || undefined} disabled={!t.is_active} value={draft ?? String(t.price_ugx)} oninput={(e) => (priceDrafts = { ...priceDrafts, [t.id]: (e.currentTarget as HTMLInputElement).value })} onfocus={(e) => e.currentTarget.select()} onblur={() => { if (changed && !invalid) void saveTestPrice(t); }} onkeydown={(e) => {
+              <Input id={`la-price-${t.id}`} class={`min-h-11 text-[15px] w-36 text-right font-mono ${invalid ? 'ring-2 ring-destructive' : ''}`} type="text" inputmode="numeric" aria-label={`Price for ${t.display_name}`} aria-invalid={invalid || undefined} disabled={!t.is_active} value={draft ?? String(t.price_ugx)} oninput={(e) => (priceDrafts = { ...priceDrafts, [t.id]: (e.currentTarget as HTMLInputElement).value })} onfocus={(e) => e.currentTarget.select()} onblur={() => { if (changed && !invalid) void saveTestPrice(t); }} onkeydown={(e) => {
                   if (e.key === 'Enter') {
                     e.preventDefault();
                     void savePriceAndAdvance(t);
@@ -202,13 +202,13 @@
             </TableCell>
             <TableCell>
               {#if invalid}
-                <span class="text-xs font-semibold text-danger">Invalid</span>
+                <span class="text-xs font-semibold text-destructive">Invalid</span>
               {:else if changed}
                 <span class="text-xs font-semibold text-warning">Unsaved</span>
               {:else if t.price_ugx === 0}
                 <span class="text-xs font-semibold text-warning">Hidden (UGX 0)</span>
               {:else}
-                <span class="muted">—</span>
+                <span class="text-muted-foreground">—</span>
               {/if}
             </TableCell>
             <TableCell class="whitespace-nowrap">
@@ -221,16 +221,16 @@
             </TableCell>
           </TableRow>
         {/each}
-        {#if !priceMatches.length}<TableRow><TableCell colspan={5} class="muted">No tests match.</TableCell></TableRow>{/if}
+        {#if !priceMatches.length}<TableRow><TableCell colspan={5} class="text-muted-foreground">No tests match.</TableCell></TableRow>{/if}
       </TableBody>
     </Table>
   </div>
-  <div class="sticky bottom-0 mt-2 flex flex-wrap items-center gap-2 border-t border-border bg-surface py-2">
+  <div class="sticky bottom-0 mt-2 flex flex-wrap items-center gap-2 border-t border-border bg-card py-2">
     <span class="text-sm">
       <strong>{changedPriceCount} unsaved change{changedPriceCount === 1 ? '' : 's'}</strong>
-      {#if anyPriceInvalid}<span class="font-semibold text-danger"> · some values invalid</span>{/if}
+      {#if anyPriceInvalid}<span class="font-semibold text-destructive"> · some values invalid</span>{/if}
     </span>
-    <span class="muted ml-auto hidden text-xs sm:inline">Enter in a price saves it and moves to the next test.</span>
+    <span class="text-muted-foreground ml-auto hidden text-xs sm:inline">Enter in a price saves it and moves to the next test.</span>
     <Button variant="default" class="min-h-11" disabled={!changedPriceCount || anyPriceInvalid} onclick={() => void saveAllPrices()}>
       Save all prices
     </Button>

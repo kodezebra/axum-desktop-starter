@@ -69,10 +69,6 @@
   --shadow-2xl: 0 1px 3px 0px hsl(0 0% 0% / 0.25);
   --tracking-normal: 0em;
   --spacing: 0.27rem;
-  --bg: var(--background);
-  --surface: var(--card);
-  --surface2: var(--secondary);
-  --ink: var(--foreground);
   --border-strong: color-mix(in oklch, var(--foreground) 30%, var(--background));
   --success: #067647;
   --warning: #b54708;
@@ -129,10 +125,6 @@
   --shadow-lg: 0 1px 3px 0px hsl(0 0% 0% / 0.10), 0 4px 6px -1px hsl(0 0% 0% / 0.10);
   --shadow-xl: 0 1px 3px 0px hsl(0 0% 0% / 0.10), 0 8px 10px -1px hsl(0 0% 0% / 0.10);
   --shadow-2xl: 0 1px 3px 0px hsl(0 0% 0% / 0.25);
-  --bg: var(--background);
-  --surface: var(--card);
-  --surface2: var(--secondary);
-  --ink: var(--foreground);
   --border-strong: color-mix(in oklch, var(--foreground) 30%, var(--background));
   --success: #32d583;
   --warning: #fdb022;
@@ -190,16 +182,8 @@
   --shadow-xl: var(--shadow-xl);
   --shadow-2xl: var(--shadow-2xl);
 
-  /* Interim clinic utilities for screens not yet migrated (phase 3). */
-  --color-bg: var(--background);
-  --color-surface: var(--card);
-  --color-surface-2: var(--secondary);
-  --color-ink: var(--foreground);
+  /* Clinic extensions kept permanently (no shadcn equivalent). */
   --color-border-strong: var(--border-strong);
-  --color-accent-ink: var(--primary-foreground);
-  --color-accent-ink-text: var(--accent-foreground);
-  --color-accent-soft: var(--accent);
-  --color-danger: var(--destructive);
   --color-success: var(--success);
   --color-warning: var(--warning);
 }
@@ -266,179 +250,24 @@ body {
   font-size: 14px;
 }
 
-.card {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  padding: 16px;
+/* Table density setting (Settings -> Appearance) on shadcn table slots;
+   comfortable = family defaults. */
+html[data-density='compact'] [data-slot='table-cell'] {
+  padding-top: 6px;
+  padding-bottom: 6px;
 }
-.btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  border: 1px solid var(--border);
-  background: var(--surface);
-  color: var(--ink);
-  border-radius: 8px;
-  padding: 6px 12px;
-  font-size: 13px;
-  font-weight: 550;
-  cursor: pointer;
-  white-space: nowrap;
+html[data-density='compact'] [data-slot='table-head'] {
+  padding-top: 6px;
+  padding-bottom: 6px;
 }
-.btn:hover {
-  background: var(--surface2);
+html[data-density='large'] [data-slot='table-cell'] {
+  padding-top: 14px;
+  padding-bottom: 14px;
 }
-.btn:disabled {
-  opacity: 0.5;
-  cursor: default;
+html[data-density='large'] [data-slot='table-head'] {
+  padding-top: 10px;
+  padding-bottom: 10px;
 }
-.btn-primary {
-  background: var(--primary);
-  border-color: var(--primary);
-  color: var(--primary-foreground);
-}
-.btn-primary:hover {
-  background: var(--primary);
-  filter: brightness(1.08);
-}
-.btn-danger {
-  color: var(--destructive);
-  border-color: var(--destructive);
-}
-.btn-sm {
-  padding: 3px 8px;
-  font-size: 12px;
-  border-radius: 6px;
-}
-.btn-lg {
-  padding: 9px 16px;
-  font-size: 14px;
-}
-.btn-ghost {
-  background: transparent;
-  border-color: transparent;
-  color: var(--accent-foreground);
-}
-.btn-ghost:hover {
-  background: var(--primary);
-}
-.input,
-select.input,
-textarea.input {
-  background: var(--surface);
-  color: var(--ink);
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  padding: 7px 10px;
-  font-size: 13px;
-}
-.input:focus {
-  outline: 2px solid var(--primary);
-  outline-offset: 0;
-}
-.input:disabled {
-  opacity: 0.55;
-  cursor: not-allowed;
-}
-/* Lab bench entry cells (touchscreen + keyboard): resting state must read
-   as editable at a glance — tinted fill, strong border, 44px touch height,
-   15px text so caret/tap precision stays comfortable. Scoped to Lab tables
-   and detail forms; the shared .input look elsewhere is unchanged. */
-.input.cell-input {
-  background: var(--surface2);
-  border: 1px solid var(--border-strong);
-  min-height: 44px;
-  padding: 8px 12px;
-  font-size: 15px;
-}
-.input.cell-input:hover {
-  border-color: var(--accent-foreground);
-}
-.input.cell-input:disabled {
-  background: var(--surface);
-  border-style: dashed;
-}
-/* Width lives in the components layer so width utilities (w-44, w-full, …)
-   win over it; plain .input elements still stretch to their field. */
-@layer components {
-  .input {
-    width: 100%;
-  }
-}
-.label {
-  display: block;
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--muted-foreground);
-  margin-bottom: 4px;
-}
-.field {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-table.tbl {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 13px;
-}
-table.tbl th {
-  text-align: left;
-  font-size: 11px;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  color: var(--muted-foreground);
-  border-bottom: 1px solid var(--border);
-  padding: 8px 12px;
-}
-table.tbl td {
-  border-bottom: 1px solid var(--border);
-  padding: 9px 12px;
-  vertical-align: top;
-}
-table.tbl tr:last-child td {
-  border-bottom: none;
-}
-/* Table density setting (Settings → Appearance); comfortable = base above. */
-html[data-density='compact'] table.tbl td {
-  padding: 6px 10px;
-}
-html[data-density='compact'] table.tbl th {
-  padding: 6px 10px;
-}
-html[data-density='large'] table.tbl td {
-  padding: 14px 14px;
-}
-html[data-density='large'] table.tbl th {
-  padding: 10px 14px;
-}
-table.tbl tbody tr[data-selected='true'] {
-  background: var(--primary);
-}
-/* Lab entry tables: comfortable floor. Tighter cell padding compensates for
-   the 44px entry inputs so rows stay ~56px (not generous); the Compact
-   density setting is clamped up to this floor here, Large still applies.
-   Placed after the density rules so these win at equal specificity. */
-table.tbl-entry {
-  font-size: 14px;
-}
-table.tbl-entry td {
-  padding: 6px 12px;
-}
-html[data-density='compact'] table.tbl-entry td {
-  padding: 6px 12px;
-}
-table.tbl-entry tbody tr:hover {
-  background: var(--surface2);
-}
-table.tbl-entry tbody tr:focus-within {
-  background: var(--primary);
-}
-/* Internal horizontal scroll for wide tables so the page never scrolls
-   sideways. The sticky variant pins the header in max-height wrappers. */
 .table-wrap {
   max-width: 100%;
   overflow-x: auto;
@@ -447,88 +276,7 @@ table.tbl-entry tbody tr:focus-within {
   position: sticky;
   top: 0;
   z-index: 1;
-  background: var(--surface);
-}
-.badge {
-  display: inline-block;
-  border: 1px solid var(--border);
-  /* surface, not surface2: desktop AA guarantees for success/warning
-     cover bg/surface only — on surface2 light text drops below 4.5:1. */
-  background: var(--surface);
-  border-radius: 999px;
-  padding: 1px 8px;
-  font-size: 11px;
-  font-weight: 600;
-}
-.badge-ok {
-  border-color: var(--success);
-  color: var(--success);
-}
-.badge-warn {
-  border-color: var(--warning);
-  color: var(--warning);
-}
-.badge-bad {
-  border-color: var(--destructive);
-  color: var(--destructive);
-}
-/* Quiet per-row status dots (unsaved/invalid) for inline-edit tables. */
-.status-dot {
-  display: inline-block;
-  height: 10px;
-  width: 10px;
-  border-radius: 9999px;
-}
-.status-dot-warn {
-  background: var(--warning);
-}
-.status-dot-bad {
-  background: var(--destructive);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--destructive) 25%, transparent);
-}
-.navitem {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  width: 100%;
-  text-align: left;
-  padding: 8px 10px;
-  border-radius: 8px;
-  border: none;
-  background: transparent;
-  color: var(--ink);
-  font-size: 14px;
-  cursor: pointer;
-}
-.navitem:hover {
-  background: var(--surface2);
-}
-.navitem.active {
-  background: var(--primary);
-  color: var(--accent-foreground);
-  font-weight: 600;
-  box-shadow: inset 3px 0 0 var(--primary);
-}
-.navgroup {
-  padding: 12px 10px 4px;
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--muted-foreground);
-}
-/* Touch devices get 44px targets; mouse-driven desktop keeps dense sizing. */
-@media (pointer: coarse) {
-  .btn,
-  .btn-sm,
-  .bits-tabs-trigger,
-  .input {
-    min-height: 44px;
-  }
-  .btn-sm {
-    padding-top: 10px;
-    padding-bottom: 10px;
-  }
+  background: var(--card);
 }
 @media (prefers-reduced-motion: reduce) {
   *,
@@ -564,132 +312,14 @@ table.tbl-entry tbody tr:focus-within {
 .skip-link:focus-visible {
   left: 8px;
 }
-/* bits-ui dropdown menus (notifications, account) */
-.menu-content {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  box-shadow: 0 12px 32px rgb(0 0 0 / 0.18);
-  padding: 4px;
-  z-index: 50;
-}
-.menu-item {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 7px 8px;
-  border-radius: 8px;
-  font-size: 13px;
-  color: var(--ink);
-  cursor: pointer;
-}
-.menu-item[data-highlighted] {
-  background: var(--primary);
-}
-.menu-note {
-  display: flex;
-  gap: 8px;
-  align-items: flex-start;
-  padding: 6px 8px;
-  font-size: 13px;
-}
-.menu-separator {
-  height: 1px;
-  background: var(--border);
-  margin: 4px 2px;
-}
-.muted {
-  color: var(--muted-foreground);
-}
-
 /* bits-ui primitive states (headless parts get state via data attrs) */
 .bits-select-item[data-highlighted] {
-  background: var(--primary);
+  background: var(--accent);
 }
 /* bits-ui Command (lab test typeahead): keyboard/hover active item */
 .bits-command-item[data-selected='true'] {
-  background: var(--primary);
+  background: var(--accent);
 }
-.bits-switch[data-state='checked'] {
-  background: var(--primary) !important;
-  border-color: var(--primary) !important;
-}
-.bits-switch-thumb {
-  transition: transform 0.15s ease;
-}
-.bits-switch[data-state='checked'] .bits-switch-thumb {
-  transform: translateX(20px);
-}
-.bits-tabs-list {
-  display: inline-flex;
-  max-width: 100%;
-  overflow-x: auto;
-  gap: 4px;
-  border: 1px solid var(--border);
-  background: var(--surface);
-  border-radius: 10px;
-  padding: 4px;
-}
-.bits-tabs-trigger {
-  border: none;
-  background: transparent;
-  color: var(--ink);
-  border-radius: 7px;
-  padding: 6px 14px;
-  font-size: 13px;
-  font-weight: 550;
-  cursor: pointer;
-}
-.bits-tabs-trigger[data-state='active'] {
-  background: var(--primary);
-  color: var(--accent-foreground);
-}
-/* bits-ui Calendar (inside DatePicker popover) */
-.bits-calendar {
-  color: var(--ink);
-  font-size: 13px;
-}
-.bits-calendar table {
-  border-collapse: collapse;
-}
-.bits-calendar td,
-.bits-calendar th {
-  padding: 0;
-  text-align: center;
-}
-/* bits-ui v2 renders days as divs tagged data-bits-day, not <button>s. */
-.bits-calendar [data-bits-day] {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  height: 2.25rem;
-  width: 2.25rem;
-  margin: 0 auto;
-  border-radius: 6px;
-  font-size: 13px;
-  cursor: pointer;
-  color: var(--ink);
-}
-.bits-calendar [data-bits-day]:hover:not([data-disabled]) {
-  background: var(--surface2);
-}
-.bits-calendar [data-bits-day][data-selected] {
-  background: var(--primary);
-  color: var(--primary-foreground);
-  font-weight: 600;
-}
-.bits-calendar [data-bits-day][data-today]:not([data-selected]) {
-  outline: 1px solid var(--border-strong);
-}
-.bits-calendar [data-bits-day][data-outside-month] {
-  color: var(--muted-foreground);
-  opacity: 0.5;
-}
-.bits-calendar [data-bits-day][data-disabled] {
-  opacity: 0.35;
-  cursor: default;
-}
-
 /* Sign-in card: roomier than the standard Card padding; compact on short
    viewports (small laptop windows, landscape phones, the in-app zoom) so
    sign-in fits without scrolling wherever possible. */

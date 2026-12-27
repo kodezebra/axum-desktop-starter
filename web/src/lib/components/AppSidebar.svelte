@@ -172,11 +172,11 @@
         >
           <span class="flex items-center gap-1.5">
             <span class="min-w-0 flex-1 truncate text-sm font-semibold">{store.patient.first_name} {store.patient.last_name}</span>
-            {#if store.patient.allergies}<TriangleAlert size={13} class="shrink-0 text-danger" aria-hidden="true" />{/if}
+            {#if store.patient.allergies}<TriangleAlert size={13} class="shrink-0 text-destructive" aria-hidden="true" />{/if}
           </span>
-          <span class="muted block truncate font-mono text-[11px]">{store.patient.patient_number}</span>
-          {#if store.patient.allergies}<span class="mt-0.5 block text-[11px] font-semibold leading-snug text-danger">Allergy: {store.patient.allergies}</span>{/if}
-          {#if nextAction}<span class="mt-1 block text-[11px] font-semibold text-accent-ink-text">{nextAction.label}</span>{/if}
+          <span class="text-muted-foreground block truncate font-mono text-[11px]">{store.patient.patient_number}</span>
+          {#if store.patient.allergies}<span class="mt-0.5 block text-[11px] font-semibold leading-snug text-destructive">Allergy: {store.patient.allergies}</span>{/if}
+          {#if nextAction}<span class="mt-1 block text-[11px] font-semibold text-accent-foreground">{nextAction.label}</span>{/if}
         </button>
       {/if}
 
@@ -214,7 +214,7 @@
                       <item.icon size={16} aria-hidden="true" />
                       <span class="min-w-0 flex-1 truncate">{item.label}</span>
                       {#if locked}
-                        <span class="muted text-[10px]" aria-hidden="true">Locked</span>
+                        <span class="text-muted-foreground text-[10px]" aria-hidden="true">Locked</span>
                       {:else if badge != null && badge > 0}
                         <Sidebar.MenuBadge aria-hidden="true">{badge}</Sidebar.MenuBadge>
                       {/if}
@@ -226,17 +226,17 @@
           {/if}
         {/each}
         {#if search.trim() && visibleGroups.every((g) => g.items.every((i) => !i.label.toLowerCase().includes(search.trim().toLowerCase())))}
-          <p class="muted px-1.5 text-xs">No workspace matches “{search}”.</p>
+          <p class="text-muted-foreground px-1.5 text-xs">No workspace matches “{search}”.</p>
         {/if}
       {/if}
     </Sidebar.Content>
 
     <Sidebar.Footer class="border-t px-2.5 py-2 border-sidebar-border">
       <div class="flex items-center gap-2">
-        <span class="flex size-7 shrink-0 items-center justify-center rounded-full text-[11px] font-bold bg-primary text-accent-ink" aria-hidden="true">{initials(user.username)}</span>
+        <span class="flex size-7 shrink-0 items-center justify-center rounded-full text-[11px] font-bold bg-primary text-primary-foreground" aria-hidden="true">{initials(user.username)}</span>
         <div class="min-w-0 flex-1">
           <p class="truncate text-xs font-semibold">{user.username}</p>
-          <p class="muted truncate text-[11px]">{roleLabel(user.role)}</p>
+          <p class="text-muted-foreground truncate text-[11px]">{roleLabel(user.role)}</p>
         </div>
         <Button variant="secondary" type="button" class="shrink-0 px-1.5 py-1" title="Settings" aria-label="Settings" onclick={() => pickScreen('settings')}>
           <SettingsIcon size={14} aria-hidden="true" />
@@ -253,7 +253,7 @@
   <Sidebar.Root collapsible="offcanvas" class="[&>[data-sidebar=sidebar]]:flex-row">
     <div class="flex h-full w-full">
       <div class="flex w-14 shrink-0 flex-col border-e border-sidebar-border bg-sidebar p-1.5">
-        <div class="mb-2 flex size-9 items-center justify-center rounded-lg bg-primary text-accent-ink" aria-hidden="true">
+        <div class="mb-2 flex size-9 items-center justify-center rounded-lg bg-primary text-primary-foreground" aria-hidden="true">
           <LayoutGrid size={18} />
         </div>
         {@render railButtons()}
@@ -266,7 +266,7 @@
   <Sidebar.Root collapsible="icon" class="overflow-hidden [&>[data-sidebar=sidebar]]:flex-row">
     <Sidebar.Root collapsible="none" class="!w-(--sidebar-width-icon) border-e border-sidebar-border">
       <Sidebar.Header class="items-center justify-center px-1.5">
-        <div class="flex size-9 items-center justify-center rounded-lg bg-primary text-accent-ink" title={roleLabel(user.role)} aria-hidden="true">
+        <div class="flex size-9 items-center justify-center rounded-lg bg-primary text-primary-foreground" title={roleLabel(user.role)} aria-hidden="true">
           <LayoutGrid size={18} />
         </div>
       </Sidebar.Header>
@@ -280,7 +280,7 @@
               <DropdownMenu.Trigger>
                 {#snippet child({ props })}
                   <Sidebar.MenuButton {...props} size="lg" class="justify-center md:h-10 md:p-0" aria-label="Signed-in user menu" tooltipContent={`${user.username} · ${roleLabel(user.role)}`} tooltipContentProps={{ hidden: sidebar.isMobile }}>
-                    <span class="flex size-9 items-center justify-center rounded-lg text-xs font-bold bg-primary text-accent-ink" aria-hidden="true">{initials(user.username)}</span>
+                    <span class="flex size-9 items-center justify-center rounded-lg text-xs font-bold bg-primary text-primary-foreground" aria-hidden="true">{initials(user.username)}</span>
                   </Sidebar.MenuButton>
                 {/snippet}
               </DropdownMenu.Trigger>
