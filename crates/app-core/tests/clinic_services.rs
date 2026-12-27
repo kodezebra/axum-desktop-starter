@@ -1452,6 +1452,97 @@ fn expired_batches_are_never_dispensed_and_zero_selling_price_is_rejected() {
 }
 
 #[test]
+fn prescription_view_carries_visit_bill_state() {
+    let (svc, actor, encounter) = setup_encounter();
+    let c = &svc.clinic;
+    let med = c
+        .pharmacy
+        .create_medicine(
+            MedicineInput {
+                code: "PARA500".into(),
+                name: "Paracetamol 500mg".into(),
+                generic_name: None,
+                strength: None,
+                dosage_form: None,
+                unit: None,
+                selling_price: 300,
+                drug_product_id: None,
+                strength_mg: None,
+                aliases: None,
+                track_expiry: true,
+            },
+            &actor,
+        )
+        .unwrap();
+    c.pharmacy
+        .receive_stock(
+            ReceiveStockInput {
+                medicine_id: med.id,
+                batch_number: "B1".into(),
+                expiry_date: Some("2027-01-01".into()),
+                auto_batch_number: false,
+                no_expiry_on_pack: false,
+                purchase_price: 100,
+                selling_price: 300,
+                quantity: 50,
+            },
+            &actor,
+        )
+        .unwrap();
+    let rx = c
+        .pharmacy
+        .create_prescription(
+            encounter.id,
+            CreatePrescriptionInput {
+                items: vec![PrescriptionItemInput {
+                    medicine_id: med.id,
+                    dose: "500mg".into(),
+                    route: "oral".into(),
+                    frequency: "BD".into(),
+                    duration: "3 days".into(),
+                    quantity: 6,
+                    instructions: None,
+                    ..Default::default()
+                }],
+            },
+            &actor,
+        )
+        .unwrap();
+    let invoice = c.billing.ensure_invoice(encounter.id, &actor).unwrap();
+
+    // Pending queue rows carry the visit bill so pharmacy can show
+    // Paid / Unpaid before handover.
+    let pending = c.pharmacy.list_pending().unwrap();
+    let view = pending.iter().find(|v| v.prescription.id == rx.id).unwrap();
+    assert_eq!(view.invoice_status.as_deref(), Some(invoice.invoice.status.as_str()));
+    assert_eq!(view.invoice_balance, Some(invoice.balance));
+    assert!(!view.has_billing_account);
+
+    // Dispensing charges the bill; the view balance follows.
+    c.pharmacy.dispense(rx.id, None, &actor, None).unwrap();
+    let view = c.pharmacy.get_view(rx.id).unwrap();
+    assert_eq!(view.invoice_balance, Some(invoice.balance + 1800));
+
+    // Paying in full flips the view to a zero balance.
+    let total = c.billing.get_invoice(invoice.invoice.id).unwrap().invoice.total;
+    c.billing
+        .record_payment(
+            invoice.invoice.id,
+            PaymentInput {
+                amount: total,
+                payment_method: "CASH".into(),
+                reference_number: None,
+            },
+            &actor,
+            Some("rx-view-pay"),
+        )
+        .unwrap();
+    let view = c.pharmacy.get_view(rx.id).unwrap();
+    assert_eq!(view.invoice_status.as_deref(), Some("PAID"));
+    assert_eq!(view.invoice_balance, Some(0));
+}
+
+#[test]
 fn undated_and_auto_batch_receipts_follow_fefo_and_reference_search_works() {
     let (svc, actor, encounter) = setup_encounter();
     let c = &svc.clinic;

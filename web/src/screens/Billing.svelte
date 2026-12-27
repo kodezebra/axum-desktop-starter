@@ -597,7 +597,10 @@ import SearchInput from '../lib/components/ui/SearchInput.svelte';
             <form class="grid grid-cols-1 @sm:grid-cols-2 gap-2" onsubmit={(e) => { e.preventDefault(); void submitDiscount(); }}>
               <Field label="Discount UGX" forId="bi-discount-ugx" required><input id="bi-discount-ugx" class="input" type="text" inputmode="numeric" required bind:value={discount.amount} /></Field>
               <Field label="Reason" forId="bi-reason" required hint="Required for audit — e.g. staff waiver, billing correction"><input id="bi-reason" class="input" required bind:value={discount.reason} /></Field>
-              <div><Button type="submit" loading={savingDiscount}>Apply discount</Button></div>
+              <div class="flex flex-wrap items-center gap-2">
+                <Button type="submit" loading={savingDiscount}>Apply discount</Button>
+                <Button type="button" variant="ghost" disabled={detail.balance <= 0} onclick={() => (discount = { amount: String(detail.invoice.discount + detail.balance), reason: 'Free clinic camp waiver' })}>Waive full bill (Free camp)</Button>
+              </div>
             </form>
             <div class="grid grid-cols-1 @sm:grid-cols-2 gap-2 border-t border-border pt-3">
               <Field label="Assign to account" hint="Pick an account, then Save assignment">

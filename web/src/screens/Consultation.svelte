@@ -1558,7 +1558,7 @@
                 loading={medLoading}
                 error={medError}
                 onRetry={() => medSearch.retry()}
-                emptyText="No priced medicines match your search."
+                emptyText="No priced medicines match — medicines at UGX 0 must be priced in Pharmacy first."
                 onQueryChange={(q) => searchMedicines(q)}
                 onFocusInput={() => searchMedicines('')}
                 onSelectOption={chooseMedWithDefaults}

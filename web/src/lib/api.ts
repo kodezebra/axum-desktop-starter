@@ -310,6 +310,9 @@ export interface PrescriptionView {
   allergies: string | null;
   encounter_number: string;
   items: PrescriptionItem[];
+  invoice_status: string | null;
+  invoice_balance: number | null;
+  has_billing_account: boolean;
 }
 
 export interface Invoice {

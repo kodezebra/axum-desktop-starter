@@ -308,12 +308,16 @@ pub fn get_view(conn: &Connection, prescription_id: Uuid) -> Result<Option<Presc
                     p.patient_number, \
                     (p.first_name || ' ' || coalesce(p.middle_name || ' ', '') || p.last_name), \
                     e.encounter_number, p.allergies, \
-                    coalesce(s.full_name, u.username) \
+                    coalesce(s.full_name, u.username), \
+                    inv.status, \
+                    CASE WHEN inv.id IS NOT NULL THEN inv.total - coalesce((SELECT SUM(pay.amount) FROM payments pay WHERE pay.invoice_id = inv.id AND pay.voided_at IS NULL), 0) ELSE NULL END, \
+                    inv.billing_account_id IS NOT NULL \
              FROM prescriptions r \
              JOIN patients p ON p.id = r.patient_id \
              JOIN encounters e ON e.id = r.encounter_id \
              LEFT JOIN app_users u ON u.id = r.prescribed_by \
              LEFT JOIN staff s ON s.id = u.staff_id \
+             LEFT JOIN invoices inv ON inv.encounter_id = e.id \
              WHERE r.id = ?1",
             params![prescription_id.to_string()],
             |row| {
@@ -332,12 +336,15 @@ pub fn get_view(conn: &Connection, prescription_id: Uuid) -> Result<Option<Presc
                     row.get::<_, String>(9)?,
                     row.get::<_, Option<String>>(10)?,
                     row.get::<_, Option<String>>(11)?,
+                    row.get::<_, Option<String>>(12)?,
+                    row.get::<_, Option<i64>>(13)?,
+                    row.get::<_, Option<i64>>(14)?.unwrap_or(0) != 0,
                 ))
             },
         )
         .optional()?;
     match row {
-        Some((prescription, patient_number, patient_name, encounter_number, allergies, prescribed_by_name)) => {
+        Some((prescription, patient_number, patient_name, encounter_number, allergies, prescribed_by_name, invoice_status, invoice_balance, has_billing_account)) => {
             let items = list_items(conn, prescription.id)?;
             Ok(Some(PrescriptionView {
                 prescription,
@@ -347,6 +354,9 @@ pub fn get_view(conn: &Connection, prescription_id: Uuid) -> Result<Option<Presc
                 allergies,
                 encounter_number,
                 items,
+                invoice_status,
+                invoice_balance,
+                has_billing_account,
             }))
         }
         None => Ok(None),

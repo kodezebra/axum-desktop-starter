@@ -325,6 +325,14 @@ pub struct PrescriptionView {
     pub allergies: Option<String>,
     pub encounter_number: String,
     pub items: Vec<PrescriptionItem>,
+    /// Visit-bill state, so the dispensing counter can show payment
+    /// status before handover (mirrors the lab worklist summary).
+    #[serde(default)]
+    pub invoice_status: Option<String>,
+    #[serde(default)]
+    pub invoice_balance: Option<i64>,
+    #[serde(default)]
+    pub has_billing_account: bool,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
