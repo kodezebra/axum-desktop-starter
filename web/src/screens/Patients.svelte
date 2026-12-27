@@ -1,4 +1,7 @@
 <script lang="ts">
+  import { Card } from '../lib/components/ui/card/index.js';
+  import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '../lib/components/ui/table/index.js';
+  import { Label } from '../lib/components/ui/label/index.js';
   import {
     archivePatient,
     createPatient,
@@ -16,7 +19,7 @@ import { Input } from '../lib/components/ui/input/index.js';
 let searchRef = $state<HTMLInputElement | null>(null);
   import { createQuery, keepPreviousData, useQueryClient } from '@tanstack/svelte-query';
   import * as Dialog from '../lib/components/ui/dialog/index.js';
-  import { focusFirstField } from '../lib/utils.js';
+  import { cn, focusFirstField } from '../lib/utils.js';
   let discardOpen = $state(false);
   import { Plus, Settings as SettingsIcon, TriangleAlert, LoaderCircle, X } from '@lucide/svelte';
   import DatePicker from '../lib/components/ui/DatePicker.svelte';
@@ -326,7 +329,7 @@ let searchRef = $state<HTMLInputElement | null>(null);
 </script>
 
 <div>
-  <div class="card">
+  <Card class="gap-0 p-4">
     <div class="mb-3 flex items-center gap-2">
       <div class="relative flex w-full items-center sm:w-80">
         <Input bind:ref={searchRef} bind:value={query} class="pr-8" placeholder="Search name or patient number (e.g. PT-000124)…" aria-label="Search patients" />
@@ -340,12 +343,12 @@ let searchRef = $state<HTMLInputElement | null>(null);
       <Button variant="secondary" onclick={startNew}><Plus size={14} aria-hidden="true" /> New patient</Button>
     </div>
     <div class="table-wrap table-wrap-sticky max-h-[60vh] overflow-auto">
-      <table class="tbl">
-        <thead><tr><th>Name</th><th>Sex</th><th>DOB</th><th>Phone</th><th>Blood</th><th></th></tr></thead>
-        <tbody>
+      <Table>
+        <TableHeader><TableRow><TableHead>Name</TableHead><TableHead>Sex</TableHead><TableHead>DOB</TableHead><TableHead>Phone</TableHead><TableHead>Blood</TableHead><TableHead></TableHead></TableRow></TableHeader>
+        <TableBody>
           {#each patients as p (p.id)}
-            <tr class:font-semibold={store.patient?.id === p.id} class:opacity-60={Boolean(p.archived_at)}>
-              <td>
+            <TableRow class={cn(store.patient?.id === p.id && 'font-semibold', Boolean(p.archived_at) && 'opacity-60')}>
+              <TableCell>
                 <span class="flex flex-wrap items-center gap-1.5">
                   <NameId
                     name={`${p.first_name} ${p.middle_name ?? ''} ${p.last_name}`}
@@ -364,12 +367,12 @@ let searchRef = $state<HTMLInputElement | null>(null);
                     </span>
                   {/if}
                 </span>
-              </td>
-              <td>{sexLabel(p.sex)}</td>
-              <td>{p.date_of_birth ? `${p.dob_estimated ? 'approx. ' : ''}${p.date_of_birth}` : '—'}</td>
-              <td>{p.phone ?? '—'}</td>
-              <td>{p.blood_group ?? '—'}</td>
-              <td class="whitespace-nowrap">
+              </TableCell>
+              <TableCell>{sexLabel(p.sex)}</TableCell>
+              <TableCell>{p.date_of_birth ? `${p.dob_estimated ? 'approx. ' : ''}${p.date_of_birth}` : '—'}</TableCell>
+              <TableCell>{p.phone ?? '—'}</TableCell>
+              <TableCell>{p.blood_group ?? '—'}</TableCell>
+              <TableCell class="whitespace-nowrap">
                 {#if p.archived_at}
                   <span class="muted mr-1 text-xs font-semibold">Archived</span>
                   <Button variant="secondary" size="sm" onclick={() => void submitRestore(p)}>Restore</Button>
@@ -382,12 +385,12 @@ let searchRef = $state<HTMLInputElement | null>(null);
                   <Button variant="secondary" size="sm" onclick={() => startEdit(p)}><SettingsIcon size={13} aria-hidden="true" /> Edit</Button>
                   <Button size="sm" variant="ghost" onclick={() => { archiveFor = p; archiveOpen = true; }}>Archive</Button>
                 {/if}
-              </td>
-            </tr>
+              </TableCell>
+            </TableRow>
           {/each}
-          {#if !patients.length}<tr><td colspan="6" class="muted">No patients found.</td></tr>{/if}
-        </tbody>
-      </table>
+          {#if !patients.length}<TableRow><TableCell colspan={6} class="muted">No patients found.</TableCell></TableRow>{/if}
+        </TableBody>
+      </Table>
     </div>
 
     {#if store.patient}
@@ -426,7 +429,7 @@ let searchRef = $state<HTMLInputElement | null>(null);
         {/if}
       </div>
     {/if}
-  </div>
+  </Card>
 
   {#snippet patientFooter(requestClose: () => void)}
     <div class="flex justify-end gap-2">
@@ -525,7 +528,7 @@ let searchRef = $state<HTMLInputElement | null>(null);
           <Field label="Phone" forId="pf-phone"><Input id="pf-phone" bind:value={form.phone} /></Field>
         </div>
         <div>
-          <span class="label">Date of birth</span>
+          <Label>Date of birth</Label>
           <div class="mt-1">
             <ToggleGroup.Root
               type="single"

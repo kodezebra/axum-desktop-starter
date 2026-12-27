@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Label } from '../../lib/components/ui/label/index.js';
   import { createMutation } from '@tanstack/svelte-query';
   import { createLabOrder, uuid } from '../../lib/api';
   import EncounterPicker from '../../lib/components/EncounterPicker.svelte';
@@ -112,14 +113,14 @@
     <PatientPicker onselect={(p) => selectPatient(p)} onclear={() => selectPatient(null)} />
     <div class="mt-2"><EncounterPicker /></div>
     <div class="mt-3 flex items-center justify-between gap-2">
-      <span class="label">Tests</span>
+      <Label>Tests</Label>
       <Button size="sm" variant="ghost" onclick={onAddNewTest}>
         <Plus size={14} aria-hidden="true" /> Add new test to catalogue
       </Button>
     </div>
     <LabTestPicker bind:picked inputId="la-order-search" pricedOnly />
     <div class="mt-3">
-      <span class="label">Priority</span>
+      <Label>Priority</Label>
       <ToggleGroup.Root
         type="single"
         size="sm"

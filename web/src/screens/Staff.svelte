@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { Card } from '../lib/components/ui/card/index.js';
+  import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '../lib/components/ui/table/index.js';
   import {
     createStaff,
     listStaff,
@@ -93,29 +95,29 @@ import { Badge } from '../lib/components/ui/badge/index.js';
 </script>
 
 <div>
-  <section class="card">
+  <Card class="gap-0 p-4">
     <div class="mb-3 flex gap-2">
       <Input placeholder="Search staff…" bind:value={query} />
       <Button variant="secondary" onclick={startNew}><Plus size={14} aria-hidden="true" /> New</Button>
     </div>
     <div class="table-wrap">
-    <table class="tbl">
-      <thead><tr><th>Name</th><th>Job title</th><th>Status</th><th>Monthly gross</th><th></th></tr></thead>
-      <tbody>
+    <Table>
+      <TableHeader><TableRow><TableHead>Name</TableHead><TableHead>Job title</TableHead><TableHead>Status</TableHead><TableHead>Monthly gross</TableHead><TableHead></TableHead></TableRow></TableHeader>
+      <TableBody>
         {#each staff as s (s.id)}
-          <tr>
-            <td>{s.full_name}{#if s.phone}<br /><span class="muted">{s.phone}</span>{/if}</td>
-            <td>{s.job_title}</td>
-            <td><Badge variant={badgeVariant(s.status)}>{s.status}</Badge></td>
-            <td>{ugx(s.monthly_gross_ugx)}</td>
-            <td><Button variant="secondary" size="sm" onclick={() => startEdit(s)}><SettingsIcon size={13} aria-hidden="true" /> Edit</Button></td>
-          </tr>
+          <TableRow>
+            <TableCell>{s.full_name}{#if s.phone}<br /><span class="muted">{s.phone}</span>{/if}</TableCell>
+            <TableCell>{s.job_title}</TableCell>
+            <TableCell><Badge variant={badgeVariant(s.status)}>{s.status}</Badge></TableCell>
+            <TableCell>{ugx(s.monthly_gross_ugx)}</TableCell>
+            <TableCell><Button variant="secondary" size="sm" onclick={() => startEdit(s)}><SettingsIcon size={13} aria-hidden="true" /> Edit</Button></TableCell>
+          </TableRow>
         {/each}
-        {#if !staff.length}<tr><td colspan="5" class="muted">No staff found.</td></tr>{/if}
-      </tbody>
-    </table>
+        {#if !staff.length}<TableRow><TableCell colspan={5} class="muted">No staff found.</TableCell></TableRow>{/if}
+      </TableBody>
+    </Table>
     </div>
-  </section>
+  </Card>
 
   {#snippet staffFooter(requestClose: () => void)}
     <div class="flex justify-end gap-2">

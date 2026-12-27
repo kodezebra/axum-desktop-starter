@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Label } from './ui/label/index.js';
   import * as Dialog from './ui/dialog/index.js';
   import { Button } from './ui/button/index.js';
 import { LoaderCircle, X } from '@lucide/svelte';
@@ -87,7 +88,7 @@ import { LoaderCircle, X } from '@lucide/svelte';
       </div>
       <div class="min-h-0 flex-1 overflow-y-auto px-5 pb-5 @container">
   <div class="mb-3 flex flex-wrap items-center gap-2">
-    <span class="label mb-0" id="print-paper-label">Paper</span>
+    <Label class="mb-0" id="print-paper-label">Paper</Label>
     <ToggleGroup.Root
       type="single"
       size="sm"

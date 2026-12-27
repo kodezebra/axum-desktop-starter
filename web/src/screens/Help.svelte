@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { Card } from '../lib/components/ui/card/index.js';
+  import { Label } from '../lib/components/ui/label/index.js';
   import {
     ArrowLeft, BookOpen, ChevronRight, Clock, Lightbulb, Printer, TriangleAlert,
     WifiOff, KeyRound, X,
@@ -120,14 +122,14 @@
 
 <div bind:this={rootEl} class="space-y-5">
   {#if store.publicHelp && !store.user}
-    <div class="card flex flex-wrap items-center gap-3 border-l-4" style="border-left-color: var(--primary)">
+    <Card class="gap-0 p-4 flex flex-wrap items-center gap-3 border-l-4" style="border-left-color: var(--primary)">
       <BookOpen size={18} aria-hidden="true" />
       <p class="min-w-0 flex-1 text-sm">
         You are reading help before signing in — for example "Signing in" below. Patient information
         only appears after you sign in with your own account.
       </p>
       <Button variant="secondary" onclick={() => go('dashboard')}>Back to sign in</Button>
-    </div>
+    </Card>
   {/if}
 
   <div class="grid items-start gap-5 lg:grid-cols-[280px_minmax(0,1fr)]">
@@ -138,7 +140,7 @@
       </Button>
       <div class="space-y-4 {tocOpen ? '' : 'hidden'} lg:block">
         <div>
-          <label class="label" for="help-search">Search help</label>
+          <Label for="help-search">Search help</Label>
           <div class="relative flex items-center">
             <Input bind:ref={searchRef} id="help-search" type="search" bind:value={query} class="w-full pr-8" placeholder="e.g. payment, queue, printer…" aria-label="Search help" />
             {#if query}
@@ -219,7 +221,7 @@
             </figure>
           {/if}
 
-          <div class="card">
+          <Card class="gap-0 p-4">
             <h3 class="mb-3 font-semibold">Steps</h3>
             <ol class="space-y-3">
               {#each article.steps as step, i (i)}
@@ -232,26 +234,26 @@
                 </li>
               {/each}
             </ol>
-          </div>
+          </Card>
 
           {#if article.tips?.length}
-            <div class="card">
+            <Card class="gap-0 p-4">
               <h3 class="mb-2 flex items-center gap-2 font-semibold">
                 <Lightbulb size={16} aria-hidden="true" /> Good to know
               </h3>
               <ul class="list-disc space-y-1.5 pl-5 leading-relaxed">
                 {#each article.tips as tip (tip)}<li>{tip}</li>{/each}
               </ul>
-            </div>
+            </Card>
           {/if}
 
           {#if article.warning}
-            <div class="card border-l-4" style="border-left-color: var(--destructive)" role="note">
+            <Card class="gap-0 p-4 border-l-4" style="border-left-color: var(--destructive)" role="note">
               <h3 class="mb-1 flex items-center gap-2 font-semibold text-danger">
                 <TriangleAlert size={16} aria-hidden="true" /> Take care
               </h3>
               <p class="leading-relaxed">{article.warning}</p>
-            </div>
+            </Card>
           {/if}
 
           {#if article.screen && store.user}
@@ -296,7 +298,7 @@
               We couldn’t find a topic called “{store.helpSlug}” — showing all help topics instead.
             </p>
           {/if}
-          <div class="card">
+          <Card class="gap-0 p-4">
             <div class="flex flex-wrap items-start gap-3">
               <div class="min-w-0 flex-1">
                 <h2 class="text-2xl font-bold">Help &amp; user manual</h2>
@@ -312,7 +314,7 @@
               </Button>
             </div>
 
-          </div>
+          </Card>
 
           <section aria-label="Common tasks">
             <h3 class="mb-2 text-lg font-semibold">{hasActiveFilter ? 'Matching common tasks' : 'Common tasks'}</h3>
@@ -354,7 +356,7 @@
           {/each}
 
           <div class="grid gap-3 sm:grid-cols-2">
-            <div class="card">
+            <Card class="gap-0 p-4">
               <h3 class="flex items-center gap-2 font-semibold"><WifiOff size={16} aria-hidden="true" /> Connection dropped?</h3>
               <p class="mt-1.5 text-sm leading-relaxed">
                 Keep reading and drafting — changes wait until the green Online pill returns, then save again and confirm.
@@ -362,8 +364,8 @@
               <Button variant="ghost" size="sm" class="mt-2" onclick={() => openArticle('working-offline')}>
                 When the connection drops <ChevronRight size={14} aria-hidden="true" />
               </Button>
-            </div>
-            <div class="card">
+            </Card>
+            <Card class="gap-0 p-4">
               <h3 class="flex items-center gap-2 font-semibold"><KeyRound size={16} aria-hidden="true" /> Not sure who can do what?</h3>
               <p class="mt-1.5 text-sm leading-relaxed">
                 Every login has one role, and the role decides which screens you see. Missing screens are a role question for an administrator.
@@ -371,7 +373,7 @@
               <Button variant="ghost" size="sm" class="mt-2" onclick={() => openArticle('roles-and-permissions')}>
                 Who can do what <ChevronRight size={14} aria-hidden="true" />
               </Button>
-            </div>
+            </Card>
           </div>
         </div>
       {/if}

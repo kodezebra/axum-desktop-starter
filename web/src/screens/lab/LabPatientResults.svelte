@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { Card } from '../../lib/components/ui/card/index.js';
+  import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '../../lib/components/ui/table/index.js';
   import { createQuery } from '@tanstack/svelte-query';
   import { fmtDate, patientLabResults, patientLabTrend, type LabTest } from '../../lib/api';
   import CommandPicker, { type CommandOption } from '../../lib/components/CommandPicker.svelte';
@@ -39,29 +41,29 @@ import { Badge } from '../../lib/components/ui/badge/index.js';
   const trend = $derived(trendQuery.data ?? []);
 </script>
 
-<section class="card">
+<Card class="gap-0 p-4">
   <h4 class="mb-2 font-semibold">Patient results &amp; trend</h4>
   {#if store.patient}
     {#if patientResultsQuery.isLoading}
       <p class="muted mb-2 text-sm">Loading results for {store.patient.first_name} {store.patient.last_name}…</p>
     {:else if patientResults.length}
       <div class="table-wrap">
-        <table class="tbl">
-          <thead><tr><th>Test</th><th>Value</th><th>Flag / status</th><th>Date</th></tr></thead>
-          <tbody>
+        <Table>
+          <TableHeader><TableRow><TableHead>Test</TableHead><TableHead>Value</TableHead><TableHead>Flag / status</TableHead><TableHead>Date</TableHead></TableRow></TableHeader>
+          <TableBody>
             {#each patientResults as r (r.id)}
-              <tr>
-                <td>{r.display_name_snapshot}</td>
-                <td class="font-mono">{formatResult(r)}</td>
-                <td>
+              <TableRow>
+                <TableCell>{r.display_name_snapshot}</TableCell>
+                <TableCell class="font-mono">{formatResult(r)}</TableCell>
+                <TableCell>
                   {#if r.flag_label}<Badge variant={badgeVariant(r.flag)}>{r.flag_label}</Badge>{/if}
                   <span class="muted text-xs">{r.status}</span>
-                </td>
-                <td>{fmtDate(r.created_at)}</td>
-              </tr>
+                </TableCell>
+                <TableCell>{fmtDate(r.created_at)}</TableCell>
+              </TableRow>
             {/each}
-          </tbody>
-        </table>
+          </TableBody>
+        </Table>
       </div>
     {:else}
       <p class="muted mb-2 text-sm">No lab results yet for {store.patient.first_name} {store.patient.last_name}.</p>
@@ -83,17 +85,17 @@ import { Badge } from '../../lib/components/ui/badge/index.js';
       <p class="muted mt-2 text-sm">Loading trend…</p>
     {:else if trend.length}
       <div class="table-wrap mt-2">
-        <table class="tbl">
-          <thead><tr><th>Date</th><th>Value</th><th>Flag</th></tr></thead>
-          <tbody>
+        <Table>
+          <TableHeader><TableRow><TableHead>Date</TableHead><TableHead>Value</TableHead><TableHead>Flag</TableHead></TableRow></TableHeader>
+          <TableBody>
             {#each trend as r (r.id)}
-              <tr><td>{fmtDate(r.created_at)}</td><td class="font-mono">{formatResult(r)}</td><td>{r.flag_label || '—'}</td></tr>
+              <TableRow><TableCell>{fmtDate(r.created_at)}</TableCell><TableCell class="font-mono">{formatResult(r)}</TableCell><TableCell>{r.flag_label || '—'}</TableCell></TableRow>
             {/each}
-          </tbody>
-        </table>
+          </TableBody>
+        </Table>
       </div>
     {/if}
   {:else}
     <PatientPicker onselect={(pt) => selectPatient(pt)} onclear={() => selectPatient(null)} />
   {/if}
-</section>
+</Card>

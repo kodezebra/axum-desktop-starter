@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { Card } from '../lib/components/ui/card/index.js';
+  import { Label } from '../lib/components/ui/label/index.js';
   import {
     cancelAppointment,
     cancelQueue,
@@ -489,7 +491,7 @@ import { Badge } from '../lib/components/ui/badge/index.js';
 
 {#snippet queuePanel()}
   {#if triageEntry}
-    <section class="card scroll-mt-2" bind:this={detailEl}>
+    <Card class="gap-0 p-4 scroll-mt-2" bind:ref={detailEl}>
       <div class="sticky top-0 z-10 -mx-4 -mt-4 mb-3 flex flex-wrap items-center gap-2 border-b border-border bg-surface px-4 pt-4 pb-3">
         <Button variant="secondary" class="min-h-11" onclick={closeTriage}><ArrowLeft size={14} aria-hidden="true" /> Queue</Button>
         <h2 id="qu-triage-heading" tabindex="-1" bind:this={triageHeading} class="font-semibold">
@@ -588,9 +590,9 @@ import { Badge } from '../lib/components/ui/badge/index.js';
           </div>
         {/if}
       {/if}
-    </section>
+    </Card>
   {:else}
-    <section class="card" bind:this={listEl}>
+    <Card class="gap-0 p-4" bind:ref={listEl}>
       <div class="mb-3 flex flex-wrap items-center gap-2">
         <h2 class="font-semibold">Today's queue</h2>
         <span class="muted text-sm">{filteredQueue.length} shown</span>
@@ -617,7 +619,7 @@ import { Badge } from '../lib/components/ui/badge/index.js';
           {#if showPrepaidForm}
             <form class="mt-3 space-y-3" onsubmit={collectPrepaid}>
               <div>
-                <span class="label">Method</span>
+                <Label>Method</Label>
                 <ToggleGroup.Root
                   type="single"
                   value={prepaidMethod}
@@ -773,12 +775,12 @@ import { Badge } from '../lib/components/ui/badge/index.js';
           {/if}
         {/each}
       </div>
-    </section>
+    </Card>
   {/if}
 {/snippet}
 
 {#snippet appointmentsPanel()}
-  <section class="card">
+  <Card class="gap-0 p-4">
     <div class="mb-3 flex flex-wrap items-center gap-2">
       <h2 class="font-semibold">Appointments</h2>
       <span class="muted text-sm">{filteredAppointments.length} shown</span>
@@ -849,17 +851,17 @@ import { Badge } from '../lib/components/ui/badge/index.js';
         {/if}
       {/each}
     </div>
-  </section>
+  </Card>
 {/snippet}
 
 {#if store.patient}
-  <div class="card mb-4 flex flex-wrap items-center gap-2">
+  <Card class="gap-0 p-4 mb-4 flex flex-wrap items-center gap-2">
     <p class="text-sm">
       <span class="font-semibold">{store.patient.first_name} {store.patient.last_name}</span> <span class="muted font-mono text-xs">{store.patient.patient_number}</span>
       <span class="font-semibold text-success">— selected for walk-in &amp; booking</span>
     </p>
     <Button variant="ghost" size="sm" class="ml-auto" onclick={() => selectPatient(null)}>Clear</Button>
-  </div>
+  </Card>
 {/if}
 
 {#snippet walkinFooter(requestClose: () => void)}
@@ -1116,7 +1118,7 @@ import { Badge } from '../lib/components/ui/badge/index.js';
   {#if collectTarget}
     <form class="space-y-3" onsubmit={collectQueuePayment}>
       <div>
-        <span class="label">Method</span>
+        <Label>Method</Label>
         <ToggleGroup.Root
           type="single"
           value={prepaidMethod}
@@ -1180,7 +1182,7 @@ import { Badge } from '../lib/components/ui/badge/index.js';
       <div class="min-h-0 flex-1 overflow-y-auto px-5 pb-5 @container">
   <div class="space-y-3">
     <div>
-      <span class="label">Priority</span>
+      <Label>Priority</Label>
       <ToggleGroup.Root
         type="single"
         value={editPriority}

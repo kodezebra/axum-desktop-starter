@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { Card } from '../lib/components/ui/card/index.js';
+  import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '../lib/components/ui/table/index.js';
   import {
     getReferenceDatasets,
     importReferenceDataset,
@@ -177,7 +179,7 @@ import { LoaderCircle, X } from '@lucide/svelte';
 </script>
 
 <div class="space-y-3">
-  <section class="card">
+  <Card class="gap-0 p-4">
     <div class="mb-3 flex flex-wrap items-center gap-1">
       {#each TABS as t (t.key)}
         <Button size="sm" variant={tab.key === t.key ? 'default' : 'ghost'} onclick={() => (tab = t)}>
@@ -193,19 +195,19 @@ import { LoaderCircle, X } from '@lucide/svelte';
       {/each}
     </div>
     <div class="table-wrap">
-      <table class="tbl">
-        <thead>
-          <tr><th>Name</th><th>Code</th><th>Source</th><th>Status</th><th></th></tr>
-        </thead>
-        <tbody>
+      <Table>
+        <TableHeader>
+          <TableRow><TableHead>Name</TableHead><TableHead>Code</TableHead><TableHead>Source</TableHead><TableHead>Status</TableHead><TableHead></TableHead></TableRow>
+        </TableHeader>
+        <TableBody>
           {#each visibleHits as hit (hit.kind + ':' + hit.id)}
-            <tr>
-              <td>
+            <TableRow>
+              <TableCell>
                 {hit.title}
                 {#if hit.subtitle}<br /><span class="muted text-xs">{hit.subtitle}</span>{/if}
-              </td>
-              <td class="muted">{hit.code ?? '—'}</td>
-              <td>
+              </TableCell>
+              <TableCell class="muted">{hit.code ?? '—'}</TableCell>
+              <TableCell>
                 {#if hit.origin === 'custom'}
                   <Badge variant="outline">Custom</Badge>
                 {:else if hit.overridden}
@@ -213,11 +215,11 @@ import { LoaderCircle, X } from '@lucide/svelte';
                 {:else}
                   <Badge variant="success">Standard</Badge>
                 {/if}
-              </td>
-              <td>
+              </TableCell>
+              <TableCell>
                 <Badge variant={hit.enabled ? 'success' : 'destructive'}>{hit.enabled ? 'Enabled' : 'Disabled'}</Badge>
-              </td>
-              <td>
+              </TableCell>
+              <TableCell>
                 {#if canWrite && hit.origin === 'standard'}
                   <div class="flex justify-end gap-1">
                     <Button variant="secondary" size="sm" onclick={() => openEntry(hit)}>Configure</Button>
@@ -228,20 +230,20 @@ import { LoaderCircle, X } from '@lucide/svelte';
                 {:else if hit.origin === 'custom'}
                   <span class="muted text-xs">Managed in its workspace</span>
                 {/if}
-              </td>
-            </tr>
+              </TableCell>
+            </TableRow>
           {/each}
           {#if !visibleHits.length}
-            <tr><td colspan="5" class="muted">
+            <TableRow><TableCell colspan={5} class="muted">
               {searchQuery.isLoading ? 'Loading…' : 'No references match this view.'}
-            </td></tr>
+            </TableCell></TableRow>
           {/if}
-        </tbody>
-      </table>
+        </TableBody>
+      </Table>
     </div>
-  </section>
+  </Card>
 
-  <section class="card">
+  <Card class="gap-0 p-4">
     <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
       <h3 class="font-semibold">Reference datasets</h3>
       {#if isAdmin}
@@ -258,22 +260,22 @@ import { LoaderCircle, X } from '@lucide/svelte';
       {/if}
     </div>
     <div class="table-wrap">
-      <table class="tbl">
-        <thead><tr><th>Dataset</th><th>Version</th><th>Records</th><th>Imported</th></tr></thead>
-        <tbody>
+      <Table>
+        <TableHeader><TableRow><TableHead>Dataset</TableHead><TableHead>Version</TableHead><TableHead>Records</TableHead><TableHead>Imported</TableHead></TableRow></TableHeader>
+        <TableBody>
           {#each datasetsQuery.data?.datasets ?? [] as d (d.dataset)}
-            <tr>
-              <td>{d.dataset}<br /><span class="muted text-xs">{d.source}</span></td>
-              <td>{d.version}</td>
-              <td>{d.recordCount}</td>
-              <td class="muted">{when(d.importedAt)}</td>
-            </tr>
+            <TableRow>
+              <TableCell>{d.dataset}<br /><span class="muted text-xs">{d.source}</span></TableCell>
+              <TableCell>{d.version}</TableCell>
+              <TableCell>{d.recordCount}</TableCell>
+              <TableCell class="muted">{when(d.importedAt)}</TableCell>
+            </TableRow>
           {/each}
           {#if !(datasetsQuery.data?.datasets ?? []).length}
-            <tr><td colspan="4" class="muted">No datasets imported.</td></tr>
+            <TableRow><TableCell colspan={4} class="muted">No datasets imported.</TableCell></TableRow>
           {/if}
-        </tbody>
-      </table>
+        </TableBody>
+      </Table>
     </div>
     {#if (datasetsQuery.data?.imports ?? []).length}
       <h4 class="mb-1 mt-3 text-sm font-semibold">Recent imports</h4>
@@ -288,7 +290,7 @@ import { LoaderCircle, X } from '@lucide/svelte';
         {/each}
       </ul>
     {/if}
-  </section>
+  </Card>
 
   {#snippet referenceFooter(requestClose: () => void)}
     <div class="flex flex-wrap justify-end gap-2">

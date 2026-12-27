@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Card } from './lib/components/ui/card/index.js';
   import {
     authStatus,
     bootstrapAdmin,
@@ -276,25 +277,16 @@
 {/snippet}
 
 <style>
-  .login-card {
-    padding: 28px;
-  }
   /* Wordmark: "Dr" in the current text colour, "Oryx" in the accent.
      On the dark login brand panel the bright brand orange is used
-     instead of the palette's text-accent (too dark on navy). */
+     instead of the palette's accent-foreground (too dark on navy).
+     .login-card rules live in app.css (global) because the card is a
+     shadcn Card component whose root scoped styles cannot reach. */
   .brand-accent {
     color: var(--accent-foreground);
   }
   .login-brand .brand-accent {
     color: #ff8a3d;
-  }
-  /* Short viewports (small laptop windows, landscape phones, the
-     in-app zoom): compact the card so sign-in fits without scrolling
-     wherever possible; the scroll-safe centering above covers the rest. */
-  @media (max-height: 640px) {
-    .login-card {
-      padding: 18px 20px;
-    }
   }
 </style>
 
@@ -357,7 +349,7 @@
             <p class="muted text-xs">Clinic</p>
           </div>
         </div>
-        <div class="card login-card shadow-xl">
+        <Card class="gap-0 p-4 login-card shadow-xl">
           <h1 class="mb-1 text-2xl font-bold">{needsSetup ? 'Create the administrator' : 'Welcome back'}</h1>
           {#if needsSetup}
             <p class="muted mb-5 text-sm">First run on this computer: create the administrator account (on this machine only).</p>
@@ -380,7 +372,7 @@
               <Button variant="default" disabled={busy || !loginName.trim()} type="submit" class="w-full justify-center"><LogIn size={15} aria-hidden="true" /> Sign in</Button>
             </form>
           {/if}
-        </div>
+        </Card>
         <div class="mt-3 text-center">
           <Button variant="ghost" size="sm" onclick={() => { store.publicHelp = true; go('help', 'signing-in'); }}><BookOpen size={14} aria-hidden="true" /> Need help signing in? Open the help guide</Button>
         </div>
@@ -390,7 +382,7 @@
   </div>
 {:else if store.user.must_change}
   <div class="flex h-full overflow-y-auto p-4">
-    <div class="card m-auto w-full max-w-md">
+    <Card class="gap-0 p-4 m-auto w-full max-w-md">
       <div class="mb-3 flex items-center gap-3">
         <Logo size={40} />
         <h1 class="text-xl font-bold">Set a new credential</h1>
@@ -403,7 +395,7 @@
         <Button variant="default" disabled={busy} type="submit" class="w-full justify-center">Update credential</Button>
         <Button variant="secondary" type="button" onclick={doLogout} class="w-full justify-center">Sign out</Button>
       </form>
-    </div>
+    </Card>
   </div>
 {:else}
   <AppShell
@@ -417,10 +409,10 @@
   >
     {#key store.screen}
       {#if screenError}
-        <div class="card text-danger">
+        <Card class="gap-0 p-4 text-danger">
           <p>Couldn’t load this screen — the app may have been updated.</p>
           <Button variant="secondary" class="mt-2" onclick={() => window.location.reload()}>Reload app</Button>
-        </div>
+        </Card>
       {:else if activeScreen?.screen === store.screen}
         {@const ScreenComponent = activeScreen.component}
         <ScreenComponent />

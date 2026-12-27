@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { Card } from '../../lib/components/ui/card/index.js';
+  import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '../../lib/components/ui/table/index.js';
   import {
     dispensePrescription,
     encounterDetail,
@@ -232,7 +234,7 @@ import { Badge } from '../../lib/components/ui/badge/index.js';
 
 {#if selected}
   {@const bill = billBadge(selected)}
-  <section class="card scroll-mt-2" bind:this={detailEl}>
+  <Card class="gap-0 p-4 scroll-mt-2" bind:ref={detailEl}>
     <div class="sticky top-0 z-10 -mx-4 -mt-4 mb-3 flex flex-wrap items-center gap-2 border-b border-border bg-surface px-4 pt-4 pb-3">
       <Button variant="secondary" class="min-h-11" onclick={onBack}><ArrowLeft size={14} aria-hidden="true" /> Pending prescriptions</Button>
       <h3 class="font-semibold">
@@ -249,15 +251,15 @@ import { Badge } from '../../lib/components/ui/badge/index.js';
     {/if}
     <p class="muted mb-2 text-sm">Quantities are pre-filled to what is in stock. Lower a quantity for a partial supply — the rest stays pending. Selling prices are snapshotted onto the invoice at dispense time.</p>
     <div class="table-wrap">
-      <table class="tbl tbl-entry">
-        <thead><tr><th>Medicine</th><th>Left to dispense</th><th>Dispense now</th></tr></thead>
-        <tbody>
+      <Table>
+        <TableHeader><TableRow><TableHead>Medicine</TableHead><TableHead>Left to dispense</TableHead><TableHead>Dispense now</TableHead></TableRow></TableHeader>
+        <TableBody>
           {#each selected.items as it (it.id)}
             {@const med = medById(it.medicine_id)}
             {@const left = leftOf(it)}
             {@const invalidMsg = dispenseInvalidMsg(it)}
-            <tr>
-              <td>
+            <TableRow>
+              <TableCell>
                 <span class="font-semibold">{med?.name ?? 'Unknown medicine'}</span>
                 {#if med && med.quantity_remaining === 0}
                   <Badge variant="destructive" class="ml-2">Out of stock</Badge>
@@ -273,19 +275,19 @@ import { Badge } from '../../lib/components/ui/badge/index.js';
                 {:else}
                   <span class="muted block text-xs">Stock unknown</span>
                 {/if}
-              </td>
-              <td class="whitespace-nowrap">
+              </TableCell>
+              <TableCell class="whitespace-nowrap">
                 <span class="block font-mono font-semibold">{left}</span>
                 <span class="muted block text-xs">of {it.quantity} prescribed{#if it.quantity_dispensed > 0} · {it.quantity_dispensed} already given{/if}</span>
-              </td>
-              <td class="whitespace-nowrap">
+              </TableCell>
+              <TableCell class="whitespace-nowrap">
                 <Input id={`ph-dispense-${it.id}`} class={`min-h-11 text-[15px] w-28 text-right font-mono ${invalidMsg ? 'ring-2 ring-danger' : ''}`} type="text" inputmode="numeric" aria-label={`Quantity to dispense for ${med?.name ?? 'medicine'}`} aria-invalid={invalidMsg ? true : undefined} value={dispenseQty[it.id] ?? String(defaultQty(it))} oninput={(e) => (dispenseQty = { ...dispenseQty, [it.id]: (e.currentTarget as HTMLInputElement).value })} onfocus={(e) => e.currentTarget.select()} onkeydown={(e) => onDispenseKeydown(e, it)} />
                 {#if invalidMsg}<span class="mt-1 block text-xs font-semibold text-danger">{invalidMsg}</span>{/if}
-              </td>
-            </tr>
+              </TableCell>
+            </TableRow>
           {/each}
-        </tbody>
-      </table>
+        </TableBody>
+      </Table>
     </div>
     <div class="sticky bottom-0 z-10 -mx-4 mt-3 flex flex-wrap items-center gap-2 border-t border-border bg-surface px-4 py-3">
       <span class="text-sm">
@@ -296,9 +298,9 @@ import { Badge } from '../../lib/components/ui/badge/index.js';
         Dispense — oldest expiry first
       </Button>
     </div>
-  </section>
+  </Card>
 {:else}
-  <section class="card" bind:this={listEl}>
+  <Card class="gap-0 p-4" bind:ref={listEl}>
     <div class="mb-3 flex flex-wrap items-center gap-2">
       <h3 class="font-semibold">Pending prescriptions</h3>
       <span class="muted text-sm">{filteredPending.length} shown{#if allergyPendingCount} · <span class="font-semibold text-danger">{allergyPendingCount} allergy flagged</span>{/if}</span>
@@ -331,7 +333,7 @@ import { Badge } from '../../lib/components/ui/badge/index.js';
         <p class="muted py-6 text-center text-sm">{pending.length ? 'No prescriptions match your search.' : 'Nothing pending — all prescriptions have been dispensed.'}</p>
       {/if}
     </div>
-  </section>
+  </Card>
 {/if}
 
 <PrintPreview bind:open={printOpen} title={printTitle} bodyHtml={printBody} docKind="invoice" facility={printFacility} />

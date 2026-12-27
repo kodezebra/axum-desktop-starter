@@ -1,4 +1,7 @@
 <script lang="ts">
+  import { Card } from '../lib/components/ui/card/index.js';
+  import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '../lib/components/ui/table/index.js';
+  import { Label } from '../lib/components/ui/label/index.js';
   import {
     createPatient,
     downloadBackup,
@@ -186,7 +189,7 @@
       .sort(([a], [b]) => a.localeCompare(b))
       .map(
         ([abbr, info]) =>
-          `<tr><td class="mono">.${escapeHtml(abbr)}</td><td>${escapeHtml(info.expansion)}</td><td>${escapeHtml(info.source)}</td></tr>`,
+          `<TableRow><TableCell class="mono">.${escapeHtml(abbr)}</td><TableCell>${escapeHtml(info.expansion)}</td><TableCell>${escapeHtml(info.source)}</td></tr>`,
       )
       .join('');
     printTitle = 'Note phrase reference';
@@ -194,7 +197,7 @@
       letterhead('Note phrases', fac) +
       `<div class="doc-title">Note phrase reference</div>` +
       `<p class="doc-sub">Type the trigger followed by Space or Enter in a SOAP note field.</p>` +
-      `<table class="report"><thead><tr><th>Trigger</th><th>Expands to</th><th>Source</th></tr></thead><tbody>${rows}</tbody></table>` +
+      `<table class="report"><TableHeader><TableRow><TableHead>Trigger</th><TableHead>Expands to</th><TableHead>Source</th></tr></thead><TableBody>${rows}</tbody></table>` +
       `<div class="footer"><span>Keep this by the workstation — your phrases are also listed in Settings.</span></div>`;
     printOpen = true;
   }
@@ -444,9 +447,9 @@
 
 <div class="grid gap-4 @4xl:grid-cols-2">
   <div class="space-y-4">
-    <section class="card">
+    <Card class="gap-0 p-4">
       <h3 class="mb-3 font-semibold">Appearance</h3>
-      <span class="label">Theme</span>
+      <Label>Theme</Label>
       <ToggleGroup.Root
         type="single"
         value={store.theme}
@@ -468,7 +471,7 @@
         {/each}
       </ToggleGroup.Root>
       <div class="mt-4">
-        <span class="label">Table density</span>
+        <Label>Table density</Label>
         <ToggleGroup.Root
           type="single"
           value={store.density}
@@ -492,16 +495,16 @@
         <p class="muted mt-1 text-xs">Row spacing for all tables. Large is easiest to read at a distance.</p>
       </div>
       <div class="mt-3 flex items-center gap-2">
-        <span class="label">Display zoom</span>
+        <Label>Display zoom</Label>
         <Button variant="secondary" onclick={() => stepZoom(-10)}>−</Button>
         <span>{store.zoom}%</span>
         <Button variant="secondary" onclick={() => stepZoom(10)}>+</Button>
         <Button variant="secondary" onclick={() => { store.zoom = 100; applyTheme(); }}>Reset</Button>
       </div>
-    </section>
+    </Card>
 
     {#if store.user?.role === 'ADMIN'}
-      <section class="card">
+      <Card class="gap-0 p-4">
         <h3 class="mb-2 font-semibold">Pricing</h3>
         <p class="muted mb-3 text-sm">
           Consultation fee on new visit bills from now on; existing invoices keep their amounts.
@@ -515,7 +518,7 @@
           <Button variant="default" type="submit" disabled={savingFee} aria-busy={savingFee || undefined}>{#if savingFee}<LoaderCircle class="animate-spin" />{/if}Save fee</Button>
         </form>
         <form class="mt-4" onsubmit={submitMode}>
-          <span class="label">How patients pay</span>
+          <Label>How patients pay</Label>
           <ToggleGroup.Root
             type="single"
             size="sm"
@@ -540,11 +543,11 @@
           </p>
           <Button variant="default" type="submit" class="mt-2" disabled={savingMode} aria-busy={savingMode || undefined}>{#if savingMode}<LoaderCircle class="animate-spin" />{/if}Save billing mode</Button>
         </form>
-      </section>
+      </Card>
     {/if}
 
     {#if store.user?.role === 'ADMIN'}
-      <section class="card">
+      <Card class="gap-0 p-4">
         <h3 class="mb-2 font-semibold">Facility &amp; documents</h3>
         <p class="muted mb-3 text-sm">
           Name, contacts and logo printed on invoices, receipts and lab results.
@@ -572,7 +575,7 @@
             </Field>
           </div>
           <div class="mt-3 flex flex-wrap items-center gap-2">
-            <span class="label mb-0">Logo</span>
+            <Label class="mb-0">Logo</Label>
             <label class={cn(buttonVariants({ variant: 'secondary' }))}>
               Upload logo…
               <input type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" class="hidden" onchange={onLogoFile} />
@@ -604,11 +607,11 @@
           </label>
           <Button variant="default" type="submit" class="mt-3" disabled={savingFacility} aria-busy={savingFacility || undefined}>{#if savingFacility}<LoaderCircle class="animate-spin" />{/if}Save facility details</Button>
         </form>
-      </section>
+      </Card>
     {/if}
 
     {#if store.user?.role === 'ADMIN'}
-      <section class="card">
+      <Card class="gap-0 p-4">
         <h3 class="mb-2 font-semibold">Vitals reference ranges</h3>
         <p class="muted mb-3 text-sm">
           Normal ranges shown beside vitals entry; values outside flag amber (SpO₂ far below flags red).
@@ -634,10 +637,10 @@
           </div>
           <Button variant="default" type="submit" class="mt-3" disabled={savingVitalsDefaults} aria-busy={savingVitalsDefaults || undefined}>{#if savingVitalsDefaults}<LoaderCircle class="animate-spin" />{/if}Save ranges</Button>
         </form>
-      </section>
+      </Card>
     {/if}
 
-    <section class="card">
+    <Card class="gap-0 p-4">
       <div class="mb-2 flex items-center gap-2">
         <h3 class="font-semibold">Note phrases</h3>
         <Button size="sm" variant="ghost" class="ml-auto" onclick={() => void printPhraseReference()}>Print reference</Button>
@@ -670,9 +673,9 @@
           <span class="font-mono">.{abbr}</span>{' '}
         {/each}
       </p>
-    </section>
+    </Card>
 
-    <section class="card">
+    <Card class="gap-0 p-4">
       <h3 class="mb-2 font-semibold">Your data</h3>
       <p class="muted mb-3 text-sm">
         Export writes all patients as JSON. Import creates them as <strong>new</strong> patients with
@@ -696,16 +699,16 @@
           <dt class="muted">Integrity</dt><dd>{diag.integrity}</dd>
         </dl>
       {/if}
-    </section>
+    </Card>
   </div>
 
-  <section class="card">
+  <Card class="gap-0 p-4">
     <div class="mb-2 flex items-center gap-2">
       <h3 class="font-semibold">Recent log</h3>
       <Button variant="secondary" onclick={loadDiag} class="ml-auto">Refresh</Button>
     </div>
     <pre class="max-h-[480px] overflow-auto rounded-lg border p-3 text-xs border-border bg-surface-2">{logs || 'Select Refresh to load diagnostics and logs (administrator sign-in required).'}</pre>
-  </section>
+  </Card>
 </div>
 
 <PrintPreview bind:open={printOpen} title={printTitle} bodyHtml={printBody} docKind="lab" facility={printFacility} />

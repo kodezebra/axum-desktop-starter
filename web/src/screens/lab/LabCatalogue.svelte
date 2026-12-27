@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { Card } from '../../lib/components/ui/card/index.js';
+  import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '../../lib/components/ui/table/index.js';
   import { createMutation } from '@tanstack/svelte-query';
   import { archiveLabTest, restoreLabTest, setLabTestPrice, ugx, type LabTest } from '../../lib/api';
   import * as AlertDialog from '../../lib/components/ui/alert-dialog/index.js';
@@ -138,7 +140,7 @@
   }
 </script>
 
-<section class="card">
+<Card class="gap-0 p-4">
   <div class="flex flex-wrap items-start gap-2">
     <div class="min-w-0 flex-1">
       <h4 class="mb-1 font-semibold">Lab &amp; imaging prices</h4>
@@ -169,36 +171,36 @@
     </ToggleGroup.Root>
   </div>
   <div class="table-wrap">
-    <table class="tbl tbl-entry">
-      <thead>
-        <tr>
-          <th scope="col">Test</th>
-          <th scope="col">Current</th>
-          <th scope="col">New price (UGX)</th>
-          <th scope="col">Status</th>
-          <th scope="col"><span class="sr-only">Actions</span></th>
-        </tr>
-      </thead>
-      <tbody>
+    <Table>
+      <TableHeader>
+        <TableRow>
+          <TableHead scope="col">Test</TableHead>
+          <TableHead scope="col">Current</TableHead>
+          <TableHead scope="col">New price (UGX)</TableHead>
+          <TableHead scope="col">Status</TableHead>
+          <TableHead scope="col"><span class="sr-only">Actions</span></TableHead>
+        </TableRow>
+      </TableHeader>
+      <TableBody>
         {#each priceMatches as t (t.id)}
           {@const draft = priceDrafts[t.id]}
           {@const changed = priceChanged(t)}
           {@const invalid = priceInvalid(t)}
-          <tr class={changed ? 'bg-accent-soft' : ''}>
-            <td>
+          <TableRow class={changed ? 'bg-accent-soft' : ''}>
+            <TableCell>
               <span class="font-semibold">{t.display_name}</span>{#if !t.is_active}<span class="muted ml-1 text-xs font-semibold">Archived</span>{/if}<br />
               <span class="muted text-xs">{t.local_code} · {t.category}{t.is_panel ? ' · panel' : ''}</span>
-            </td>
-            <td class="font-mono">{ugx(t.price_ugx)}</td>
-            <td>
+            </TableCell>
+            <TableCell class="font-mono">{ugx(t.price_ugx)}</TableCell>
+            <TableCell>
               <Input id={`la-price-${t.id}`} class={`min-h-11 text-[15px] w-36 text-right font-mono ${invalid ? 'ring-2 ring-danger' : ''}`} type="text" inputmode="numeric" aria-label={`Price for ${t.display_name}`} aria-invalid={invalid || undefined} disabled={!t.is_active} value={draft ?? String(t.price_ugx)} oninput={(e) => (priceDrafts = { ...priceDrafts, [t.id]: (e.currentTarget as HTMLInputElement).value })} onfocus={(e) => e.currentTarget.select()} onblur={() => { if (changed && !invalid) void saveTestPrice(t); }} onkeydown={(e) => {
                   if (e.key === 'Enter') {
                     e.preventDefault();
                     void savePriceAndAdvance(t);
                   }
                 }} />
-            </td>
-            <td>
+            </TableCell>
+            <TableCell>
               {#if invalid}
                 <span class="text-xs font-semibold text-danger">Invalid</span>
               {:else if changed}
@@ -208,20 +210,20 @@
               {:else}
                 <span class="muted">—</span>
               {/if}
-            </td>
-            <td class="whitespace-nowrap">
+            </TableCell>
+            <TableCell class="whitespace-nowrap">
               {#if t.is_active}
                 <Button class="min-h-10" variant="ghost" onclick={() => onEdit(t)}>Edit</Button>
                 <Button class="min-h-10" variant="ghost" onclick={() => promptArchive(t)}>Archive</Button>
               {:else}
                 <Button variant="secondary" class="min-h-10" onclick={() => void submitRestoreTest(t)}>Restore</Button>
               {/if}
-            </td>
-          </tr>
+            </TableCell>
+          </TableRow>
         {/each}
-        {#if !priceMatches.length}<tr><td colspan="5" class="muted">No tests match.</td></tr>{/if}
-      </tbody>
-    </table>
+        {#if !priceMatches.length}<TableRow><TableCell colspan={5} class="muted">No tests match.</TableCell></TableRow>{/if}
+      </TableBody>
+    </Table>
   </div>
   <div class="sticky bottom-0 mt-2 flex flex-wrap items-center gap-2 border-t border-border bg-surface py-2">
     <span class="text-sm">
@@ -233,7 +235,7 @@
       Save all prices
     </Button>
   </div>
-</section>
+</Card>
 
 <AlertDialog.Root bind:open={removeTestOpen}>
   <AlertDialog.Portal>

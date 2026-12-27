@@ -689,3 +689,15 @@ table.tbl-entry tbody tr:focus-within {
   opacity: 0.35;
   cursor: default;
 }
+
+/* Sign-in card: roomier than the standard Card padding; compact on short
+   viewports (small laptop windows, landscape phones, the in-app zoom) so
+   sign-in fits without scrolling wherever possible. */
+.login-card {
+  padding: 28px;
+}
+@media (max-height: 640px) {
+  .login-card {
+    padding: 18px 20px;
+  }
+}

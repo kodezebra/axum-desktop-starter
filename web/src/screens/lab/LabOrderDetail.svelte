@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { Card } from '../../lib/components/ui/card/index.js';
+  import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '../../lib/components/ui/table/index.js';
   import { createMutation, createQuery, useQueryClient } from '@tanstack/svelte-query';
   import {
     amendLabResult,
@@ -516,14 +518,14 @@ import { Badge } from '../../lib/components/ui/badge/index.js';
               : entered && ['H', 'L', 'A'].includes(entered.flag)
                 ? ' class="row-abnormal"'
                 : '';
-          return `<tr${rowClass}><td><strong>${escapeHtml(t.display_name)}</strong>${t.unit ? ` <span class="muted">(${escapeHtml(t.unit)})</span>` : ''}</td><td class="mono">${escapeHtml(value)}</td>${hasRef ? `<td class="mono">${escapeHtml(refOf(t))}</td>` : ''}${hasFlag ? `<td>${flag}</td>` : ''}</tr>`;
+          return `<tr${rowClass}><TableCell><strong>${escapeHtml(t.display_name)}</strong>${t.unit ? ` <span class="muted">(${escapeHtml(t.unit)})</span>` : ''}</TableCell><TableCell class="mono">${escapeHtml(value)}</TableCell>${hasRef ? `<TableCell class="mono">${escapeHtml(refOf(t))}</TableCell>` : ''}${hasFlag ? `<TableCell>${flag}</TableCell>` : ''}</TableRow>`;
         })
         .join('');
       const itemComment = itemTest?.plain_explanation;
       blocks.push(
         `<h3 class="section">${escapeHtml(item.display_name_snapshot)}</h3>` +
         (itemComment ? `<p class="muted" style="margin:0 0 4px;">${escapeHtml(itemComment)}</p>` : '') +
-        `<table class="report"><thead><tr><th>Test</th><th>Result</th>${hasRef ? '<th>Reference</th>' : ''}${hasFlag ? '<th>Flag</th>' : ''}</tr></thead><tbody>${compRows || `<tr><td colspan="${2 + (hasRef ? 1 : 0) + (hasFlag ? 1 : 0)}" class="muted">No components</td></tr>`}</tbody></table>`,
+        `<table class="report"><TableHeader><TableRow><TableHead>Test</TableHead><TableHead>Result</TableHead>${hasRef ? '<TableHead>Reference</TableHead>' : ''}${hasFlag ? '<TableHead>Flag</TableHead>' : ''}</TableRow></TableHeader><TableBody>${compRows || `<TableRow><TableCell colspan="${2 + (hasRef ? 1 : 0) + (hasFlag ? 1 : 0)}" class="muted">No components</TableCell></TableRow>`}</TableBody></Table>`,
       );
     }
 
@@ -557,7 +559,7 @@ import { Badge } from '../../lib/components/ui/badge/index.js';
   }
 </script>
 
-<section class="card scroll-mt-2" bind:this={detailEl}>
+<Card class="gap-0 p-4 scroll-mt-2" bind:ref={detailEl}>
   <div class="sticky top-0 z-10 -mx-4 -mt-4 mb-3 flex flex-wrap items-center gap-2 border-b border-border bg-surface px-4 pt-4 pb-3">
     <Button variant="secondary" class="min-h-11" onclick={onBack}><ArrowLeft size={14} aria-hidden="true" /> Orders</Button>
     <h3 class="font-semibold">
@@ -701,31 +703,31 @@ import { Badge } from '../../lib/components/ui/badge/index.js';
     {/each}
 
     {#if view.tests.length}
-      <table class="tbl tbl-entry mt-2">
-        <thead>
-          <tr>
-            <th scope="col">Test</th>
-            <th scope="col">Result</th>
-            <th scope="col">Flag / status</th>
-            <th scope="col"><span class="sr-only">Actions</span></th>
-          </tr>
-        </thead>
-        <tbody>
+      <Table class="mt-2">
+        <TableHeader>
+          <TableRow>
+            <TableHead scope="col">Test</TableHead>
+            <TableHead scope="col">Result</TableHead>
+            <TableHead scope="col">Flag / status</TableHead>
+            <TableHead scope="col"><span class="sr-only">Actions</span></TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
           {#each view.tests as t (t.id)}
             {@const entered = latestResult(t.id)}
             {@const rowLocked = locked || entered?.status === 'VERIFIED'}
             {@const flag = liveFlag(t)}
             {@const invalidNum = t.value_type === 'NUMERIC' && String(resultValues[t.id] ?? '').trim() !== '' && Number.isNaN(Number(resultValues[t.id]))}
-            <tr>
-              <td>
+            <TableRow>
+              <TableCell>
                 <span class="font-semibold">{t.display_name}</span>
                 {#if t.unit}<span class="muted"> ({t.unit})</span>{/if}
                 {#if t.ref_low != null || t.ref_high != null || t.ref_text}
                   <span class="muted block font-mono text-xs">Ref {#if t.ref_low != null || t.ref_high != null}{t.ref_low ?? '—'}–{t.ref_high ?? '—'}{:else}{t.ref_text}{/if}</span>
                 {/if}
                 {#if t.plain_explanation}<span class="muted block text-xs italic">{t.plain_explanation}</span>{/if}
-              </td>
-              <td>
+              </TableCell>
+              <TableCell>
                 {#if t.value_type === 'NUMERIC'}
                   <Input id={`la-result-${t.id}`} class="min-h-11 text-[15px] font-mono w-44 text-right" type="text" inputmode="decimal" placeholder={t.unit ? `e.g. 12.5 ${t.unit}` : 'e.g. 12.5'} aria-label={`Result for ${t.display_name}`} aria-invalid={invalidNum || undefined} disabled={rowLocked || savingResults || !activeSample} bind:value={resultValues[t.id]} onkeydown={(e) => onResultKeydown(e, t)} onfocus={(e) => e.currentTarget.select()} onblur={() => void commitIfChanged(t)} />
                   {#if invalidNum}<p class="mt-1 text-xs font-semibold text-danger">Numbers only</p>{/if}
@@ -790,8 +792,8 @@ import { Badge } from '../../lib/components/ui/badge/index.js';
                 {#if flag}
                   <span class={`mt-1 block h-1 w-full rounded ${flag.bar}`} aria-hidden="true"></span>
                 {/if}
-              </td>
-              <td>
+              </TableCell>
+              <TableCell>
                 <span class="flex flex-col items-start gap-1">
                   {#if flag}
                     <Badge variant={flag.variant}>{flag.label}</Badge>
@@ -806,8 +808,8 @@ import { Badge } from '../../lib/components/ui/badge/index.js';
                     <span class="muted text-xs">Not entered</span>
                   {/if}
                 </span>
-              </td>
-              <td class="whitespace-nowrap">
+              </TableCell>
+              <TableCell class="whitespace-nowrap">
                 {#if entered?.status === 'VERIFIED'}
                   <Button class="min-h-10" variant="ghost" onclick={() => {
                       amend = { result_id: entered.id, reason: '', value_numeric: '', value_text: entered.value_text ?? '', value_code: entered.value_code ?? '' };
@@ -816,11 +818,11 @@ import { Badge } from '../../lib/components/ui/badge/index.js';
                     Amend
                   </Button>
                 {/if}
-              </td>
-            </tr>
+              </TableCell>
+            </TableRow>
             {#if entered?.status === 'VERIFIED' && amendOpenFor === entered.id}
-              <tr>
-                <td colspan={4} class="bg-accent-soft">
+              <TableRow>
+                <TableCell colspan={4} class="bg-accent-soft">
                   <form onsubmit={submitAmend} class="space-y-2">
                     <p class="label">Amend {entered.display_name_snapshot} (creates a corrected row)</p>
                     <p class="muted text-sm">Current: <strong>{formatResult(entered)}</strong>{#if entered.flag_label} ({entered.flag_label}){/if}</p>
@@ -862,12 +864,12 @@ import { Badge } from '../../lib/components/ui/badge/index.js';
                       <Button variant="secondary" type="button" onclick={() => (amendOpenFor = null)}>Cancel</Button>
                     </div>
                   </form>
-                </td>
-              </tr>
+                </TableCell>
+              </TableRow>
             {/if}
           {/each}
-        </tbody>
-      </table>
+        </TableBody>
+      </Table>
     {:else}
       <p class="muted text-sm">No components on this order.</p>
     {/if}
@@ -922,7 +924,7 @@ import { Badge } from '../../lib/components/ui/badge/index.js';
       </Button>
     {/if}
   </div>
-</section>
+</Card>
 
 <PrintPreview bind:open={printOpen} title={printTitle} bodyHtml={printBody} watermark={printWatermark} docKind="lab" facility={printFacility} />
 

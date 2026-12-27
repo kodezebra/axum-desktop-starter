@@ -1,4 +1,7 @@
 <script lang="ts">
+  import { Card } from '../../lib/components/ui/card/index.js';
+  import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '../../lib/components/ui/table/index.js';
+  import { Label } from '../../lib/components/ui/label/index.js';
   import {
     archiveMedicine,
     createMedicine,
@@ -604,7 +607,7 @@
 </script>
 
 <div class="space-y-4">
-  <section class="card">
+  <Card class="gap-0 p-4">
     <div class="mb-3 flex flex-wrap items-center gap-2">
       <h3 class="font-semibold">Medicines & stock</h3>
       <Button variant="secondary" class="ml-auto min-h-11" onclick={() => (importOpen = true)}>Import</Button>
@@ -646,27 +649,27 @@
       </ToggleGroup.Root>
     </div>
     <div class="table-wrap">
-    <table class="tbl tbl-entry">
-      <thead><tr><th>Name</th><th>Price (UGX)</th><th>Status</th><th>Stock</th><th>Nearest expiry</th><th><span class="sr-only">Actions</span></th></tr></thead>
-      <tbody>
+    <Table>
+      <TableHeader><TableRow><TableHead>Name</TableHead><TableHead>Price (UGX)</TableHead><TableHead>Status</TableHead><TableHead>Stock</TableHead><TableHead>Nearest expiry</TableHead><TableHead><span class="sr-only">Actions</span></TableHead></TableRow></TableHeader>
+      <TableBody>
         {#each visibleMedicines as m (m.id)}
           {@const draft = priceDrafts[m.id]}
           {@const changed = medPriceChanged(m)}
           {@const invalid = medPriceInvalid(m)}
-          <tr class={changed ? 'bg-accent-soft' : ''}>
-            <td>
+          <TableRow class={changed ? 'bg-accent-soft' : ''}>
+            <TableCell>
               <span class="font-semibold">{m.name}</span>{#if !m.is_active}<span class="muted ml-1 text-xs font-semibold">Archived</span>{/if}
               <span class="muted block font-mono text-xs">{m.code}{#if m.generic_name} · {m.generic_name}{/if}{#if m.strength} · {m.strength}{/if}</span>
-            </td>
-            <td>
+            </TableCell>
+            <TableCell>
               <Input id={`ph-price-${m.id}`} class={`min-h-11 text-[15px] w-36 text-right font-mono ${invalid ? 'ring-2 ring-danger' : ''}`} type="text" inputmode="numeric" aria-label={`Selling price for ${m.name}`} aria-invalid={invalid || undefined} disabled={!m.is_active} value={draft ?? String(m.selling_price)} oninput={(e) => (priceDrafts = { ...priceDrafts, [m.id]: (e.currentTarget as HTMLInputElement).value })} onfocus={(e) => e.currentTarget.select()} onblur={() => { if (changed && !invalid) void saveMedicinePrice(m); }} onkeydown={(e) => {
                   if (e.key === 'Enter') {
                     e.preventDefault();
                     void saveMedPriceAndAdvance(m);
                   }
                 }} />
-            </td>
-            <td>
+            </TableCell>
+            <TableCell>
               {#if invalid}
                 <span class="text-xs font-semibold text-danger">Invalid</span>
               {:else if changed}
@@ -676,10 +679,10 @@
               {:else}
                 <span class="muted">—</span>
               {/if}
-            </td>
-            <td><span class={m.quantity_remaining <= 10 ? 'font-semibold text-danger' : ''}>{m.quantity_remaining}</span> <span class="muted text-xs">{m.unit}</span></td>
-            <td>{m.nearest_expiry ?? ''}{#if m.undated_quantity > 0}<span class="ml-1 font-semibold text-danger" title="Batches received with no expiry date">· {m.undated_quantity} no date</span>{/if}</td>
-            <td class="whitespace-nowrap">
+            </TableCell>
+            <TableCell><span class={m.quantity_remaining <= 10 ? 'font-semibold text-danger' : ''}>{m.quantity_remaining}</span> <span class="muted text-xs">{m.unit}</span></TableCell>
+            <TableCell>{m.nearest_expiry ?? ''}{#if m.undated_quantity > 0}<span class="ml-1 font-semibold text-danger" title="Batches received with no expiry date">· {m.undated_quantity} no date</span>{/if}</TableCell>
+            <TableCell class="whitespace-nowrap">
               {#if m.is_active}
                 <Button class="min-h-10" variant="ghost" onclick={() => openEditMedicine(m)}>Edit</Button>
                 <Button class="min-h-10" variant="ghost" onclick={() => openQuickRestock(m)}>Restock</Button>
@@ -687,12 +690,12 @@
               {:else}
                 <Button variant="secondary" class="min-h-10" onclick={() => void submitRestoreMedicine(m)}>Restore</Button>
               {/if}
-            </td>
-          </tr>
+            </TableCell>
+          </TableRow>
         {/each}
-        {#if !visibleMedicines.length}<tr><td colspan="6" class="muted">No medicines match.</td></tr>{/if}
-      </tbody>
-    </table>
+        {#if !visibleMedicines.length}<TableRow><TableCell colspan={6} class="muted">No medicines match.</TableCell></TableRow>{/if}
+      </TableBody>
+    </Table>
     </div>
     <div class="sticky bottom-0 mt-2 flex flex-wrap items-center gap-2 border-t border-border bg-surface py-2">
       <span class="text-sm">
@@ -707,7 +710,7 @@
         Save all prices
       </Button>
     </div>
-  </section>
+  </Card>
 </div>
 
 {#snippet restockFooter(requestClose: () => void)}
@@ -1136,7 +1139,7 @@
       </Field>
     {:else}
       <div>
-        <span class="label">CSV file</span>
+        <Label>CSV file</Label>
         <div class="flex flex-wrap items-center gap-2">
           <label class={cn(buttonVariants({ variant: 'secondary' }), 'min-h-11')}>
             Choose CSV file…

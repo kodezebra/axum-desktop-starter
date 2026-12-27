@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { Card } from '../../lib/components/ui/card/index.js';
+  import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '../../lib/components/ui/table/index.js';
   import {
     listMedicines,
     nextBatchNumber,
@@ -257,7 +259,7 @@
 </script>
 
 <div class="max-w-4xl">
-  <section class="card">
+  <Card class="gap-0 p-4">
     <h4 class="mb-2 font-semibold">Receive stock</h4>
     <p class="muted mb-3 text-xs">One receipt per delivery: stage each batch as a line, check them against the delivery note, then post — all lines land in stock together or not at all.</p>
     {#if editingIndex !== null}
@@ -405,26 +407,26 @@
     </form>
     {#if receiptLines.length}
       <div class="table-wrap mt-4">
-        <table class="tbl tbl-entry">
-          <thead><tr><th>Medicine</th><th>Batch</th><th>Expiry</th><th>Qty</th><th>Purchase</th><th>Selling</th><th>Total</th><th><span class="sr-only">Actions</span></th></tr></thead>
-          <tbody>
+        <Table>
+          <TableHeader><TableRow><TableHead>Medicine</TableHead><TableHead>Batch</TableHead><TableHead>Expiry</TableHead><TableHead>Qty</TableHead><TableHead>Purchase</TableHead><TableHead>Selling</TableHead><TableHead>Total</TableHead><TableHead><span class="sr-only">Actions</span></TableHead></TableRow></TableHeader>
+          <TableBody>
             {#each receiptLines as l, i (i)}
-              <tr class={i === editingIndex ? 'bg-accent-soft' : ''}>
-                <td>{l.medicine_name}{#if i === editingIndex} <Badge variant="outline">Editing</Badge>{/if}</td>
-                <td>{l.auto_batch_number ? `${l.batch_number || 'RCV####'} (suggested)` : l.batch_number}</td>
-                <td>{l.no_expiry_on_pack || !l.expiry_date ? 'no date' : l.expiry_date}</td>
-                <td>{l.quantity}</td>
-                <td>{ugx(l.purchase_price)}</td>
-                <td>{ugx(l.selling_price)}</td>
-                <td>{ugx(l.quantity * l.purchase_price)}</td>
-                <td class="whitespace-nowrap">
+              <TableRow class={i === editingIndex ? 'bg-accent-soft' : ''}>
+                <TableCell>{l.medicine_name}{#if i === editingIndex} <Badge variant="outline">Editing</Badge>{/if}</TableCell>
+                <TableCell>{l.auto_batch_number ? `${l.batch_number || 'RCV####'} (suggested)` : l.batch_number}</TableCell>
+                <TableCell>{l.no_expiry_on_pack || !l.expiry_date ? 'no date' : l.expiry_date}</TableCell>
+                <TableCell>{l.quantity}</TableCell>
+                <TableCell>{ugx(l.purchase_price)}</TableCell>
+                <TableCell>{ugx(l.selling_price)}</TableCell>
+                <TableCell>{ugx(l.quantity * l.purchase_price)}</TableCell>
+                <TableCell class="whitespace-nowrap">
                   <Button variant="secondary" type="button" class="min-h-10" disabled={editingIndex !== null} onclick={() => editLine(i)}>Edit</Button>
                   <Button variant="secondary" type="button" class="min-h-10 min-w-10 px-2" aria-label={`Remove line ${i + 1}`} disabled={editingIndex !== null} onclick={() => removeLine(i)}><X size={16} aria-hidden="true" /></Button>
-                </td>
-              </tr>
+                </TableCell>
+              </TableRow>
             {/each}
-          </tbody>
-        </table>
+          </TableBody>
+        </Table>
       </div>
     {:else}
       <p class="muted mt-4 text-sm">No lines staged yet — add each batch from the delivery note, then post the receipt.</p>
@@ -439,7 +441,7 @@
         <Button variant="default" class="min-h-11" disabled={(savingStock) || (!receiptLines.length || editingIndex !== null)} onclick={() => (postConfirmOpen = true)} aria-busy={savingStock || undefined}>{#if savingStock}<LoaderCircle class="animate-spin" />{/if}{savingStock ? 'Posting…' : 'Post receipt'}</Button>
       </span>
     </div>
-  </section>
+  </Card>
 </div>
 
 <AlertDialog.Root bind:open={clearLinesOpen}>

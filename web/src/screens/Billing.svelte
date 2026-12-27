@@ -1,4 +1,7 @@
 <script lang="ts">
+  import { Card } from '../lib/components/ui/card/index.js';
+  import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '../lib/components/ui/table/index.js';
+  import { Label } from '../lib/components/ui/label/index.js';
   import {
     applyInvoiceDiscount,
     assignInvoiceAccount,
@@ -348,10 +351,10 @@ import { Badge } from '../lib/components/ui/badge/index.js';
         const rows = step.items
           .map(
             (it) =>
-              `<tr><td><strong>${escapeHtml(it.description)}</strong> <span class="muted a4-only">· ${escapeHtml(it.item_type)}</span>${it.quantity > 1 ? `<span class="thermal-only"> × ${it.quantity}</span>` : ''}</td><td class="num col-qty">${it.quantity}</td><td class="num col-unit">${escapeHtml(ugx(it.unit_price))}</td><td class="num">${escapeHtml(ugx(it.total))}</td></tr>`,
+              `<TableRow><TableCell><strong>${escapeHtml(it.description)}</strong> <span class="muted a4-only">· ${escapeHtml(it.item_type)}</span>${it.quantity > 1 ? `<span class="thermal-only"> × ${it.quantity}</span>` : ''}</TableCell><TableCell class="num col-qty">${it.quantity}</TableCell><TableCell class="num col-unit">${escapeHtml(ugx(it.unit_price))}</TableCell><TableCell class="num">${escapeHtml(ugx(it.total))}</TableCell></TableRow>`,
           )
           .join('');
-        return `<div class="bill-group"><div class="bill-group-head"><span class="bill-group-title">${escapeHtml(title)}</span><span class="bill-group-total">${escapeHtml(ugx(step.total))}</span></div><table class="report"><tbody>${rows}</tbody></table></div>`;
+        return `<div class="bill-group"><div class="bill-group-head"><span class="bill-group-title">${escapeHtml(title)}</span><span class="bill-group-total">${escapeHtml(ugx(step.total))}</span></div><table class="report"><TableBody>${rows}</TableBody></Table></div>`;
       })
       .join('');
     const stamp =
@@ -472,7 +475,7 @@ import { Badge } from '../lib/components/ui/badge/index.js';
 
 {#snippet collectPanel()}
   {#if !detail}
-  <section class="card" bind:this={listEl}>
+  <Card class="gap-0 p-4" bind:ref={listEl}>
     {#if uncharged.length}
       <section class="card mb-4 border-warning">
         <h3 class="mb-1 flex items-center gap-1.5 font-semibold">
@@ -525,30 +528,30 @@ import { Badge } from '../lib/components/ui/badge/index.js';
       </ToggleGroup.Root>
     </div>
     <div class="table-wrap">
-    <table class="tbl tbl-entry">
-      <thead><tr><th>Patient</th><th>Status</th><th>Total</th><th>Balance</th><th>Due</th></tr></thead>
-      <tbody>
+    <Table>
+      <TableHeader><TableRow><TableHead>Patient</TableHead><TableHead>Status</TableHead><TableHead>Total</TableHead><TableHead>Balance</TableHead><TableHead>Due</TableHead></TableRow></TableHeader>
+      <TableBody>
         {#each filteredInvoices as inv (inv.id)}
-          <tr class="cursor-pointer" onclick={() => openInvoice(inv.id)}>
-            <td>
+          <TableRow class="cursor-pointer" onclick={() => openInvoice(inv.id)}>
+            <TableCell>
               <span class="font-semibold" title={inv.invoice_number}>{inv.patient_name}</span>
               <span class="muted block font-mono text-xs">{inv.invoice_number}</span>
-            </td>
-            <td><Badge variant={badgeVariant(inv.status)}>{inv.status}</Badge></td>
-            <td>{ugx(inv.total)}{#if inv.discount}<br /><span class="muted text-xs">incl. −{ugx(inv.discount)} discount</span>{/if}</td>
-            <td>{#if inv.balance > 0}<strong>{ugx(inv.balance)}</strong>{#if inv.next_due_label}<br /><span class="muted text-xs">next: {inv.next_due_label}{inv.next_due_amount ? ` · ${ugx(inv.next_due_amount)}` : ''}</span>{/if}{:else}<span class="muted">0</span>{/if}</td>
-            <td>{#if inv.due_date}<span class={inv.balance > 0 && inv.due_date < todayISO ? 'font-semibold text-danger' : ''}>{inv.due_date}{#if inv.balance > 0 && inv.due_date < todayISO} · overdue{/if}</span>{/if}{#if inv.billing_account_id}<br /><span class="muted text-xs">on account</span>{/if}</td>
-          </tr>
+            </TableCell>
+            <TableCell><Badge variant={badgeVariant(inv.status)}>{inv.status}</Badge></TableCell>
+            <TableCell>{ugx(inv.total)}{#if inv.discount}<br /><span class="muted text-xs">incl. −{ugx(inv.discount)} discount</span>{/if}</TableCell>
+            <TableCell>{#if inv.balance > 0}<strong>{ugx(inv.balance)}</strong>{#if inv.next_due_label}<br /><span class="muted text-xs">next: {inv.next_due_label}{inv.next_due_amount ? ` · ${ugx(inv.next_due_amount)}` : ''}</span>{/if}{:else}<span class="muted">0</span>{/if}</TableCell>
+            <TableCell>{#if inv.due_date}<span class={inv.balance > 0 && inv.due_date < todayISO ? 'font-semibold text-danger' : ''}>{inv.due_date}{#if inv.balance > 0 && inv.due_date < todayISO} · overdue{/if}</span>{/if}{#if inv.billing_account_id}<br /><span class="muted text-xs">on account</span>{/if}</TableCell>
+          </TableRow>
         {/each}
-        {#if !filteredInvoices.length}<tr><td colspan="5" class="muted">{invoices.length ? 'No invoices match your search.' : 'No invoices here.'}</td></tr>{/if}
-      </tbody>
-    </table>
+        {#if !filteredInvoices.length}<TableRow><TableCell colspan={5} class="muted">{invoices.length ? 'No invoices match your search.' : 'No invoices here.'}</TableCell></TableRow>{/if}
+      </TableBody>
+    </Table>
     </div>
-  </section>
+  </Card>
   {/if}
 
   {#if detail}
-    <section class="card scroll-mt-2" bind:this={detailEl}>
+    <Card class="gap-0 p-4 scroll-mt-2" bind:ref={detailEl}>
       <div class="sticky top-0 z-10 -mx-4 -mt-4 mb-3 flex flex-wrap items-center gap-2 border-b border-border bg-surface px-4 pt-4 pb-3">
         <Button variant="secondary" class="min-h-11" onclick={backToInvoices}><ArrowLeft size={14} aria-hidden="true" /> To collect</Button>
         <div class="min-w-0 flex-1">
@@ -572,7 +575,7 @@ import { Badge } from '../lib/components/ui/badge/index.js';
         {/if}
         <form id="bi-payment-form" class="mt-3 space-y-3" onsubmit={submitPayment}>
           <div>
-            <span class="label">Method</span>
+            <Label>Method</Label>
             <ToggleGroup.Root
               type="single"
               value={payment.payment_method}
@@ -726,12 +729,12 @@ import { Badge } from '../lib/components/ui/badge/index.js';
           {/if}
         </div>
       </details>
-    </section>
+    </Card>
   {/if}
 {/snippet}
 
 {#snippet transactionsPanel()}
-  <section class="card">
+  <Card class="gap-0 p-4">
     <div class="mb-3 flex flex-wrap items-center gap-2">
       <h3 class="font-semibold">Transactions</h3>
       <span class="muted text-sm">{txPayments.length} shown</span>
@@ -792,31 +795,31 @@ import { Badge } from '../lib/components/ui/badge/index.js';
       <p class="muted py-6 text-center text-sm">No payments match this view.</p>
     {:else}
       <div class="table-wrap">
-        <table class="tbl tbl-entry">
-          <thead><tr><th>Receipt</th><th>Date</th><th>Patient</th><th>Invoice</th><th>Method</th><th class="text-right">Amount</th><th>Received by</th></tr></thead>
-          <tbody>
+        <Table>
+          <TableHeader><TableRow><TableHead>Receipt</TableHead><TableHead>Date</TableHead><TableHead>Patient</TableHead><TableHead>Invoice</TableHead><TableHead>Method</TableHead><TableHead class="text-right">Amount</TableHead><TableHead>Received by</TableHead></TableRow></TableHeader>
+          <TableBody>
             {#each txPayments as p (p.id)}
-              <tr class={p.voided_at ? 'text-danger' : ''}>
-                <td class="font-mono">{p.receipt_number}</td>
-                <td class="whitespace-nowrap">{fmtDate(p.created_at)}</td>
-                <td>
+              <TableRow class={p.voided_at ? 'text-danger' : ''}>
+                <TableCell class="font-mono">{p.receipt_number}</TableCell>
+                <TableCell class="whitespace-nowrap">{fmtDate(p.created_at)}</TableCell>
+                <TableCell>
                   <span class={p.voided_at ? 'line-through' : 'font-semibold'}>{p.patient_name}</span>
                   <span class="muted block font-mono text-xs">{p.patient_number}</span>
-                </td>
-                <td><Button variant="secondary" type="button" class="min-h-10 px-2 font-mono text-xs" onclick={() => { billingTab = 'collect'; openInvoice(p.invoice_id); }}>{p.invoice_number}</Button></td>
-                <td>
+                </TableCell>
+                <TableCell><Button variant="secondary" type="button" class="min-h-10 px-2 font-mono text-xs" onclick={() => { billingTab = 'collect'; openInvoice(p.invoice_id); }}>{p.invoice_number}</Button></TableCell>
+                <TableCell>
                   {methodLabel(p.payment_method)}{#if p.reference_number}<span class="muted block text-xs">{p.reference_number}</span>{/if}
                   {#if p.voided_at}<span class="block text-xs font-semibold">Voided{#if p.void_reason} · {p.void_reason}{/if}</span>{/if}
-                </td>
-                <td class="text-right font-mono font-semibold {p.voided_at ? 'line-through' : ''}">{ugx(p.amount)}</td>
-                <td>{p.received_by_name ?? '—'}</td>
-              </tr>
+                </TableCell>
+                <TableCell class="text-right font-mono font-semibold {p.voided_at ? 'line-through' : ''}">{ugx(p.amount)}</TableCell>
+                <TableCell>{p.received_by_name ?? '—'}</TableCell>
+              </TableRow>
             {/each}
-          </tbody>
-        </table>
+          </TableBody>
+        </Table>
       </div>
     {/if}
-  </section>
+  </Card>
 {/snippet}
 
 <Tabs.Root bind:value={billingTab}>

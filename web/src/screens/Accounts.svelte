@@ -1,4 +1,7 @@
 <script lang="ts">
+  import { Card } from '../lib/components/ui/card/index.js';
+  import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '../lib/components/ui/table/index.js';
+  import { Label } from '../lib/components/ui/label/index.js';
   import {
     accountInvoices,
     accountSummary,
@@ -148,31 +151,31 @@ import { Badge } from '../lib/components/ui/badge/index.js';
 </script>
 
 <div class="grid gap-4 @4xl:grid-cols-2">
-  <section class="card">
+  <Card class="gap-0 p-4">
     <div class="mb-3 flex items-center gap-2">
       <h3 class="font-semibold">Company accounts</h3>
       <Button variant="secondary" class="ml-auto" onclick={openCreate}><Plus size={14} aria-hidden="true" /> New account</Button>
     </div>
     <div class="table-wrap">
-    <table class="tbl">
-      <thead><tr><th>Account</th><th>Billed</th><th>Paid</th><th>Owed</th><th>Overdue</th></tr></thead>
-      <tbody>
+    <Table>
+      <TableHeader><TableRow><TableHead>Account</TableHead><TableHead>Billed</TableHead><TableHead>Paid</TableHead><TableHead>Owed</TableHead><TableHead>Overdue</TableHead></TableRow></TableHeader>
+      <TableBody>
         {#each accounts as a (a.account.id)}
-          <tr class="cursor-pointer" onclick={() => open(a.account.id)}>
-            <td><span class="font-semibold">{a.account.name}</span><br /><span class="muted font-mono text-xs">{a.account.account_number}</span></td>
-            <td>{ugx(a.total_billed)}</td><td>{ugx(a.total_paid)}</td>
-            <td>{ugx(a.balance_owed)}</td>
-            <td>{#if a.overdue_count}<Badge variant="destructive">{a.overdue_count}</Badge>{:else}0{/if}</td>
-          </tr>
+          <TableRow class="cursor-pointer" onclick={() => open(a.account.id)}>
+            <TableCell><span class="font-semibold">{a.account.name}</span><br /><span class="muted font-mono text-xs">{a.account.account_number}</span></TableCell>
+            <TableCell>{ugx(a.total_billed)}</TableCell><TableCell>{ugx(a.total_paid)}</TableCell>
+            <TableCell>{ugx(a.balance_owed)}</TableCell>
+            <TableCell>{#if a.overdue_count}<Badge variant="destructive">{a.overdue_count}</Badge>{:else}0{/if}</TableCell>
+          </TableRow>
         {/each}
-        {#if !accounts.length}<tr><td colspan="5" class="muted">No accounts yet.</td></tr>{/if}
-      </tbody>
-    </table>
+        {#if !accounts.length}<TableRow><TableCell colspan={5} class="muted">No accounts yet.</TableCell></TableRow>{/if}
+      </TableBody>
+    </Table>
     </div>
 
-  </section>
+  </Card>
 
-  <section class="card h-fit">
+  <Card class="gap-0 p-4 h-fit">
     {#if selected}
       <h3 class="font-semibold">{selected.account.name} <span class="muted text-sm font-normal">{selected.account.account_number}</span></h3>
       <p class="muted text-sm">
@@ -182,21 +185,21 @@ import { Badge } from '../lib/components/ui/badge/index.js';
       </p>
       {#if invoices.length}
         <div class="table-wrap">
-        <table class="tbl mt-3">
-          <thead><tr><th>Invoice</th><th>Status</th><th>Total</th><th>Due</th></tr></thead>
-          <tbody>
+        <Table class="mt-3">
+          <TableHeader><TableRow><TableHead>Invoice</TableHead><TableHead>Status</TableHead><TableHead>Total</TableHead><TableHead>Due</TableHead></TableRow></TableHeader>
+          <TableBody>
             {#each invoices as inv (inv.id)}
-              <tr><td class="font-mono text-xs">{inv.invoice_number}</td><td><Badge variant={badgeVariant(inv.status)}>{inv.status}</Badge></td><td>{ugx(inv.total)}</td><td>{inv.due_date ?? '—'}</td></tr>
+              <TableRow><TableCell class="font-mono text-xs">{inv.invoice_number}</TableCell><TableCell><Badge variant={badgeVariant(inv.status)}>{inv.status}</Badge></TableCell><TableCell>{ugx(inv.total)}</TableCell><TableCell>{inv.due_date ?? '—'}</TableCell></TableRow>
             {/each}
-          </tbody>
-        </table>
+          </TableBody>
+        </Table>
         </div>
       {/if}
       <form class="mt-4 grid grid-cols-1 @md:grid-cols-3 gap-2" onsubmit={submitPayment}>
         <Field label="Amount UGX" forId="ac-amount-ugx" required><Input id="ac-amount-ugx" type="text" inputmode="numeric" required bind:value={payment.amount} /></Field>
         <Field label="Reference" forId="ac-reference" hint={REF_HINTS[payment.payment_method]}><Input id="ac-reference" bind:value={payment.reference_number} /></Field>
         <div class="@md:col-span-3">
-          <span class="label">Method</span>
+          <Label>Method</Label>
           <ToggleGroup.Root
             type="single"
             size="sm"
@@ -223,7 +226,7 @@ import { Badge } from '../lib/components/ui/badge/index.js';
     {:else}
       <p class="muted">Select an account to see its statement.</p>
     {/if}
-  </section>
+  </Card>
 </div>
 
 {#snippet accountFooter(requestClose: () => void)}

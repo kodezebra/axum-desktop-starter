@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Card } from '../lib/components/ui/card/index.js';
   import { getDiagnostics, getHealth, quitServer, restartServer } from '../lib/api';
   import { Button } from '../lib/components/ui/button/index.js';
   import { showToast } from '../lib/store.svelte';
@@ -60,7 +61,7 @@
 </script>
 
 <div class="grid gap-4 @4xl:grid-cols-2">
-  <section class="card">
+  <Card class="gap-0 p-4">
     <h3 class="mb-2 font-semibold">This computer's server</h3>
     {#if health}
       <ul class="space-y-1 text-sm">
@@ -87,9 +88,9 @@
       <Button variant="destructive" onclick={() => { pending = 'quit'; confirmOpen = true; }}><Power size={14} aria-hidden="true" /> Shut down server</Button>
     </div>
     <p class="muted mt-1 text-xs">Restart/shutdown only work from this computer (loopback) as an administrator.</p>
-  </section>
+  </Card>
 
-  <section class="card">
+  <Card class="gap-0 p-4">
     <div class="mb-2 flex items-center gap-2">
       <h3 class="font-semibold">Diagnostics</h3>
       <Button variant="secondary" onclick={load} class="ml-auto">Refresh</Button>
@@ -105,7 +106,7 @@
     {:else}
       <p class="muted text-sm">{error || 'Diagnostics need an administrator sign-in.'}</p>
     {/if}
-  </section>
+  </Card>
 
   <AlertDialog.Root bind:open={confirmOpen}>
     <AlertDialog.Portal>

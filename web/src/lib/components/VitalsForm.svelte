@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from './ui/table/index.js';
   import { Activity, TriangleAlert, LoaderCircle } from '@lucide/svelte';
   import { Button } from './ui/button/index.js';
   import Field from './ui/Field.svelte';
@@ -266,34 +267,34 @@
 {/if}
 <form class="{showComplaint ? 'mt-2' : ''}" onsubmit={submit}>
   <div class="overflow-x-auto">
-    <table class="tbl tbl-entry">
-      <thead>
-        <tr>
-          <th scope="col">Vital</th>
-          <th scope="col">Reference</th>
-          <th scope="col">Value</th>
-          <th scope="col" class="w-10"><span class="sr-only">Flag</span></th>
-        </tr>
-      </thead>
-      <tbody>
+    <Table>
+      <TableHeader>
+        <TableRow>
+          <TableHead scope="col">Vital</TableHead>
+          <TableHead scope="col">Reference</TableHead>
+          <TableHead scope="col">Value</TableHead>
+          <TableHead scope="col" class="w-10"><span class="sr-only">Flag</span></TableHead>
+        </TableRow>
+      </TableHeader>
+      <TableBody>
         {#each ROWS as row, i (row.key)}
           {@const flag = rowFlag(row.key)}
-          <tr>
-            <td><span class="font-medium">{row.label}</span></td>
-            <td class="muted font-mono text-xs">{refFor(row.key)}</td>
-            <td>
+          <TableRow>
+            <TableCell><span class="font-medium">{row.label}</span></TableCell>
+            <TableCell class="muted font-mono text-xs">{refFor(row.key)}</TableCell>
+            <TableCell>
               <Input id={`${idPrefix}-${row.suffix}`} class="min-h-11 text-[15px] font-mono tabular-nums w-36" type="text" inputmode="decimal" aria-label={row.label} bind:value={fields[row.key]} oninput={() => (skipDraft = false)} onkeydown={(e) => onVitalKeydown(e, i)} />
-            </td>
-            <td class="w-10 text-center">
+            </TableCell>
+            <TableCell class="w-10 text-center">
               {#if flag}
                 <span class={`status-dot ${flag.bad ? 'status-dot-bad' : 'status-dot-warn'}`} title={flag.label} aria-hidden="true"></span>
                 <span class="sr-only">{flag.label}</span>
               {/if}
-            </td>
-          </tr>
+            </TableCell>
+          </TableRow>
         {/each}
-      </tbody>
-    </table>
+      </TableBody>
+    </Table>
   </div>
   <div class="mt-2 flex flex-wrap items-center gap-2 border-t border-border pt-2">
     <span class="text-sm"><strong>{enteredCount} of {ROWS.length} entered</strong></span>

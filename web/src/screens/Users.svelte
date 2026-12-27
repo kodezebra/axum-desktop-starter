@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { Card } from '../lib/components/ui/card/index.js';
+  import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '../lib/components/ui/table/index.js';
   import {
     createAppUser,
     listAppUsers,
@@ -170,30 +172,30 @@
 </script>
 
 <div>
-  <section class="card">
+  <Card class="gap-0 p-4">
     <div class="mb-3 flex items-center gap-2">
       <h3 class="font-semibold">App users</h3>
       <Button variant="secondary" class="ml-auto" onclick={openCreate}><Plus size={14} aria-hidden="true" /> New user</Button>
     </div>
     <div class="table-wrap">
-    <table class="tbl">
-      <thead><tr><th>Username</th><th>Role</th><th>Credential</th><th>Active</th><th>Must change</th><th></th></tr></thead>
-      <tbody>
+    <Table>
+      <TableHeader><TableRow><TableHead>Username</TableHead><TableHead>Role</TableHead><TableHead>Credential</TableHead><TableHead>Active</TableHead><TableHead>Must change</TableHead><TableHead></TableHead></TableRow></TableHeader>
+      <TableBody>
         {#each users as u (u.id)}
-          <tr>
-            <td class="font-semibold">{u.username}</td>
-            <td>{roleLabel(u.role)}</td>
-            <td>{u.credential_kind}</td>
-            <td><Switch checked={u.active} aria-label={`Activate ${u.username}`} onCheckedChange={(v) => toggle(u, v)} /></td>
-            <td>{u.must_change ? 'Yes' : '—'}</td>
-            <td class="whitespace-nowrap">
+          <TableRow>
+            <TableCell class="font-semibold">{u.username}</TableCell>
+            <TableCell>{roleLabel(u.role)}</TableCell>
+            <TableCell>{u.credential_kind}</TableCell>
+            <TableCell><Switch checked={u.active} aria-label={`Activate ${u.username}`} onCheckedChange={(v) => toggle(u, v)} /></TableCell>
+            <TableCell>{u.must_change ? 'Yes' : '—'}</TableCell>
+            <TableCell class="whitespace-nowrap">
               <Button variant="secondary" onclick={() => { resetFor = u; resetValue = ''; resetGeneratedPin = ''; }}>Reset credential</Button>
-            </td>
-          </tr>
+            </TableCell>
+          </TableRow>
         {/each}
-        {#if !users.length}<tr><td colspan="6" class="muted">No users.</td></tr>{/if}
-      </tbody>
-    </table>
+        {#if !users.length}<TableRow><TableCell colspan={6} class="muted">No users.</TableCell></TableRow>{/if}
+      </TableBody>
+    </Table>
     </div>
 
     {#if resetFor}
@@ -215,7 +217,7 @@
         {/if}
       </form>
     {/if}
-  </section>
+  </Card>
 
   {#snippet userFooter(requestClose: () => void)}
     <div class="flex justify-end gap-2">

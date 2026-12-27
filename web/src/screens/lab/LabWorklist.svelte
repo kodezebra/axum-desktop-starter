@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Card } from '../../lib/components/ui/card/index.js';
   import { ugx, type LabOrderSummary } from '../../lib/api';
   import { badgeVariant } from '../../lib/statusBadge.js';
 import { Badge } from '../../lib/components/ui/badge/index.js';
@@ -52,7 +53,7 @@ import { Badge } from '../../lib/components/ui/badge/index.js';
   });
 </script>
 
-<section class="card">
+<Card class="gap-0 p-4">
   <div class="mb-3 flex flex-wrap items-center gap-2">
     <h3 class="font-semibold">Orders</h3>
     <span class="muted text-sm">{filteredOrders.length} shown</span>
@@ -110,4 +111,4 @@ import { Badge } from '../../lib/components/ui/badge/index.js';
       </div>
     {/if}
   </div>
-</section>
+</Card>

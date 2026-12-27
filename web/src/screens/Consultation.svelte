@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { Card } from '../lib/components/ui/card/index.js';
+  import { Label } from '../lib/components/ui/label/index.js';
   import {
     addDiagnosis,
     closeEncounter,
@@ -1123,14 +1125,14 @@ import { Badge } from '../lib/components/ui/badge/index.js';
 </script>
 
 {#if !store.patient}
-  <div class="card max-w-xl">
+  <Card class="gap-0 p-4 max-w-xl">
     <h3 class="mb-3 font-semibold">Consultation</h3>
     <p class="muted mb-3">Pick a patient, or start from today's queue.</p>
     <PatientPicker onselect={(p) => selectPatient(p)} onclear={() => selectPatient(null)} />
     <Button variant="secondary" class="mt-3" onclick={() => go('queue')}>Open today's queue</Button>
-  </div>
+  </Card>
 {:else}
-  <div class="card mb-4 flex flex-wrap items-center gap-3">
+  <Card class="gap-0 p-4 mb-4 flex flex-wrap items-center gap-3">
     <div>
       <p class="text-lg font-semibold">
         <NameId
@@ -1163,7 +1165,7 @@ import { Badge } from '../lib/components/ui/badge/index.js';
     {#if detail?.encounter.status === 'IN_PROGRESS' && canBilling}
       <Button variant="secondary" size="sm" onclick={viewBill}>Visit bill</Button>
     {/if}
-  </div>
+  </Card>
   <details class="mb-3">
     <summary class="min-h-9 cursor-pointer text-xs font-semibold text-muted-foreground">Switch patient or encounter</summary>
     <div class="mt-2 flex flex-wrap gap-3 rounded-lg border border-border bg-surface p-3">
@@ -1178,25 +1180,25 @@ import { Badge } from '../lib/components/ui/badge/index.js';
 {/if}
 
 {#if error}
-  <div class="card">
+  <Card class="gap-0 p-4">
     <p class="text-danger">{error}</p>
     <div class="mt-2 flex flex-wrap gap-2">
       <Button variant="secondary" onclick={() => void detailQuery.refetch()}>Retry</Button>
       <Button variant="ghost" onclick={() => go('queue')}>Go to queue</Button>
     </div>
-  </div>
+  </Card>
 {:else if store.encounterId && detailQuery.isPending}
-  <div class="card" role="status" aria-label="Loading encounter">
+  <Card class="gap-0 p-4" role="status" aria-label="Loading encounter">
     <p class="muted text-sm">Loading encounter…</p>
     <div class="animate-pulse mt-3 space-y-2" aria-hidden="true">
       <div class="bg-surface-2 h-4 w-2/3 rounded"></div>
       <div class="bg-surface-2 h-4 w-1/2 rounded"></div>
       <div class="bg-surface-2 h-20 rounded"></div>
     </div>
-  </div>
+  </Card>
 {:else if detail}
   {#if readOnly}
-    <div class="card mb-4 flex flex-wrap items-center gap-2" role="status">
+    <Card class="gap-0 p-4 mb-4 flex flex-wrap items-center gap-2" role="status">
       <span class="text-sm"><strong>Encounter closed — read-only.</strong> <span class="muted">Start a new visit from the Queue for further changes.</span></span>
       <span class="ml-auto flex gap-2">
         {#if pendingLabOrders > 0 && canOrderLab}
@@ -1204,7 +1206,7 @@ import { Badge } from '../lib/components/ui/badge/index.js';
         {/if}
         <Button variant="secondary" size="sm" onclick={() => go('queue')}>Today's queue</Button>
       </span>
-    </div>
+    </Card>
   {/if}
   <div class="sticky top-0 z-20 mb-4 flex flex-wrap gap-1 rounded-lg border border-border bg-surface p-1" role="tablist" aria-label="Consultation sections">
     {#each SECTIONS as s, i (s.id)}
@@ -1245,7 +1247,7 @@ import { Badge } from '../lib/components/ui/badge/index.js';
 
   <div class="pb-16">
     <div class:hidden={section !== 'diagnoses'}>
-      <section class="card">
+      <Card class="gap-0 p-4">
         <h4 class="mb-2 font-semibold">Diagnoses</h4>
         {#if detail.diagnoses.length}
           <ul class="mb-3 space-y-1 text-sm">
@@ -1305,11 +1307,11 @@ import { Badge } from '../lib/components/ui/badge/index.js';
         {:else}
           <p class="muted text-sm" role="status">Encounter closed — diagnoses are read-only.</p>
         {/if}
-      </section>
+      </Card>
     </div>
 
     <div class:hidden={section !== 'note'}>
-      <section class="card">
+      <Card class="gap-0 p-4">
         <h4 class="mb-2 font-semibold">SOAP note {editingNoteId ? '(editing)' : ''}</h4>
         <div class="mb-2 rounded-lg border border-border bg-surface2 px-3 py-2 text-xs">
           {#if latestVitalsText}<span class="muted">Triage vitals:</span> {latestVitalsText}{:else}<span class="muted">No vitals recorded at triage.</span>{/if}
@@ -1405,13 +1407,13 @@ import { Badge } from '../lib/components/ui/badge/index.js';
             {allNotesShown ? 'Show latest only' : `Show all ${detail.notes.length} notes`}
           </button>
         {/if}
-      </section>
+      </Card>
     </div>
 
     <div class:hidden={section !== 'lab'}>
       <div class="space-y-4">
       {#if activeRules.some((a) => !dismissedRules.includes(a.rule.label))}
-        <section class="card" aria-label="Suggested orders">
+        <Card class="gap-0 p-4" aria-label="Suggested orders">
           <h4 class="mb-1 font-semibold">Suggested for your diagnoses</h4>
           <p class="muted mb-2 text-xs">Tap to prefill the forms below — check and edit before submitting. Nothing is ordered automatically. Guide only — the prescriber's decision prevails.</p>
           {#each activeRules.filter((a) => !dismissedRules.includes(a.rule.label)) as a (a.rule.label)}
@@ -1437,9 +1439,9 @@ import { Badge } from '../lib/components/ui/badge/index.js';
               </Button>
             </div>
           {/each}
-        </section>
+        </Card>
       {/if}
-      <section class="card">
+      <Card class="gap-0 p-4">
         <h4 class="mb-2 font-semibold">Lab orders</h4>
         {#if detail.lab_orders.length}
           <ul class="mb-3 space-y-1.5 text-sm">
@@ -1469,7 +1471,7 @@ import { Badge } from '../lib/components/ui/badge/index.js';
               <LabTestPicker bind:picked={pickedLabTests} inputId="co-lab-search" pricedOnly />
             {/key}
             <div>
-              <span class="label">Priority</span>
+              <Label>Priority</Label>
               <ToggleGroup.Root
                 type="single"
                 size="sm"
@@ -1497,11 +1499,11 @@ import { Badge } from '../lib/components/ui/badge/index.js';
         {:else}
           <p class="muted text-sm">A clinician adds lab orders for this encounter.</p>
         {/if}
-      </section>
+      </Card>
       </div>
     </div>
     <div class:hidden={section !== 'rx'}>
-      <section class="card">
+      <Card class="gap-0 p-4">
         <h4 class="mb-2 font-semibold">Prescriptions</h4>
         {#if rxDirty}
           <p class="muted mb-2 text-xs">Draft saved locally{rxSavedAt ? ` · ${rxSavedAt}` : ''} — restored if you leave and return.</p>
@@ -1722,12 +1724,12 @@ import { Badge } from '../lib/components/ui/badge/index.js';
         {:else}
           <p class="muted text-sm" role="status">Encounter closed — prescriptions are read-only.</p>
         {/if}
-      </section>
+      </Card>
     </div>
   </div>
 
     <div class:hidden={section !== 'review'}>
-      <section class="card">
+      <Card class="gap-0 p-4">
         <h4 class="mb-3 font-semibold">Review & close</h4>
         <div class="space-y-2.5 text-sm">
           <div class="flex flex-wrap items-center gap-2">
@@ -1794,7 +1796,7 @@ import { Badge } from '../lib/components/ui/badge/index.js';
           </ul>
 
         </div>
-      </section>
+      </Card>
     </div>
 
   {#if detail.encounter.status === 'IN_PROGRESS'}
@@ -1824,10 +1826,10 @@ import { Badge } from '../lib/components/ui/badge/index.js';
     </div>
   {/if}
 {:else if store.patient}
-  <div class="card">
+  <Card class="gap-0 p-4">
     <p class="mb-3 text-sm">No open encounter for <strong>{store.patient.first_name} {store.patient.last_name}</strong>. Start a visit from the queue.</p>
     <Button variant="secondary" onclick={() => go('queue')}>Go to today's queue</Button>
-  </div>
+  </Card>
 {/if}
 
 <PrintPreview bind:open={printOpen} title={printTitle} bodyHtml={printBody} docKind="invoice" facility={printFacility} />
