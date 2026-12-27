@@ -82,7 +82,7 @@
       <h3 class="font-semibold">Orders worklist</h3>
       <p class="text-muted-foreground text-sm">Pick an order to confirm sample, enter results, and release.</p>
     </div>
-    <Button variant="default" class="ml-auto min-h-11" onclick={() => (newOrderOpen = true)}>
+    <Button variant="default" class="ml-auto min-h-8" onclick={() => (newOrderOpen = true)}>
       <Plus size={14} aria-hidden="true" /> New order
     </Button>
   </div>

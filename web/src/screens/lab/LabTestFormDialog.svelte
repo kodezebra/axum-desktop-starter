@@ -312,11 +312,11 @@
 {#snippet testFooter(requestClose: () => void)}
   <div class="flex flex-wrap items-center gap-2">
     {#if isEdit && editFor && onArchive}
-      <Button variant="destructive" class="min-h-11" onclick={() => { const t = editFor!; open = false; onArchive!(t); }}>Archive test</Button>
+      <Button variant="destructive" class="min-h-8" onclick={() => { const t = editFor!; open = false; onArchive!(t); }}>Archive test</Button>
     {/if}
     <span class="ml-auto flex gap-2">
-      <Button variant="secondary" type="button" class="min-h-11" onclick={requestClose}>Cancel</Button>
-      <Button variant="default" class="min-h-11" type="submit" form="lab-test-form" disabled={saving} aria-busy={saving || undefined}>{#if saving}<LoaderCircle class="animate-spin" />{/if}
+      <Button variant="secondary" type="button" class="min-h-8" onclick={requestClose}>Cancel</Button>
+      <Button variant="default" class="min-h-8" type="submit" form="lab-test-form" disabled={saving} aria-busy={saving || undefined}>{#if saving}<LoaderCircle class="animate-spin" />{/if}
         {#if !isEdit}<Plus size={14} aria-hidden="true" />{/if}
         {saving ? 'Saving…' : isEdit ? 'Save changes' : 'Add test'}
       </Button>
@@ -402,7 +402,7 @@
           <p class="mb-1 block text-[11px] font-semibold uppercase tracking-[0.04em] text-muted-foreground">Start fast (optional)</p>
           <div class="flex flex-wrap gap-2">
             {#each GROUP_TEMPLATES as tpl (tpl.name)}
-              <Button variant="secondary" class="min-h-11" onclick={() => applyTemplate(tpl)}>{tpl.name}</Button>
+              <Button variant="secondary" class="min-h-8" onclick={() => applyTemplate(tpl)}>{tpl.name}</Button>
             {/each}
           </div>
         </div>
@@ -419,17 +419,17 @@
                   <Badge variant="outline">{typeLabel(part.valueType)}</Badge>
                 {:else}
                   <span class="flex shrink-0 gap-1" role="group" aria-label={`Result type for ${part.name}`}>
-                    <button type="button" aria-pressed={part.valueType === 'NUMERIC'} class="min-h-10 min-w-10 rounded border px-2 font-mono text-sm {part.valueType === 'NUMERIC' ? 'border-primary bg-primary text-primary-foreground' : 'border-border'}" onclick={() => (parts = parts.map((p) => (p.key === part.key ? { ...p, valueType: 'NUMERIC' } : p)))}>123</button>
-                    <button type="button" aria-pressed={part.valueType === 'TEXT'} class="min-h-10 min-w-10 rounded border px-2 text-sm {part.valueType === 'TEXT' ? 'border-primary bg-primary text-primary-foreground' : 'border-border'}" onclick={() => (parts = parts.map((p) => (p.key === part.key ? { ...p, valueType: 'TEXT' } : p)))}>Abc</button>
-                    <button type="button" aria-pressed={part.valueType === 'CODED'} class="min-h-10 min-w-12 rounded border px-2 text-sm {part.valueType === 'CODED' ? 'border-primary bg-primary text-primary-foreground' : 'border-border'}" onclick={() => (parts = parts.map((p) => (p.key === part.key ? { ...p, valueType: 'CODED' } : p)))}>Pick</button>
+                    <button type="button" aria-pressed={part.valueType === 'NUMERIC'} class="min-h-8 min-w-8 rounded border px-2 font-mono text-sm {part.valueType === 'NUMERIC' ? 'border-primary bg-primary text-primary-foreground' : 'border-border'}" onclick={() => (parts = parts.map((p) => (p.key === part.key ? { ...p, valueType: 'NUMERIC' } : p)))}>123</button>
+                    <button type="button" aria-pressed={part.valueType === 'TEXT'} class="min-h-8 min-w-8 rounded border px-2 text-sm {part.valueType === 'TEXT' ? 'border-primary bg-primary text-primary-foreground' : 'border-border'}" onclick={() => (parts = parts.map((p) => (p.key === part.key ? { ...p, valueType: 'TEXT' } : p)))}>Abc</button>
+                    <button type="button" aria-pressed={part.valueType === 'CODED'} class="min-h-8 min-w-12 rounded border px-2 text-sm {part.valueType === 'CODED' ? 'border-primary bg-primary text-primary-foreground' : 'border-border'}" onclick={() => (parts = parts.map((p) => (p.key === part.key ? { ...p, valueType: 'CODED' } : p)))}>Pick</button>
                   </span>
                 {/if}
-                <Button variant="ghost" class="min-h-10 shrink-0" aria-label={`Remove ${part.name}`} onclick={() => (parts = parts.filter((p) => p.key !== part.key))}><X size={16} aria-hidden="true" /></Button>
+                <Button variant="ghost" class="min-h-8 shrink-0" aria-label={`Remove ${part.name}`} onclick={() => (parts = parts.filter((p) => p.key !== part.key))}><X size={16} aria-hidden="true" /></Button>
               </div>
               {#if !part.existingId && part.valueType === 'NUMERIC'}
                 <div class="flex flex-wrap items-center gap-1">
                   {#each UNIT_CHIPS as u (u)}
-                    <button type="button" aria-pressed={part.unit === u} class="min-h-9 rounded-full border border-border px-3 text-xs {part.unit === u ? 'border-primary bg-primary text-primary-foreground' : ''}" onclick={() => (parts = parts.map((p) => (p.key === part.key ? { ...p, unit: u } : p)))}>{u}</button>
+                    <button type="button" aria-pressed={part.unit === u} class="min-h-7 rounded-full border border-border px-3 text-xs {part.unit === u ? 'border-primary bg-primary text-primary-foreground' : ''}" onclick={() => (parts = parts.map((p) => (p.key === part.key ? { ...p, unit: u } : p)))}>{u}</button>
                   {/each}
                   <Input class="w-24" value={part.unit} aria-label={`Unit for ${part.name}`} placeholder="Unit" oninput={(e) => (parts = parts.map((p) => (p.key === part.key ? { ...p, unit: e.currentTarget.value } : p)))} />
                 </div>
@@ -440,7 +440,7 @@
               {:else if !part.existingId && part.valueType === 'TEXT'}
                 <div class="flex flex-wrap gap-1">
                   {#each QUICK_PRESETS as q (q)}
-                    <button type="button" aria-pressed={part.quick.includes(q)} class="min-h-9 rounded-full border border-border px-3 text-xs {part.quick.includes(q) ? 'border-primary bg-primary text-primary-foreground' : ''}" onclick={() => (parts = parts.map((p) => (p.key === part.key ? { ...p, quick: p.quick.includes(q) ? p.quick.filter((x) => x !== q) : [...p.quick, q] } : p)))}>{q}</button>
+                    <button type="button" aria-pressed={part.quick.includes(q)} class="min-h-7 rounded-full border border-border px-3 text-xs {part.quick.includes(q) ? 'border-primary bg-primary text-primary-foreground' : ''}" onclick={() => (parts = parts.map((p) => (p.key === part.key ? { ...p, quick: p.quick.includes(q) ? p.quick.filter((x) => x !== q) : [...p.quick, q] } : p)))}>{q}</button>
                   {/each}
                 </div>
               {:else if !part.existingId && part.valueType === 'CODED'}
@@ -452,13 +452,13 @@
         {#if partSuggestions.length}
           <div class="mb-2 flex flex-wrap gap-2">
             {#each partSuggestions as t (t.id)}
-              <Button variant="secondary" class="min-h-10" onclick={() => addPartFromTest(t)}>{t.display_name} · {typeLabel(t.value_type)}</Button>
+              <Button variant="secondary" class="min-h-8" onclick={() => addPartFromTest(t)}>{t.display_name} · {typeLabel(t.value_type)}</Button>
             {/each}
           </div>
         {/if}
         <div class="flex gap-2">
           <Input class="min-w-0 flex-1" bind:value={partNameInput} aria-label="Search existing tests or type a new part" placeholder="Search existing or type a new part…" onkeydown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addTypedPart(); } }} />
-          <Button variant="secondary" class="min-h-11 shrink-0" disabled={partNameInput.trim() === ''} onclick={addTypedPart}>Add part</Button>
+          <Button variant="secondary" class="min-h-8 shrink-0" disabled={partNameInput.trim() === ''} onclick={addTypedPart}>Add part</Button>
         </div>
       </div>
       <div class="@sm:col-span-2">
@@ -504,9 +504,9 @@
           <p class="mb-1 block text-[11px] font-semibold uppercase tracking-[0.04em] text-muted-foreground">Unit</p>
           <div class="flex flex-wrap gap-1">
             {#each UNIT_CHIPS as u (u)}
-              <button type="button" aria-pressed={form.unit === u} class="min-h-9 rounded-full border border-border px-3 text-xs {form.unit === u ? 'border-primary bg-primary text-primary-foreground' : ''}" onclick={() => (form.unit = u)}>{u}</button>
+              <button type="button" aria-pressed={form.unit === u} class="min-h-7 rounded-full border border-border px-3 text-xs {form.unit === u ? 'border-primary bg-primary text-primary-foreground' : ''}" onclick={() => (form.unit = u)}>{u}</button>
             {/each}
-            <button type="button" aria-pressed={form.unit === ''} class="min-h-9 rounded-full border border-border px-3 text-xs {form.unit === '' ? 'border-primary bg-primary text-primary-foreground' : ''}" onclick={() => (form.unit = '')}>none</button>
+            <button type="button" aria-pressed={form.unit === ''} class="min-h-7 rounded-full border border-border px-3 text-xs {form.unit === '' ? 'border-primary bg-primary text-primary-foreground' : ''}" onclick={() => (form.unit = '')}>none</button>
           </div>
         </div>
         <Field label="Unit (or type your own)" forId="la-unit" class="@sm:col-span-2"><Input id="la-unit" list="la-unit-list" bind:value={form.unit} /></Field>
@@ -518,7 +518,7 @@
           <p class="mb-1 block text-[11px] font-semibold uppercase tracking-[0.04em] text-muted-foreground">Quick words lab can tap (optional)</p>
           <div class="flex flex-wrap gap-1">
             {#each QUICK_PRESETS as q (q)}
-              <button type="button" aria-pressed={parseLineList(quickText).includes(q)} class="min-h-9 rounded-full border border-border px-3 text-xs {parseLineList(quickText).includes(q) ? 'border-primary bg-primary text-primary-foreground' : ''}" onclick={() => (quickText = toggleQuickIn(quickText, q))}>{q}</button>
+              <button type="button" aria-pressed={parseLineList(quickText).includes(q)} class="min-h-7 rounded-full border border-border px-3 text-xs {parseLineList(quickText).includes(q) ? 'border-primary bg-primary text-primary-foreground' : ''}" onclick={() => (quickText = toggleQuickIn(quickText, q))}>{q}</button>
             {/each}
           </div>
         </div>
@@ -529,16 +529,16 @@
         <div class="@sm:col-span-2">
           <p class="mb-1 block text-[11px] font-semibold uppercase tracking-[0.04em] text-muted-foreground">Choices lab can pick</p>
           <div class="mb-2 flex flex-wrap gap-2">
-            <Button variant="secondary" class="min-h-10" onclick={() => (codedText = [...new Set([...parseLineList(codedText), 'Positive', 'Negative'])].join('\n'))}>Positive / Negative</Button>
-            <Button variant="secondary" class="min-h-10" onclick={() => (codedText = [...new Set([...parseLineList(codedText), 'Present', 'Absent'])].join('\n'))}>Present / Absent</Button>
-            <Button variant="secondary" class="min-h-10" onclick={() => (codedText = [...new Set([...parseLineList(codedText), 'Reactive', 'Non-reactive'])].join('\n'))}>Reactive / Non-reactive</Button>
+            <Button variant="secondary" class="min-h-8" onclick={() => (codedText = [...new Set([...parseLineList(codedText), 'Positive', 'Negative'])].join('\n'))}>Positive / Negative</Button>
+            <Button variant="secondary" class="min-h-8" onclick={() => (codedText = [...new Set([...parseLineList(codedText), 'Present', 'Absent'])].join('\n'))}>Present / Absent</Button>
+            <Button variant="secondary" class="min-h-8" onclick={() => (codedText = [...new Set([...parseLineList(codedText), 'Reactive', 'Non-reactive'])].join('\n'))}>Reactive / Non-reactive</Button>
           </div>
           <Textarea id="la-coded-values" rows={3} aria-label="Choices, one per line" bind:value={codedText} placeholder={"One choice per line\nPositive\nNegative"} />
           {#if parseLineList(codedText).length}
             <p class="mb-1 block text-[11px] font-semibold uppercase tracking-[0.04em] text-muted-foreground mt-2">Normal answers (optional — tap)</p>
             <div class="flex flex-wrap gap-1">
               {#each parseLineList(codedText) as opt (opt)}
-                <button type="button" aria-pressed={codedNormal.includes(opt)} class="min-h-9 rounded-full border border-border px-3 text-xs {codedNormal.includes(opt) ? 'border-primary bg-primary text-primary-foreground' : ''}" onclick={() => (codedNormal = codedNormal.includes(opt) ? codedNormal.filter((x) => x !== opt) : [...codedNormal, opt])}>{opt}</button>
+                <button type="button" aria-pressed={codedNormal.includes(opt)} class="min-h-7 rounded-full border border-border px-3 text-xs {codedNormal.includes(opt) ? 'border-primary bg-primary text-primary-foreground' : ''}" onclick={() => (codedNormal = codedNormal.includes(opt) ? codedNormal.filter((x) => x !== opt) : [...codedNormal, opt])}>{opt}</button>
               {/each}
             </div>
           {/if}
@@ -564,7 +564,7 @@
     {/if}
 
     <div class="@sm:col-span-2">
-      <button type="button" class="min-h-11 text-sm font-semibold text-accent-foreground" aria-expanded={detailsOpen} onclick={() => (detailsOpen = !detailsOpen)}>
+      <button type="button" class="min-h-8 text-sm font-semibold text-accent-foreground" aria-expanded={detailsOpen} onclick={() => (detailsOpen = !detailsOpen)}>
         {detailsOpen ? 'Hide details' : 'More details'} (optional): specimen &amp; tube
       </button>
       <datalist id="la-category-list">{#each categoryOptions as c (c)}<option value={c}></option>{/each}</datalist>

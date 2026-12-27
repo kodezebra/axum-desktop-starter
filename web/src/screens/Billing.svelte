@@ -488,7 +488,7 @@ import { Badge } from '../lib/components/ui/badge/index.js';
               <span class="font-medium">{u.kind === 'lab_order' ? 'Lab order' : 'Dispensing'} {u.ref_number}</span>
               <span class="text-muted-foreground">{u.patient_name}</span>
               <span class="font-mono">{ugx(u.amount)}</span>
-              <Button variant="secondary" class="ml-auto min-h-10" disabled={(postingRef === `${u.kind}:${u.ref_id}`) || (!!postingRef)} onclick={() => postUnchargedCharge(u)} aria-busy={postingRef === `${u.kind}:${u.ref_id}` || undefined}>{#if postingRef === `${u.kind}:${u.ref_id}`}<LoaderCircle class="animate-spin" />{/if}
+              <Button variant="secondary" class="ml-auto min-h-8" disabled={(postingRef === `${u.kind}:${u.ref_id}`) || (!!postingRef)} onclick={() => postUnchargedCharge(u)} aria-busy={postingRef === `${u.kind}:${u.ref_id}` || undefined}>{#if postingRef === `${u.kind}:${u.ref_id}`}<LoaderCircle class="animate-spin" />{/if}
                 Post charge
               </Button>
             </li>
@@ -500,7 +500,7 @@ import { Badge } from '../lib/components/ui/badge/index.js';
       <h3 class="font-semibold">Invoices</h3>
       <span class="text-muted-foreground text-sm">{filteredInvoices.length} shown</span>
       <div class="relative ml-auto flex w-full items-center sm:w-64">
-        <Input bind:ref={searchRef} bind:value={invoiceSearch} class="min-h-11 pr-8 text-[15px]" placeholder="Search patient or invoice no…" aria-label="Search invoices" />
+        <Input bind:ref={searchRef} bind:value={invoiceSearch} class="min-h-8 pr-8" placeholder="Search patient or invoice no…" aria-label="Search invoices" />
         {#if invoiceSearch}
           <button type="button" class="absolute right-1 flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground" aria-label="Clear invoice search" title="Clear invoice search" onclick={() => { invoiceSearch = ''; searchRef?.focus(); }}>
             <X size={14} aria-hidden="true" />
@@ -553,7 +553,7 @@ import { Badge } from '../lib/components/ui/badge/index.js';
   {#if detail}
     <Card class="gap-0 p-4 scroll-mt-2" bind:ref={detailEl}>
       <div class="sticky top-0 z-10 -mx-4 -mt-4 mb-3 flex flex-wrap items-center gap-2 border-b border-border bg-card px-4 pt-4 pb-3">
-        <Button variant="secondary" class="min-h-11" onclick={backToInvoices}><ArrowLeft size={14} aria-hidden="true" /> To collect</Button>
+        <Button variant="secondary" class="min-h-8" onclick={backToInvoices}><ArrowLeft size={14} aria-hidden="true" /> To collect</Button>
         <div class="min-w-0 flex-1">
           <h3 class="font-semibold">
             {detailPatient ? `${detailPatient.first_name} ${detailPatient.last_name} ` : ''}
@@ -564,7 +564,7 @@ import { Badge } from '../lib/components/ui/badge/index.js';
             <strong>Balance {ugx(detail.balance)}</strong>
           </p>
         </div>
-        <Button variant="secondary" class="min-h-10" onclick={() => void printInvoice()}><Printer size={14} aria-hidden="true" /> Print</Button>
+        <Button variant="secondary" class="min-h-8" onclick={() => void printInvoice()}><Printer size={14} aria-hidden="true" /> Print</Button>
       </div>
 
       {#if detail.invoice.status !== 'PAID'}
@@ -597,16 +597,16 @@ import { Badge } from '../lib/components/ui/badge/index.js';
             </ToggleGroup.Root>
           </div>
           <div class="grid grid-cols-1 gap-2 @md:grid-cols-2">
-            <Field label="Amount UGX" forId="bi-amount-ugx" required><Input id="bi-amount-ugx" class="min-h-11 text-[15px] text-right font-mono" type="text" inputmode="numeric" required bind:value={payment.amount} onfocus={(e) => e.currentTarget.select()} /></Field>
+            <Field label="Amount UGX" forId="bi-amount-ugx" required><Input id="bi-amount-ugx" class="min-h-8 text-right font-mono" type="text" inputmode="numeric" required bind:value={payment.amount} onfocus={(e) => e.currentTarget.select()} /></Field>
             {#if payment.payment_method !== 'CASH'}
-              <Field label="Reference" forId="bi-reference" required hint={REF_HINTS[payment.payment_method]}><Input id="bi-reference" class="min-h-11 text-[15px]" required bind:value={payment.reference_number} /></Field>
+              <Field label="Reference" forId="bi-reference" required hint={REF_HINTS[payment.payment_method]}><Input id="bi-reference" class="min-h-8" required bind:value={payment.reference_number} /></Field>
             {/if}
           </div>
           {#if billingMode === 'per_service' && balanceDue > 0}
             <div class="flex flex-wrap gap-2">
-              <Button variant="secondary" type="button" class="min-h-10" aria-pressed={tendered === nextStepDue} onclick={() => (payment.amount = String(nextStepDue))}>{nextDueStep ? `${nextDueStep.label} due` : 'Step due'} {ugx(nextStepDue)}</Button>
+              <Button variant="secondary" type="button" class="min-h-8" aria-pressed={tendered === nextStepDue} onclick={() => (payment.amount = String(nextStepDue))}>{nextDueStep ? `${nextDueStep.label} due` : 'Step due'} {ugx(nextStepDue)}</Button>
               {#if nextStepDue !== balanceDue}
-                <Button variant="secondary" type="button" class="min-h-10" aria-pressed={tendered === balanceDue} onclick={() => (payment.amount = String(balanceDue))}>Full balance {ugx(balanceDue)}</Button>
+                <Button variant="secondary" type="button" class="min-h-8" aria-pressed={tendered === balanceDue} onclick={() => (payment.amount = String(balanceDue))}>Full balance {ugx(balanceDue)}</Button>
               {/if}
             </div>
           {/if}
@@ -627,7 +627,7 @@ import { Badge } from '../lib/components/ui/badge/index.js';
         </form>
         <div class="sticky bottom-0 z-10 -mx-4 mt-3 flex flex-wrap items-center gap-2 border-t border-border bg-card px-4 py-3">
           <span class="text-sm"><strong>Balance {ugx(balanceDue)}</strong>{#if nextDueStep}<span class="text-muted-foreground"> · next: {nextDueStep.label}</span>{/if}{#if billingMode === 'per_service'}<span class="text-muted-foreground"> · collecting step by step</span>{/if}</span>
-          <Button variant="default" class="ml-auto min-h-11" type="submit" form="bi-payment-form" disabled={(savingPayment) || (overpaidElectronic)} aria-busy={savingPayment || undefined}>{#if savingPayment}<LoaderCircle class="animate-spin" />{/if}<Wallet size={14} aria-hidden="true" /> {savingPayment ? 'Recording…' : billingMode === 'per_service' ? 'Collect payment' : 'Complete checkout'}</Button>
+          <Button variant="default" class="ml-auto min-h-8" type="submit" form="bi-payment-form" disabled={(savingPayment) || (overpaidElectronic)} aria-busy={savingPayment || undefined}>{#if savingPayment}<LoaderCircle class="animate-spin" />{/if}<Wallet size={14} aria-hidden="true" /> {savingPayment ? 'Recording…' : billingMode === 'per_service' ? 'Collect payment' : 'Complete checkout'}</Button>
         </div>
 
         <details class="mt-3 rounded-lg border border-border">
@@ -653,16 +653,16 @@ import { Badge } from '../lib/components/ui/badge/index.js';
                   emptyText="No accounts match your search."
                 />
               </Field>
-              <div class="flex items-end"><Button variant="secondary" class="min-h-10" onclick={() => void applyAssign()}>Save assignment</Button></div>
+              <div class="flex items-end"><Button variant="secondary" class="min-h-8" onclick={() => void applyAssign()}>Save assignment</Button></div>
               <Field label="Due date"><DatePicker bind:value={dueDate} label="Due date" /></Field>
-              <div class="flex items-end"><Button variant="secondary" class="min-h-10" onclick={() => void applyDueDate()}>Set due date</Button></div>
+              <div class="flex items-end"><Button variant="secondary" class="min-h-8" onclick={() => void applyDueDate()}>Set due date</Button></div>
             </div>
           </div>
         </details>
       {:else}
         <div class="sticky bottom-0 z-10 -mx-4 mt-3 flex flex-wrap items-center gap-2 border-t border-border bg-card px-4 py-3">
           <span class="text-sm"><strong>Paid in full ✓</strong></span>
-          <Button variant="default" class="ml-auto min-h-11" onclick={() => void printInvoice()}><Printer size={14} aria-hidden="true" /> Print receipt</Button>
+          <Button variant="default" class="ml-auto min-h-8" onclick={() => void printInvoice()}><Printer size={14} aria-hidden="true" /> Print receipt</Button>
         </div>
       {/if}
 
@@ -685,7 +685,7 @@ import { Badge } from '../lib/components/ui/badge/index.js';
                 <ul class="text-muted-foreground mt-1 space-y-0.5 text-sm">
                   {#each step.items as it (it.id)}
                     <li class="flex flex-wrap items-center gap-2">
-                      <span class="min-w-0 flex-1">{it.description}{#if it.item_type === 'LABORATORY' && it.reference_id && detail.invoice.status !== 'PAID'} <Button class="min-h-10" variant="ghost" onclick={() => { cancelLabRef = cancelLabRef === it.reference_id ? '' : it.reference_id!; }}>Cancel charge</Button>{/if}</span>
+                      <span class="min-w-0 flex-1">{it.description}{#if it.item_type === 'LABORATORY' && it.reference_id && detail.invoice.status !== 'PAID'} <Button class="min-h-8" variant="ghost" onclick={() => { cancelLabRef = cancelLabRef === it.reference_id ? '' : it.reference_id!; }}>Cancel charge</Button>{/if}</span>
                       <span class="font-mono text-xs">{it.quantity} × {ugx(it.unit_price)}</span>
                       <span class="font-mono">{ugx(it.total)}</span>
                     </li>
@@ -760,7 +760,7 @@ import { Badge } from '../lib/components/ui/badge/index.js';
       </span>
     </div>
     <div class="mb-3 flex flex-wrap items-center gap-2">
-      <Input class="min-h-11 text-[15px] min-w-52 flex-1" type="text" placeholder="Search receipt, patient or invoice no…" aria-label="Search transactions" bind:value={txSearch} />
+      <Input class="min-h-8 min-w-52 flex-1" type="text" placeholder="Search receipt, patient or invoice no…" aria-label="Search transactions" bind:value={txSearch} />
       <ToggleGroup.Root
         type="single"
         value={txMethod === '' ? '__all__' : txMethod}
@@ -806,7 +806,7 @@ import { Badge } from '../lib/components/ui/badge/index.js';
                   <span class={p.voided_at ? 'line-through' : 'font-semibold'}>{p.patient_name}</span>
                   <span class="text-muted-foreground block font-mono text-xs">{p.patient_number}</span>
                 </TableCell>
-                <TableCell><Button variant="secondary" type="button" class="min-h-10 px-2 font-mono text-xs" onclick={() => { billingTab = 'collect'; openInvoice(p.invoice_id); }}>{p.invoice_number}</Button></TableCell>
+                <TableCell><Button variant="secondary" type="button" class="min-h-8 px-2 font-mono text-xs" onclick={() => { billingTab = 'collect'; openInvoice(p.invoice_id); }}>{p.invoice_number}</Button></TableCell>
                 <TableCell>
                   {methodLabel(p.payment_method)}{#if p.reference_number}<span class="text-muted-foreground block text-xs">{p.reference_number}</span>{/if}
                   {#if p.voided_at}<span class="block text-xs font-semibold">Voided{#if p.void_reason} · {p.void_reason}{/if}</span>{/if}

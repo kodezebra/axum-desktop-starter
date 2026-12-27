@@ -3,128 +3,116 @@
 
 @custom-variant dark (&:is(.dark *));
 
-/* shadcn theme (light/dark only; .dark class on <html>). Adjusted from
-   the supplied values so text pairs meet WCAG AA 4.5:1: light --primary/
-   --ring darkened (0.6404→0.5800, white-on-primary 4.74:1) and
-   --destructive darkened in both themes; dark --primary keeps the supplied
-   lightness but its foreground is black (white failed AA on it), and dark
-   --secondary / --sidebar-accent-foreground lightness tuned. Hue/chroma
-   unchanged throughout.
-   Fonts stay the bundled Plus Jakarta Sans / IBM Plex Mono faces below —
-   the stacks here only name them. Clinic semantic extensions
-   (--success/--warning/--border-strong, no shadcn equivalent) and interim
-   clinic aliases
-   (--bg/--surface/--surface2/--ink) follow the supplied vars; aliases and
-   interim @theme colours are removed once screens migrate (phase 3/4). */
 :root {
-  --background: oklch(0.9940 0 0);
-  --foreground: oklch(0 0 0);
-  --card: oklch(0.9940 0 0);
-  --card-foreground: oklch(0 0 0);
-  --popover: oklch(0.9911 0 0);
-  --popover-foreground: oklch(0 0 0);
-  --primary: oklch(0.5800 0.2153 35.9003);
-  --primary-foreground: oklch(1.0000 0 0);
-  --secondary: oklch(0.9540 0.0063 255.4755);
-  --secondary-foreground: oklch(0.1344 0 0);
-  --muted: oklch(0.9702 0 0);
-  --muted-foreground: oklch(0.4386 0 0);
-  --accent: oklch(0.9656 0.0176 39.4009);
-  --accent-foreground: oklch(0.5581 0.1911 35.3377);
-  --destructive: oklch(0.5840 0.1902 23.0704);
+  --background: oklch(0.9896 0.0021 17.1946);
+  --foreground: oklch(0.1983 0.0101 29.1043);
+  --card: oklch(1.0000 0 0);
+  --card-foreground: oklch(0.1983 0.0101 29.1043);
+  --popover: oklch(1.0000 0 0);
+  --popover-foreground: oklch(0.1983 0.0101 29.1043);
+  --primary: oklch(0.7283 0.1633 34.8025);
+  --primary-foreground: oklch(0.1613 0.0088 4.6340);
+  --secondary: oklch(0.9497 0.0056 31.0542);
+  --secondary-foreground: oklch(0.2989 0.0202 33.2229);
+  --muted: oklch(0.9602 0.0035 39.4841);
+  --muted-foreground: oklch(0.4800 0.0195 36.4948);
+  --accent: oklch(0.9277 0.0377 36.2254);
+  --accent-foreground: oklch(0.3011 0.0901 35.2705);
+  --destructive: oklch(0.6207 0.2203 24.8903);
   --destructive-foreground: oklch(1.0000 0 0);
-  --border: oklch(0.9300 0.0094 286.2156);
-  --input: oklch(0.9401 0 0);
-  --ring: oklch(0.5800 0.2153 35.9003);
-  --chart-1: oklch(0.5800 0.2153 35.9003);
-  --chart-2: oklch(0.8231 0.0995 30.7543);
-  --chart-3: oklch(0.7336 0.1758 50.5517);
-  --chart-4: oklch(0.5828 0.1809 259.7276);
-  --chart-5: oklch(0.8860 0.1230 84.7452);
-  --sidebar: oklch(0.9777 0.0051 247.8763);
-  --sidebar-foreground: oklch(0 0 0);
-  --sidebar-primary: oklch(0 0 0);
-  --sidebar-primary-foreground: oklch(1.0000 0 0);
-  --sidebar-accent: oklch(0.9563 0.0228 41.4107);
-  --sidebar-accent-foreground: oklch(0 0 0);
-  --sidebar-border: oklch(0.9401 0 0);
-  --sidebar-ring: oklch(0 0 0);
-  --font-sans: Plus Jakarta Sans, sans-serif;
-  --font-serif: Lora, serif;
-  --font-mono: IBM Plex Mono, monospace;
-  --radius: 1.4rem;
-  --shadow-x: 0;
-  --shadow-y: 1px;
-  --shadow-blur: 3px;
+  --border: oklch(0.9009 0.0061 43.3301);
+  --input: oklch(0.9195 0.0056 31.0547);
+  --ring: oklch(0.7283 0.1633 34.8025);
+  --chart-1: oklch(0.7283 0.1633 34.8025);
+  --chart-2: oklch(0.6292 0.1414 60.4768);
+  --chart-3: oklch(0.5288 0.1299 10.0512);
+  --chart-4: oklch(0.8498 0.1143 85.0132);
+  --chart-5: oklch(0.4291 0.0980 344.7112);
+  --sidebar: oklch(0.9602 0.0035 39.4841);
+  --sidebar-foreground: oklch(0.1983 0.0101 29.1043);
+  --sidebar-primary: oklch(0.7283 0.1633 34.8025);
+  --sidebar-primary-foreground: oklch(0.1613 0.0088 4.6340);
+  --sidebar-accent: oklch(0.9277 0.0377 36.2254);
+  --sidebar-accent-foreground: oklch(0.3011 0.0901 35.2705);
+  --sidebar-border: oklch(0.9009 0.0061 43.3301);
+  --sidebar-ring: oklch(0.7283 0.1633 34.8025);
+  --font-sans: Lexend Deca, sans-serif;
+  --font-serif: Georgia, serif;
+  --font-mono: JetBrains Mono, monospace;
+  --radius: 0.5rem;
+  --shadow-x: 0px;
+  --shadow-y: 2px;
+  --shadow-blur: 12px;
   --shadow-spread: 0px;
-  --shadow-opacity: 0.1;
-  --shadow-color: oklch(0 0 0);
-  --shadow-2xs: 0 1px 3px 0px hsl(0 0% 0% / 0.05);
-  --shadow-xs: 0 1px 3px 0px hsl(0 0% 0% / 0.05);
-  --shadow-sm: 0 1px 3px 0px hsl(0 0% 0% / 0.10), 0 1px 2px -1px hsl(0 0% 0% / 0.10);
-  --shadow: 0 1px 3px 0px hsl(0 0% 0% / 0.10), 0 1px 2px -1px hsl(0 0% 0% / 0.10);
-  --shadow-md: 0 1px 3px 0px hsl(0 0% 0% / 0.10), 0 2px 4px -1px hsl(0 0% 0% / 0.10);
-  --shadow-lg: 0 1px 3px 0px hsl(0 0% 0% / 0.10), 0 4px 6px -1px hsl(0 0% 0% / 0.10);
-  --shadow-xl: 0 1px 3px 0px hsl(0 0% 0% / 0.10), 0 8px 10px -1px hsl(0 0% 0% / 0.10);
-  --shadow-2xl: 0 1px 3px 0px hsl(0 0% 0% / 0.25);
+  --shadow-opacity: 0.08;
+  --shadow-color: #60524e;
+  --shadow-2xs: 0px 2px 12px 0px hsl(13.3333 10.3448% 34.1176% / 0.04);
+  --shadow-xs: 0px 2px 12px 0px hsl(13.3333 10.3448% 34.1176% / 0.04);
+  --shadow-sm: 0px 2px 12px 0px hsl(13.3333 10.3448% 34.1176% / 0.08), 0px 1px 2px -1px hsl(13.3333 10.3448% 34.1176% / 0.08);
+  --shadow: 0px 2px 12px 0px hsl(13.3333 10.3448% 34.1176% / 0.08), 0px 1px 2px -1px hsl(13.3333 10.3448% 34.1176% / 0.08);
+  --shadow-md: 0px 2px 12px 0px hsl(13.3333 10.3448% 34.1176% / 0.08), 0px 2px 4px -1px hsl(13.3333 10.3448% 34.1176% / 0.08);
+  --shadow-lg: 0px 2px 12px 0px hsl(13.3333 10.3448% 34.1176% / 0.08), 0px 4px 6px -1px hsl(13.3333 10.3448% 34.1176% / 0.08);
+  --shadow-xl: 0px 2px 12px 0px hsl(13.3333 10.3448% 34.1176% / 0.08), 0px 8px 10px -1px hsl(13.3333 10.3448% 34.1176% / 0.08);
+  --shadow-2xl: 0px 2px 12px 0px hsl(13.3333 10.3448% 34.1176% / 0.20);
   --tracking-normal: 0em;
-  --spacing: 0.27rem;
+  --spacing: 0.25rem;
+  /* Clinic extensions (no shadcn equivalent). */
   --border-strong: color-mix(in oklch, var(--foreground) 30%, var(--background));
   --success: #067647;
   --warning: #b54708;
 }
 
 .dark {
-  --background: oklch(0.1448 0 0);
-  --foreground: oklch(0.9551 0 0);
-  --card: oklch(0.1822 0 0);
-  --card-foreground: oklch(0.9551 0 0);
-  --popover: oklch(0.2138 0.0019 286.2347);
-  --popover-foreground: oklch(0.9551 0 0);
-  --primary: oklch(0.6404 0.2153 35.9003);
-  --primary-foreground: oklch(0 0 0);
-  --secondary: oklch(0.5490 0.1905 35.5743);
-  --secondary-foreground: oklch(0.9551 0 0);
-  --muted: oklch(0.2570 0.0037 286.1360);
-  --muted-foreground: oklch(0.6731 0 0);
-  --accent: oklch(0.3734 0.1246 36.3840);
-  --accent-foreground: oklch(0.9970 0 0);
-  --destructive: oklch(0.5840 0.1781 22.7836);
+  --background: oklch(0.1595 0.0069 17.8996);
+  --foreground: oklch(0.9492 0.0043 17.2335);
+  --card: oklch(0.2102 0.0083 31.1688);
+  --card-foreground: oklch(0.9492 0.0043 17.2335);
+  --popover: oklch(0.2404 0.0080 31.1404);
+  --popover-foreground: oklch(0.9492 0.0043 17.2335);
+  --primary: oklch(0.8196 0.0993 35.3390);
+  --primary-foreground: oklch(0.1613 0.0088 4.6340);
+  --secondary: oklch(0.2488 0.0079 31.1343);
+  --secondary-foreground: oklch(0.9003 0.0092 34.3021);
+  --muted: oklch(0.2303 0.0073 48.3848);
+  --muted-foreground: oklch(0.6794 0.0200 34.3009);
+  --accent: oklch(0.2808 0.0811 35.2685);
+  --accent-foreground: oklch(0.8505 0.0793 35.1638);
+  --destructive: oklch(0.6789 0.2096 21.9475);
   --destructive-foreground: oklch(1.0000 0 0);
-  --border: oklch(0.2393 0 0);
-  --input: oklch(0.3523 0 0);
-  --ring: oklch(0.6404 0.2153 35.9003);
-  --chart-1: oklch(0.6404 0.2153 35.9003);
-  --chart-2: oklch(0.8565 0.1745 94.9076);
-  --chart-3: oklch(0.8077 0.1035 19.5706);
-  --chart-4: oklch(0.6691 0.1569 260.1063);
-  --chart-5: oklch(0.8860 0.1230 84.7452);
-  --sidebar: oklch(0.1822 0 0);
-  --sidebar-foreground: oklch(0.9551 0 0);
-  --sidebar-primary: oklch(0.6404 0.2153 35.9003);
-  --sidebar-primary-foreground: oklch(0 0 0);
-  --sidebar-accent: oklch(0.2562 0.0765 39.7885);
-  --sidebar-accent-foreground: oklch(0.6550 0.2032 35.1825);
-  --sidebar-border: oklch(0.3289 0.0092 268.3843);
-  --sidebar-ring: oklch(0.6404 0.2153 35.9003);
-  --font-sans: Plus Jakarta Sans, sans-serif;
-  --font-serif: Lora, serif;
-  --font-mono: IBM Plex Mono, monospace;
-  --radius: 1.4rem;
-  --shadow-x: 0;
-  --shadow-y: 1px;
-  --shadow-blur: 3px;
+  --border: oklch(0.3000 0.0109 36.4974);
+  --input: oklch(0.3000 0.0109 36.4974);
+  --ring: oklch(0.8196 0.0993 35.3390);
+  --chart-1: oklch(0.8196 0.0993 35.3390);
+  --chart-2: oklch(0.8498 0.0966 59.8704);
+  --chart-3: oklch(0.8792 0.0621 9.7136);
+  --chart-4: oklch(0.7204 0.1142 85.4809);
+  --chart-5: oklch(0.9003 0.0633 344.6932);
+  --sidebar: oklch(0.1908 0.0077 48.2957);
+  --sidebar-foreground: oklch(0.9492 0.0043 17.2335);
+  --sidebar-primary: oklch(0.8196 0.0993 35.3390);
+  --sidebar-primary-foreground: oklch(0.1613 0.0088 4.6340);
+  --sidebar-accent: oklch(0.2808 0.0811 35.2685);
+  --sidebar-accent-foreground: oklch(0.8505 0.0793 35.1638);
+  --sidebar-border: oklch(0.3000 0.0109 36.4974);
+  --sidebar-ring: oklch(0.8196 0.0993 35.3390);
+  --font-sans: Segoe UI, Helvetica Neue, Helvetica, Lucida Grande, Arial, Ubuntu, Cantarell, Fira Sans, sans-serif;
+  --font-serif: Georgia, serif;
+  --font-mono: SFMono-Regular, Menlo, Monaco, Consolas, Liberation Mono, Courier New, monospace;
+  --radius: 0.5rem;
+  --shadow-x: 0px;
+  --shadow-y: 4px;
+  --shadow-blur: 16px;
   --shadow-spread: 0px;
-  --shadow-opacity: 0.1;
-  --shadow-color: oklch(0 0 0);
-  --shadow-2xs: 0 1px 3px 0px hsl(0 0% 0% / 0.05);
-  --shadow-xs: 0 1px 3px 0px hsl(0 0% 0% / 0.05);
-  --shadow-sm: 0 1px 3px 0px hsl(0 0% 0% / 0.10), 0 1px 2px -1px hsl(0 0% 0% / 0.10);
-  --shadow: 0 1px 3px 0px hsl(0 0% 0% / 0.10), 0 1px 2px -1px hsl(0 0% 0% / 0.10);
-  --shadow-md: 0 1px 3px 0px hsl(0 0% 0% / 0.10), 0 2px 4px -1px hsl(0 0% 0% / 0.10);
-  --shadow-lg: 0 1px 3px 0px hsl(0 0% 0% / 0.10), 0 4px 6px -1px hsl(0 0% 0% / 0.10);
-  --shadow-xl: 0 1px 3px 0px hsl(0 0% 0% / 0.10), 0 8px 10px -1px hsl(0 0% 0% / 0.10);
-  --shadow-2xl: 0 1px 3px 0px hsl(0 0% 0% / 0.25);
+  --shadow-opacity: 0.35;
+  --shadow-color: #000000;
+  --shadow-2xs: 0px 4px 16px 0px hsl(0 0% 0% / 0.17);
+  --shadow-xs: 0px 4px 16px 0px hsl(0 0% 0% / 0.17);
+  --shadow-sm: 0px 4px 16px 0px hsl(0 0% 0% / 0.35), 0px 1px 2px -1px hsl(0 0% 0% / 0.35);
+  --shadow: 0px 4px 16px 0px hsl(0 0% 0% / 0.35), 0px 1px 2px -1px hsl(0 0% 0% / 0.35);
+  --shadow-md: 0px 4px 16px 0px hsl(0 0% 0% / 0.35), 0px 2px 4px -1px hsl(0 0% 0% / 0.35);
+  --shadow-lg: 0px 4px 16px 0px hsl(0 0% 0% / 0.35), 0px 4px 6px -1px hsl(0 0% 0% / 0.35);
+  --shadow-xl: 0px 4px 16px 0px hsl(0 0% 0% / 0.35), 0px 8px 10px -1px hsl(0 0% 0% / 0.35);
+  --shadow-2xl: 0px 4px 16px 0px hsl(0 0% 0% / 0.88);
   --border-strong: color-mix(in oklch, var(--foreground) 30%, var(--background));
   --success: #32d583;
   --warning: #fdb022;
@@ -197,46 +185,18 @@
   }
 }
 
-/* Plus Jakarta Sans — same bundled subset as the desktop egui app
-   (OFL 1.1, license in public/fonts/). Local files only: no CDN,
-   works on the offline LAN host and older machines. */
+/* Lexend Deca / JetBrains Mono — bundled locally (OFL 1.1, licenses in
+   public/fonts/) so the app and printed reports work offline on the LAN. */
 @font-face {
-  font-family: 'Plus Jakarta Sans';
-  src: url('/fonts/PlusJakartaSans-Regular.ttf') format('truetype');
-  font-weight: 400;
+  font-family: 'Lexend Deca';
+  src: url('/fonts/LexendDeca.ttf') format('truetype');
+  font-weight: 100 900;
   font-display: swap;
 }
 @font-face {
-  font-family: 'Plus Jakarta Sans';
-  src: url('/fonts/PlusJakartaSans-Medium.ttf') format('truetype');
-  font-weight: 500;
-  font-display: swap;
-}
-@font-face {
-  font-family: 'Plus Jakarta Sans';
-  src: url('/fonts/PlusJakartaSans-SemiBold.ttf') format('truetype');
-  font-weight: 600;
-  font-display: swap;
-}
-
-/* IBM Plex Mono — bundled locally like Plus Jakarta (offline LAN).
-   Used for numbers/IDs/lab values on screen and in print popup CSS. */
-@font-face {
-  font-family: 'IBM Plex Mono';
-  src: url('/fonts/IBMPlexMono-Regular.ttf') format('truetype');
-  font-weight: 400;
-  font-display: swap;
-}
-@font-face {
-  font-family: 'IBM Plex Mono';
-  src: url('/fonts/IBMPlexMono-Medium.ttf') format('truetype');
-  font-weight: 500;
-  font-display: swap;
-}
-@font-face {
-  font-family: 'IBM Plex Mono';
-  src: url('/fonts/IBMPlexMono-SemiBold.ttf') format('truetype');
-  font-weight: 600;
+  font-family: 'JetBrains Mono';
+  src: url('/fonts/JetBrainsMono.ttf') format('truetype');
+  font-weight: 100 800;
   font-display: swap;
 }
 
@@ -246,7 +206,7 @@ body,
   height: 100%;
 }
 body {
-  font-family: 'Plus Jakarta Sans', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  font-family: var(--font-sans);
   font-size: 14px;
 }
 
@@ -321,15 +281,5 @@ html[data-density='large'] [data-slot='table-head'] {
 @media (max-height: 640px) {
   .login-card {
     padding: 18px 20px;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
-    scroll-behavior: auto !important;
   }
 }

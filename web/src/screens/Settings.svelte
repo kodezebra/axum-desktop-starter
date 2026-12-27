@@ -601,7 +601,7 @@
             </div>
             <p class="text-muted-foreground mt-1 text-[11px]">Letterhead preview</p>
           </div>
-          <label class="mt-3 flex min-h-11 items-center gap-2 text-sm">
+          <label class="mt-3 flex min-h-8 items-center gap-2 text-sm">
             <Checkbox class="h-5 w-5 shrink-0" bind:checked={facility.show_icd_refs} />
             <span>Show ICD-10 references <span class="text-muted-foreground text-xs">(in consultation diagnoses and printed documents; codes are still stored and used for suggestions)</span></span>
           </label>

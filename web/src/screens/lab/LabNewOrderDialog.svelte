@@ -65,8 +65,8 @@
 
 {#snippet orderFooter(requestClose: () => void)}
   <div class="flex justify-end gap-2">
-    <Button variant="secondary" type="button" class="min-h-11" onclick={requestClose}>Cancel</Button>
-    <Button variant="default" class="min-h-11" type="submit" form="lab-order-form" disabled={saving} aria-busy={saving || undefined}>{#if saving}<LoaderCircle class="animate-spin" />{/if}
+    <Button variant="secondary" type="button" class="min-h-8" onclick={requestClose}>Cancel</Button>
+    <Button variant="default" class="min-h-8" type="submit" form="lab-order-form" disabled={saving} aria-busy={saving || undefined}>{#if saving}<LoaderCircle class="animate-spin" />{/if}
       {saving ? 'Creating…' : 'Create order'}
     </Button>
   </div>

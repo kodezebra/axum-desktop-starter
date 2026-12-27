@@ -561,15 +561,15 @@ import { Badge } from '../../lib/components/ui/badge/index.js';
 
 <Card class="gap-0 p-4 scroll-mt-2" bind:ref={detailEl}>
   <div class="sticky top-0 z-10 -mx-4 -mt-4 mb-3 flex flex-wrap items-center gap-2 border-b border-border bg-card px-4 pt-4 pb-3">
-    <Button variant="secondary" class="min-h-11" onclick={onBack}><ArrowLeft size={14} aria-hidden="true" /> Orders</Button>
+    <Button variant="secondary" class="min-h-8" onclick={onBack}><ArrowLeft size={14} aria-hidden="true" /> Orders</Button>
     <h3 class="font-semibold">
       {view.patient_name} <span class="text-muted-foreground text-sm font-normal">{view.order.order_number} · {view.patient_number}</span>
     </h3>
     <span class="ml-auto flex items-center gap-2">
       {#if view.order.status === 'ORDERED' && !view.samples.length}
-        <Button class="min-h-10" variant="destructive" onclick={() => { cancelReason = ''; cancelOrderOpen = true; }}>Cancel order</Button>
+        <Button class="min-h-8" variant="destructive" onclick={() => { cancelReason = ''; cancelOrderOpen = true; }}>Cancel order</Button>
       {/if}
-      <Button variant="secondary" class="min-h-10" onclick={() => void printLabResult()}><Printer size={14} aria-hidden="true" /> Print</Button>
+      <Button variant="secondary" class="min-h-8" onclick={() => void printLabResult()}><Printer size={14} aria-hidden="true" /> Print</Button>
       <Badge variant={badgeVariant(view.order.status)}>{view.order.status}</Badge>
       <span class="text-muted-foreground hidden text-sm sm:inline">{view.order.priority}</span>
     </span>
@@ -584,7 +584,7 @@ import { Badge } from '../../lib/components/ui/badge/index.js';
           <button
             type="button"
             aria-current={i === currentStep ? 'step' : undefined}
-            class="inline-flex min-h-11 items-center gap-1.5 rounded-full border px-4 text-sm {i === currentStep ? 'border-transparent bg-primary font-semibold text-primary-foreground' : step.done ? 'border-border bg-accent font-semibold text-accent-foreground' : 'border-border text-muted-foreground'}"
+            class="inline-flex min-h-8 items-center gap-1.5 rounded-full border px-4 text-sm {i === currentStep ? 'border-transparent bg-primary font-semibold text-primary-foreground' : step.done ? 'border-border bg-accent font-semibold text-accent-foreground' : 'border-border text-muted-foreground'}"
             onclick={() => scrollToStep(step.key)}
           >
             {step.done ? '✓ ' : ''}{i + 1}. {step.label}{#if step.key === 'results'} ({enteredCount}/{view.tests.length}){/if}
@@ -619,19 +619,19 @@ import { Badge } from '../../lib/components/ui/badge/index.js';
     {#if view.order.status !== 'COMPLETED' && view.order.status !== 'CANCELLED'}
       <div class="mt-2 flex flex-wrap items-center gap-2">
         {#if !activeSample}
-          <Button variant="default" class="min-h-11" onclick={() => void quickReceiveSample()} disabled={savingSample} aria-busy={savingSample || undefined}>{#if savingSample}<LoaderCircle class="animate-spin" />{/if}
+          <Button variant="default" class="min-h-8" onclick={() => void quickReceiveSample()} disabled={savingSample} aria-busy={savingSample || undefined}>{#if savingSample}<LoaderCircle class="animate-spin" />{/if}
             <TestTubeDiagonal size={14} aria-hidden="true" />
             {savingSample ? 'Recording…' : isImaging ? 'Study performed (OK)' : `Sample received (${sample.specimen_type || 'Blood'})`}
           </Button>
         {/if}
-        <Button class="min-h-10" variant="ghost" onclick={() => (sampleFormOpen = !sampleFormOpen)}>
+        <Button class="min-h-8" variant="ghost" onclick={() => (sampleFormOpen = !sampleFormOpen)}>
           {sampleFormOpen ? 'Hide details' : activeSample ? `Record another ${isImaging ? 'study' : 'sample'}` : 'Edit details / Reject sample'}
         </Button>
       </div>
       {#if sampleFormOpen}
         <form class="mt-2 grid grid-cols-1 @md:grid-cols-3 gap-2" onsubmit={submitSample}>
           <Field label={isImaging ? 'Modality' : 'Specimen'} forId="la-specimen-2">
-            <Input id="la-specimen-2" class="min-h-11 text-[15px]" list="la-specimen-list" bind:value={sample.specimen_type} />
+            <Input id="la-specimen-2" class="min-h-8" list="la-specimen-list" bind:value={sample.specimen_type} />
           </Field>
           <datalist id="la-specimen-list">{#each specimenOptions as s (s)}<option value={s}></option>{/each}</datalist>
           {#if !isImaging}
@@ -643,7 +643,7 @@ import { Badge } from '../../lib/components/ui/badge/index.js';
                   sample.tube_type = v === '__empty__' ? '' : v;
                 }}
               >
-                <Select.Trigger aria-label="Tube type" class="min-h-11 w-full text-[15px]">
+                <Select.Trigger aria-label="Tube type" class="min-h-8 w-full">
                   <Select.Value placeholder="— select —" />
                 </Select.Trigger>
                 <Select.Portal>
@@ -658,13 +658,13 @@ import { Badge } from '../../lib/components/ui/badge/index.js';
                 </Select.Portal>
               </Select.Root>
               {#if sample.tube_type === 'Other'}
-                <Input class="min-h-11 text-[15px] mt-1" aria-label="Other tube type" bind:value={sampleOtherTube} placeholder="e.g. Heparin - Green Top" />
+                <Input class="min-h-8 mt-1" aria-label="Other tube type" bind:value={sampleOtherTube} placeholder="e.g. Heparin - Green Top" />
               {/if}
             </Field>
           {/if}
           <Field label="Condition">
             <Select.Root type="single" bind:value={sample.condition}>
-              <Select.Trigger aria-label="Condition" class="min-h-11 w-full text-[15px]">
+              <Select.Trigger aria-label="Condition" class="min-h-8 w-full">
                 <Select.Value placeholder="— select —" />
               </Select.Trigger>
               <Select.Portal>
@@ -679,7 +679,7 @@ import { Badge } from '../../lib/components/ui/badge/index.js';
             </Select.Root>
           </Field>
           <div>
-            <Button variant="secondary" type="submit" class="min-h-11" disabled={savingSample} aria-busy={savingSample || undefined}>{#if savingSample}<LoaderCircle class="animate-spin" />{/if}
+            <Button variant="secondary" type="submit" class="min-h-8" disabled={savingSample} aria-busy={savingSample || undefined}>{#if savingSample}<LoaderCircle class="animate-spin" />{/if}
               <TestTubeDiagonal size={14} aria-hidden="true" /> {savingSample ? 'Recording…' : 'Save sample'}
             </Button>
           </div>
@@ -725,10 +725,10 @@ import { Badge } from '../../lib/components/ui/badge/index.js';
               </TableCell>
               <TableCell>
                 {#if t.value_type === 'NUMERIC'}
-                  <Input id={`la-result-${t.id}`} class="min-h-11 text-[15px] font-mono w-44 text-right" type="text" inputmode="decimal" placeholder={t.unit ? `e.g. 12.5 ${t.unit}` : 'e.g. 12.5'} aria-label={`Result for ${t.display_name}`} aria-invalid={invalidNum || undefined} disabled={rowLocked || savingResults || !activeSample} bind:value={resultValues[t.id]} onkeydown={(e) => onResultKeydown(e, t)} onfocus={(e) => e.currentTarget.select()} onblur={() => void commitIfChanged(t)} />
+                  <Input id={`la-result-${t.id}`} class="min-h-8 font-mono w-44 text-right" type="text" inputmode="decimal" placeholder={t.unit ? `e.g. 12.5 ${t.unit}` : 'e.g. 12.5'} aria-label={`Result for ${t.display_name}`} aria-invalid={invalidNum || undefined} disabled={rowLocked || savingResults || !activeSample} bind:value={resultValues[t.id]} onkeydown={(e) => onResultKeydown(e, t)} onfocus={(e) => e.currentTarget.select()} onblur={() => void commitIfChanged(t)} />
                   {#if invalidNum}<p class="mt-1 text-xs font-semibold text-destructive">Numbers only</p>{/if}
                 {:else if t.value_type === 'CODED' && t.allowed_values.length === 1}
-                  <label class="flex min-h-11 cursor-pointer items-center gap-3 px-1 text-[15px]">
+                  <label class="flex min-h-8 cursor-pointer items-center gap-3 px-1">
                     <Checkbox
                       id={`la-result-${t.id}`}
                       class="h-5 w-5 shrink-0"
@@ -750,7 +750,7 @@ import { Badge } from '../../lib/components/ui/badge/index.js';
                         if (next) void saveOne(t, 'none');
                       }}
                     >
-                      <Select.Trigger aria-label={`Result for ${t.display_name}`} class="min-h-11 w-52 text-[15px]">
+                      <Select.Trigger aria-label={`Result for ${t.display_name}`} class="min-h-8 w-52">
                         <Select.Value placeholder="— select —" />
                       </Select.Trigger>
                       <Select.Portal>
@@ -764,22 +764,22 @@ import { Badge } from '../../lib/components/ui/badge/index.js';
                         </Select.Content>
                       </Select.Portal>
                     </Select.Root>
-                    <Input id={`la-detail-${t.id}`} class="min-h-11 text-[15px] w-52 font-mono" type="text" placeholder="Detail e.g. 2-3 mps (optional)" aria-label={`Result detail for ${t.display_name}`} disabled={rowLocked || savingResults || !activeSample} bind:value={resultDetails[t.id]} onkeydown={(e) => onResultKeydown(e, t)} onfocus={(e) => e.currentTarget.select()} onblur={() => void commitIfChanged(t)} />
+                    <Input id={`la-detail-${t.id}`} class="min-h-8 w-52 font-mono" type="text" placeholder="Detail e.g. 2-3 mps (optional)" aria-label={`Result detail for ${t.display_name}`} disabled={rowLocked || savingResults || !activeSample} bind:value={resultDetails[t.id]} onkeydown={(e) => onResultKeydown(e, t)} onfocus={(e) => e.currentTarget.select()} onblur={() => void commitIfChanged(t)} />
                     {#if t.quick_comments?.length}
                       <div class="flex max-w-72 flex-wrap gap-2">
                         {#each t.quick_comments as qcItem (qcItem)}
-                          <button type="button" class="inline-flex min-h-9 items-center rounded-full border border-border px-3 text-xs hover:bg-secondary" disabled={rowLocked || !activeSample} onclick={() => { const cur = String(resultDetails[t.id] ?? '').trim(); resultDetails[t.id] = cur && !cur.includes(qcItem) ? `${cur} ${qcItem}` : qcItem; void saveOne(t, 'none'); }}>{qcItem}</button>
+                          <button type="button" class="inline-flex min-h-7 items-center rounded-full border border-border px-3 text-xs hover:bg-secondary" disabled={rowLocked || !activeSample} onclick={() => { const cur = String(resultDetails[t.id] ?? '').trim(); resultDetails[t.id] = cur && !cur.includes(qcItem) ? `${cur} ${qcItem}` : qcItem; void saveOne(t, 'none'); }}>{qcItem}</button>
                         {/each}
                       </div>
                     {/if}
                   </div>
                 {:else}
                   <div class="space-y-2">
-                    <Input id={`la-result-${t.id}`} class="min-h-11 text-[15px] w-52 font-mono" placeholder="Type result…" aria-label={`Result for ${t.display_name}`} disabled={rowLocked || savingResults || !activeSample} bind:value={resultValues[t.id]} onkeydown={(e) => onResultKeydown(e, t)} onfocus={(e) => e.currentTarget.select()} onblur={() => void commitIfChanged(t)} />
+                    <Input id={`la-result-${t.id}`} class="min-h-8 w-52 font-mono" placeholder="Type result…" aria-label={`Result for ${t.display_name}`} disabled={rowLocked || savingResults || !activeSample} bind:value={resultValues[t.id]} onkeydown={(e) => onResultKeydown(e, t)} onfocus={(e) => e.currentTarget.select()} onblur={() => void commitIfChanged(t)} />
                     {#if t.quick_comments?.length}
                       <div class="flex max-w-72 flex-wrap gap-2">
                         {#each t.quick_comments as qcItem (qcItem)}
-                          <button type="button" class="inline-flex min-h-9 items-center rounded-full border border-border px-3 text-xs hover:bg-secondary" disabled={rowLocked || !activeSample} onclick={() => { const cur = String(resultValues[t.id] ?? '').trim(); resultValues[t.id] = cur && !cur.includes(qcItem) ? `${cur} ${qcItem}` : qcItem; void saveOne(t, 'none'); }}>{qcItem}</button>
+                          <button type="button" class="inline-flex min-h-7 items-center rounded-full border border-border px-3 text-xs hover:bg-secondary" disabled={rowLocked || !activeSample} onclick={() => { const cur = String(resultValues[t.id] ?? '').trim(); resultValues[t.id] = cur && !cur.includes(qcItem) ? `${cur} ${qcItem}` : qcItem; void saveOne(t, 'none'); }}>{qcItem}</button>
                         {/each}
                       </div>
                     {/if}
@@ -807,7 +807,7 @@ import { Badge } from '../../lib/components/ui/badge/index.js';
               </TableCell>
               <TableCell class="whitespace-nowrap">
                 {#if entered?.status === 'VERIFIED'}
-                  <Button class="min-h-10" variant="ghost" onclick={() => {
+                  <Button class="min-h-8" variant="ghost" onclick={() => {
                       amend = { result_id: entered.id, reason: '', value_numeric: '', value_text: entered.value_text ?? '', value_code: entered.value_code ?? '' };
                       amendOpenFor = amendOpenFor === entered.id ? null : entered.id;
                     }}>
@@ -875,14 +875,14 @@ import { Badge } from '../../lib/components/ui/badge/index.js';
     <h4 class="font-semibold">3 · Complete &amp; release</h4>
     {#if view.order.status !== 'COMPLETED' && view.order.status !== 'CANCELLED'}
       <form class="mt-2 grid grid-cols-1 @sm:grid-cols-2 gap-2" onsubmit={requestVerify}>
-        <Field label="Lab comment (optional)" forId="la-verify-comment"><Input id="la-verify-comment" class="min-h-11 text-[15px]" bind:value={verify.comment} /></Field>
+        <Field label="Lab comment (optional)" forId="la-verify-comment"><Input id="la-verify-comment" class="min-h-8" bind:value={verify.comment} /></Field>
         {#if hasCritical}
           <Field label="Critical value — who was notified?" forId="la-critical-notified-to-if-hh-ll" required hint="Required for dangerously high/low results">
-            <Input id="la-critical-notified-to-if-hh-ll" class="min-h-11 text-[15px]" bind:value={verify.critical_notified_to} />
+            <Input id="la-critical-notified-to-if-hh-ll" class="min-h-8" bind:value={verify.critical_notified_to} />
           </Field>
         {/if}
         <div class="@sm:col-span-2">
-          <Button variant="default" class="min-h-11" type="submit" disabled={savingVerify} aria-busy={savingVerify || undefined}>{#if savingVerify}<LoaderCircle class="animate-spin" />{/if}Complete &amp; release results</Button>
+          <Button variant="default" class="min-h-8" type="submit" disabled={savingVerify} aria-busy={savingVerify || undefined}>{#if savingVerify}<LoaderCircle class="animate-spin" />{/if}Complete &amp; release results</Button>
         </div>
       </form>
     {:else if view.order.status === 'COMPLETED'}
@@ -895,27 +895,27 @@ import { Badge } from '../../lib/components/ui/badge/index.js';
   <div class="sticky bottom-0 z-10 -mx-4 mt-4 flex flex-wrap items-center gap-2 border-t border-border bg-card px-4 py-3">
     {#if view.order.status === 'COMPLETED'}
       <span class="text-sm"><strong>Results released ✓</strong> <span class="text-muted-foreground">· {orderTotal > 0 ? ugx(orderTotal) : 'UGX 0'}</span></span>
-      <Button variant="default" class="ml-auto min-h-11" onclick={() => void printLabResult()}><Printer size={14} aria-hidden="true" /> Print result</Button>
+      <Button variant="default" class="ml-auto min-h-8" onclick={() => void printLabResult()}><Printer size={14} aria-hidden="true" /> Print result</Button>
     {:else if view.order.status === 'CANCELLED'}
       <span class="text-sm font-semibold text-destructive">This order was cancelled.</span>
     {:else if !activeSample}
       <span class="text-sm"><strong>Step 1:</strong> <span class="text-muted-foreground">confirm the {isImaging ? 'study' : 'sample'} to unlock results.</span></span>
-      <Button variant="default" class="ml-auto min-h-11" onclick={() => void quickReceiveSample()} disabled={savingSample} aria-busy={savingSample || undefined}>{#if savingSample}<LoaderCircle class="animate-spin" />{/if}
+      <Button variant="default" class="ml-auto min-h-8" onclick={() => void quickReceiveSample()} disabled={savingSample} aria-busy={savingSample || undefined}>{#if savingSample}<LoaderCircle class="animate-spin" />{/if}
         <TestTubeDiagonal size={14} aria-hidden="true" /> {isImaging ? 'Study performed (OK)' : 'Sample received (OK)'}
       </Button>
     {:else if typedCount > 0}
       <span class="text-sm"><strong>{enteredCount} of {view.tests.length} saved</strong> <span class="text-muted-foreground">· {typedCount} unsaved</span></span>
-      <Button variant="default" class="ml-auto min-h-11" onclick={() => void saveAllEntered()} disabled={savingResults} aria-busy={savingResults || undefined}>{#if savingResults}<LoaderCircle class="animate-spin" />{/if}
+      <Button variant="default" class="ml-auto min-h-8" onclick={() => void saveAllEntered()} disabled={savingResults} aria-busy={savingResults || undefined}>{#if savingResults}<LoaderCircle class="animate-spin" />{/if}
         <FlaskConical size={14} aria-hidden="true" /> Save entered values
       </Button>
     {:else if enteredCount < view.tests.length}
       <span class="text-sm"><strong>{enteredCount} of {view.tests.length} saved</strong> <span class="text-muted-foreground">· Enter/Tab saves and moves on.</span></span>
-      <Button variant="default" class="ml-auto min-h-11" onclick={() => { scrollToStep('results'); focusNextUnentered(); }}>
+      <Button variant="default" class="ml-auto min-h-8" onclick={() => { scrollToStep('results'); focusNextUnentered(); }}>
         <FlaskConical size={14} aria-hidden="true" /> Continue entering results
       </Button>
     {:else}
       <span class="text-sm"><strong>All {view.tests.length} results saved ✓</strong> <span class="text-muted-foreground">· ready to release.</span></span>
-      <Button variant="default" class="ml-auto min-h-11" onclick={() => requestVerify()} disabled={savingVerify} aria-busy={savingVerify || undefined}>{#if savingVerify}<LoaderCircle class="animate-spin" />{/if}
+      <Button variant="default" class="ml-auto min-h-8" onclick={() => requestVerify()} disabled={savingVerify} aria-busy={savingVerify || undefined}>{#if savingVerify}<LoaderCircle class="animate-spin" />{/if}
         Complete &amp; release results
       </Button>
     {/if}
@@ -969,7 +969,7 @@ import { Badge } from '../../lib/components/ui/badge/index.js';
       </div>
       <div class="min-h-0 flex-1 overflow-y-auto px-5 pb-5 @container">
   <Field label="Reason for cancelling" forId="la-cancel-reason" required>
-    <Input id="la-cancel-reason" class="min-h-11 text-[15px]" required bind:value={cancelReason} placeholder="e.g. ordered for the wrong patient" />
+    <Input id="la-cancel-reason" class="min-h-8" required bind:value={cancelReason} placeholder="e.g. ordered for the wrong patient" />
   </Field>
       </div>
       <div class="shrink-0 border-t border-border bg-card px-5 py-3">{@render footer(() => (cancelOrderOpen = false))}</div>

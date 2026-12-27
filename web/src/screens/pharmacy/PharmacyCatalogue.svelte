@@ -610,20 +610,20 @@
   <Card class="gap-0 p-4">
     <div class="mb-3 flex flex-wrap items-center gap-2">
       <h3 class="font-semibold">Medicines & stock</h3>
-      <Button variant="secondary" class="ml-auto min-h-11" onclick={() => (importOpen = true)}>Import</Button>
-      <Button variant="default" class="min-h-11" onclick={() => (addMedOpen = true)}><Plus size={14} aria-hidden="true" /> Add medicine</Button>
+      <Button variant="secondary" class="ml-auto min-h-8" onclick={() => (importOpen = true)}>Import</Button>
+      <Button variant="default" class="min-h-8" onclick={() => (addMedOpen = true)}><Plus size={14} aria-hidden="true" /> Add medicine</Button>
     </div>
     {#if justCreated}
       <div class="mb-3 flex flex-wrap items-center gap-2 rounded-lg border border-border bg-accent px-3 py-2 text-sm" role="status">
         <span><strong>{justCreated.name}</strong> added.</span>
-        <Button class="min-h-10" variant="default" onclick={() => justCreated && openQuickRestock(justCreated)}>Receive stock now</Button>
-        <Button variant="secondary" type="button" class="ml-auto min-h-10 min-w-10 shrink-0 px-2" aria-label="Dismiss" onclick={() => (justCreated = null)}><X size={16} aria-hidden="true" /></Button>
+        <Button class="min-h-8" variant="default" onclick={() => justCreated && openQuickRestock(justCreated)}>Receive stock now</Button>
+        <Button variant="secondary" type="button" class="ml-auto min-h-8 min-w-8 shrink-0 px-2" aria-label="Dismiss" onclick={() => (justCreated = null)}><X size={16} aria-hidden="true" /></Button>
       </div>
     {/if}
     <p class="text-muted-foreground mb-2 text-xs">Archive hides a medicine from the catalogue and prescribing — its stock batches and prescription history stay intact, and archived medicines can be restored. A medicine with stock on the shelf cannot be archived until the stock is written off. Medicines priced UGX 0 are hidden from prescribing — find them under “Needs price”.</p>
     <div class="mb-2 flex flex-wrap items-center gap-2">
       <div class="relative flex min-w-52 flex-1 items-center">
-        <Input bind:ref={searchRef} bind:value={catalogueSearch} class="min-h-11 pr-8 text-[15px]" placeholder="Search name, code or generic…" aria-label="Search medicines" />
+        <Input bind:ref={searchRef} bind:value={catalogueSearch} class="min-h-8 pr-8" placeholder="Search name, code or generic…" aria-label="Search medicines" />
         {#if catalogueSearch}
           <button type="button" class="absolute right-1 flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground" aria-label="Clear medicine search" title="Clear medicine search" onclick={() => { catalogueSearch = ''; searchRef?.focus(); }}>
             <X size={14} aria-hidden="true" />
@@ -662,7 +662,7 @@
               <span class="text-muted-foreground block font-mono text-xs">{m.code}{#if m.generic_name} · {m.generic_name}{/if}{#if m.strength} · {m.strength}{/if}</span>
             </TableCell>
             <TableCell>
-              <Input id={`ph-price-${m.id}`} class={`min-h-11 text-[15px] w-36 text-right font-mono ${invalid ? 'ring-2 ring-destructive' : ''}`} type="text" inputmode="numeric" aria-label={`Selling price for ${m.name}`} aria-invalid={invalid || undefined} disabled={!m.is_active} value={draft ?? String(m.selling_price)} oninput={(e) => (priceDrafts = { ...priceDrafts, [m.id]: (e.currentTarget as HTMLInputElement).value })} onfocus={(e) => e.currentTarget.select()} onblur={() => { if (changed && !invalid) void saveMedicinePrice(m); }} onkeydown={(e) => {
+              <Input id={`ph-price-${m.id}`} class={`min-h-8 w-36 text-right font-mono ${invalid ? 'ring-2 ring-destructive' : ''}`} type="text" inputmode="numeric" aria-label={`Selling price for ${m.name}`} aria-invalid={invalid || undefined} disabled={!m.is_active} value={draft ?? String(m.selling_price)} oninput={(e) => (priceDrafts = { ...priceDrafts, [m.id]: (e.currentTarget as HTMLInputElement).value })} onfocus={(e) => e.currentTarget.select()} onblur={() => { if (changed && !invalid) void saveMedicinePrice(m); }} onkeydown={(e) => {
                   if (e.key === 'Enter') {
                     e.preventDefault();
                     void saveMedPriceAndAdvance(m);
@@ -684,11 +684,11 @@
             <TableCell>{m.nearest_expiry ?? ''}{#if m.undated_quantity > 0}<span class="ml-1 font-semibold text-destructive" title="Batches received with no expiry date">· {m.undated_quantity} no date</span>{/if}</TableCell>
             <TableCell class="whitespace-nowrap">
               {#if m.is_active}
-                <Button class="min-h-10" variant="ghost" onclick={() => openEditMedicine(m)}>Edit</Button>
-                <Button class="min-h-10" variant="ghost" onclick={() => openQuickRestock(m)}>Restock</Button>
-                <Button class="min-h-10" variant="ghost" onclick={() => { removeMedFor = m; removeMedOpen = true; }}>Archive</Button>
+                <Button class="min-h-8" variant="ghost" onclick={() => openEditMedicine(m)}>Edit</Button>
+                <Button class="min-h-8" variant="ghost" onclick={() => openQuickRestock(m)}>Restock</Button>
+                <Button class="min-h-8" variant="ghost" onclick={() => { removeMedFor = m; removeMedOpen = true; }}>Archive</Button>
               {:else}
-                <Button variant="secondary" class="min-h-10" onclick={() => void submitRestoreMedicine(m)}>Restore</Button>
+                <Button variant="secondary" class="min-h-8" onclick={() => void submitRestoreMedicine(m)}>Restore</Button>
               {/if}
             </TableCell>
           </TableRow>
@@ -704,9 +704,9 @@
       </span>
       <span class="text-muted-foreground ml-auto hidden text-xs sm:inline">Enter in a price saves that row and moves to the next medicine.</span>
       {#if changedMedCount}
-        <Button variant="ghost" class="min-h-11" onclick={() => (priceDrafts = {})}>Discard changes</Button>
+        <Button variant="ghost" class="min-h-8" onclick={() => (priceDrafts = {})}>Discard changes</Button>
       {/if}
-      <Button variant="default" class="min-h-11" disabled={!changedMedCount || anyMedPriceInvalid} onclick={() => saveAllMedPrices()}>
+      <Button variant="default" class="min-h-8" disabled={!changedMedCount || anyMedPriceInvalid} onclick={() => saveAllMedPrices()}>
         Save all prices
       </Button>
     </div>
@@ -715,8 +715,8 @@
 
 {#snippet restockFooter(requestClose: () => void)}
   <div class="flex justify-end gap-2">
-    <Button variant="secondary" type="button" class="min-h-11" onclick={requestClose}>Cancel</Button>
-    <Button variant="default" class="min-h-11" type="submit" form="ph-quick-restock-form" disabled={restocking} aria-busy={restocking || undefined}>{#if restocking}<LoaderCircle class="animate-spin" />{/if}{restocking ? 'Restocking…' : 'Restock'}</Button>
+    <Button variant="secondary" type="button" class="min-h-8" onclick={requestClose}>Cancel</Button>
+    <Button variant="default" class="min-h-8" type="submit" form="ph-quick-restock-form" disabled={restocking} aria-busy={restocking || undefined}>{#if restocking}<LoaderCircle class="animate-spin" />{/if}{restocking ? 'Restocking…' : 'Restock'}</Button>
   </div>
 {/snippet}
 
@@ -742,8 +742,8 @@
         {restockFor.code} · stock {restockFor.quantity_remaining}{#if restockFor.nearest_expiry} · nearest expiry {restockFor.nearest_expiry}{/if}
         · batch number assigned automatically
       </p>
-      <Field label="Quantity" forId="qr-quantity" required><Input id="qr-quantity" class="min-h-11 text-[15px]" type="text" inputmode="numeric" required bind:value={restockQty} /></Field>
-      <Field label="Selling price (UGX)" forId="qr-selling" required hint="Also updates the medicine's catalogue price"><Input id="qr-selling" class="min-h-11 text-[15px]" type="text" inputmode="numeric" required bind:value={restockSelling} /></Field>
+      <Field label="Quantity" forId="qr-quantity" required><Input id="qr-quantity" class="min-h-8" type="text" inputmode="numeric" required bind:value={restockQty} /></Field>
+      <Field label="Selling price (UGX)" forId="qr-selling" required hint="Also updates the medicine's catalogue price"><Input id="qr-selling" class="min-h-8" type="text" inputmode="numeric" required bind:value={restockSelling} /></Field>
       {#if restockFor.track_expiry}
         <div class="@sm:col-span-2">
           <p class="mb-1 block text-[11px] font-semibold uppercase tracking-[0.04em] text-muted-foreground">Expiry (month &amp; year on the pack)</p>
@@ -755,7 +755,7 @@
                 restockMonth = v === '__empty__' ? '' : v;
               }}
             >
-              <Select.Trigger aria-label="Restock expiry month" class="min-h-11 w-full text-[15px]">
+              <Select.Trigger aria-label="Restock expiry month" class="min-h-8 w-full">
                 <Select.Value placeholder="Month" />
               </Select.Trigger>
               <Select.Portal>
@@ -775,7 +775,7 @@
                 restockYear = v === '__empty__' ? '' : v;
               }}
             >
-              <Select.Trigger aria-label="Restock expiry year" class="min-h-11 w-full text-[15px]">
+              <Select.Trigger aria-label="Restock expiry year" class="min-h-8 w-full">
                 <Select.Value placeholder="Year" />
               </Select.Trigger>
               <Select.Portal>
@@ -800,7 +800,7 @@
         <summary class="cursor-pointer px-3 py-2 text-sm font-semibold">More details <span class="text-muted-foreground font-normal">(buying price)</span></summary>
         {#if restockMoreOpen}
           <div class="border-t border-border p-3">
-            <Field label="Purchase UGX" forId="qr-purchase" hint={restockFor.last_purchase_price != null ? 'Prefilled with the last purchase price — edit if the invoice differs' : undefined}><Input id="qr-purchase" class="min-h-11 text-[15px]" type="text" inputmode="numeric" bind:value={restockPurchase} /></Field>
+            <Field label="Purchase UGX" forId="qr-purchase" hint={restockFor.last_purchase_price != null ? 'Prefilled with the last purchase price — edit if the invoice differs' : undefined}><Input id="qr-purchase" class="min-h-8" type="text" inputmode="numeric" bind:value={restockPurchase} /></Field>
           </div>
         {/if}
       </details>
@@ -815,17 +815,17 @@
 
 {#snippet addMedFooter(requestClose: () => void)}
   <div class="flex justify-end gap-2">
-    <Button variant="secondary" type="button" class="min-h-11" onclick={requestClose}>Cancel</Button>
-    <Button variant="default" class="min-h-11" type="submit" form="ph-add-med-form"><Plus size={14} aria-hidden="true" /> Add medicine</Button>
+    <Button variant="secondary" type="button" class="min-h-8" onclick={requestClose}>Cancel</Button>
+    <Button variant="default" class="min-h-8" type="submit" form="ph-add-med-form"><Plus size={14} aria-hidden="true" /> Add medicine</Button>
   </div>
 {/snippet}
 
 {#snippet editMedFooter(requestClose: () => void)}
   <div class="flex flex-wrap items-center gap-2">
-    <Button variant="destructive" class="min-h-11" onclick={() => { if (editMedFor) { removeMedFor = editMedFor; editMedOpen = false; removeMedOpen = true; } }}>Archive medicine</Button>
+    <Button variant="destructive" class="min-h-8" onclick={() => { if (editMedFor) { removeMedFor = editMedFor; editMedOpen = false; removeMedOpen = true; } }}>Archive medicine</Button>
     <span class="ml-auto flex gap-2">
-      <Button variant="secondary" type="button" class="min-h-11" onclick={requestClose}>Cancel</Button>
-      <Button variant="default" class="min-h-11" type="submit" form="ph-edit-med-form" disabled={editMedSaving} aria-busy={editMedSaving || undefined}>{#if editMedSaving}<LoaderCircle class="animate-spin" />{/if}{editMedSaving ? 'Saving…' : 'Save changes'}</Button>
+      <Button variant="secondary" type="button" class="min-h-8" onclick={requestClose}>Cancel</Button>
+      <Button variant="default" class="min-h-8" type="submit" form="ph-edit-med-form" disabled={editMedSaving} aria-busy={editMedSaving || undefined}>{#if editMedSaving}<LoaderCircle class="animate-spin" />{/if}{editMedSaving ? 'Saving…' : 'Save changes'}</Button>
     </span>
   </div>
 {/snippet}
@@ -889,8 +889,8 @@
       <div class="flex flex-wrap items-center gap-2 rounded-lg border border-border bg-accent px-3 py-2 text-sm @sm:col-span-2" role="alert">
         <TriangleAlert size={15} aria-hidden="true" />
         <span><strong>{duplicateMed.name}</strong> ({duplicateMed.code}) already exists — stock {duplicateMed.quantity_remaining}. Adding it again would split the stock.</span>
-        <Button class="min-h-10" variant="default" onclick={() => { const m = duplicateMed; addMedOpen = false; if (m) openQuickRestock(m); }}>Receive stock instead</Button>
-        <Button variant="secondary" type="button" class="min-h-10 min-w-10 shrink-0 px-2" aria-label="Dismiss duplicate warning" onclick={() => (duplicateMed = null)}><X size={16} aria-hidden="true" /></Button>
+        <Button class="min-h-8" variant="default" onclick={() => { const m = duplicateMed; addMedOpen = false; if (m) openQuickRestock(m); }}>Receive stock instead</Button>
+        <Button variant="secondary" type="button" class="min-h-8 min-w-8 shrink-0 px-2" aria-label="Dismiss duplicate warning" onclick={() => (duplicateMed = null)}><X size={16} aria-hidden="true" /></Button>
       </div>
     {:else if nameDuplicate}
       <p class="text-sm font-semibold text-destructive @sm:col-span-2" role="alert">A medicine named “{nameDuplicate.name}” ({nameDuplicate.code}) already exists — check before adding a duplicate.</p>
@@ -906,7 +906,7 @@
       {#if codeSuggestion && codeSuggestion.code !== med.code}
         <p class="mt-1 text-xs">
           <span class="text-muted-foreground">Suggested:</span>
-          <button type="button" disabled={codeSuggestion.taken} class="ml-1 inline-flex min-h-9 items-center rounded-full border border-border px-3 font-mono text-xs hover:bg-secondary disabled:opacity-50" onclick={() => { if (codeSuggestion) med.code = codeSuggestion.code; }}>{codeSuggestion.code} — use this</button>
+          <button type="button" disabled={codeSuggestion.taken} class="ml-1 inline-flex min-h-7 items-center rounded-full border border-border px-3 font-mono text-xs hover:bg-secondary disabled:opacity-50" onclick={() => { if (codeSuggestion) med.code = codeSuggestion.code; }}>{codeSuggestion.code} — use this</button>
           {#if codeSuggestion.taken}<span class="text-muted-foreground ml-1">(already used)</span>{/if}
         </p>
       {/if}
@@ -924,7 +924,7 @@
           <Input id="ph-dosage-form" list="ph-dosage-form-list" bind:value={med.dosage_form} />
           <span class="mt-1 flex flex-wrap gap-1">
             {#each ['Tablet', 'Capsule', 'Syrup', 'Injection', 'Cream', 'Drops'] as f (f)}
-              <button type="button" aria-pressed={med.dosage_form === f} class="min-h-9 rounded-full border border-border px-3 text-xs {med.dosage_form === f ? 'border-primary bg-primary text-primary-foreground' : ''}" onclick={() => (med.dosage_form = f)}>{f}</button>
+              <button type="button" aria-pressed={med.dosage_form === f} class="min-h-7 rounded-full border border-border px-3 text-xs {med.dosage_form === f ? 'border-primary bg-primary text-primary-foreground' : ''}" onclick={() => (med.dosage_form = f)}>{f}</button>
             {/each}
           </span>
         </Field>
@@ -935,14 +935,14 @@
           <Input id="ph-unit" list="ph-unit-list" bind:value={med.unit} placeholder="tablet" />
           <span class="mt-1 flex flex-wrap gap-1">
             {#each ['tablet', 'capsule', 'bottle', 'vial', 'tube', 'sachet'] as u (u)}
-              <button type="button" aria-pressed={med.unit === u} class="min-h-9 rounded-full border border-border px-3 text-xs {med.unit === u ? 'border-primary bg-primary text-primary-foreground' : ''}" onclick={() => (med.unit = u)}>{u}</button>
+              <button type="button" aria-pressed={med.unit === u} class="min-h-7 rounded-full border border-border px-3 text-xs {med.unit === u ? 'border-primary bg-primary text-primary-foreground' : ''}" onclick={() => (med.unit = u)}>{u}</button>
             {/each}
           </span>
         </Field>
         <datalist id="ph-unit-list">
           {#each ['tablet', 'capsule', 'bottle', 'vial', 'tube', 'sachet'] as u (u)}<option value={u}></option>{/each}
         </datalist>
-        <label class="flex min-h-11 items-center gap-2 text-sm @sm:col-span-2">
+        <label class="flex min-h-8 items-center gap-2 text-sm @sm:col-span-2">
           <Checkbox class="h-5 w-5 shrink-0" bind:checked={med.track_expiry} />
           <span>Track expiry date <span class="text-muted-foreground text-xs">(on for medicines; turn off only for non-perishable items)</span></span>
         </label>
@@ -1024,7 +1024,7 @@
       <Input id="ph-edit-dosage-form" list="ph-dosage-form-list" bind:value={editMed.dosage_form} />
       <span class="mt-1 flex flex-wrap gap-1">
         {#each ['Tablet', 'Capsule', 'Syrup', 'Injection', 'Cream', 'Drops'] as f (f)}
-          <button type="button" aria-pressed={editMed.dosage_form === f} class="min-h-9 rounded-full border border-border px-3 text-xs {editMed.dosage_form === f ? 'border-primary bg-primary text-primary-foreground' : ''}" onclick={() => (editMed.dosage_form = f)}>{f}</button>
+          <button type="button" aria-pressed={editMed.dosage_form === f} class="min-h-7 rounded-full border border-border px-3 text-xs {editMed.dosage_form === f ? 'border-primary bg-primary text-primary-foreground' : ''}" onclick={() => (editMed.dosage_form = f)}>{f}</button>
         {/each}
       </span>
     </Field>
@@ -1032,12 +1032,12 @@
       <Input id="ph-edit-unit" list="ph-unit-list" bind:value={editMed.unit} placeholder="tablet" />
       <span class="mt-1 flex flex-wrap gap-1">
         {#each ['tablet', 'capsule', 'bottle', 'vial', 'tube', 'sachet'] as u (u)}
-          <button type="button" aria-pressed={editMed.unit === u} class="min-h-9 rounded-full border border-border px-3 text-xs {editMed.unit === u ? 'border-primary bg-primary text-primary-foreground' : ''}" onclick={() => (editMed.unit = u)}>{u}</button>
+          <button type="button" aria-pressed={editMed.unit === u} class="min-h-7 rounded-full border border-border px-3 text-xs {editMed.unit === u ? 'border-primary bg-primary text-primary-foreground' : ''}" onclick={() => (editMed.unit = u)}>{u}</button>
         {/each}
       </span>
     </Field>
     <Field label="Selling price (UGX)" forId="ph-edit-selling-price" required hint="Must be above UGX 0 to appear in prescribing"><Input id="ph-edit-selling-price" type="text" inputmode="numeric" required bind:value={editMed.selling_price} /></Field>
-    <label class="flex min-h-11 items-center gap-2 text-sm @sm:col-span-2">
+    <label class="flex min-h-8 items-center gap-2 text-sm @sm:col-span-2">
       <Checkbox class="h-5 w-5 shrink-0" bind:checked={editMed.track_expiry} />
       <span>Track expiry date <span class="text-muted-foreground text-xs">(on for medicines; turn off only for non-perishable items)</span></span>
     </label>
@@ -1072,8 +1072,8 @@
 
 {#snippet importFooter(requestClose: () => void)}
   <div class="flex justify-end gap-2">
-    <Button variant="secondary" type="button" class="min-h-11" onclick={requestClose}>Cancel</Button>
-    <Button variant="default" class="min-h-11" disabled={(importing) || (importIncludedCount === 0)} onclick={() => void runImport()} aria-busy={importing || undefined}>{#if importing}<LoaderCircle class="animate-spin" />{/if}
+    <Button variant="secondary" type="button" class="min-h-8" onclick={requestClose}>Cancel</Button>
+    <Button variant="default" class="min-h-8" disabled={(importing) || (importIncludedCount === 0)} onclick={() => void runImport()} aria-busy={importing || undefined}>{#if importing}<LoaderCircle class="animate-spin" />{/if}
       {importing ? `Importing ${importDoneCount}/${importTotalCount}…` : `Import ${importIncludedCount} medicine${importIncludedCount === 1 ? '' : 's'}`}
     </Button>
   </div>
@@ -1141,7 +1141,7 @@
       <div>
         <Label>CSV file</Label>
         <div class="flex flex-wrap items-center gap-2">
-          <label class={cn(buttonVariants({ variant: 'secondary' }), 'min-h-11')}>
+          <label class={cn(buttonVariants({ variant: 'secondary' }), 'min-h-8')}>
             Choose CSV file…
             <input type="file" accept=".csv,text/csv" class="hidden" onchange={onImportFile} />
           </label>
@@ -1151,7 +1151,7 @@
       </div>
     {/if}
     <div class="flex flex-wrap items-center gap-2">
-      <Button variant="secondary" class="min-h-11" onclick={checkImportRows}>Check rows</Button>
+      <Button variant="secondary" class="min-h-8" onclick={checkImportRows}>Check rows</Button>
       <span class="text-muted-foreground text-sm">Nothing is added until you press Import.</span>
     </div>
     {#if importRows.length}
@@ -1174,7 +1174,7 @@
             <Badge variant={row.status === 'new' || row.status === 'done' ? 'success' : row.status === 'exists' ? 'outline' : 'destructive'}>
               {row.status === 'new' ? 'New' : row.status === 'exists' ? 'Already exists' : row.status === 'invalid' ? 'Invalid' : row.status === 'done' ? 'Imported' : 'Failed'}
             </Badge>
-            <Input class="min-h-11 text-[15px] w-32 text-right font-mono" type="text" inputmode="numeric" value={row.price} aria-label={`Price for ${row.name || 'unnamed row'}`} disabled={row.status === 'done'} oninput={(e) => updateImportPrice(row.key, e.currentTarget.value)} />
+            <Input class="min-h-8 w-32 text-right font-mono" type="text" inputmode="numeric" value={row.price} aria-label={`Price for ${row.name || 'unnamed row'}`} disabled={row.status === 'done'} oninput={(e) => updateImportPrice(row.key, e.currentTarget.value)} />
           </div>
         {/each}
       </div>

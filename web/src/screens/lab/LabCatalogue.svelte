@@ -148,10 +148,10 @@
         Tests priced UGX 0 are hidden from ordering. Set prices below to enable them; changes apply to future orders.
       </p>
     </div>
-    <Button variant="default" class="min-h-11" onclick={onAdd}><Plus size={14} aria-hidden="true" /> Add test</Button>
+    <Button variant="default" class="min-h-8" onclick={onAdd}><Plus size={14} aria-hidden="true" /> Add test</Button>
   </div>
   <div class="mb-2 flex flex-wrap items-center gap-2">
-    <Input class="min-h-11 text-[15px] min-w-52 flex-1" type="text" placeholder="Search tests…" aria-label="Search tests to price" bind:value={priceQuery} />
+    <Input class="min-h-8 min-w-52 flex-1" type="text" placeholder="Search tests…" aria-label="Search tests to price" bind:value={priceQuery} />
     <ToggleGroup.Root
       type="single"
       value={catalogueFilter}
@@ -193,7 +193,7 @@
             </TableCell>
             <TableCell class="font-mono">{ugx(t.price_ugx)}</TableCell>
             <TableCell>
-              <Input id={`la-price-${t.id}`} class={`min-h-11 text-[15px] w-36 text-right font-mono ${invalid ? 'ring-2 ring-destructive' : ''}`} type="text" inputmode="numeric" aria-label={`Price for ${t.display_name}`} aria-invalid={invalid || undefined} disabled={!t.is_active} value={draft ?? String(t.price_ugx)} oninput={(e) => (priceDrafts = { ...priceDrafts, [t.id]: (e.currentTarget as HTMLInputElement).value })} onfocus={(e) => e.currentTarget.select()} onblur={() => { if (changed && !invalid) void saveTestPrice(t); }} onkeydown={(e) => {
+              <Input id={`la-price-${t.id}`} class={`min-h-8 w-36 text-right font-mono ${invalid ? 'ring-2 ring-destructive' : ''}`} type="text" inputmode="numeric" aria-label={`Price for ${t.display_name}`} aria-invalid={invalid || undefined} disabled={!t.is_active} value={draft ?? String(t.price_ugx)} oninput={(e) => (priceDrafts = { ...priceDrafts, [t.id]: (e.currentTarget as HTMLInputElement).value })} onfocus={(e) => e.currentTarget.select()} onblur={() => { if (changed && !invalid) void saveTestPrice(t); }} onkeydown={(e) => {
                   if (e.key === 'Enter') {
                     e.preventDefault();
                     void savePriceAndAdvance(t);
@@ -213,10 +213,10 @@
             </TableCell>
             <TableCell class="whitespace-nowrap">
               {#if t.is_active}
-                <Button class="min-h-10" variant="ghost" onclick={() => onEdit(t)}>Edit</Button>
-                <Button class="min-h-10" variant="ghost" onclick={() => promptArchive(t)}>Archive</Button>
+                <Button class="min-h-8" variant="ghost" onclick={() => onEdit(t)}>Edit</Button>
+                <Button class="min-h-8" variant="ghost" onclick={() => promptArchive(t)}>Archive</Button>
               {:else}
-                <Button variant="secondary" class="min-h-10" onclick={() => void submitRestoreTest(t)}>Restore</Button>
+                <Button variant="secondary" class="min-h-8" onclick={() => void submitRestoreTest(t)}>Restore</Button>
               {/if}
             </TableCell>
           </TableRow>
@@ -231,7 +231,7 @@
       {#if anyPriceInvalid}<span class="font-semibold text-destructive"> · some values invalid</span>{/if}
     </span>
     <span class="text-muted-foreground ml-auto hidden text-xs sm:inline">Enter in a price saves it and moves to the next test.</span>
-    <Button variant="default" class="min-h-11" disabled={!changedPriceCount || anyPriceInvalid} onclick={() => void saveAllPrices()}>
+    <Button variant="default" class="min-h-8" disabled={!changedPriceCount || anyPriceInvalid} onclick={() => void saveAllPrices()}>
       Save all prices
     </Button>
   </div>
