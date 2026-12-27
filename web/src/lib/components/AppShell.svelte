@@ -62,7 +62,6 @@
     bind:activeGroup
     onNavigate={onSelect}
     onHelp={onHelp}
-    onLogout={onLogout}
   />
   <Sidebar.Inset class="min-w-0">
     <a href="#main-content" class="skip-link">Skip to main content</a>

@@ -1,12 +1,11 @@
 <script lang="ts">
-  import { Button } from './ui/button/index.js';
   import {
-    BookOpen, ChevronDown, LayoutGrid, LogOut, Receipt,
+    BookOpen, LayoutGrid, Receipt,
     Settings as SettingsIcon, Stethoscope, TriangleAlert, Users, X,
   } from '@lucide/svelte';
   import * as Sidebar from '$lib/components/ui/sidebar/index.js';
   import { useSidebar } from '$lib/components/ui/sidebar/context.svelte.js';
-  import * as DropdownMenu from '$lib/components/ui/dropdown-menu/index.js';
+  import Logo from './Logo.svelte';
   import { Switch } from '$lib/components/ui/switch/index.js';
   import { Input } from '$lib/components/ui/input/index.js';
   let searchRef = $state<HTMLInputElement | null>(null);
@@ -21,7 +20,6 @@
     activeGroup = $bindable(''),
     onNavigate,
     onHelp,
-    onLogout,
   }: {
     user: CurrentUser;
     screen: Screen;
@@ -29,7 +27,6 @@
     activeGroup: string;
     onNavigate: (screen: Screen) => void;
     onHelp: (slug?: string) => void;
-    onLogout: () => void;
   } = $props();
 
   const sidebar = useSidebar();
@@ -45,9 +42,6 @@
 
   let search = $state('');
   let onlyMyRole = $state(true);
-
-  const initials = (name: string) =>
-    name.split(/[\s_.-]+/).filter(Boolean).slice(0, 2).map((p) => p[0]?.toUpperCase()).join('') || '?';
 
   function canSee(item: NavItem): boolean {
     return !item.area || roleCan(user.role, item.area);
@@ -102,10 +96,6 @@
   const helpAndClose = () => {
     if (sidebar.isMobile) sidebar.setOpenMobile(false);
     onHelp();
-  };
-  const logoutAndClose = () => {
-    if (sidebar.isMobile) sidebar.setOpenMobile(false);
-    onLogout();
   };
 </script>
 
@@ -231,21 +221,6 @@
       {/if}
     </Sidebar.Content>
 
-    <Sidebar.Footer class="border-t px-2.5 py-2 border-sidebar-border">
-      <div class="flex items-center gap-2">
-        <span class="flex size-7 shrink-0 items-center justify-center rounded-full text-[11px] font-bold bg-primary text-primary-foreground" aria-hidden="true">{initials(user.username)}</span>
-        <div class="min-w-0 flex-1">
-          <p class="truncate text-xs font-semibold">{user.username}</p>
-          <p class="text-muted-foreground truncate text-[11px]">{roleLabel(user.role)}</p>
-        </div>
-        <Button variant="secondary" type="button" class="shrink-0 px-1.5 py-1" title="Settings" aria-label="Settings" onclick={() => pickScreen('settings')}>
-          <SettingsIcon size={14} aria-hidden="true" />
-        </Button>
-        <Button variant="secondary" type="button" class="shrink-0 px-1.5 py-1" title="Log out" aria-label="Log out" onclick={logoutAndClose}>
-          <LogOut size={14} aria-hidden="true" />
-        </Button>
-      </div>
-    </Sidebar.Footer>
   </div>
 {/snippet}
 
@@ -253,8 +228,8 @@
   <Sidebar.Root collapsible="offcanvas" class="[&>[data-sidebar=sidebar]]:flex-row">
     <div class="flex h-full w-full">
       <div class="flex w-14 shrink-0 flex-col border-e border-sidebar-border bg-sidebar p-1.5">
-        <div class="mb-2 flex size-9 items-center justify-center rounded-lg bg-primary text-primary-foreground" aria-hidden="true">
-          <LayoutGrid size={18} />
+        <div class="mb-2 flex size-9 items-center justify-center" title="Dr Oryx">
+          <Logo size={32} />
         </div>
         {@render railButtons()}
       </div>
@@ -266,45 +241,13 @@
   <Sidebar.Root collapsible="icon" class="overflow-hidden [&>[data-sidebar=sidebar]]:flex-row">
     <Sidebar.Root collapsible="none" class="!w-(--sidebar-width-icon) border-e border-sidebar-border">
       <Sidebar.Header class="items-center justify-center px-1.5">
-        <div class="flex size-9 items-center justify-center rounded-lg bg-primary text-primary-foreground" title={roleLabel(user.role)} aria-hidden="true">
-          <LayoutGrid size={18} />
+        <div class="flex size-9 items-center justify-center" title="Dr Oryx">
+          <Logo size={32} />
         </div>
       </Sidebar.Header>
       <Sidebar.Content class="px-1.5">
         {@render railButtons()}
       </Sidebar.Content>
-      <Sidebar.Footer class="px-1.5">
-        <Sidebar.Menu>
-          <Sidebar.MenuItem>
-            <DropdownMenu.Root>
-              <DropdownMenu.Trigger>
-                {#snippet child({ props })}
-                  <Sidebar.MenuButton {...props} size="lg" class="justify-center md:h-9 md:p-0" aria-label="Signed-in user menu" tooltipContent={`${user.username} · ${roleLabel(user.role)}`} tooltipContentProps={{ hidden: sidebar.isMobile }}>
-                    <span class="flex size-9 items-center justify-center rounded-lg text-xs font-bold bg-primary text-primary-foreground" aria-hidden="true">{initials(user.username)}</span>
-                  </Sidebar.MenuButton>
-                {/snippet}
-              </DropdownMenu.Trigger>
-              <DropdownMenu.Content class="min-w-52 rounded-lg" side="right" align="end" sideOffset={4}>
-                <DropdownMenu.Label class="px-2 py-1.5 text-xs">
-                  <p class="font-semibold">{user.username}</p>
-                  <p class="text-muted-foreground">{roleLabel(user.role)}</p>
-                </DropdownMenu.Label>
-                <DropdownMenu.Separator />
-                <DropdownMenu.Item onSelect={() => pickScreen('settings')}>
-                  <SettingsIcon size={14} aria-hidden="true" /> Settings
-                </DropdownMenu.Item>
-                <DropdownMenu.Item onSelect={helpAndClose}>
-                  <BookOpen size={14} aria-hidden="true" /> Help &amp; manual
-                </DropdownMenu.Item>
-                <DropdownMenu.Separator />
-                <DropdownMenu.Item onSelect={logoutAndClose}>
-                  <LogOut size={14} aria-hidden="true" /> Log out
-                </DropdownMenu.Item>
-              </DropdownMenu.Content>
-            </DropdownMenu.Root>
-          </Sidebar.MenuItem>
-        </Sidebar.Menu>
-      </Sidebar.Footer>
     </Sidebar.Root>
 
     <Sidebar.Root collapsible="none" class="hidden flex-1 !w-auto md:flex group-data-[collapsible=icon]:hidden">
