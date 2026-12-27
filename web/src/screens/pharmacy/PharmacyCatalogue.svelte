@@ -1,0 +1,949 @@
+<script lang="ts">
+  import {
+    archiveMedicine,
+    createMedicine,
+    listMedicines,
+    receiveStockBulk,
+    restoreMedicine,
+    searchDrugReference,
+    setMedicinePrice,
+    ugx,
+    updateMedicine,
+    uuid,
+    type DrugReferenceHit,
+    type MedicineStock,
+  } from '../../lib/api';
+  import { showToast } from '../../lib/store.svelte';
+  import SearchInput from '../../lib/components/ui/SearchInput.svelte';
+  import Button from '../../lib/components/ui/Button.svelte';
+  import Field from '../../lib/components/ui/Field.svelte';
+  import { Plus, TriangleAlert, X } from 'lucide-svelte';
+  import AlertDialog from '../../lib/components/ui/AlertDialog.svelte';
+  import Dialog from '../../lib/components/ui/Dialog.svelte';
+  import SegmentedControl from '../../lib/components/ui/SegmentedControl.svelte';
+  import Select from '../../lib/components/ui/Select.svelte';
+  import CommandPicker, { type CommandOption } from '../../lib/components/CommandPicker.svelte';
+  import { createPickerSearch } from '../../lib/pickerSearch.svelte';
+  import Badge from '../../lib/components/ui/Badge.svelte';
+  import { createMutation } from '@tanstack/svelte-query';
+  import { EXP_MONTHS, EXP_YEARS, expiryDateFromMonthYear } from './pharmacyHelpers';
+
+  let {
+    medicines,
+    onReload,
+  }: {
+    medicines: MedicineStock[];
+    onReload: () => Promise<void>;
+  } = $props();
+
+  // The admin catalogue loads every medicine (active + archived);
+  // the segment picks which slice the table shows.
+  let catalogueFilter = $state('active');
+  let catalogueSearch = $state('');
+  const visibleMedicines = $derived.by(() => {
+    const q = catalogueSearch.trim().toLowerCase();
+    return medicines.filter((m) => {
+      if (catalogueFilter === 'archived' ? m.is_active : !m.is_active) return false;
+      if (catalogueFilter === 'needs-price' && m.selling_price > 0) return false;
+      return !q || `${m.name} ${m.code} ${m.generic_name ?? ''}`.toLowerCase().includes(q);
+    });
+  });
+  const needsPriceCount = $derived(medicines.filter((m) => m.is_active && m.selling_price === 0).length);
+
+  let priceDrafts = $state<Record<string, string>>({});
+  const priceMutation = createMutation(() => ({
+    mutationFn: (v: { id: string; price: number }) => setMedicinePrice(v.id, v.price),
+  }));
+
+  const medPriceChanged = (m: MedicineStock) => {
+    const d = priceDrafts[m.id];
+    return d !== undefined && Number(d) !== m.selling_price;
+  };
+  const medPriceInvalid = (m: MedicineStock) => {
+    const d = priceDrafts[m.id];
+    if (d === undefined) return false;
+    const n = Number(d);
+    return !Number.isFinite(n) || n <= 0 || !Number.isInteger(n);
+  };
+  const changedMedCount = $derived(visibleMedicines.filter(medPriceChanged).length);
+  const anyMedPriceInvalid = $derived(visibleMedicines.some(medPriceInvalid));
+
+  async function saveMedicinePrice(m: MedicineStock): Promise<boolean> {
+    const price = Number(priceDrafts[m.id] ?? m.selling_price);
+    if (!Number.isFinite(price) || price <= 0) {
+      showToast('Price must be above UGX 0', 'err');
+      return false;
+    }
+    try {
+      await priceMutation.mutateAsync({ id: m.id, price });
+      const next = { ...priceDrafts };
+      delete next[m.id];
+      priceDrafts = next;
+      showToast(`${m.name} price set to ${ugx(price)}`);
+      await onReload();
+      return true;
+    } catch (e) {
+      showToast(e instanceof Error ? e.message : 'Could not save price', 'err');
+      return false;
+    }
+  }
+
+  async function saveMedPriceAndAdvance(m: MedicineStock) {
+    if (!medPriceChanged(m) || medPriceInvalid(m)) return;
+    if (!(await saveMedicinePrice(m))) return;
+    const idx = visibleMedicines.findIndex((x) => x.id === m.id);
+    const next = visibleMedicines[idx + 1];
+    if (next) {
+      requestAnimationFrame(() => {
+        const el = document.getElementById(`ph-price-${next.id}`) as HTMLInputElement | null;
+        el?.scrollIntoView({ block: 'center' });
+        el?.focus();
+        el?.select();
+      });
+    }
+  }
+
+  async function saveAllMedPrices() {
+    const changed = visibleMedicines.filter((m) => medPriceChanged(m) && !medPriceInvalid(m));
+    if (!changed.length) return;
+    let ok = 0;
+    let failed = 0;
+    for (const m of changed) {
+      if (await saveMedicinePrice(m)) ok += 1;
+      else failed += 1;
+    }
+    showToast(
+      failed ? `Saved ${ok}, ${failed} failed — remaining values kept` : `Saved ${ok} price${ok === 1 ? '' : 's'}`,
+      failed && !ok ? 'err' : 'ok',
+    );
+  }
+
+  // Remove = soft-hide (archive): the medicine vanishes from the
+  // catalogue and prescribing, but batches and prescription history
+  // stay intact, and it can be restored here if it was a mistake.
+  // The server refuses while stock remains, so units never vanish.
+  let removeMedFor = $state<MedicineStock | null>(null);
+  let removeMedOpen = $state(false);
+  let removingMed = $state(false);
+  async function submitRemoveMedicine() {
+    const m = removeMedFor;
+    if (!m || removingMed) return;
+    removingMed = true;
+    try {
+      await archiveMedicine(m.id);
+      showToast(`${m.name} archived`);
+      removeMedFor = null;
+      await onReload();
+    } catch (e) {
+      showToast(e instanceof Error ? e.message : 'Archive failed', 'err');
+    } finally {
+      removingMed = false;
+    }
+  }
+  async function submitRestoreMedicine(m: MedicineStock) {
+    try {
+      await restoreMedicine(m.id);
+      showToast(`${m.name} restored to catalogue`);
+      await onReload();
+    } catch (e) {
+      showToast(e instanceof Error ? e.message : 'Restore failed', 'err');
+    }
+  }
+
+  // --- Quick Restock: one-step top-up straight from a catalogue row.
+  // Selling price is synced to the master medicine first (so a
+  // Needs-price medicine becomes prescribable), then one batch is
+  // received with an auto RCV number. Purchase price stays tucked
+  // away, prefilled from the last buy.
+  let restockFor = $state<MedicineStock | null>(null);
+  let restockOpen = $state(false);
+  let restocking = $state(false);
+  let restockQty = $state('1');
+  let restockSelling = $state('');
+  let restockPurchase = $state('0');
+  let restockMonth = $state('');
+  let restockYear = $state('');
+  let restockMoreOpen = $state(false);
+  let restockKey = $state(uuid());
+
+  function openQuickRestock(m: MedicineStock) {
+    restockFor = m;
+    restockQty = '1';
+    restockSelling = String(m.selling_price);
+    restockPurchase = m.last_purchase_price != null ? String(m.last_purchase_price) : '0';
+    restockMonth = '';
+    restockYear = '';
+    restockMoreOpen = false;
+    restockKey = uuid();
+    restockOpen = true;
+  }
+
+  async function submitQuickRestock(ev: SubmitEvent) {
+    ev.preventDefault();
+    const m = restockFor;
+    if (!m || restocking) return;
+    const qty = Number(restockQty);
+    const selling = Number(restockSelling);
+    const purchase = Number(restockPurchase || 0);
+    if (!Number.isInteger(qty) || qty <= 0) return showToast('Quantity must be a whole number above 0', 'err');
+    if (!Number.isInteger(selling) || selling <= 0) return showToast('Selling price must be above UGX 0', 'err');
+    if (!Number.isInteger(purchase) || purchase < 0) return showToast('Purchase price must be 0 or more', 'err');
+    const expiryDate = m.track_expiry ? expiryDateFromMonthYear(restockMonth, restockYear) : '';
+    if (m.track_expiry && !expiryDate) {
+      return showToast('Enter the expiry month and year printed on the pack', 'err');
+    }
+    restocking = true;
+    try {
+      if (selling !== m.selling_price) {
+        await setMedicinePrice(m.id, selling);
+      }
+      const view = await receiveStockBulk(
+        {
+          lines: [
+            {
+              medicine_id: m.id,
+              batch_number: '',
+              auto_batch_number: true,
+              expiry_date: expiryDate || null,
+              no_expiry_on_pack: false,
+              purchase_price: purchase,
+              selling_price: selling,
+              quantity: qty,
+            },
+          ],
+        },
+        restockKey,
+      );
+      showToast(`Restocked ${m.name} — batch ${view.batches[0]?.batch_number ?? ''} received`);
+      restockOpen = false;
+      restockFor = null;
+      await onReload();
+    } catch (e) {
+      showToast(e instanceof Error ? e.message : 'Restock failed — no stock was received', 'err');
+    } finally {
+      restocking = false;
+    }
+  }
+
+  // --- Add medicine: search & fill over the clinic catalogue
+  // (duplicate guard) and the seeded drug reference (autofills
+  // generic/strength/form for genuinely new medicines).
+  const addMedSearch = createPickerSearch<MedicineStock>('medicines-search-add', (q) => listMedicines(false, q, 50));
+  const refSearch = createPickerSearch<DrugReferenceHit>('drug-reference-search', (q) => searchDrugReference(q));
+  let addPickId = $state('');
+  let addRefId = $state<string | null>(null);
+  let duplicateMed = $state<MedicineStock | null>(null);
+  let addMoreOpen = $state(false);
+  // Just-created medicine offered straight into Quick Restock.
+  let justCreated = $state<MedicineStock | null>(null);
+  const addOptions = $derived<CommandOption[]>([
+    ...addMedSearch.results.map((m) => ({
+      id: `med:${m.id}`,
+      label: m.name,
+      detail: `${m.code}${m.strength ? ` · ${m.strength}` : ''} · stock ${m.quantity_remaining}`,
+      group: 'In your clinic',
+      keywords: [m.name, m.code, m.generic_name ?? '', m.strength ?? ''],
+    })),
+    ...refSearch.results.map((h) => ({
+      id: `ref:${h.id}`,
+      label: h.brand,
+      detail: `${h.composition_text} · ${h.dosage_form} · reference`,
+      group: 'Drug reference — not stocked',
+      keywords: [h.brand, h.generic_name, h.dosage_form],
+    })),
+  ]);
+  const searchAdd = (q: string) => {
+    addMedSearch.search(q);
+    refSearch.search(q);
+  };
+  const capForm = (f: string) => (f ? f[0].toUpperCase() + f.slice(1) : f);
+  const unitForForm = (f: string) =>
+    f.includes('tablet') ? 'tablet' : f === 'capsule' ? 'capsule' : f === 'sachet' ? 'sachet' : f === 'inhaler' ? 'inhaler' : f === 'injection' ? 'vial' : f === 'suspension' ? 'bottle' : 'unit';
+  function onAddPick(o: CommandOption) {
+    if (o.id.startsWith('med:')) {
+      const id = o.id.slice(4);
+      const m = addMedSearch.results.find((x) => x.id === id) ?? medicines.find((x) => x.id === id);
+      if (m) duplicateMed = m;
+      return;
+    }
+    if (o.id.startsWith('ref:')) {
+      const h = refSearch.results.find((x) => x.id === o.id.slice(4));
+      if (!h) return;
+      duplicateMed = null;
+      addRefId = h.id;
+      med = { ...med, name: h.brand, generic_name: h.generic_name, strength: h.strength, dosage_form: capForm(h.dosage_form), unit: unitForForm(h.dosage_form) };
+      // Reference-filled fields live in More details — open it so the
+      // filled values are checked, not hidden.
+      addMoreOpen = true;
+      showToast(`Filled from drug reference: ${h.brand} — check and edit before adding`);
+    }
+  }
+
+  let addMedOpen = $state(false);
+  let med = $state({ code: '', name: '', generic_name: '', strength: '', dosage_form: '', unit: '', selling_price: '', track_expiry: true });
+  // Live duplicate warning while typing a name that already exists.
+  const nameDuplicate = $derived(
+    med.name.trim()
+      ? ([...addMedSearch.results, ...medicines].find((m) => m.name.trim().toLowerCase() === med.name.trim().toLowerCase()) ?? null)
+      : null,
+  );
+  // Suggested medicine code from name + strength ("Amoxicillin 500mg"
+  // → AMOX500): a "use this" chip under the Code field, always editable.
+  const codeSuggestion = $derived.by(() => {
+    const letters = med.name.trim().split(/\s+/)[0]?.replace(/[^a-zA-Z]/g, '').toUpperCase().slice(0, 4) ?? '';
+    if (letters.length < 2) return null;
+    const source = med.strength?.trim() ? med.strength : med.name;
+    const groups = source.match(/\d+/g) ?? [];
+    const digits = !groups.length ? '' : source.toLowerCase().includes('ml') ? groups[0] : groups.join('');
+    const code = letters + digits;
+    const taken = [...addMedSearch.results, ...medicines].some((m) => m.code.toLowerCase() === code.toLowerCase());
+    return { code, taken };
+  });
+
+  const medicineMutation = createMutation(() => ({
+    mutationFn: (v: Parameters<typeof createMedicine>[0]) => createMedicine(v),
+  }));
+
+  async function submitMedicine(ev: SubmitEvent) {
+    ev.preventDefault();
+    const price = Number(med.selling_price);
+    if (!Number.isInteger(price) || price <= 0) {
+      return showToast('Enter a selling price above UGX 0', 'err');
+    }
+    try {
+      const created = await medicineMutation.mutateAsync({
+        code: med.code,
+        name: med.name,
+        generic_name: med.generic_name || null,
+        strength: med.strength || null,
+        dosage_form: med.dosage_form || null,
+        unit: med.unit || null,
+        selling_price: price,
+        drug_product_id: addRefId,
+        track_expiry: med.track_expiry,
+      });
+      showToast('Medicine added');
+      addMedOpen = false;
+      justCreated = {
+        ...created,
+        quantity_remaining: 0,
+        nearest_expiry: null,
+        last_purchase_price: null,
+        undated_quantity: 0,
+      };
+      med = { code: '', name: '', generic_name: '', strength: '', dosage_form: '', unit: '', selling_price: '', track_expiry: true };
+      addRefId = null;
+      duplicateMed = null;
+      addPickId = '';
+      addMoreOpen = false;
+      await onReload();
+    } catch (e) {
+      showToast(e instanceof Error ? e.message : 'Save failed', 'err');
+    }
+  }
+
+  // Edit catalogue medicine (row Edit): same fields as Add, prefilled.
+  // The drug-reference link and archive flag are server-preserved.
+  let editMedFor = $state<MedicineStock | null>(null);
+  let editMedOpen = $state(false);
+  let editMedSaving = $state(false);
+  let editMed = $state({ code: '', name: '', generic_name: '', strength: '', dosage_form: '', unit: '', selling_price: '0', track_expiry: true });
+  let editMedSnapshot = $state('');
+  const editMedDirty = $derived(editMedOpen && JSON.stringify(editMed) !== editMedSnapshot);
+  function openEditMedicine(m: MedicineStock) {
+    editMed = {
+      code: m.code,
+      name: m.name,
+      generic_name: m.generic_name ?? '',
+      strength: m.strength ?? '',
+      dosage_form: m.dosage_form ?? '',
+      unit: m.unit,
+      selling_price: String(m.selling_price),
+      track_expiry: m.track_expiry,
+    };
+    editMedFor = m;
+    editMedSnapshot = JSON.stringify(editMed);
+    editMedOpen = true;
+  }
+  async function submitEditMedicine(ev: SubmitEvent) {
+    ev.preventDefault();
+    const m = editMedFor;
+    if (!m || editMedSaving) return;
+    const price = Number(editMed.selling_price);
+    if (!Number.isInteger(price) || price <= 0) {
+      return showToast('Enter a selling price above UGX 0', 'err');
+    }
+    editMedSaving = true;
+    try {
+      await updateMedicine(m.id, {
+        code: editMed.code,
+        name: editMed.name,
+        generic_name: editMed.generic_name || null,
+        strength: editMed.strength || null,
+        dosage_form: editMed.dosage_form || null,
+        unit: editMed.unit || null,
+        selling_price: price,
+        track_expiry: editMed.track_expiry,
+        aliases: m.aliases ?? null,
+      });
+      showToast(`${editMed.name} updated`);
+      editMedOpen = false;
+      editMedFor = null;
+      await onReload();
+    } catch (e) {
+      showToast(e instanceof Error ? e.message : 'Update failed', 'err');
+    } finally {
+      editMedSaving = false;
+    }
+  }
+
+  // Quick import: paste or CSV rows -> preview -> loop-create (the
+  // Settings patient-import pattern, with per-row preview instead of a
+  // blind confirm). Duplicates are detected against the loaded
+  // catalogue by code or name and skipped unless re-ticked after a fix.
+  type ImportRow = {
+    key: string;
+    name: string;
+    strength: string;
+    dosageForm: string;
+    unit: string;
+    generic: string;
+    code: string;
+    price: string;
+    include: boolean;
+    status: 'new' | 'exists' | 'invalid' | 'done' | 'failed';
+    reason: string;
+  };
+  let importOpen = $state(false);
+  let importMode = $state('paste');
+  let importText = $state('');
+  let importFileText = $state('');
+  let importFileName = $state('');
+  let importRows = $state<ImportRow[]>([]);
+  let importing = $state(false);
+  let importDoneCount = $state(0);
+  let importTotalCount = $state(0);
+  const importIncludedCount = $derived(importRows.filter((r) => r.include && r.status === 'new').length);
+
+  function parseCsvLine(line: string, delim: string): string[] {
+    const out: string[] = [];
+    let cur = '';
+    let quoted = false;
+    for (let i = 0; i < line.length; i++) {
+      const ch = line[i];
+      if (quoted) {
+        if (ch === '"') {
+          if (line[i + 1] === '"') {
+            cur += '"';
+            i++;
+          } else quoted = false;
+        } else cur += ch;
+      } else if (ch === delim) {
+        out.push(cur.trim());
+        cur = '';
+      } else cur += ch;
+    }
+    out.push(cur.trim());
+    return out;
+  }
+  function suggestImportCode(name: string, strength: string) {
+    const letters = name.trim().split(/\s+/)[0]?.replace(/[^a-zA-Z]/g, '').toUpperCase().slice(0, 4) ?? '';
+    if (letters.length < 2) return '';
+    const source = strength.trim() ? strength : name;
+    const groups = source.match(/\d+/g) ?? [];
+    const digits = !groups.length ? '' : source.toLowerCase().includes('ml') ? groups[0] : groups.join('');
+    return letters + digits;
+  }
+  function cleanImportPrice(raw: string): number | null {
+    const cleaned = raw.replace(/ugx/gi, '').replace(/,/g, '').trim();
+    if (cleaned === '') return 0;
+    const n = Number(cleaned);
+    return Number.isFinite(n) && n >= 0 ? n : null;
+  }
+  function checkImportRows() {
+    const text = importMode === 'file' ? importFileText : importText;
+    const lines = text.split(/\r?\n/).filter((l) => l.trim() !== '');
+    if (!lines.length) return showToast('Paste rows or choose a CSV file first', 'err');
+    const delim = lines[0].includes('\t') ? '\t' : ',';
+    const parsed = lines.map((l) => parseCsvLine(l, delim));
+    const headerKeys: Record<string, keyof ImportRow> = {
+      name: 'name', medicine: 'name', drug: 'name', product: 'name',
+      code: 'code', sku: 'code',
+      generic: 'generic', genericname: 'generic',
+      strength: 'strength',
+      dosageform: 'dosageForm', form: 'dosageForm', dosage: 'dosageForm',
+      unit: 'unit',
+      price: 'price', sellingprice: 'price', priceugx: 'price',
+    };
+    const norm = (v: string) => v.toLowerCase().replace(/[^a-z]/g, '');
+    let colMap: Partial<Record<keyof ImportRow, number>> = { name: 0, strength: 1, dosageForm: 2, unit: 3, price: 4, code: 5, generic: 6 };
+    let dataLines = parsed;
+    const firstTokens = parsed[0].map(norm);
+    if (firstTokens.some((t) => t in headerKeys) && firstTokens.some((t) => headerKeys[t] === 'name')) {
+      colMap = {};
+      parsed[0].forEach((tok, idx) => {
+        const key = headerKeys[norm(tok)];
+        if (key && colMap[key] === undefined) colMap[key] = idx;
+      });
+      dataLines = parsed.slice(1);
+    }
+    const catalogueCodes = new Set(medicines.map((m) => m.code.toLowerCase()));
+    const catalogueNames = new Set(medicines.map((m) => m.name.trim().toLowerCase()));
+    const usedCodes = new Set<string>();
+    importRows = dataLines.map((cells, i) => {
+      const get = (k: keyof ImportRow) => (colMap[k] !== undefined ? (cells[colMap[k]!] ?? '') : '');
+      const name = get('name').trim();
+      const strength = get('strength').trim();
+      let code = get('code').trim();
+      const providedCode = code !== '';
+      if (!code) code = suggestImportCode(name, strength);
+      if (code && !providedCode) {
+        let candidate = code;
+        let suffix = 2;
+        while (catalogueCodes.has(candidate.toLowerCase()) || usedCodes.has(candidate.toLowerCase())) {
+          candidate = `${code}${suffix++}`;
+        }
+        code = candidate;
+      }
+      const priceRaw = get('price');
+      const price = cleanImportPrice(priceRaw);
+      let status: ImportRow['status'] = 'new';
+      let reason = '';
+      if (!name) {
+        status = 'invalid';
+        reason = 'Name is missing';
+      } else if (price === null) {
+        status = 'invalid';
+        reason = 'Price is not a number';
+      } else if (code && usedCodes.has(code.toLowerCase())) {
+        status = 'invalid';
+        reason = 'Same code twice in this list';
+      } else if ((code && catalogueCodes.has(code.toLowerCase())) || catalogueNames.has(name.toLowerCase())) {
+        status = 'exists';
+        reason = 'Already in catalogue';
+      }
+      if (code) usedCodes.add(code.toLowerCase());
+      return {
+        key: `${i}-${name}-${code}`,
+        name,
+        strength,
+        dosageForm: get('dosageForm'),
+        unit: get('unit'),
+        generic: get('generic'),
+        code,
+        price: price === null ? priceRaw : String(price),
+        include: status === 'new',
+        status,
+        reason,
+      };
+    });
+    if (!importRows.length) showToast('No data rows found in that text', 'err');
+  }
+  function updateImportPrice(key: string, raw: string) {
+    importRows = importRows.map((r) => {
+      if (r.key !== key) return r;
+      const price = cleanImportPrice(raw);
+      if (r.status === 'invalid' && r.name && price !== null && !r.reason.includes('twice')) {
+        return { ...r, price: raw, status: 'new' as const, reason: '', include: true };
+      }
+      return { ...r, price: raw };
+    });
+  }
+  async function onImportFile(ev: Event) {
+    const input = ev.target as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = '';
+    if (!file) return;
+    importFileText = await file.text();
+    importFileName = file.name;
+  }
+  async function runImport() {
+    const todo = importRows.filter((r) => (r.status === 'new' || r.status === 'failed') && r.include);
+    if (!todo.length || importing) return;
+    importing = true;
+    importTotalCount = todo.length;
+    importDoneCount = 0;
+    let ok = 0;
+    let failed = 0;
+    for (const row of todo) {
+      try {
+        await createMedicine({
+          code: row.code || suggestImportCode(row.name, row.strength),
+          name: row.name,
+          generic_name: row.generic || null,
+          strength: row.strength || null,
+          dosage_form: row.dosageForm || null,
+          unit: row.unit || null,
+          selling_price: cleanImportPrice(row.price) ?? 0,
+          track_expiry: true,
+        });
+        ok++;
+        importRows = importRows.map((r) => (r.key === row.key ? { ...r, status: 'done' as const, include: false, reason: '' } : r));
+      } catch (e) {
+        failed++;
+        importRows = importRows.map((r) =>
+          r.key === row.key ? { ...r, status: 'failed' as const, reason: e instanceof Error ? e.message : 'Failed' } : r,
+        );
+      }
+      importDoneCount++;
+    }
+    importing = false;
+    await onReload();
+    showToast(
+      `Import complete: ${ok} created, ${importRows.filter((r) => r.status === 'exists').length} skipped (already exists)${failed ? `, ${failed} failed — see list` : ''}`,
+      failed && !ok ? 'err' : 'ok',
+    );
+  }
+</script>
+
+<div class="space-y-4">
+  <section class="card">
+    <div class="mb-3 flex flex-wrap items-center gap-2">
+      <h3 class="font-semibold">Medicines & stock</h3>
+      <Button class="ml-auto min-h-11" onclick={() => (importOpen = true)}>Import</Button>
+      <Button variant="primary" class="min-h-11" onclick={() => (addMedOpen = true)}><Plus size={14} aria-hidden="true" /> Add medicine</Button>
+    </div>
+    {#if justCreated}
+      <div class="mb-3 flex flex-wrap items-center gap-2 rounded-lg border border-border bg-accent-soft px-3 py-2 text-sm" role="status">
+        <span><strong>{justCreated.name}</strong> added.</span>
+        <Button class="min-h-10" variant="primary" onclick={() => justCreated && openQuickRestock(justCreated)}>Receive stock now</Button>
+        <button type="button" class="btn ml-auto min-h-10 min-w-10 shrink-0 px-2" aria-label="Dismiss" onclick={() => (justCreated = null)}><X size={16} aria-hidden="true" /></button>
+      </div>
+    {/if}
+    <p class="muted mb-2 text-xs">Archive hides a medicine from the catalogue and prescribing — its stock batches and prescription history stay intact, and archived medicines can be restored. A medicine with stock on the shelf cannot be archived until the stock is written off. Medicines priced UGX 0 are hidden from prescribing — find them under “Needs price”.</p>
+    <div class="mb-2 flex flex-wrap items-center gap-2">
+      <SearchInput cell class="min-w-52 flex-1" placeholder="Search name, code or generic…" aria-label="Search medicines" clearLabel="Clear medicine search" bind:value={catalogueSearch} />
+      <SegmentedControl ariaLabel="Catalogue segment" bind:value={catalogueFilter} options={[{ value: 'active', label: 'Active' }, { value: 'needs-price', label: `Needs price${needsPriceCount ? ` (${needsPriceCount})` : ''}` }, { value: 'archived', label: 'Archived' }]} />
+    </div>
+    <div class="table-wrap">
+    <table class="tbl tbl-entry">
+      <thead><tr><th>Name</th><th>Price (UGX)</th><th>Status</th><th>Stock</th><th>Nearest expiry</th><th><span class="sr-only">Actions</span></th></tr></thead>
+      <tbody>
+        {#each visibleMedicines as m (m.id)}
+          {@const draft = priceDrafts[m.id]}
+          {@const changed = medPriceChanged(m)}
+          {@const invalid = medPriceInvalid(m)}
+          <tr class={changed ? 'bg-accent-soft' : ''}>
+            <td>
+              <span class="font-semibold">{m.name}</span>{#if !m.is_active}<span class="muted ml-1 text-xs font-semibold">Archived</span>{/if}
+              <span class="muted block font-mono text-xs">{m.code}{#if m.generic_name} · {m.generic_name}{/if}{#if m.strength} · {m.strength}{/if}</span>
+            </td>
+            <td>
+              <input
+                id={`ph-price-${m.id}`}
+                class={`input cell-input w-36 text-right font-mono ${invalid ? 'ring-2 ring-danger' : ''}`}
+                type="text"
+                inputmode="numeric"
+                aria-label={`Selling price for ${m.name}`}
+                aria-invalid={invalid || undefined}
+                disabled={!m.is_active}
+                value={draft ?? String(m.selling_price)}
+                oninput={(e) => (priceDrafts = { ...priceDrafts, [m.id]: (e.currentTarget as HTMLInputElement).value })}
+                onfocus={(e) => e.currentTarget.select()}
+                onblur={() => { if (changed && !invalid) void saveMedicinePrice(m); }}
+                onkeydown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault();
+                    void saveMedPriceAndAdvance(m);
+                  }
+                }}
+              />
+            </td>
+            <td>
+              {#if invalid}
+                <span class="text-xs font-semibold text-danger">Invalid</span>
+              {:else if changed}
+                <span class="text-xs font-semibold text-warning">Unsaved</span>
+              {:else if m.selling_price === 0 && m.is_active}
+                <span class="text-xs font-semibold text-warning">Hidden (UGX 0)</span>
+              {:else}
+                <span class="muted">—</span>
+              {/if}
+            </td>
+            <td><span class={m.quantity_remaining <= 10 ? 'font-semibold text-danger' : ''}>{m.quantity_remaining}</span> <span class="muted text-xs">{m.unit}</span></td>
+            <td>{m.nearest_expiry ?? ''}{#if m.undated_quantity > 0}<span class="ml-1 font-semibold text-danger" title="Batches received with no expiry date">· {m.undated_quantity} no date</span>{/if}</td>
+            <td class="whitespace-nowrap">
+              {#if m.is_active}
+                <Button class="min-h-10" variant="ghost" onclick={() => openEditMedicine(m)}>Edit</Button>
+                <Button class="min-h-10" variant="ghost" onclick={() => openQuickRestock(m)}>Restock</Button>
+                <Button class="min-h-10" variant="ghost" onclick={() => { removeMedFor = m; removeMedOpen = true; }}>Archive</Button>
+              {:else}
+                <Button class="min-h-10" onclick={() => void submitRestoreMedicine(m)}>Restore</Button>
+              {/if}
+            </td>
+          </tr>
+        {/each}
+        {#if !visibleMedicines.length}<tr><td colspan="6" class="muted">No medicines match.</td></tr>{/if}
+      </tbody>
+    </table>
+    </div>
+    <div class="sticky bottom-0 mt-2 flex flex-wrap items-center gap-2 border-t border-border bg-surface py-2">
+      <span class="text-sm">
+        <strong>{changedMedCount} unsaved change{changedMedCount === 1 ? '' : 's'}</strong>
+        {#if anyMedPriceInvalid}<span class="font-semibold text-danger"> · some values invalid</span>{/if}
+      </span>
+      <span class="muted ml-auto hidden text-xs sm:inline">Enter in a price saves that row and moves to the next medicine.</span>
+      {#if changedMedCount}
+        <Button variant="ghost" class="min-h-11" onclick={() => (priceDrafts = {})}>Discard changes</Button>
+      {/if}
+      <Button variant="primary" class="min-h-11" disabled={!changedMedCount || anyMedPriceInvalid} onclick={() => saveAllMedPrices()}>
+        Save all prices
+      </Button>
+    </div>
+  </section>
+</div>
+
+{#snippet restockFooter(requestClose: () => void)}
+  <div class="flex justify-end gap-2">
+    <Button type="button" class="min-h-11" onclick={requestClose}>Cancel</Button>
+    <Button variant="primary" class="min-h-11" type="submit" form="ph-quick-restock-form" loading={restocking}>{restocking ? 'Restocking…' : 'Restock'}</Button>
+  </div>
+{/snippet}
+
+<Dialog bind:open={restockOpen} title={restockFor ? `Restock — ${restockFor.name}` : 'Restock'} footer={restockFooter}>
+  {#if restockFor}
+    <form id="ph-quick-restock-form" class="grid grid-cols-1 gap-2 @sm:grid-cols-2" onsubmit={submitQuickRestock}>
+      <p class="muted text-xs @sm:col-span-2">
+        {restockFor.code} · stock {restockFor.quantity_remaining}{#if restockFor.nearest_expiry} · nearest expiry {restockFor.nearest_expiry}{/if}
+        · batch number assigned automatically
+      </p>
+      <Field label="Quantity" forId="qr-quantity" required><input id="qr-quantity" class="input cell-input" type="text" inputmode="numeric" required bind:value={restockQty} /></Field>
+      <Field label="Selling price (UGX)" forId="qr-selling" required hint="Also updates the medicine's catalogue price"><input id="qr-selling" class="input cell-input" type="text" inputmode="numeric" required bind:value={restockSelling} /></Field>
+      {#if restockFor.track_expiry}
+        <div class="@sm:col-span-2">
+          <p class="label">Expiry (month &amp; year on the pack)</p>
+          <div class="grid grid-cols-2 gap-2">
+            <Select ariaLabel="Restock expiry month" class="cell-input" allowEmpty bind:value={restockMonth} placeholder="Month" options={[{ value: '', label: 'Month' }, ...EXP_MONTHS]} />
+            <Select ariaLabel="Restock expiry year" class="cell-input" allowEmpty bind:value={restockYear} placeholder="Year" options={[{ value: '', label: 'Year' }, ...EXP_YEARS]} />
+          </div>
+          {#if expiryDateFromMonthYear(restockMonth, restockYear)}<p class="mt-1 text-sm">Records <strong>{expiryDateFromMonthYear(restockMonth, restockYear)}</strong> (last day of the month)</p>{/if}
+        </div>
+      {/if}
+      <details
+        class="rounded-lg border border-border @sm:col-span-2"
+        open={restockMoreOpen}
+        ontoggle={(e) => (restockMoreOpen = (e.currentTarget as HTMLDetailsElement).open)}
+      >
+        <summary class="cursor-pointer px-3 py-2 text-sm font-semibold">More details <span class="muted font-normal">(buying price)</span></summary>
+        {#if restockMoreOpen}
+          <div class="border-t border-border p-3">
+            <Field label="Purchase UGX" forId="qr-purchase" hint={restockFor.last_purchase_price != null ? 'Prefilled with the last purchase price — edit if the invoice differs' : undefined}><input id="qr-purchase" class="input cell-input" type="text" inputmode="numeric" bind:value={restockPurchase} /></Field>
+          </div>
+        {/if}
+      </details>
+      <p class="muted text-xs @sm:col-span-2">Packs with no expiry date, a printed batch number, or a delivery note: use the <strong>Receive stock</strong> tab instead.</p>
+    </form>
+  {/if}
+</Dialog>
+
+{#snippet addMedFooter(requestClose: () => void)}
+  <div class="flex justify-end gap-2">
+    <Button type="button" class="min-h-11" onclick={requestClose}>Cancel</Button>
+    <Button variant="primary" class="min-h-11" type="submit" form="ph-add-med-form"><Plus size={14} aria-hidden="true" /> Add medicine</Button>
+  </div>
+{/snippet}
+
+{#snippet editMedFooter(requestClose: () => void)}
+  <div class="flex flex-wrap items-center gap-2">
+    <Button variant="danger" class="min-h-11" onclick={() => { if (editMedFor) { removeMedFor = editMedFor; editMedOpen = false; removeMedOpen = true; } }}>Archive medicine</Button>
+    <span class="ml-auto flex gap-2">
+      <Button type="button" class="min-h-11" onclick={requestClose}>Cancel</Button>
+      <Button variant="primary" class="min-h-11" type="submit" form="ph-edit-med-form" loading={editMedSaving}>{editMedSaving ? 'Saving…' : 'Save changes'}</Button>
+    </span>
+  </div>
+{/snippet}
+
+<Dialog bind:open={addMedOpen} placement="right" title="Add medicine" footer={addMedFooter} dirty={med.name.trim() !== ''}>
+  <form id="ph-add-med-form" class="grid grid-cols-1 gap-2 @sm:grid-cols-2" onsubmit={submitMedicine}>
+    <Field label="Search your catalogue or drug reference" hint="Existing medicine: restock it instead of duplicating · Reference drug: fills the form below" class="@sm:col-span-2">
+      <CommandPicker
+        options={addOptions}
+        bind:value={addPickId}
+        inputId="ph-add-search"
+        placeholder="Search medicine, brand or code…"
+        ariaLabel="Search existing medicine or drug reference"
+        asyncSearch
+        loading={addMedSearch.loading || refSearch.loading}
+        error={addMedSearch.error ?? refSearch.error}
+        onRetry={() => { addMedSearch.retry(); refSearch.retry(); }}
+        emptyText="No matches — type the details below to add it manually."
+        onQueryChange={(q) => searchAdd(q)}
+        onFocusInput={() => searchAdd('')}
+        onSelectOption={onAddPick}
+      />
+    </Field>
+    {#if duplicateMed}
+      <div class="flex flex-wrap items-center gap-2 rounded-lg border border-border bg-accent-soft px-3 py-2 text-sm @sm:col-span-2" role="alert">
+        <TriangleAlert size={15} aria-hidden="true" />
+        <span><strong>{duplicateMed.name}</strong> ({duplicateMed.code}) already exists — stock {duplicateMed.quantity_remaining}. Adding it again would split the stock.</span>
+        <Button class="min-h-10" variant="primary" onclick={() => { const m = duplicateMed; addMedOpen = false; if (m) openQuickRestock(m); }}>Receive stock instead</Button>
+        <button type="button" class="btn min-h-10 min-w-10 shrink-0 px-2" aria-label="Dismiss duplicate warning" onclick={() => (duplicateMed = null)}><X size={16} aria-hidden="true" /></button>
+      </div>
+    {:else if nameDuplicate}
+      <p class="text-sm font-semibold text-danger @sm:col-span-2" role="alert">A medicine named “{nameDuplicate.name}” ({nameDuplicate.code}) already exists — check before adding a duplicate.</p>
+    {/if}
+    {#if addRefId}
+      <p class="muted text-xs @sm:col-span-2">Filled from the drug reference — check the strength and dosage form, then edit anything before adding.</p>
+    {/if}
+    <Field label="Name" forId="ph-name" required class="@sm:col-span-2"><input id="ph-name" class="input" required placeholder="e.g. Amoxicillin" value={med.name} oninput={(e) => { med.name = e.currentTarget.value; duplicateMed = null; addRefId = null; }} /></Field>
+    <Field label="Strength" forId="ph-strength"><input id="ph-strength" class="input" placeholder="e.g. 500mg" bind:value={med.strength} /></Field>
+    <Field label="Selling price (UGX)" forId="ph-med-selling-price" required hint="Must be above UGX 0 to appear in prescribing"><input id="ph-med-selling-price" class="input" type="text" inputmode="numeric" required bind:value={med.selling_price} /></Field>
+    <div>
+      <Field label="Code" forId="ph-code" required><input id="ph-code" class="input font-mono" required bind:value={med.code} /></Field>
+      {#if codeSuggestion && codeSuggestion.code !== med.code}
+        <p class="mt-1 text-xs">
+          <span class="muted">Suggested:</span>
+          <button type="button" disabled={codeSuggestion.taken} class="ml-1 inline-flex min-h-9 items-center rounded-full border border-border px-3 font-mono text-xs hover:bg-surface2 disabled:opacity-50" onclick={() => { if (codeSuggestion) med.code = codeSuggestion.code; }}>{codeSuggestion.code} — use this</button>
+          {#if codeSuggestion.taken}<span class="muted ml-1">(already used)</span>{/if}
+        </p>
+      {/if}
+    </div>
+    <details
+      class="rounded-lg border border-border @sm:col-span-2"
+      open={addMoreOpen}
+      ontoggle={(e) => (addMoreOpen = (e.currentTarget as HTMLDetailsElement).open)}
+    >
+      <summary class="cursor-pointer px-3 py-2 text-sm font-semibold">More details <span class="muted font-normal">(generic, form, unit)</span></summary>
+      {#if addMoreOpen}
+      <div class="grid grid-cols-1 gap-2 border-t border-border p-3 @sm:grid-cols-2">
+        <Field label="Generic name (optional)" forId="ph-generic"><input id="ph-generic" class="input" bind:value={med.generic_name} /></Field>
+        <Field label="Dosage form" forId="ph-dosage-form">
+          <input id="ph-dosage-form" class="input" list="ph-dosage-form-list" bind:value={med.dosage_form} />
+          <span class="mt-1 flex flex-wrap gap-1">
+            {#each ['Tablet', 'Capsule', 'Syrup', 'Injection', 'Cream', 'Drops'] as f (f)}
+              <button type="button" aria-pressed={med.dosage_form === f} class="min-h-9 rounded-full border border-border px-3 text-xs {med.dosage_form === f ? 'border-accent bg-accent text-accent-ink' : ''}" onclick={() => (med.dosage_form = f)}>{f}</button>
+            {/each}
+          </span>
+        </Field>
+        <datalist id="ph-dosage-form-list">
+          {#each ['Tablet', 'Capsule', 'Syrup', 'Injection', 'Cream', 'Drops'] as f (f)}<option value={f}></option>{/each}
+        </datalist>
+        <Field label="Unit" forId="ph-unit" hint="What one item is counted in">
+          <input id="ph-unit" class="input" list="ph-unit-list" bind:value={med.unit} placeholder="tablet" />
+          <span class="mt-1 flex flex-wrap gap-1">
+            {#each ['tablet', 'capsule', 'bottle', 'vial', 'tube', 'sachet'] as u (u)}
+              <button type="button" aria-pressed={med.unit === u} class="min-h-9 rounded-full border border-border px-3 text-xs {med.unit === u ? 'border-accent bg-accent text-accent-ink' : ''}" onclick={() => (med.unit = u)}>{u}</button>
+            {/each}
+          </span>
+        </Field>
+        <datalist id="ph-unit-list">
+          {#each ['tablet', 'capsule', 'bottle', 'vial', 'tube', 'sachet'] as u (u)}<option value={u}></option>{/each}
+        </datalist>
+        <label class="flex min-h-11 items-center gap-2 text-sm @sm:col-span-2">
+          <input type="checkbox" class="h-5 w-5 shrink-0" bind:checked={med.track_expiry} />
+          <span>Track expiry date <span class="muted text-xs">(on for medicines; turn off only for non-perishable items)</span></span>
+        </label>
+      </div>
+      {/if}
+    </details>
+  </form>
+</Dialog>
+
+<Dialog bind:open={editMedOpen} placement="right" title={editMedFor ? `Edit ${editMedFor.name}` : 'Edit medicine'} footer={editMedFooter} dirty={editMedDirty}>
+  <form id="ph-edit-med-form" class="grid grid-cols-1 gap-2 @sm:grid-cols-2" onsubmit={submitEditMedicine}>
+    <Field label="Name" forId="ph-edit-name" required class="@sm:col-span-2"><input id="ph-edit-name" class="input" required bind:value={editMed.name} /></Field>
+    <Field label="Code" forId="ph-edit-code" required hint="Changing the code changes it everywhere it is listed"><input id="ph-edit-code" class="input font-mono" required bind:value={editMed.code} /></Field>
+    <Field label="Generic name (optional)" forId="ph-edit-generic"><input id="ph-edit-generic" class="input" bind:value={editMed.generic_name} /></Field>
+    <Field label="Strength" forId="ph-edit-strength"><input id="ph-edit-strength" class="input" bind:value={editMed.strength} /></Field>
+    <Field label="Dosage form" forId="ph-edit-dosage-form">
+      <input id="ph-edit-dosage-form" class="input" list="ph-dosage-form-list" bind:value={editMed.dosage_form} />
+      <span class="mt-1 flex flex-wrap gap-1">
+        {#each ['Tablet', 'Capsule', 'Syrup', 'Injection', 'Cream', 'Drops'] as f (f)}
+          <button type="button" aria-pressed={editMed.dosage_form === f} class="min-h-9 rounded-full border border-border px-3 text-xs {editMed.dosage_form === f ? 'border-accent bg-accent text-accent-ink' : ''}" onclick={() => (editMed.dosage_form = f)}>{f}</button>
+        {/each}
+      </span>
+    </Field>
+    <Field label="Unit" forId="ph-edit-unit" hint="What one item is counted in">
+      <input id="ph-edit-unit" class="input" list="ph-unit-list" bind:value={editMed.unit} placeholder="tablet" />
+      <span class="mt-1 flex flex-wrap gap-1">
+        {#each ['tablet', 'capsule', 'bottle', 'vial', 'tube', 'sachet'] as u (u)}
+          <button type="button" aria-pressed={editMed.unit === u} class="min-h-9 rounded-full border border-border px-3 text-xs {editMed.unit === u ? 'border-accent bg-accent text-accent-ink' : ''}" onclick={() => (editMed.unit = u)}>{u}</button>
+        {/each}
+      </span>
+    </Field>
+    <Field label="Selling price (UGX)" forId="ph-edit-selling-price" required hint="Must be above UGX 0 to appear in prescribing"><input id="ph-edit-selling-price" class="input" type="text" inputmode="numeric" required bind:value={editMed.selling_price} /></Field>
+    <label class="flex min-h-11 items-center gap-2 text-sm @sm:col-span-2">
+      <input type="checkbox" class="h-5 w-5 shrink-0" bind:checked={editMed.track_expiry} />
+      <span>Track expiry date <span class="muted text-xs">(on for medicines; turn off only for non-perishable items)</span></span>
+    </label>
+  </form>
+</Dialog>
+
+{#snippet importFooter(requestClose: () => void)}
+  <div class="flex justify-end gap-2">
+    <Button type="button" class="min-h-11" onclick={requestClose}>Cancel</Button>
+    <Button variant="primary" class="min-h-11" loading={importing} disabled={importIncludedCount === 0} onclick={() => void runImport()}>
+      {importing ? `Importing ${importDoneCount}/${importTotalCount}…` : `Import ${importIncludedCount} medicine${importIncludedCount === 1 ? '' : 's'}`}
+    </Button>
+  </div>
+{/snippet}
+
+<Dialog bind:open={importOpen} placement="right" title="Import medicines" footer={importFooter} dirty={importText.trim() !== '' || importFileText !== ''}>
+  <div class="space-y-3">
+    <SegmentedControl ariaLabel="Import source" bind:value={importMode} options={[{ value: 'paste', label: 'Paste rows' }, { value: 'file', label: 'CSV file' }]} />
+    {#if importMode === 'paste'}
+      <Field label="Rows" forId="ph-import-text" hint="One medicine per line: Name, Strength, Dosage form, Unit, Selling price — then optional Code, Generic. A header row using those names is recognised too.">
+        <textarea id="ph-import-text" class="input" rows="8" bind:value={importText} placeholder={"Amoxicillin\t500mg\tCapsule\tcapsule\t2500\nParacetamol\t500mg\tTablet\ttablet\t300"}></textarea>
+      </Field>
+    {:else}
+      <div>
+        <span class="label">CSV file</span>
+        <div class="flex flex-wrap items-center gap-2">
+          <label class="btn min-h-11">
+            Choose CSV file…
+            <input type="file" accept=".csv,text/csv" class="hidden" onchange={onImportFile} />
+          </label>
+          <span class="muted text-sm">{importFileName || 'No file chosen'}</span>
+        </div>
+        <p class="muted mt-1 text-xs">Save supplier lists as CSV in Excel/Sheets first. Same column order as paste.</p>
+      </div>
+    {/if}
+    <div class="flex flex-wrap items-center gap-2">
+      <Button class="min-h-11" onclick={checkImportRows}>Check rows</Button>
+      <span class="muted text-sm">Nothing is added until you press Import.</span>
+    </div>
+    {#if importRows.length}
+      <div class="space-y-2">
+        <p class="label">Preview — {importRows.filter((r) => r.status === 'new').length} new · {importRows.filter((r) => r.status === 'exists').length} already exists · {importRows.filter((r) => r.status === 'invalid').length} invalid</p>
+        {#each importRows as row (row.key)}
+          <div class="flex flex-wrap items-center gap-2 rounded-lg border border-border p-2">
+            <input
+              type="checkbox"
+              class="h-5 w-5 shrink-0"
+              checked={row.include}
+              disabled={row.status === 'exists' || row.status === 'done'}
+              aria-label={`Include ${row.name || 'unnamed row'}`}
+              onchange={(e) => (importRows = importRows.map((r) => (r.key === row.key ? { ...r, include: e.currentTarget.checked } : r)))}
+            />
+            <div class="min-w-40 flex-1">
+              <span class="block font-semibold">{row.name || '(no name)'}</span>
+              <span class="muted block text-xs">{[row.strength, row.dosageForm, row.unit].filter(Boolean).join(' · ')}{#if row.code} · <span class="font-mono">{row.code}</span>{/if}</span>
+              {#if row.reason}<span class="block text-xs {row.status === 'failed' || row.status === 'invalid' ? 'font-semibold text-danger' : 'muted'}">{row.reason}</span>{/if}
+            </div>
+            <Badge variant={row.status === 'new' || row.status === 'done' ? 'ok' : row.status === 'exists' ? 'neutral' : 'bad'}>
+              {row.status === 'new' ? 'New' : row.status === 'exists' ? 'Already exists' : row.status === 'invalid' ? 'Invalid' : row.status === 'done' ? 'Imported' : 'Failed'}
+            </Badge>
+            <input
+              class="input cell-input w-32 text-right font-mono"
+              type="text"
+              inputmode="numeric"
+              value={row.price}
+              aria-label={`Price for ${row.name || 'unnamed row'}`}
+              disabled={row.status === 'done'}
+              oninput={(e) => updateImportPrice(row.key, e.currentTarget.value)}
+            />
+          </div>
+        {/each}
+      </div>
+    {/if}
+  </div>
+</Dialog>
+
+<AlertDialog
+  bind:open={removeMedOpen}
+  danger
+  title="Archive this medicine?"
+  description={removeMedFor ? `Archive ${removeMedFor.name} (${removeMedFor.code})? It will no longer be offered for prescribing or restocking. Its batches and prescription history stay intact, and it can be restored from the Archived segment if this was a mistake.` : ''}
+  confirmLabel={removingMed ? 'Archiving…' : 'Archive medicine'}
+  onConfirm={() => void submitRemoveMedicine()}
+/>

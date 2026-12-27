@@ -96,9 +96,9 @@
         {#if o.has_billing_account}
           <Badge variant="neutral" class="shrink-0">Account</Badge>
         {:else if (o.invoice_balance ?? 0) > 0}
-          <Badge variant="warning" class="shrink-0">Unpaid · {ugx(o.invoice_balance!)}</Badge>
+          <Badge variant="warn" class="shrink-0">Unpaid · {ugx(o.invoice_balance!)}</Badge>
         {:else if o.invoice_status === 'PAID'}
-          <Badge variant="success" class="shrink-0">Paid</Badge>
+          <Badge variant="ok" class="shrink-0">Paid</Badge>
         {/if}
         <Badge variant={badgeVariant(o.order.status)} class="shrink-0">{o.order.status}</Badge>
       </button>

@@ -670,18 +670,18 @@
               {#if q.pending_lab_count > 0 || q.completed_lab_count > 0 || q.invoice_id}
                 <span class="mt-1 flex flex-wrap items-center gap-1.5">
                   {#if q.pending_lab_count > 0}
-                    <Badge variant="warning">{q.pending_lab_count} lab{q.pending_lab_count === 1 ? '' : 's'} pending</Badge>
+                    <Badge variant="warn">{q.pending_lab_count} lab{q.pending_lab_count === 1 ? '' : 's'} pending</Badge>
                   {/if}
                   {#if q.completed_lab_count > 0}
-                    <Badge variant="success">{q.completed_lab_count} lab{q.completed_lab_count === 1 ? '' : 's'} ready</Badge>
+                    <Badge variant="ok">{q.completed_lab_count} lab{q.completed_lab_count === 1 ? '' : 's'} ready</Badge>
                   {/if}
                   {#if q.invoice_id}
                     {#if q.has_billing_account}
                       <Badge variant="neutral">Account</Badge>
                     {:else if (q.invoice_balance ?? 0) > 0}
-                      <Badge variant="warning">Unpaid {ugx(q.invoice_balance!)}</Badge>
+                      <Badge variant="warn">Unpaid {ugx(q.invoice_balance!)}</Badge>
                     {:else if q.invoice_status === 'PAID'}
-                      <Badge variant="success">Paid</Badge>
+                      <Badge variant="ok">Paid</Badge>
                     {/if}
                   {/if}
                 </span>
