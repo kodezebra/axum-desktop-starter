@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Button } from './ui/button/index.js';
   import { listPatients, type Patient } from '../api';
   import Field from './ui/Field.svelte';
   import CommandPicker, { type CommandOption } from './CommandPicker.svelte';
@@ -77,7 +78,7 @@
           <TriangleAlert size={11} aria-hidden="true" /> Allergy
         </span>
       {/if}
-      <button type="button" class="btn ml-auto shrink-0 px-1.5" aria-label="Clear patient" onclick={clear}><X size={14} /></button>
+      <Button variant="secondary" type="button" class="ml-auto shrink-0 px-1.5" aria-label="Clear patient" onclick={clear}><X size={14} /></Button>
     </div>
   {:else}
     <CommandPicker

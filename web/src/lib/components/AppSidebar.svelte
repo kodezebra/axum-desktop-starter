@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Button } from './ui/button/index.js';
   import {
     BookOpen, ChevronDown, LayoutGrid, LogOut, Receipt,
     Settings as SettingsIcon, Stethoscope, TriangleAlert, Users, X,
@@ -237,12 +238,12 @@
           <p class="truncate text-xs font-semibold">{user.username}</p>
           <p class="muted truncate text-[11px]">{roleLabel(user.role)}</p>
         </div>
-        <button type="button" class="btn shrink-0 px-1.5 py-1" title="Settings" aria-label="Settings" onclick={() => pickScreen('settings')}>
+        <Button variant="secondary" type="button" class="shrink-0 px-1.5 py-1" title="Settings" aria-label="Settings" onclick={() => pickScreen('settings')}>
           <SettingsIcon size={14} aria-hidden="true" />
-        </button>
-        <button type="button" class="btn shrink-0 px-1.5 py-1" title="Log out" aria-label="Log out" onclick={logoutAndClose}>
+        </Button>
+        <Button variant="secondary" type="button" class="shrink-0 px-1.5 py-1" title="Log out" aria-label="Log out" onclick={logoutAndClose}>
           <LogOut size={14} aria-hidden="true" />
-        </button>
+        </Button>
       </div>
     </Sidebar.Footer>
   </div>

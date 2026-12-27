@@ -23,7 +23,8 @@
     ugx,
   } from '../lib/api';
   import { applyTheme, showToast, store } from '../lib/store.svelte';
-  import { Button } from '../lib/components/ui/button/index.js';
+  import { Button, buttonVariants } from '../lib/components/ui/button/index.js';
+  import { cn } from '../lib/utils.js';
   import Field from '../lib/components/ui/Field.svelte';
   import { Download, Moon, Sun, LoaderCircle } from '@lucide/svelte';
   import * as ToggleGroup from '../lib/components/ui/toggle-group/index.js';
@@ -572,7 +573,7 @@
           </div>
           <div class="mt-3 flex flex-wrap items-center gap-2">
             <span class="label mb-0">Logo</span>
-            <label class="btn">
+            <label class={cn(buttonVariants({ variant: 'secondary' }))}>
               Upload logo…
               <input type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" class="hidden" onchange={onLogoFile} />
             </label>
@@ -679,12 +680,12 @@
       </p>
       <div class="flex flex-wrap gap-2">
         <Button variant="secondary" disabled={busy} onclick={exportPatients}><Download size={14} aria-hidden="true" /> Export patients JSON</Button>
-        <label class="btn" class:btn-primary={false}>
+        <label class={cn(buttonVariants({ variant: 'secondary' }))}>
           Import patients…
           <input type="file" accept=".json,application/json" class="hidden" onchange={importPatients} />
         </label>
         <Button variant="secondary" disabled={busy} onclick={doBackup}>Download backup</Button>
-        <label class="btn btn-danger">
+        <label class={cn(buttonVariants({ variant: 'destructive' }))}>
           Restore database…
           <input type="file" accept=".db,application/octet-stream" class="hidden" onchange={doRestore} />
         </label>

@@ -74,11 +74,7 @@ import { Badge } from '../../lib/components/ui/badge/index.js';
   </div>
   <div class="flex flex-col gap-2" aria-label="Lab orders">
     {#each filteredOrders as o (o.order.id)}
-      <button
-        type="button"
-        class="btn min-h-[60px] w-full justify-start gap-3 px-4 py-2 text-left"
-        onclick={() => onopen(o.order.id)}
-      >
+      <Button variant="secondary" type="button" class="min-h-[60px] w-full justify-start gap-3 px-4 py-2 text-left" onclick={() => onopen(o.order.id)}>
         <span class="min-w-0 flex-1 leading-tight">
           <span class="block truncate text-[15px] font-semibold" title={`${o.order.order_number} · ${o.patient_number}`}>
             {o.patient_name}
@@ -98,7 +94,7 @@ import { Badge } from '../../lib/components/ui/badge/index.js';
           <Badge variant="success" class="shrink-0">Paid</Badge>
         {/if}
         <Badge variant={badgeVariant(o.order.status)} class="shrink-0">{o.order.status}</Badge>
-      </button>
+      </Button>
     {/each}
     {#if loading}
       <p class="muted py-6 text-center text-sm">Loading orders…</p>

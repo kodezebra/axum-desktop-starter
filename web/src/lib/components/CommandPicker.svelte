@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Button } from './ui/button/index.js';
   import { Combobox, Command, Popover } from 'bits-ui';
   import { Check, ChevronDown, Loader2, Search, X } from '@lucide/svelte';
   import { tick } from 'svelte';
@@ -275,7 +276,7 @@
   {#if error}
     <div class="flex items-center justify-center gap-2 px-3 py-2 text-sm" role="alert">
       <span class="text-danger">{error}</span>
-      {#if onRetry}<button type="button" class="btn shrink-0 px-2 py-0.5 text-xs" onclick={() => onRetry?.()}>Retry</button>{/if}
+      {#if onRetry}<Button variant="secondary" type="button" class="shrink-0 px-2 py-0.5 text-xs" onclick={() => onRetry?.()}>Retry</Button>{/if}
     </div>
   {:else if loading}
     <div class="flex items-center justify-center gap-2 py-6 text-sm" role="status">
@@ -318,19 +319,13 @@
       />
       {#if loading}<Loader2 size={14} class="muted shrink-0 animate-spin" aria-hidden="true" />{/if}
       {#if value && selectedOption}
-        <button type="button" class="btn shrink-0 px-1.5" aria-label={`Clear ${ariaLabel.toLowerCase()}`} onclick={clearCombo}>
+        <Button variant="secondary" type="button" class="shrink-0 px-1.5" aria-label={`Clear ${ariaLabel.toLowerCase()}`} onclick={clearCombo}>
           <X size={14} />
-        </button>
+        </Button>
       {/if}
-      <button
-        type="button"
-        tabindex="-1"
-        class="btn shrink-0 px-1.5"
-        aria-label="Show suggestions"
-        onclick={toggleCombo}
-      >
+      <Button variant="secondary" type="button" tabindex="-1" class="shrink-0 px-1.5" aria-label="Show suggestions" onclick={toggleCombo}>
         <ChevronDown size={15} class="muted" aria-hidden="true" />
-      </button>
+      </Button>
     </div>
     <Combobox.Portal>
       <Combobox.Content
@@ -352,7 +347,7 @@
                 {#if loading}<Loader2 size={12} class="animate-spin" aria-hidden="true" /><span class="muted">Searching…</span>{/if}
                 {#if error}
                   <span class="text-danger">{error}</span>
-                  {#if onRetry}<button type="button" class="btn ml-auto shrink-0 px-2 py-0.5 text-xs" onclick={() => onRetry?.()}>Retry</button>{/if}
+                  {#if onRetry}<Button variant="secondary" type="button" class="ml-auto shrink-0 px-2 py-0.5 text-xs" onclick={() => onRetry?.()}>Retry</Button>{/if}
                 {/if}
               </div>
             {/if}
@@ -437,7 +432,7 @@
               {#if error}
                 <div class="flex items-center justify-center gap-2 px-3 py-2 text-sm" role="alert">
                   <span class="text-danger">{error}</span>
-                  {#if onRetry}<button type="button" class="btn shrink-0 px-2 py-0.5 text-xs" onclick={() => onRetry?.()}>Retry</button>{/if}
+                  {#if onRetry}<Button variant="secondary" type="button" class="shrink-0 px-2 py-0.5 text-xs" onclick={() => onRetry?.()}>Retry</Button>{/if}
                 </div>
               {/if}
               <Command.Empty class="muted py-6 text-center text-sm">{emptyText}</Command.Empty>

@@ -735,16 +735,9 @@ import { Badge } from '../lib/components/ui/badge/index.js';
                   <DropdownMenu.Root>
                     <DropdownMenu.Trigger>
                       {#snippet child({ props })}
-                        <button
-                          type="button"
-                          class="btn min-h-10 px-2"
-                          aria-label={`More actions for ${who(q)}`}
-                          title="More actions"
-                          disabled={anyPending}
-                          {...props}
-                        >
+                        <Button variant="secondary" type="button" class="min-h-10 px-2" aria-label={`More actions for ${who(q)}`} title="More actions" disabled={anyPending} {...props}>
                           <MoreHorizontal size={17} aria-hidden="true" />
-                        </button>
+                        </Button>
                       {/snippet}
                     </DropdownMenu.Trigger>
                     <DropdownMenu.Content class="w-60 rounded-lg" align="end">

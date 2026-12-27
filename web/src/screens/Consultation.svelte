@@ -1218,11 +1218,12 @@ import { Badge } from '../lib/components/ui/badge/index.js';
               : s.id === 'rx'
                 ? detail.prescriptions.length > 0
                 : false}
-      <button
+      <Button
         type="button"
         role="tab"
         aria-selected={section === s.id}
-        class="btn min-h-11 shrink-0 px-4 {section === s.id ? 'btn-primary' : ''}"
+        variant={section === s.id ? 'default' : 'secondary'}
+        class="min-h-11 shrink-0 px-4"
         onclick={() => { section = s.id; sectionManual = true; }}
       >
         {#if s.id !== 'review'}
@@ -1238,7 +1239,7 @@ import { Badge } from '../lib/components/ui/badge/index.js';
         {#if s.id === 'rx' && detail.prescriptions.length > 0}
           <span class="text-xs opacity-75">{detail.prescriptions.length}</span>
         {/if}
-      </button>
+      </Button>
     {/each}
   </div>
 
@@ -1431,9 +1432,9 @@ import { Badge } from '../lib/components/ui/badge/index.js';
                   </button>
                 {/if}
               {/each}
-              <button type="button" class="btn min-h-10 min-w-10 ml-auto px-2" aria-label={`Dismiss ${a.rule.label} suggestions`} onclick={() => (dismissedRules = [...dismissedRules, a.rule.label])}>
+              <Button variant="secondary" type="button" class="min-h-10 min-w-10 ml-auto px-2" aria-label={`Dismiss ${a.rule.label} suggestions`} onclick={() => (dismissedRules = [...dismissedRules, a.rule.label])}>
                 <X size={13} aria-hidden="true" />
-              </button>
+              </Button>
             </div>
           {/each}
         </section>
@@ -1530,7 +1531,7 @@ import { Badge } from '../lib/components/ui/badge/index.js';
                   </span>
                   {#if i === editingRxIndex}<Badge variant="outline">Editing</Badge>{/if}
                   <Button variant="secondary" class="min-h-10" disabled={editingRxIndex !== null || readOnly} onclick={() => editRxLine(i)}>Edit</Button>
-                  <button type="button" class="btn min-h-10 min-w-10 px-2" aria-label={`Remove ${line.medicine_name}`} disabled={editingRxIndex !== null || readOnly} onclick={() => removeRxLine(i)}><X size={16} aria-hidden="true" /></button>
+                  <Button variant="secondary" type="button" class="min-h-10 min-w-10 px-2" aria-label={`Remove ${line.medicine_name}`} disabled={editingRxIndex !== null || readOnly} onclick={() => removeRxLine(i)}><X size={16} aria-hidden="true" /></Button>
                 </li>
               {/each}
             </ul>
@@ -1561,9 +1562,9 @@ import { Badge } from '../lib/components/ui/badge/index.js';
                     </button>
                   {/if}
                 {/each}
-                <button type="button" class="btn min-h-10 min-w-10 ml-auto px-2" aria-label={`Dismiss ${a.rule.label} suggestions`} onclick={() => (dismissedRules = [...dismissedRules, a.rule.label])}>
+                <Button variant="secondary" type="button" class="min-h-10 min-w-10 ml-auto px-2" aria-label={`Dismiss ${a.rule.label} suggestions`} onclick={() => (dismissedRules = [...dismissedRules, a.rule.label])}>
                   <X size={13} aria-hidden="true" />
-                </button>
+                </Button>
               </div>
             {/each}
           </div>
@@ -1575,7 +1576,7 @@ import { Badge } from '../lib/components/ui/badge/index.js';
               <div class="input flex items-center gap-2">
                 <span class="min-w-0 truncate font-medium">{selectedMed?.name ?? medName(rx.medicine_id)}</span>
                 {#if selectedMed}<span class={`shrink-0 text-xs ${selectedMed.quantity_remaining === 0 ? 'font-semibold text-danger' : 'muted'}`}>stock {selectedMed.quantity_remaining}</span>{/if}
-                <button type="button" class="btn min-h-10 min-w-10 ml-auto shrink-0 px-2" aria-label="Clear medicine" onclick={clearMed}><X size={14} /></button>
+                <Button variant="secondary" type="button" class="min-h-10 min-w-10 ml-auto shrink-0 px-2" aria-label="Clear medicine" onclick={clearMed}><X size={14} /></Button>
               </div>
             {:else}
               <CommandPicker

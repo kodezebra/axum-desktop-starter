@@ -132,15 +132,10 @@
 
   <div class="grid items-start gap-5 lg:grid-cols-[280px_minmax(0,1fr)]">
     <aside aria-label="Help topics" class="space-y-4 lg:sticky lg:top-0">
-      <button
-        type="button"
-        class="btn w-full justify-between lg:hidden"
-        aria-expanded={tocOpen}
-        onclick={() => (tocOpen = !tocOpen)}
-      >
+      <Button variant="secondary" type="button" class="w-full justify-between lg:hidden" aria-expanded={tocOpen} onclick={() => (tocOpen = !tocOpen)}>
         <span>Browse help topics</span>
         <ChevronRight size={16} aria-hidden="true" class={tocOpen ? 'rotate-90' : ''} />
-      </button>
+      </Button>
       <div class="space-y-4 {tocOpen ? '' : 'hidden'} lg:block">
         <div>
           <label class="label" for="help-search">Search help</label>
@@ -274,7 +269,7 @@
                 {#each article.related as slug (slug)}
                   {@const rel = findArticle(slug)}
                   {#if rel}
-                    <button type="button" class="btn" onclick={() => openArticle(slug)}>{rel.title}</button>
+                    <Button variant="secondary" type="button" onclick={() => openArticle(slug)}>{rel.title}</Button>
                   {/if}
                 {/each}
               </div>
@@ -348,10 +343,10 @@
                 <p class="muted mb-2 text-sm">{cat.blurb}</p>
                 <div class="flex flex-wrap gap-2">
                   {#each cat.items as a (a.slug)}
-                    <button type="button" class="btn" onclick={() => openArticle(a.slug)}>
+                    <Button variant="secondary" type="button" onclick={() => openArticle(a.slug)}>
                       {a.title}
                       {#if forYou(a)}<span class="text-[11px] font-semibold text-success">For you</span>{/if}
-                    </button>
+                    </Button>
                   {/each}
                 </div>
               </section>

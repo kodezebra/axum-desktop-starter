@@ -16,12 +16,12 @@
   import { showToast } from '../../lib/store.svelte';
   import { Input } from '../../lib/components/ui/input/index.js';
   let searchRef = $state<HTMLInputElement | null>(null);
-  import { Button } from '../../lib/components/ui/button/index.js';
+  import { Button, buttonVariants } from '../../lib/components/ui/button/index.js';
   import Field from '../../lib/components/ui/Field.svelte';
   import { Plus, TriangleAlert, X, LoaderCircle } from '@lucide/svelte';
   import * as AlertDialog from '../../lib/components/ui/alert-dialog/index.js';
   import * as Dialog from '../../lib/components/ui/dialog/index.js';
-  import { focusFirstField } from '../../lib/utils.js';
+  import { cn, focusFirstField } from '../../lib/utils.js';
   let discardAdd = $state(false);
   let discardEdit = $state(false);
   let discardImport = $state(false);
@@ -614,7 +614,7 @@
       <div class="mb-3 flex flex-wrap items-center gap-2 rounded-lg border border-border bg-accent-soft px-3 py-2 text-sm" role="status">
         <span><strong>{justCreated.name}</strong> added.</span>
         <Button class="min-h-10" variant="default" onclick={() => justCreated && openQuickRestock(justCreated)}>Receive stock now</Button>
-        <button type="button" class="btn ml-auto min-h-10 min-w-10 shrink-0 px-2" aria-label="Dismiss" onclick={() => (justCreated = null)}><X size={16} aria-hidden="true" /></button>
+        <Button variant="secondary" type="button" class="ml-auto min-h-10 min-w-10 shrink-0 px-2" aria-label="Dismiss" onclick={() => (justCreated = null)}><X size={16} aria-hidden="true" /></Button>
       </div>
     {/if}
     <p class="muted mb-2 text-xs">Archive hides a medicine from the catalogue and prescribing — its stock batches and prescription history stay intact, and archived medicines can be restored. A medicine with stock on the shelf cannot be archived until the stock is written off. Medicines priced UGX 0 are hidden from prescribing — find them under “Needs price”.</p>
@@ -887,7 +887,7 @@
         <TriangleAlert size={15} aria-hidden="true" />
         <span><strong>{duplicateMed.name}</strong> ({duplicateMed.code}) already exists — stock {duplicateMed.quantity_remaining}. Adding it again would split the stock.</span>
         <Button class="min-h-10" variant="default" onclick={() => { const m = duplicateMed; addMedOpen = false; if (m) openQuickRestock(m); }}>Receive stock instead</Button>
-        <button type="button" class="btn min-h-10 min-w-10 shrink-0 px-2" aria-label="Dismiss duplicate warning" onclick={() => (duplicateMed = null)}><X size={16} aria-hidden="true" /></button>
+        <Button variant="secondary" type="button" class="min-h-10 min-w-10 shrink-0 px-2" aria-label="Dismiss duplicate warning" onclick={() => (duplicateMed = null)}><X size={16} aria-hidden="true" /></Button>
       </div>
     {:else if nameDuplicate}
       <p class="text-sm font-semibold text-danger @sm:col-span-2" role="alert">A medicine named “{nameDuplicate.name}” ({nameDuplicate.code}) already exists — check before adding a duplicate.</p>
@@ -1138,7 +1138,7 @@
       <div>
         <span class="label">CSV file</span>
         <div class="flex flex-wrap items-center gap-2">
-          <label class="btn min-h-11">
+          <label class={cn(buttonVariants({ variant: 'secondary' }), 'min-h-11')}>
             Choose CSV file…
             <input type="file" accept=".csv,text/csv" class="hidden" onchange={onImportFile} />
           </label>

@@ -601,9 +601,9 @@ import { Badge } from '../lib/components/ui/badge/index.js';
           </div>
           {#if billingMode === 'per_service' && balanceDue > 0}
             <div class="flex flex-wrap gap-2">
-              <button type="button" class="btn min-h-10" aria-pressed={tendered === nextStepDue} onclick={() => (payment.amount = String(nextStepDue))}>{nextDueStep ? `${nextDueStep.label} due` : 'Step due'} {ugx(nextStepDue)}</button>
+              <Button variant="secondary" type="button" class="min-h-10" aria-pressed={tendered === nextStepDue} onclick={() => (payment.amount = String(nextStepDue))}>{nextDueStep ? `${nextDueStep.label} due` : 'Step due'} {ugx(nextStepDue)}</Button>
               {#if nextStepDue !== balanceDue}
-                <button type="button" class="btn min-h-10" aria-pressed={tendered === balanceDue} onclick={() => (payment.amount = String(balanceDue))}>Full balance {ugx(balanceDue)}</button>
+                <Button variant="secondary" type="button" class="min-h-10" aria-pressed={tendered === balanceDue} onclick={() => (payment.amount = String(balanceDue))}>Full balance {ugx(balanceDue)}</Button>
               {/if}
             </div>
           {/if}
@@ -803,7 +803,7 @@ import { Badge } from '../lib/components/ui/badge/index.js';
                   <span class={p.voided_at ? 'line-through' : 'font-semibold'}>{p.patient_name}</span>
                   <span class="muted block font-mono text-xs">{p.patient_number}</span>
                 </td>
-                <td><button type="button" class="btn min-h-10 px-2 font-mono text-xs" onclick={() => { billingTab = 'collect'; openInvoice(p.invoice_id); }}>{p.invoice_number}</button></td>
+                <td><Button variant="secondary" type="button" class="min-h-10 px-2 font-mono text-xs" onclick={() => { billingTab = 'collect'; openInvoice(p.invoice_id); }}>{p.invoice_number}</Button></td>
                 <td>
                   {methodLabel(p.payment_method)}{#if p.reference_number}<span class="muted block text-xs">{p.reference_number}</span>{/if}
                   {#if p.voided_at}<span class="block text-xs font-semibold">Voided{#if p.void_reason} · {p.void_reason}{/if}</span>{/if}

@@ -12,13 +12,13 @@
   } from '../lib/api';
   import { showToast, store } from '../lib/store.svelte';
   import { createQuery, keepPreviousData, useQueryClient } from '@tanstack/svelte-query';
-  import { Button } from '../lib/components/ui/button/index.js';
+  import { Button, buttonVariants } from '../lib/components/ui/button/index.js';
 import { LoaderCircle, X } from '@lucide/svelte';
   import { Badge } from '../lib/components/ui/badge/index.js';
   import Field from '../lib/components/ui/Field.svelte';
   import * as Dialog from '../lib/components/ui/dialog/index.js';
   import * as AlertDialog from '../lib/components/ui/alert-dialog/index.js';
-  import { focusFirstField } from '../lib/utils.js';
+  import { cn, focusFirstField } from '../lib/utils.js';
   import { Input } from '../lib/components/ui/input/index.js';
   import { Textarea } from '../lib/components/ui/textarea/index.js';
   import { Checkbox } from '../lib/components/ui/checkbox/index.js';
@@ -245,7 +245,7 @@ import { LoaderCircle, X } from '@lucide/svelte';
     <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
       <h3 class="font-semibold">Reference datasets</h3>
       {#if isAdmin}
-        <label class="btn inline-flex cursor-pointer items-center gap-2">
+        <label class={cn(buttonVariants({ variant: 'secondary' }), 'inline-flex cursor-pointer items-center gap-2')}>
           <input
             type="file"
             accept=".json,application/json"

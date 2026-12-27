@@ -314,11 +314,7 @@ import { Badge } from '../../lib/components/ui/badge/index.js';
     <div class="flex flex-col gap-2" aria-label="Pending prescriptions">
       {#each filteredPending as v (v.prescription.id)}
         {@const bill = billBadge(v)}
-        <button
-          type="button"
-          class="btn min-h-[60px] w-full justify-start gap-3 px-4 py-2 text-left"
-          onclick={() => onSelect(v.prescription.id)}
-        >
+        <Button variant="secondary" type="button" class="min-h-[60px] w-full justify-start gap-3 px-4 py-2 text-left" onclick={() => onSelect(v.prescription.id)}>
           <span class="min-w-0 flex-1 leading-tight">
             <span class="block truncate text-[15px] font-semibold" title={`${v.prescription.prescription_number} · ${v.patient_number}`}>{v.patient_name}</span>
             <span class="block truncate font-mono text-xs opacity-75">{v.prescription.prescription_number} · {v.patient_number}</span>
@@ -327,7 +323,7 @@ import { Badge } from '../../lib/components/ui/badge/index.js';
           {#if v.allergies}<span class="shrink-0 rounded-full border border-danger px-2 py-0.5 text-[11px] font-semibold text-danger">Allergy</span>{/if}
           {#if bill}<Badge variant={bill.variant} class="shrink-0">{bill.label}</Badge>{/if}
           <Badge variant={badgeVariant(v.prescription.status)} class="shrink-0">{v.prescription.status}</Badge>
-        </button>
+        </Button>
       {/each}
       {#if pendingLoading}
         <p class="muted py-6 text-center text-sm">Loading pending prescriptions…</p>

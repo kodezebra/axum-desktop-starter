@@ -95,17 +95,17 @@
           <span class="h-2 w-2 rounded-full bg-current" aria-hidden="true"></span>
           {online ? 'Online' : 'Offline'}
         </span>
-        <button type="button" class="btn px-2 sm:px-3" aria-label="Help and user manual" title="Help &amp; user manual (Ctrl+/)" onclick={() => onHelp()}>
+        <Button variant="secondary" type="button" class="px-2 sm:px-3" aria-label="Help and user manual" title="Help &amp; user manual (Ctrl+/)" onclick={() => onHelp()}>
           <BookOpen size={17} aria-hidden="true" /> <span class="hidden sm:inline">Help</span>
-        </button>
+        </Button>
         <DropdownMenu.Root>
           <DropdownMenu.Trigger>
             {#snippet child({ props })}
-              <button type="button" class="btn px-2" aria-label="Account menu for {user.username}" title={user.username} {...props}>
+              <Button variant="secondary" type="button" class="px-2" aria-label="Account menu for {user.username}" title={user.username} {...props}>
                 <span class="flex h-7 w-7 items-center justify-center rounded-full text-xs font-bold bg-primary text-accent-ink" aria-hidden="true">{initials(user.username)}</span>
                 <span class="hidden text-sm font-medium md:inline">{user.username}</span>
                 <ChevronDown size={14} class="muted" aria-hidden="true" />
-              </button>
+              </Button>
             {/snippet}
           </DropdownMenu.Trigger>
           <DropdownMenu.Content class="w-56 rounded-lg" align="end">
@@ -134,14 +134,9 @@
     {/if}
 
     {#if showTop}
-      <button
-        type="button"
-        class="btn fixed bottom-4 left-4 z-50 min-h-11 shadow-lg md:hidden"
-        aria-label="Back to top"
-        onclick={() => mainEl?.scrollTo({ top: 0, behavior: 'smooth' })}
-      >
+      <Button variant="secondary" type="button" class="fixed bottom-4 left-4 z-50 min-h-11 shadow-lg md:hidden" aria-label="Back to top" onclick={() => mainEl?.scrollTo({ top: 0, behavior: 'smooth' })}>
         ↑ Top
-      </button>
+      </Button>
     {/if}
     <div
       bind:this={mainEl}

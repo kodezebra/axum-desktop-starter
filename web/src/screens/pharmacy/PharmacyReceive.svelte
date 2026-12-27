@@ -372,7 +372,7 @@
             <div class="flex items-center gap-1.5">
               <Input id="ph-batch" class="min-h-11 text-[15px] flex-1" disabled={stock.auto_batch_number} placeholder={stock.auto_batch_number ? currentBatchPreview : 'Pack batch (optional)'} bind:value={stock.batch_number} />
               {#if stock.auto_batch_number}
-                <button type="button" class="btn min-h-10 min-w-10 shrink-0 px-2" aria-label="Clear generated batch number" onclick={clearAutoBatch}><X size={16} aria-hidden="true" /></button>
+                <Button variant="secondary" type="button" class="min-h-10 min-w-10 shrink-0 px-2" aria-label="Clear generated batch number" onclick={clearAutoBatch}><X size={16} aria-hidden="true" /></Button>
               {:else}
                 <Button type="button" class="min-h-10" variant="ghost" onclick={generateBatch}>Generate</Button>
               {/if}
@@ -419,7 +419,7 @@
                 <td>{ugx(l.quantity * l.purchase_price)}</td>
                 <td class="whitespace-nowrap">
                   <Button variant="secondary" type="button" class="min-h-10" disabled={editingIndex !== null} onclick={() => editLine(i)}>Edit</Button>
-                  <button type="button" class="btn min-h-10 min-w-10 px-2" aria-label={`Remove line ${i + 1}`} disabled={editingIndex !== null} onclick={() => removeLine(i)}><X size={16} aria-hidden="true" /></button>
+                  <Button variant="secondary" type="button" class="min-h-10 min-w-10 px-2" aria-label={`Remove line ${i + 1}`} disabled={editingIndex !== null} onclick={() => removeLine(i)}><X size={16} aria-hidden="true" /></Button>
                 </td>
               </tr>
             {/each}
