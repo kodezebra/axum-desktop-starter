@@ -12,7 +12,7 @@
   import { showToast } from '../lib/store.svelte';
   import Button from '../lib/components/ui/Button.svelte';
   import Field from '../lib/components/ui/Field.svelte';
-  import { Plus, Wallet } from 'lucide-svelte';
+  import { Plus, Wallet } from '@lucide/svelte';
   import Badge, { badgeVariant } from '../lib/components/ui/Badge.svelte';
   import Select from '../lib/components/ui/Select.svelte';
   import Dialog from '../lib/components/ui/Dialog.svelte';

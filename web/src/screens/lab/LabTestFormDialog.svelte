@@ -6,7 +6,7 @@
   import Field from '../../lib/components/ui/Field.svelte';
   import Select from '../../lib/components/ui/Select.svelte';
   import { showToast } from '../../lib/store.svelte';
-  import { FlaskConical, Layers, Plus, X } from 'lucide-svelte';
+  import { FlaskConical, Layers, Plus, X } from '@lucide/svelte';
   import {
     GROUP_TEMPLATES,
     QUICK_PRESETS,

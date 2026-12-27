@@ -17,7 +17,7 @@
   import SearchInput from '../../lib/components/ui/SearchInput.svelte';
   import Button from '../../lib/components/ui/Button.svelte';
   import Field from '../../lib/components/ui/Field.svelte';
-  import { Plus, TriangleAlert, X } from 'lucide-svelte';
+  import { Plus, TriangleAlert, X } from '@lucide/svelte';
   import AlertDialog from '../../lib/components/ui/AlertDialog.svelte';
   import Dialog from '../../lib/components/ui/Dialog.svelte';
   import SegmentedControl from '../../lib/components/ui/SegmentedControl.svelte';

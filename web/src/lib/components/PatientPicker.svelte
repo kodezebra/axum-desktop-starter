@@ -3,7 +3,7 @@
   import Field from './ui/Field.svelte';
   import CommandPicker, { type CommandOption } from './CommandPicker.svelte';
   import { createPickerSearch } from '../pickerSearch.svelte';
-  import { TriangleAlert, X } from 'lucide-svelte';
+  import { TriangleAlert, X } from '@lucide/svelte';
 
   let {
     onselect,

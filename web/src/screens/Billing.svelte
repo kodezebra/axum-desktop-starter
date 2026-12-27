@@ -30,7 +30,7 @@
 import SearchInput from '../lib/components/ui/SearchInput.svelte';
   import Field from '../lib/components/ui/Field.svelte';
   import { showToast, store } from '../lib/store.svelte';
-  import { ArrowLeft, Printer, TriangleAlert, Wallet } from 'lucide-svelte';
+  import { ArrowLeft, Printer, TriangleAlert, Wallet } from '@lucide/svelte';
   import { escapeHtml, letterhead, loadFacility, metaStrip, paperDate, patientAge } from '../lib/printReport';
   import PrintPreview from '../lib/components/PrintPreview.svelte';
   import DatePicker from '../lib/components/ui/DatePicker.svelte';

@@ -12,9 +12,9 @@
   },
   "dependencies": {
     "@internationalized/date": "3.12.4",
+    "@lucide/svelte": "^1.96.0",
     "@tanstack/svelte-query": "^6.4.12",
-    "bits-ui": "^2.24.1",
-    "lucide-svelte": "^1.0.1",
+    "bits-ui": "^2.24.3",
     "svelte": "^5.61.1"
   },
   "devDependencies": {
@@ -29,6 +29,7 @@
     "svelte-check": "^4.8.1",
     "tailwind-variants": "^3.3.0",
     "tailwindcss": "^4.3.5",
+    "tw-animate-css": "^1.5.0",
     "typescript": "^6",
     "vite": "^8.4.4",
     "vitest": "^5.1.2"

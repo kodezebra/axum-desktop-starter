@@ -9,7 +9,7 @@
   import Field from '../../lib/components/ui/Field.svelte';
   import SegmentedControl from '../../lib/components/ui/SegmentedControl.svelte';
   import { selectPatient, showToast, store } from '../../lib/store.svelte';
-  import { Plus } from 'lucide-svelte';
+  import { Plus } from '@lucide/svelte';
 
   let {
     open = $bindable(false),

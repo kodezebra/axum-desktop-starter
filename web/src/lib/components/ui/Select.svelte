@@ -1,6 +1,6 @@
 <script lang="ts">
   import { Select } from 'bits-ui';
-  import { Check, ChevronDown } from 'lucide-svelte';
+  import { Check, ChevronDown } from '@lucide/svelte';
   import { preferredSide } from '../../pickerUtils';
 
   export interface Option {

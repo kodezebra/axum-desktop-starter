@@ -67,7 +67,7 @@
   });
   import {
     BookOpen, LogIn, Plus, TriangleAlert,
-  } from 'lucide-svelte';
+  } from '@lucide/svelte';
   import { onMount } from 'svelte';
 
   let booted = $state(false);

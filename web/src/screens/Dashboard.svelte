@@ -2,7 +2,7 @@
   import { dashboard, ugx } from '../lib/api';
   import { createQuery } from '@tanstack/svelte-query';
   import { go, roleCan, store } from '../lib/store.svelte';
-  import { Activity, Clock, FlaskConical, Package, Receipt, TriangleAlert } from 'lucide-svelte';
+  import { Activity, Clock, FlaskConical, Package, Receipt, TriangleAlert } from '@lucide/svelte';
 
   const summaryQuery = createQuery(() => ({
     queryKey: ['dashboard'],

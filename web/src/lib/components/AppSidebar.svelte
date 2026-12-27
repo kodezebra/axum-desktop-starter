@@ -2,7 +2,7 @@
   import {
     BookOpen, ChevronDown, LayoutGrid, LogOut, Receipt,
     Settings as SettingsIcon, Stethoscope, TriangleAlert, Users,
-  } from 'lucide-svelte';
+  } from '@lucide/svelte';
   import * as Sidebar from '$lib/components/ui/sidebar/index.js';
   import { useSidebar } from '$lib/components/ui/sidebar/context.svelte.js';
   import * as DropdownMenu from '$lib/components/ui/dropdown-menu/index.js';

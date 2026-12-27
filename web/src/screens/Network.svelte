@@ -2,7 +2,7 @@
   import { getDiagnostics, getHealth, quitServer, restartServer } from '../lib/api';
   import Button from '../lib/components/ui/Button.svelte';
   import { showToast } from '../lib/store.svelte';
-  import { Power, RotateCcw } from 'lucide-svelte';
+  import { Power, RotateCcw } from '@lucide/svelte';
   import AlertDialog from '../lib/components/ui/AlertDialog.svelte';
   import { onMount } from 'svelte';
   import { createQuery } from '@tanstack/svelte-query';

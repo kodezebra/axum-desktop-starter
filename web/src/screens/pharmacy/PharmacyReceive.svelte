@@ -10,7 +10,7 @@
   import { showToast } from '../../lib/store.svelte';
   import Button from '../../lib/components/ui/Button.svelte';
   import Field from '../../lib/components/ui/Field.svelte';
-  import { Plus, X } from 'lucide-svelte';
+  import { Plus, X } from '@lucide/svelte';
   import AlertDialog from '../../lib/components/ui/AlertDialog.svelte';
   import DatePicker from '../../lib/components/ui/DatePicker.svelte';
   import Select from '../../lib/components/ui/Select.svelte';

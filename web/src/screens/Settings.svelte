@@ -25,7 +25,7 @@
   import { applyTheme, showToast, store } from '../lib/store.svelte';
   import Button from '../lib/components/ui/Button.svelte';
   import Field from '../lib/components/ui/Field.svelte';
-  import { Download, Moon, Sun } from 'lucide-svelte';
+  import { Download, Moon, Sun } from '@lucide/svelte';
   import SegmentedControl from '../lib/components/ui/SegmentedControl.svelte';
   import AlertDialog from '../lib/components/ui/AlertDialog.svelte';
   import { escapeHtml, facilityAddressLine, invalidateFacilityCache, letterhead, loadFacility } from '../lib/printReport';

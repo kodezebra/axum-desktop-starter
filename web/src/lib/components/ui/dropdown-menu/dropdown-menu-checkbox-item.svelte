@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Check, Minus } from 'lucide-svelte';
+  import { Check, Minus } from '@lucide/svelte';
 	import { DropdownMenu as DropdownMenuPrimitive } from "bits-ui";
 	import { cn, type WithoutChildrenOrChild } from "$lib/utils.js";
 	import type { Snippet } from "svelte";

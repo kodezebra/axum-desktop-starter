@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { Activity } from 'lucide-svelte';
+  import type { Activity } from '@lucide/svelte';
 
   export interface SegmentOption {
     value: string;

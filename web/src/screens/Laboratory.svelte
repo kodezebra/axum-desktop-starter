@@ -4,7 +4,7 @@
   import Button from '../lib/components/ui/Button.svelte';
   import Tabs from '../lib/components/ui/Tabs.svelte';
   import { showToast, store } from '../lib/store.svelte';
-  import { Plus } from 'lucide-svelte';
+  import { Plus } from '@lucide/svelte';
   import LabCatalogue from './lab/LabCatalogue.svelte';
   import LabNewOrderDialog from './lab/LabNewOrderDialog.svelte';
   import LabOrderDetail from './lab/LabOrderDetail.svelte';

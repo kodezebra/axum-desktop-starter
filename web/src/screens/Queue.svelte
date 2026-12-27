@@ -34,7 +34,7 @@
   import { roleCan, selectPatient, showToast, store } from '../lib/store.svelte';
   import SearchInput from '../lib/components/ui/SearchInput.svelte';
   import { createQuery, useQueryClient } from '@tanstack/svelte-query';
-  import { ArrowLeft, ChevronRight, MoreHorizontal, Plus, TriangleAlert } from 'lucide-svelte';
+  import { ArrowLeft, ChevronRight, MoreHorizontal, Plus, TriangleAlert } from '@lucide/svelte';
   import Dialog from '../lib/components/ui/Dialog.svelte';
   import * as DropdownMenu from '../lib/components/ui/dropdown-menu/index.js';
 

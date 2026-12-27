@@ -15,7 +15,7 @@
 import SearchInput from '../lib/components/ui/SearchInput.svelte';
   import { createQuery, keepPreviousData, useQueryClient } from '@tanstack/svelte-query';
   import Dialog from '../lib/components/ui/Dialog.svelte';
-  import { Plus, Settings as SettingsIcon, TriangleAlert } from 'lucide-svelte';
+  import { Plus, Settings as SettingsIcon, TriangleAlert } from '@lucide/svelte';
   import DatePicker from '../lib/components/ui/DatePicker.svelte';
   import Select from '../lib/components/ui/Select.svelte';
   import SegmentedControl from '../lib/components/ui/SegmentedControl.svelte';

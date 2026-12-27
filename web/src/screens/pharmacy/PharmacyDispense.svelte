@@ -12,7 +12,7 @@
   import { showToast } from '../../lib/store.svelte';
   import SearchInput from '../../lib/components/ui/SearchInput.svelte';
   import Button from '../../lib/components/ui/Button.svelte';
-  import { ArrowLeft, TriangleAlert } from 'lucide-svelte';
+  import { ArrowLeft, TriangleAlert } from '@lucide/svelte';
   import AlertDialog from '../../lib/components/ui/AlertDialog.svelte';
   import PrintPreview from '../../lib/components/PrintPreview.svelte';
   import { loadFacility, prescriptionBody } from '../../lib/printReport';

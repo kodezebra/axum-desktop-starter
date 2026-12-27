@@ -7,7 +7,7 @@
     type StaffMember,
   } from '../lib/api';
   import { showToast } from '../lib/store.svelte';
-  import { Plus, Settings as SettingsIcon } from 'lucide-svelte';
+  import { Plus, Settings as SettingsIcon } from '@lucide/svelte';
   import DatePicker from '../lib/components/ui/DatePicker.svelte';
   import Select from '../lib/components/ui/Select.svelte';
   import Button from '../lib/components/ui/Button.svelte';

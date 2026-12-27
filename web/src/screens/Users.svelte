@@ -15,7 +15,7 @@
   import Select from '../lib/components/ui/Select.svelte';
   import CommandPicker, { type CommandOption } from '../lib/components/CommandPicker.svelte';
   import Dialog from '../lib/components/ui/Dialog.svelte';
-  import { Plus } from 'lucide-svelte';
+  import { Plus } from '@lucide/svelte';
   import { createQuery, useQueryClient } from '@tanstack/svelte-query';
 
   const ROLES = ['ADMIN', 'RECEPTION', 'CLINICIAN', 'NURSE', 'PHARMACY', 'BILLING', 'LABORATORY', 'NONE'];

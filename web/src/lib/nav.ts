@@ -1,7 +1,7 @@
 import {
   Activity, BookOpen, Building2, FlaskConical, IdCard, KeyRound, LayoutGrid,
   ListOrdered, Network, Pill, Receipt, Settings, Stethoscope, Users, Wallet,
-} from 'lucide-svelte';
+} from '@lucide/svelte';
 import type { Screen } from './store.svelte';
 
 export interface NavItem {

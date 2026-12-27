@@ -25,7 +25,7 @@
   import Select from '../../lib/components/ui/Select.svelte';
   import { escapeHtml, letterhead, loadFacility, metaStrip, paperDate, patientAge } from '../../lib/printReport';
   import { showToast } from '../../lib/store.svelte';
-  import { ArrowLeft, Check, FlaskConical, Printer, TestTubeDiagonal, TriangleAlert } from 'lucide-svelte';
+  import { ArrowLeft, Check, FlaskConical, Printer, TestTubeDiagonal, TriangleAlert } from '@lucide/svelte';
   import { STANDARD_SPECIMENS, TUBE_TYPES, enteredRaw, formatResult, resolveTube, tubeSelection } from './labHelpers';
 
   let {

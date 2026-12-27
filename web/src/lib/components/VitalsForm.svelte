@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Activity, TriangleAlert } from 'lucide-svelte';
+  import { Activity, TriangleAlert } from '@lucide/svelte';
   import Button from './ui/Button.svelte';
   import Field from './ui/Field.svelte';
   import { showToast } from '../store.svelte';

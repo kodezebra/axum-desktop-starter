@@ -2,7 +2,7 @@
   import {
     ArrowLeft, BookOpen, ChevronRight, Clock, Lightbulb, Printer, TriangleAlert,
     WifiOff, KeyRound,
-  } from 'lucide-svelte';
+  } from '@lucide/svelte';
   import Button from '../lib/components/ui/Button.svelte';
   import SearchInput from '../lib/components/ui/SearchInput.svelte';
   import {

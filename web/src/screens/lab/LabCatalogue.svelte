@@ -5,7 +5,7 @@
   import Button from '../../lib/components/ui/Button.svelte';
   import SegmentedControl from '../../lib/components/ui/SegmentedControl.svelte';
   import { showToast } from '../../lib/store.svelte';
-  import { Plus } from 'lucide-svelte';
+  import { Plus } from '@lucide/svelte';
 
   let {
     tests,

@@ -2,7 +2,7 @@
   import {
     BookOpen, ChevronDown, CircleCheck, LogOut, RotateCcw, Settings as SettingsIcon,
     TriangleAlert, WifiOff, X,
-  } from 'lucide-svelte';
+  } from '@lucide/svelte';
   import Button from '$lib/components/ui/Button.svelte';
   import * as Breadcrumb from '$lib/components/ui/breadcrumb/index.js';
   import { Separator } from '$lib/components/ui/separator/index.js';

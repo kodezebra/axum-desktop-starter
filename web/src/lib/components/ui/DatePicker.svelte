@@ -1,7 +1,7 @@
 <script lang="ts">
   import { Calendar, Popover } from 'bits-ui';
   import { CalendarDate, getLocalTimeZone, parseDate, today, type DateValue } from '@internationalized/date';
-  import { CalendarDays, ChevronDown, ChevronLeft, ChevronRight, X } from 'lucide-svelte';
+  import { CalendarDays, ChevronDown, ChevronLeft, ChevronRight, X } from '@lucide/svelte';
   import NativeSelect from './NativeSelect.svelte';
   import { preferredSide } from '../../pickerUtils';
 

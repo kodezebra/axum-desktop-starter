@@ -1,6 +1,6 @@
 <script lang="ts">
   import { Combobox, Command, Popover } from 'bits-ui';
-  import { Check, ChevronDown, Loader2, Search, X } from 'lucide-svelte';
+  import { Check, ChevronDown, Loader2, Search, X } from '@lucide/svelte';
   import { tick } from 'svelte';
   import { ugx } from '../api';
   import { highlightSegments, optionMatches, preferredSide } from '../pickerUtils';

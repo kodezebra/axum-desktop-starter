@@ -42,7 +42,7 @@
   import Select from '../lib/components/ui/Select.svelte';
   import SegmentedControl from '../lib/components/ui/SegmentedControl.svelte';
   import { go, roleCan, selectPatient, showToast, store } from '../lib/store.svelte';
-  import { FlaskConical, Pill, Plus, Settings as SettingsIcon, X, TriangleAlert } from 'lucide-svelte';
+  import { FlaskConical, Pill, Plus, Settings as SettingsIcon, X, TriangleAlert } from '@lucide/svelte';
   import AlertDialog from '../lib/components/ui/AlertDialog.svelte';
   import Badge, { badgeVariant } from '../lib/components/ui/Badge.svelte';
   import PrintPreview from '../lib/components/PrintPreview.svelte';

@@ -3,7 +3,7 @@
   import Badge, { badgeVariant } from '../../lib/components/ui/Badge.svelte';
   import Button from '../../lib/components/ui/Button.svelte';
   import SearchInput from '../../lib/components/ui/SearchInput.svelte';
-  import { FlaskConical, Plus } from 'lucide-svelte';
+  import { FlaskConical, Plus } from '@lucide/svelte';
 
   let {
     orders,
