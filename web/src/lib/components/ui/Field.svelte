@@ -1,6 +1,7 @@
 <script lang="ts">
   import { TriangleAlert } from '@lucide/svelte';
   import type { Snippet } from 'svelte';
+  import * as Field from './field/index.js';
 
   let {
     label,
@@ -24,16 +25,12 @@
   const errorId = $derived(forId ? `${forId}-error` : undefined);
 </script>
 
-<div class="field {extra}">
-  {#if forId}
-    <label class="label" for={forId}>{label}{required ? ' *' : ''}</label>
-  {:else}
-    <span class="label">{label}{required ? ' *' : ''}</span>
-  {/if}
+<Field.Field class={extra}>
+  <Field.Label for={forId}>{label}{required ? ' *' : ''}</Field.Label>
   {@render children()}
   {#if error}
-    <p id={errorId} class="flex items-center gap-1 text-sm text-danger" role="alert"><TriangleAlert size={13} aria-hidden="true" />{error}</p>
+    <Field.Error id={errorId} class="flex items-center gap-1"><TriangleAlert size={13} aria-hidden="true" />{error}</Field.Error>
   {:else if hint}
-    <p class="muted text-xs">{hint}</p>
+    <Field.Description class="text-xs">{hint}</Field.Description>
   {/if}
-</div>
+</Field.Field>
