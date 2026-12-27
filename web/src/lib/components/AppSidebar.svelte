@@ -134,7 +134,7 @@
         <p class="truncate text-sm font-semibold">
           {activeGroup === 'help' ? 'Help & manual' : activeGroup || 'Workspaces'}
         </p>
-        <label class="flex shrink-0 items-center gap-1.5 text-[11px] text-muted" title="Show workspaces for other roles (greyed out)">
+        <label class="flex shrink-0 items-center gap-1.5 text-[11px] text-muted-foreground" title="Show workspaces for other roles (greyed out)">
           <Switch bind:checked={onlyMyRole} aria-label="Show only my workspaces" class="shadow-none" />
           <span>My role</span>
         </label>
@@ -230,7 +230,7 @@
 
     <Sidebar.Footer class="border-t px-2.5 py-2 border-sidebar-border">
       <div class="flex items-center gap-2">
-        <span class="flex size-7 shrink-0 items-center justify-center rounded-full text-[11px] font-bold bg-accent text-accent-ink" aria-hidden="true">{initials(user.username)}</span>
+        <span class="flex size-7 shrink-0 items-center justify-center rounded-full text-[11px] font-bold bg-primary text-accent-ink" aria-hidden="true">{initials(user.username)}</span>
         <div class="min-w-0 flex-1">
           <p class="truncate text-xs font-semibold">{user.username}</p>
           <p class="muted truncate text-[11px]">{roleLabel(user.role)}</p>
@@ -250,7 +250,7 @@
   <Sidebar.Root collapsible="offcanvas" class="[&>[data-sidebar=sidebar]]:flex-row">
     <div class="flex h-full w-full">
       <div class="flex w-14 shrink-0 flex-col border-e border-sidebar-border bg-sidebar p-1.5">
-        <div class="mb-2 flex size-9 items-center justify-center rounded-lg bg-accent text-accent-ink" aria-hidden="true">
+        <div class="mb-2 flex size-9 items-center justify-center rounded-lg bg-primary text-accent-ink" aria-hidden="true">
           <LayoutGrid size={18} />
         </div>
         {@render railButtons()}
@@ -263,7 +263,7 @@
   <Sidebar.Root collapsible="icon" class="overflow-hidden [&>[data-sidebar=sidebar]]:flex-row">
     <Sidebar.Root collapsible="none" class="!w-(--sidebar-width-icon) border-e border-sidebar-border">
       <Sidebar.Header class="items-center justify-center px-1.5">
-        <div class="flex size-9 items-center justify-center rounded-lg bg-accent text-accent-ink" title={roleLabel(user.role)} aria-hidden="true">
+        <div class="flex size-9 items-center justify-center rounded-lg bg-primary text-accent-ink" title={roleLabel(user.role)} aria-hidden="true">
           <LayoutGrid size={18} />
         </div>
       </Sidebar.Header>
@@ -277,14 +277,14 @@
               <DropdownMenu.Trigger>
                 {#snippet child({ props })}
                   <Sidebar.MenuButton {...props} size="lg" class="justify-center md:h-10 md:p-0" aria-label="Signed-in user menu" tooltipContent={`${user.username} · ${roleLabel(user.role)}`} tooltipContentProps={{ hidden: sidebar.isMobile }}>
-                    <span class="flex size-9 items-center justify-center rounded-lg text-xs font-bold bg-accent text-accent-ink" aria-hidden="true">{initials(user.username)}</span>
+                    <span class="flex size-9 items-center justify-center rounded-lg text-xs font-bold bg-primary text-accent-ink" aria-hidden="true">{initials(user.username)}</span>
                   </Sidebar.MenuButton>
                 {/snippet}
               </DropdownMenu.Trigger>
               <DropdownMenu.Content class="min-w-52 rounded-lg" side="right" align="end" sideOffset={4}>
                 <DropdownMenu.Label class="px-2 py-1.5 text-xs">
                   <p class="font-semibold">{user.username}</p>
-                  <p class="text-muted">{roleLabel(user.role)}</p>
+                  <p class="text-muted-foreground">{roleLabel(user.role)}</p>
                 </DropdownMenu.Label>
                 <DropdownMenu.Separator />
                 <DropdownMenu.Item onSelect={() => pickScreen('settings')}>

@@ -28,7 +28,7 @@
     <AlertDialog.Overlay class="fixed inset-0 z-40 bg-black/50" />
     <AlertDialog.Content class="fixed top-1/2 left-1/2 z-50 max-h-[88vh] w-[min(92vw,440px)] -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-xl border border-border bg-surface p-5 text-ink shadow-xl">
       <AlertDialog.Title class="text-lg font-semibold">{title}</AlertDialog.Title>
-      {#if description}<AlertDialog.Description class="mt-1 text-sm text-muted">{description}</AlertDialog.Description>{/if}
+      {#if description}<AlertDialog.Description class="mt-1 text-sm text-muted-foreground">{description}</AlertDialog.Description>{/if}
       {#if children}<div class="mt-3">{@render children()}</div>{/if}
       <div class="mt-5 flex justify-end gap-2">
         <AlertDialog.Cancel class="btn">{cancelLabel}</AlertDialog.Cancel>

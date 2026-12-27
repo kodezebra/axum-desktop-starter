@@ -281,7 +281,7 @@
      On the dark login brand panel the bright brand orange is used
      instead of the palette's text-accent (too dark on navy). */
   .brand-accent {
-    color: var(--accent-ink-text);
+    color: var(--accent-foreground);
   }
   .login-brand .brand-accent {
     color: #ff8a3d;

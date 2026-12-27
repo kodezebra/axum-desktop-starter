@@ -33,7 +33,7 @@
   </Popover.Trigger>
   <Popover.Portal>
     <Popover.Content class="menu-content w-64 p-3" align="start" sideOffset={6} collisionPadding={12}>
-      <p class="font-mono text-xs text-muted">{id}</p>
+      <p class="font-mono text-xs text-muted-foreground">{id}</p>
       {#if lines.length}
         <ul class="mt-1.5 space-y-0.5 text-sm">
           {#each lines as line (line)}

@@ -475,7 +475,7 @@
     {w.mins}m{#if w.over} <span class="text-xs font-semibold">over {WAIT_TARGET_MIN} min</span>{/if}
   </span>
   <span class="mt-1 block h-1.5 w-16 overflow-hidden rounded bg-surface-2" aria-hidden="true">
-    <span class="block h-full {w.over ? 'bg-danger' : 'bg-accent'}" style="width:{w.pct}%"></span>
+    <span class="block h-full {w.over ? 'bg-danger' : 'bg-primary'}" style="width:{w.pct}%"></span>
   </span>
 {/snippet}
 
@@ -883,7 +883,7 @@
       <input id="qu-department" class="input" list="qu-dept-list" bind:value={department} placeholder="General, Dental…" onkeydown={(e) => { if (e.key === 'Enter') { e.preventDefault(); void walkIn(); } }} />
       <span class="mt-1 flex flex-wrap gap-1">
         {#each ['General', 'Dental', 'Outpatient'] as d (d)}
-          <button type="button" aria-pressed={department === d} class="min-h-9 rounded-full border border-border px-3 text-xs {department === d ? 'border-accent bg-accent text-accent-ink' : ''}" onclick={() => (department = d)}>{d}</button>
+          <button type="button" aria-pressed={department === d} class="min-h-9 rounded-full border border-border px-3 text-xs {department === d ? 'border-accent bg-primary text-accent-ink' : ''}" onclick={() => (department = d)}>{d}</button>
         {/each}
       </span>
     </Field>
@@ -922,7 +922,7 @@
         <input id="qu-appt-time" class="input" type="time" step="900" aria-label="Appointment time" bind:value={apptTime} />
         <span class="mt-1 flex flex-wrap gap-1">
           {#each ['09:00', '14:00'] as t (t)}
-            <button type="button" aria-pressed={apptTime === t} class="min-h-9 rounded-full border border-border px-3 text-xs {apptTime === t ? 'border-accent bg-accent text-accent-ink' : ''}" onclick={() => (apptTime = t)}>{t}</button>
+            <button type="button" aria-pressed={apptTime === t} class="min-h-9 rounded-full border border-border px-3 text-xs {apptTime === t ? 'border-accent bg-primary text-accent-ink' : ''}" onclick={() => (apptTime = t)}>{t}</button>
           {/each}
         </span>
       </Field>
@@ -931,7 +931,7 @@
       <input id="qu-reason" class="input" list="qu-appt-reason-list" bind:value={apptReason} />
       <span class="mt-1 flex flex-wrap gap-1">
         {#each ['Follow-up', 'Review results', 'Medication refill', 'Consultation', 'Vaccination', 'Antenatal visit'] as r (r)}
-          <button type="button" aria-pressed={apptReason === r} class="min-h-9 rounded-full border border-border px-3 text-xs {apptReason === r ? 'border-accent bg-accent text-accent-ink' : ''}" onclick={() => (apptReason = r)}>{r}</button>
+          <button type="button" aria-pressed={apptReason === r} class="min-h-9 rounded-full border border-border px-3 text-xs {apptReason === r ? 'border-accent bg-primary text-accent-ink' : ''}" onclick={() => (apptReason = r)}>{r}</button>
         {/each}
       </span>
     </Field>

@@ -25,7 +25,7 @@
   }: { variant?: BadgeVariant; class?: string; children: Snippet } = $props();
 
   const variantClass = $derived(
-    variant === 'ok' ? 'badge-ok' : variant === 'warn' ? 'badge-warn' : variant === 'bad' ? 'badge-bad' : 'text-muted',
+    variant === 'ok' ? 'badge-ok' : variant === 'warn' ? 'badge-warn' : variant === 'bad' ? 'badge-bad' : 'text-muted-foreground',
   );
 </script>
 

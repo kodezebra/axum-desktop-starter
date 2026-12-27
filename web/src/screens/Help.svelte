@@ -118,7 +118,7 @@
 
 <div bind:this={rootEl} class="space-y-5">
   {#if store.publicHelp && !store.user}
-    <div class="card flex flex-wrap items-center gap-3 border-l-4" style="border-left-color: var(--accent)">
+    <div class="card flex flex-wrap items-center gap-3 border-l-4" style="border-left-color: var(--primary)">
       <BookOpen size={18} aria-hidden="true" />
       <p class="min-w-0 flex-1 text-sm">
         You are reading help before signing in — for example "Signing in" below. Patient information
@@ -229,7 +229,7 @@
               {#each article.steps as step, i (i)}
                 <li class="flex gap-3">
                   <span
-                    class="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-bold bg-accent text-accent-ink"
+                    class="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-bold bg-primary text-accent-ink"
                     aria-hidden="true">{i + 1}</span
                   >
                   <span class="leading-relaxed">{step}</span>
@@ -250,7 +250,7 @@
           {/if}
 
           {#if article.warning}
-            <div class="card border-l-4" style="border-left-color: var(--danger)" role="note">
+            <div class="card border-l-4" style="border-left-color: var(--destructive)" role="note">
               <h3 class="mb-1 flex items-center gap-2 font-semibold text-danger">
                 <TriangleAlert size={16} aria-hidden="true" /> Take care
               </h3>

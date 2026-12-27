@@ -27,7 +27,7 @@
   {#if value}
     <button
       type="button"
-      class="absolute right-1 flex h-7 w-7 items-center justify-center rounded-md text-muted hover:bg-surface2 hover:text-ink"
+      class="absolute right-1 flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground hover:bg-surface2 hover:text-ink"
       aria-label={clearLabel}
       title={clearLabel}
       onclick={() => {

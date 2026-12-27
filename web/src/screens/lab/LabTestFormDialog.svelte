@@ -378,9 +378,9 @@
                   <Badge variant="neutral">{typeLabel(part.valueType)}</Badge>
                 {:else}
                   <span class="flex shrink-0 gap-1" role="group" aria-label={`Result type for ${part.name}`}>
-                    <button type="button" aria-pressed={part.valueType === 'NUMERIC'} class="min-h-10 min-w-10 rounded border px-2 font-mono text-sm {part.valueType === 'NUMERIC' ? 'border-accent bg-accent text-accent-ink' : 'border-border'}" onclick={() => (parts = parts.map((p) => (p.key === part.key ? { ...p, valueType: 'NUMERIC' } : p)))}>123</button>
-                    <button type="button" aria-pressed={part.valueType === 'TEXT'} class="min-h-10 min-w-10 rounded border px-2 text-sm {part.valueType === 'TEXT' ? 'border-accent bg-accent text-accent-ink' : 'border-border'}" onclick={() => (parts = parts.map((p) => (p.key === part.key ? { ...p, valueType: 'TEXT' } : p)))}>Abc</button>
-                    <button type="button" aria-pressed={part.valueType === 'CODED'} class="min-h-10 min-w-12 rounded border px-2 text-sm {part.valueType === 'CODED' ? 'border-accent bg-accent text-accent-ink' : 'border-border'}" onclick={() => (parts = parts.map((p) => (p.key === part.key ? { ...p, valueType: 'CODED' } : p)))}>Pick</button>
+                    <button type="button" aria-pressed={part.valueType === 'NUMERIC'} class="min-h-10 min-w-10 rounded border px-2 font-mono text-sm {part.valueType === 'NUMERIC' ? 'border-accent bg-primary text-accent-ink' : 'border-border'}" onclick={() => (parts = parts.map((p) => (p.key === part.key ? { ...p, valueType: 'NUMERIC' } : p)))}>123</button>
+                    <button type="button" aria-pressed={part.valueType === 'TEXT'} class="min-h-10 min-w-10 rounded border px-2 text-sm {part.valueType === 'TEXT' ? 'border-accent bg-primary text-accent-ink' : 'border-border'}" onclick={() => (parts = parts.map((p) => (p.key === part.key ? { ...p, valueType: 'TEXT' } : p)))}>Abc</button>
+                    <button type="button" aria-pressed={part.valueType === 'CODED'} class="min-h-10 min-w-12 rounded border px-2 text-sm {part.valueType === 'CODED' ? 'border-accent bg-primary text-accent-ink' : 'border-border'}" onclick={() => (parts = parts.map((p) => (p.key === part.key ? { ...p, valueType: 'CODED' } : p)))}>Pick</button>
                   </span>
                 {/if}
                 <Button variant="ghost" class="min-h-10 shrink-0" label={`Remove ${part.name}`} onclick={() => (parts = parts.filter((p) => p.key !== part.key))}><X size={16} aria-hidden="true" /></Button>
@@ -388,7 +388,7 @@
               {#if !part.existingId && part.valueType === 'NUMERIC'}
                 <div class="flex flex-wrap items-center gap-1">
                   {#each UNIT_CHIPS as u (u)}
-                    <button type="button" aria-pressed={part.unit === u} class="min-h-9 rounded-full border border-border px-3 text-xs {part.unit === u ? 'border-accent bg-accent text-accent-ink' : ''}" onclick={() => (parts = parts.map((p) => (p.key === part.key ? { ...p, unit: u } : p)))}>{u}</button>
+                    <button type="button" aria-pressed={part.unit === u} class="min-h-9 rounded-full border border-border px-3 text-xs {part.unit === u ? 'border-accent bg-primary text-accent-ink' : ''}" onclick={() => (parts = parts.map((p) => (p.key === part.key ? { ...p, unit: u } : p)))}>{u}</button>
                   {/each}
                   <input class="input w-24" value={part.unit} aria-label={`Unit for ${part.name}`} placeholder="Unit" oninput={(e) => (parts = parts.map((p) => (p.key === part.key ? { ...p, unit: e.currentTarget.value } : p)))} />
                 </div>
@@ -399,7 +399,7 @@
               {:else if !part.existingId && part.valueType === 'TEXT'}
                 <div class="flex flex-wrap gap-1">
                   {#each QUICK_PRESETS as q (q)}
-                    <button type="button" aria-pressed={part.quick.includes(q)} class="min-h-9 rounded-full border border-border px-3 text-xs {part.quick.includes(q) ? 'border-accent bg-accent text-accent-ink' : ''}" onclick={() => (parts = parts.map((p) => (p.key === part.key ? { ...p, quick: p.quick.includes(q) ? p.quick.filter((x) => x !== q) : [...p.quick, q] } : p)))}>{q}</button>
+                    <button type="button" aria-pressed={part.quick.includes(q)} class="min-h-9 rounded-full border border-border px-3 text-xs {part.quick.includes(q) ? 'border-accent bg-primary text-accent-ink' : ''}" onclick={() => (parts = parts.map((p) => (p.key === part.key ? { ...p, quick: p.quick.includes(q) ? p.quick.filter((x) => x !== q) : [...p.quick, q] } : p)))}>{q}</button>
                   {/each}
                 </div>
               {:else if !part.existingId && part.valueType === 'CODED'}
@@ -469,9 +469,9 @@
           <p class="label">Unit</p>
           <div class="flex flex-wrap gap-1">
             {#each UNIT_CHIPS as u (u)}
-              <button type="button" aria-pressed={form.unit === u} class="min-h-9 rounded-full border border-border px-3 text-xs {form.unit === u ? 'border-accent bg-accent text-accent-ink' : ''}" onclick={() => (form.unit = u)}>{u}</button>
+              <button type="button" aria-pressed={form.unit === u} class="min-h-9 rounded-full border border-border px-3 text-xs {form.unit === u ? 'border-accent bg-primary text-accent-ink' : ''}" onclick={() => (form.unit = u)}>{u}</button>
             {/each}
-            <button type="button" aria-pressed={form.unit === ''} class="min-h-9 rounded-full border border-border px-3 text-xs {form.unit === '' ? 'border-accent bg-accent text-accent-ink' : ''}" onclick={() => (form.unit = '')}>none</button>
+            <button type="button" aria-pressed={form.unit === ''} class="min-h-9 rounded-full border border-border px-3 text-xs {form.unit === '' ? 'border-accent bg-primary text-accent-ink' : ''}" onclick={() => (form.unit = '')}>none</button>
           </div>
         </div>
         <Field label="Unit (or type your own)" forId="la-unit" class="@sm:col-span-2"><input id="la-unit" class="input" list="la-unit-list" bind:value={form.unit} /></Field>
@@ -483,7 +483,7 @@
           <p class="label">Quick words lab can tap (optional)</p>
           <div class="flex flex-wrap gap-1">
             {#each QUICK_PRESETS as q (q)}
-              <button type="button" aria-pressed={parseLineList(quickText).includes(q)} class="min-h-9 rounded-full border border-border px-3 text-xs {parseLineList(quickText).includes(q) ? 'border-accent bg-accent text-accent-ink' : ''}" onclick={() => (quickText = toggleQuickIn(quickText, q))}>{q}</button>
+              <button type="button" aria-pressed={parseLineList(quickText).includes(q)} class="min-h-9 rounded-full border border-border px-3 text-xs {parseLineList(quickText).includes(q) ? 'border-accent bg-primary text-accent-ink' : ''}" onclick={() => (quickText = toggleQuickIn(quickText, q))}>{q}</button>
             {/each}
           </div>
         </div>
@@ -503,7 +503,7 @@
             <p class="label mt-2">Normal answers (optional — tap)</p>
             <div class="flex flex-wrap gap-1">
               {#each parseLineList(codedText) as opt (opt)}
-                <button type="button" aria-pressed={codedNormal.includes(opt)} class="min-h-9 rounded-full border border-border px-3 text-xs {codedNormal.includes(opt) ? 'border-accent bg-accent text-accent-ink' : ''}" onclick={() => (codedNormal = codedNormal.includes(opt) ? codedNormal.filter((x) => x !== opt) : [...codedNormal, opt])}>{opt}</button>
+                <button type="button" aria-pressed={codedNormal.includes(opt)} class="min-h-9 rounded-full border border-border px-3 text-xs {codedNormal.includes(opt) ? 'border-accent bg-primary text-accent-ink' : ''}" onclick={() => (codedNormal = codedNormal.includes(opt) ? codedNormal.filter((x) => x !== opt) : [...codedNormal, opt])}>{opt}</button>
               {/each}
             </div>
           {/if}

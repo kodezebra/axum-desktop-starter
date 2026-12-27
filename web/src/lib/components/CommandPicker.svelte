@@ -309,7 +309,7 @@
         bind:ref={inputEl}
         id={inputId}
         defaultValue={selectedOption?.label ?? ''}
-        class="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-[var(--muted)]"
+        class="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-[var(--muted-foreground)]"
         {placeholder}
         aria-label={ariaLabel}
         autocomplete="off"
@@ -417,7 +417,7 @@
             <Command.Input
               bind:value={query}
               ref={inputEl}
-              class="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-[var(--muted)]"
+              class="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-[var(--muted-foreground)]"
               {placeholder}
               aria-label={ariaLabel}
               autocomplete="off"

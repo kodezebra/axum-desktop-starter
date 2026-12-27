@@ -1162,7 +1162,7 @@
     {/if}
   </div>
   <details class="mb-3">
-    <summary class="min-h-9 cursor-pointer text-xs font-semibold text-muted">Switch patient or encounter</summary>
+    <summary class="min-h-9 cursor-pointer text-xs font-semibold text-muted-foreground">Switch patient or encounter</summary>
     <div class="mt-2 flex flex-wrap gap-3 rounded-lg border border-border bg-surface p-3">
       <div class="min-w-64 flex-1">
         <PatientPicker label="Change patient" onselect={(p) => selectPatient(p)} onclear={() => selectPatient(null)} />
@@ -1429,7 +1429,7 @@
             {#each detail.lab_orders as lo (lo.order.id)}
               {@const results = verifiedResults(lo)}
               <li>
-                <span class="font-mono text-xs text-muted">{lo.order.order_number}</span> <Badge variant={badgeVariant(lo.order.status)}>{lo.order.status}</Badge>
+                <span class="font-mono text-xs text-muted-foreground">{lo.order.order_number}</span> <Badge variant={badgeVariant(lo.order.status)}>{lo.order.status}</Badge>
                 <span class="block font-medium">{lo.items.map((x) => x.display_name_snapshot).join(' · ')}</span>
                 <span class="muted block text-xs">{lo.order.priority}{#if lo.order.reason} · {lo.order.reason}{/if}</span>
                 {#if results.length}
@@ -1480,7 +1480,7 @@
           <ul class="mb-3 space-y-1.5 text-sm">
             {#each detail.prescriptions as p (p.prescription.id)}
               <li>
-                <span class="font-mono text-xs text-muted">{p.prescription.prescription_number}</span> <Badge variant={badgeVariant(p.prescription.status)}>{p.prescription.status}</Badge> <Button class="min-h-10" variant="ghost" onclick={() => void printPrescriptionView(p)}>Print</Button>
+                <span class="font-mono text-xs text-muted-foreground">{p.prescription.prescription_number}</span> <Badge variant={badgeVariant(p.prescription.status)}>{p.prescription.status}</Badge> <Button class="min-h-10" variant="ghost" onclick={() => void printPrescriptionView(p)}>Print</Button>
                 {#each p.items as it (it.id)}<span class="block"><strong>{medName(it.medicine_id)}</strong> {it.dose} · {it.frequency} · qty {it.quantity} <span class="muted">({it.quantity_dispensed} given)</span></span>{/each}
               </li>
             {/each}
@@ -1714,7 +1714,7 @@
             <strong class="w-28 shrink-0">Lab orders</strong>
             <span class="min-w-0 flex-1">
               {#if detail.lab_orders.length}
-                {#each detail.lab_orders as lo, i (lo.order.id)}{#if i > 0}, {/if}<span class="font-mono text-xs text-muted">{lo.order.order_number}</span> {lo.items.map((x) => x.display_name_snapshot).join(', ')} <span class="muted">({lo.order.status})</span>{/each}
+                {#each detail.lab_orders as lo, i (lo.order.id)}{#if i > 0}, {/if}<span class="font-mono text-xs text-muted-foreground">{lo.order.order_number}</span> {lo.items.map((x) => x.display_name_snapshot).join(', ')} <span class="muted">({lo.order.status})</span>{/each}
               {:else}None ordered{/if}
             </span>
             <Button class="min-h-10" variant="ghost" onclick={() => goSection('lab')}>Open</Button>
@@ -1723,7 +1723,7 @@
             <strong class="w-28 shrink-0">Prescriptions</strong>
             <span class="min-w-0 flex-1">
               {#if detail.prescriptions.length}
-                {#each detail.prescriptions as p, i (p.prescription.id)}{#if i > 0}, {/if}<span class="font-mono text-xs text-muted">{p.prescription.prescription_number}</span> {p.items.map((it) => `${medName(it.medicine_id)} ${it.dose}`).join(', ')} <span class="muted">({p.prescription.status})</span>{/each}
+                {#each detail.prescriptions as p, i (p.prescription.id)}{#if i > 0}, {/if}<span class="font-mono text-xs text-muted-foreground">{p.prescription.prescription_number}</span> {p.items.map((it) => `${medName(it.medicine_id)} ${it.dose}`).join(', ')} <span class="muted">({p.prescription.status})</span>{/each}
               {:else}None prescribed{/if}
             </span>
             <Button class="min-h-10" variant="ghost" onclick={() => goSection('rx')}>Open</Button>

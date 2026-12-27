@@ -96,7 +96,7 @@
       <div class="ml-auto flex items-center gap-2">
         <span
           class="hidden items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold sm:flex"
-          style="border-color:{online ? 'var(--success)' : 'var(--danger)'};color:{online ? 'var(--success)' : 'var(--danger)'}"
+          style="border-color:{online ? 'var(--success)' : 'var(--destructive)'};color:{online ? 'var(--success)' : 'var(--destructive)'}"
           role="status"
         >
           <span class="h-2 w-2 rounded-full bg-current" aria-hidden="true"></span>
@@ -109,7 +109,7 @@
           <DropdownMenu.Trigger>
             {#snippet child({ props })}
               <button type="button" class="btn px-2" aria-label="Account menu for {user.username}" title={user.username} {...props}>
-                <span class="flex h-7 w-7 items-center justify-center rounded-full text-xs font-bold bg-accent text-accent-ink" aria-hidden="true">{initials(user.username)}</span>
+                <span class="flex h-7 w-7 items-center justify-center rounded-full text-xs font-bold bg-primary text-accent-ink" aria-hidden="true">{initials(user.username)}</span>
                 <span class="hidden text-sm font-medium md:inline">{user.username}</span>
                 <ChevronDown size={14} class="muted" aria-hidden="true" />
               </button>

@@ -129,7 +129,7 @@ export function selectPatient(patient: Patient | null) {
 }
 
 export function applyTheme() {
-  document.documentElement.dataset.theme = store.theme;
+  document.documentElement.classList.toggle('dark', store.theme === 'dark');
   document.documentElement.dataset.density = store.density;
   document.documentElement.style.fontSize = `${store.zoom}%`;
   localStorage.setItem('droryx-theme', store.theme);

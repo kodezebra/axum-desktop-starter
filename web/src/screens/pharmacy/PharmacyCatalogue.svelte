@@ -811,7 +811,7 @@
           <input id="ph-dosage-form" class="input" list="ph-dosage-form-list" bind:value={med.dosage_form} />
           <span class="mt-1 flex flex-wrap gap-1">
             {#each ['Tablet', 'Capsule', 'Syrup', 'Injection', 'Cream', 'Drops'] as f (f)}
-              <button type="button" aria-pressed={med.dosage_form === f} class="min-h-9 rounded-full border border-border px-3 text-xs {med.dosage_form === f ? 'border-accent bg-accent text-accent-ink' : ''}" onclick={() => (med.dosage_form = f)}>{f}</button>
+              <button type="button" aria-pressed={med.dosage_form === f} class="min-h-9 rounded-full border border-border px-3 text-xs {med.dosage_form === f ? 'border-accent bg-primary text-accent-ink' : ''}" onclick={() => (med.dosage_form = f)}>{f}</button>
             {/each}
           </span>
         </Field>
@@ -822,7 +822,7 @@
           <input id="ph-unit" class="input" list="ph-unit-list" bind:value={med.unit} placeholder="tablet" />
           <span class="mt-1 flex flex-wrap gap-1">
             {#each ['tablet', 'capsule', 'bottle', 'vial', 'tube', 'sachet'] as u (u)}
-              <button type="button" aria-pressed={med.unit === u} class="min-h-9 rounded-full border border-border px-3 text-xs {med.unit === u ? 'border-accent bg-accent text-accent-ink' : ''}" onclick={() => (med.unit = u)}>{u}</button>
+              <button type="button" aria-pressed={med.unit === u} class="min-h-9 rounded-full border border-border px-3 text-xs {med.unit === u ? 'border-accent bg-primary text-accent-ink' : ''}" onclick={() => (med.unit = u)}>{u}</button>
             {/each}
           </span>
         </Field>
@@ -849,7 +849,7 @@
       <input id="ph-edit-dosage-form" class="input" list="ph-dosage-form-list" bind:value={editMed.dosage_form} />
       <span class="mt-1 flex flex-wrap gap-1">
         {#each ['Tablet', 'Capsule', 'Syrup', 'Injection', 'Cream', 'Drops'] as f (f)}
-          <button type="button" aria-pressed={editMed.dosage_form === f} class="min-h-9 rounded-full border border-border px-3 text-xs {editMed.dosage_form === f ? 'border-accent bg-accent text-accent-ink' : ''}" onclick={() => (editMed.dosage_form = f)}>{f}</button>
+          <button type="button" aria-pressed={editMed.dosage_form === f} class="min-h-9 rounded-full border border-border px-3 text-xs {editMed.dosage_form === f ? 'border-accent bg-primary text-accent-ink' : ''}" onclick={() => (editMed.dosage_form = f)}>{f}</button>
         {/each}
       </span>
     </Field>
@@ -857,7 +857,7 @@
       <input id="ph-edit-unit" class="input" list="ph-unit-list" bind:value={editMed.unit} placeholder="tablet" />
       <span class="mt-1 flex flex-wrap gap-1">
         {#each ['tablet', 'capsule', 'bottle', 'vial', 'tube', 'sachet'] as u (u)}
-          <button type="button" aria-pressed={editMed.unit === u} class="min-h-9 rounded-full border border-border px-3 text-xs {editMed.unit === u ? 'border-accent bg-accent text-accent-ink' : ''}" onclick={() => (editMed.unit = u)}>{u}</button>
+          <button type="button" aria-pressed={editMed.unit === u} class="min-h-9 rounded-full border border-border px-3 text-xs {editMed.unit === u ? 'border-accent bg-primary text-accent-ink' : ''}" onclick={() => (editMed.unit = u)}>{u}</button>
         {/each}
       </span>
     </Field>

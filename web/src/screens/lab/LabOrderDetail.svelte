@@ -191,7 +191,7 @@
   }): FlagInfo | null {
     const raw = String(resultValues[t.id] ?? '').trim();
     if (!raw) return null;
-    if (t.value_type !== 'NUMERIC') return { label: 'Entered', variant: 'neutral', bar: 'bg-accent' };
+    if (t.value_type !== 'NUMERIC') return { label: 'Entered', variant: 'neutral', bar: 'bg-primary' };
     const n = Number(raw);
     if (Number.isNaN(n)) return null;
     if (t.critical_low != null && n < t.critical_low) return { label: 'Critical low', variant: 'bad', bar: 'bg-danger' };
@@ -579,10 +579,10 @@
             type="button"
             aria-current={i === currentStep ? 'step' : undefined}
             class="inline-flex min-h-11 items-center gap-1.5 rounded-full border px-4 text-sm {i === currentStep
-              ? 'border-transparent bg-accent font-semibold text-accent-ink'
+              ? 'border-transparent bg-primary font-semibold text-accent-ink'
               : step.done
                 ? 'border-border bg-accent-soft font-semibold text-accent-ink-text'
-                : 'border-border text-muted'}"
+                : 'border-border text-muted-foreground'}"
             onclick={() => scrollToStep(step.key)}
           >
             {step.done ? '✓ ' : ''}{i + 1}. {step.label}{#if step.key === 'results'} ({enteredCount}/{view.tests.length}){/if}

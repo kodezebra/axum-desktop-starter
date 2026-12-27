@@ -20,7 +20,7 @@
   onCheckedChange={(v) => onchange?.(v)}
   {disabled}
   aria-label={label}
-  class="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded border border-border-strong bg-surface text-transparent data-[state=checked]:border-accent data-[state=checked]:bg-accent data-[state=checked]:text-accent-ink disabled:opacity-50"
+  class="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded border border-border-strong bg-surface text-transparent data-[state=checked]:border-accent data-[state=checked]:bg-primary data-[state=checked]:text-accent-ink disabled:opacity-50"
 >
   {#if checked}<Check size={12} strokeWidth={3} aria-hidden="true" />{/if}
 </Checkbox.Root>
