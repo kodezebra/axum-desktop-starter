@@ -1,6 +1,7 @@
 <script lang="ts">
   import { Button } from './ui/button/index.js';
-  import { Combobox, Command, Popover } from 'bits-ui';
+  import * as Command from './ui/command/index.js';
+  import * as Popover from './ui/popover/index.js';
   import { Check, ChevronDown, Loader2, Search, X } from '@lucide/svelte';
   import { tick } from 'svelte';
   import { ugx } from '../api';
@@ -24,8 +25,8 @@
    * tests, accounts…).
    *
    * - `single` (default): inline combobox — the field itself is the search
-   *   input (bits-ui Combobox, APG pattern; DOM focus stays on the input,
-   *   `Esc`/blur discards the typed fragment, nothing auto-commits).
+   *   input (shadcn Popover + Command, APG pattern; DOM focus stays on the
+   *   input, `Esc`/blur discards the typed fragment, nothing auto-commits).
    * - `multi`: popover command list that stays open across picks, with
    *   removable chips and a price total below — batch picking where the
    *   open-once cost is paid once, not per item.
@@ -88,6 +89,7 @@
   let open = $state(false);
   let inputEl = $state<HTMLInputElement | null>(null);
   let triggerEl = $state<HTMLButtonElement | null>(null);
+  let anchorEl = $state<HTMLElement | null>(null);
   let popSide = $state<'bottom' | 'top'>('bottom');
   // Remember picked options so chips/totals survive async result changes
   // replacing `options` (a picked item may leave the current result page).
@@ -135,7 +137,8 @@
 
   function focusTrigger() {
     tick().then(() => {
-      triggerEl?.focus() ?? (inputId ? document.getElementById(inputId)?.focus() : undefined);
+      if (mode === 'single') inputEl?.focus();
+      else triggerEl?.focus() ?? (inputId ? document.getElementById(inputId)?.focus() : undefined);
     });
   }
 
@@ -153,9 +156,10 @@
       requestAnimationFrame(() => inputEl?.focus());
       return;
     }
+    const isNew = value !== option.id;
     value = option.id;
     open = false;
-    onSelectOption?.(option);
+    if (isNew) onSelectOption?.(option);
     focusTrigger();
   }
 
@@ -177,7 +181,6 @@
   }
 
   // --- inline combobox (single) mode ----------------------------------------
-  let lastEmitted = value ?? '';
   let reverting = false;
 
   /** Restore the input text to the committed label without notifying the parent's search. */
@@ -199,17 +202,6 @@
     const lbl = selectedOption?.label ?? '';
     if (inputEl.value !== lbl) syncInputText(lbl);
   });
-
-  function handleComboValueChange(v: string) {
-    value = v;
-    const opt = v ? findOption(v) : undefined;
-    if (opt) pickedOptions = { ...pickedOptions, [opt.id]: opt };
-    query = '';
-    if (v !== lastEmitted) {
-      lastEmitted = v;
-      if (opt) onSelectOption?.(opt);
-    }
-  }
 
   function handleComboFocus(e: Event) {
     const el = e.currentTarget as HTMLInputElement;
@@ -246,7 +238,6 @@
       pickedOptions = next;
     }
     value = '';
-    lastEmitted = '';
     query = '';
     syncInputText('');
     onSelectOption?.({ id: '', label: '' });
@@ -287,30 +278,13 @@
 {/snippet}
 
 {#if mode === 'single'}
-  <Combobox.Root
-    type="single"
-    value={value ?? ''}
-    bind:open
-    items={visibleOptions.map((o) => ({ value: o.id, label: o.label }))}
-    loop
-    allowDeselect={false}
-    onValueChange={handleComboValueChange}
-    onOpenChangeComplete={(o) => {
-      if (!o) {
-        query = '';
-        syncInputText(selectedOption?.label ?? '');
-        // Focus stays in the field after a pick: select the committed label
-        // so retyping starts a fresh search instead of appending to it.
-        if (value) inputEl?.select();
-      }
-    }}
-  >
-    <div class="input flex min-w-0 items-center gap-1 pr-1">
-      <Combobox.Input
+  <Command.Root shouldFilter={false} loop disableInitialScroll class="w-full overflow-visible rounded-none! bg-transparent p-0 text-inherit">
+    <div bind:this={anchorEl} class="flex min-w-0 items-center gap-1 rounded-lg border border-input bg-transparent px-2.5 py-1 dark:bg-input/30 focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/50">
+      <Command.Input
         bind:ref={inputEl}
         id={inputId}
         defaultValue={selectedOption?.label ?? ''}
-        class="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-[var(--muted-foreground)]"
+        class="h-auto min-w-0 flex-1 bg-transparent py-0 text-sm outline-none placeholder:text-muted-foreground"
         {placeholder}
         aria-label={ariaLabel}
         autocomplete="off"
@@ -327,16 +301,29 @@
         <ChevronDown size={15} class="text-muted-foreground" aria-hidden="true" />
       </Button>
     </div>
-    <Combobox.Portal>
-      <Combobox.Content
-        side={popSide}
-        align="start"
-        sideOffset={6}
-        avoidCollisions={false}
-        collisionPadding={{ top: 12, bottom: 12, left: 12, right: 12 }}
-        class="z-50 w-(--bits-combobox-anchor-width) min-w-56 max-w-[92vw] overflow-hidden rounded-xl border border-border bg-card text-foreground shadow-xl outline-none"
-      >
-        <div class="flex max-h-[min(20rem,var(--bits-combobox-content-available-height,20rem))] flex-col">
+    <Popover.Root
+      bind:open
+      onOpenChange={(o) => {
+        if (!o) {
+          query = '';
+          syncInputText(selectedOption?.label ?? '');
+          // Focus stays in the field after a pick: select the committed label
+          // so retyping starts a fresh search instead of appending to it.
+          if (value) inputEl?.select();
+        }
+      }}
+    >
+      <Popover.Portal>
+        <Popover.Content
+          customAnchor={anchorEl}
+          side={popSide}
+          align="start"
+          sideOffset={6}
+          avoidCollisions={false}
+          collisionPadding={{ top: 12, bottom: 12, left: 12, right: 12 }}
+          class="z-[60] w-(--bits-floating-anchor-width) min-w-56 max-w-[92vw] overflow-hidden rounded-xl border border-border bg-card text-foreground shadow-xl outline-none"
+        >
+          <div class="flex max-h-[min(20rem,var(--bits-floating-available-height,20rem))] flex-col">
           {#if loading && !visibleOptions.length}
             {@render statusRows()}
           {:else if error && !visibleOptions.length}
@@ -351,34 +338,35 @@
                 {/if}
               </div>
             {/if}
-            <Combobox.Viewport class="overflow-y-auto p-1 outline-none">
+            <Command.List class="overflow-y-auto p-1 outline-none">
               {#if !visibleOptions.length}
                 <div class="text-muted-foreground py-6 text-center text-sm" role="status">{emptyText}</div>
               {:else}
                 {#each visibleGroups as group, gi (group.label ?? gi)}
-                  {#if group.label}
-                    <div class="text-muted-foreground px-2 pt-2 pb-1 text-xs font-semibold">{group.label}</div>
-                  {/if}
-                  {#each group.items as option (option.id)}
-                    <Combobox.Item
-                      value={option.id}
-                      label={option.label}
-                      class="bits-select-item flex w-full cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm outline-none"
-                    >
-                      {@render itemInner(option)}
-                    </Combobox.Item>
-                  {/each}
+                  <Command.Group value={group.label ?? `group-${gi}`} heading={group.label}>
+                    {#each group.items as option (option.id)}
+                      <Command.Item
+                        value={option.id}
+                        keywords={option.keywords ?? []}
+                        onSelect={() => pick(option)}
+                        class="flex w-full cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm outline-none"
+                      >
+                        {@render itemInner(option)}
+                      </Command.Item>
+                    {/each}
+                  </Command.Group>
                 {/each}
               {/if}
-            </Combobox.Viewport>
+            </Command.List>
           {/if}
-        </div>
-      </Combobox.Content>
-    </Combobox.Portal>
-  </Combobox.Root>
+          </div>
+        </Popover.Content>
+      </Popover.Portal>
+    </Popover.Root>
+  </Command.Root>
 {:else}
   <Popover.Root bind:open>
-    <div class="input flex min-w-0 items-center gap-1 pr-1">
+    <div class="flex min-w-0 items-center gap-1 rounded-lg border border-input bg-transparent px-2.5 py-1 dark:bg-input/30">
       <Popover.Trigger
         bind:ref={triggerEl}
         id={inputId}
@@ -404,7 +392,7 @@
         sideOffset={6}
         avoidCollisions={false}
         collisionPadding={{ top: 12, bottom: 12, left: 12, right: 12 }}
-        class="z-50 w-(--bits-floating-anchor-width) min-w-56 max-w-[92vw] overflow-hidden rounded-xl border border-border bg-card text-foreground shadow-xl outline-none"
+        class="z-[60] w-(--bits-floating-anchor-width) min-w-56 max-w-[92vw] overflow-hidden rounded-xl border border-border bg-card text-foreground shadow-xl outline-none"
       >
         <Command.Root shouldFilter={!asyncSearch} loop disableInitialScroll class="flex flex-col">
           <div class="flex h-10 items-center gap-2 border-b border-border px-3">
@@ -437,23 +425,18 @@
               {/if}
               <Command.Empty class="text-muted-foreground py-6 text-center text-sm">{emptyText}</Command.Empty>
               {#each popoverGroups as group, gi (group.label ?? gi)}
-                <Command.Group value={group.label ?? `group-${gi}`}>
-                  {#if group.label}
-                    <Command.GroupHeading class="text-muted-foreground px-2 pt-2 pb-1 text-xs font-semibold">{group.label}</Command.GroupHeading>
-                  {/if}
-                  <Command.GroupItems>
+                <Command.Group value={group.label ?? `group-${gi}`} heading={group.label}>
                     {#each group.items as option (option.id)}
                       <Command.Item
                         value={`${option.id} ${option.label} ${option.detail ?? ''}`}
                         keywords={option.keywords ?? []}
                         data-checked={isChecked(option.id) || undefined}
                         onSelect={() => pick(option)}
-                        class="bits-command-item flex w-full cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm"
+                        class="flex w-full cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm"
                       >
                         {@render itemInner(option)}
                       </Command.Item>
                     {/each}
-                  </Command.GroupItems>
                 </Command.Group>
               {/each}
             {/if}
