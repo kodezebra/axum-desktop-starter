@@ -2,7 +2,7 @@
   import { Button } from './ui/button/index.js';
   import * as Command from './ui/command/index.js';
   import * as Popover from './ui/popover/index.js';
-  import { Check, ChevronDown, Loader2, Search, X } from '@lucide/svelte';
+  import { Check, ChevronDown, Loader2, X } from '@lucide/svelte';
   import { tick } from 'svelte';
   import { ugx } from '../api';
   import { highlightSegments, optionMatches, preferredSide } from '../pickerUtils';
@@ -279,27 +279,29 @@
 
 {#if mode === 'single'}
   <Command.Root shouldFilter={false} loop disableInitialScroll class="w-full overflow-visible rounded-none! bg-transparent p-0 text-inherit">
-    <div bind:this={anchorEl} class="flex h-8 min-w-0 items-center gap-1 rounded-lg border border-input bg-transparent px-2.5 dark:bg-input/30 focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/50">
+    <div bind:this={anchorEl} class="relative min-w-0">
       <Command.Input
         bind:ref={inputEl}
         id={inputId}
         defaultValue={selectedOption?.label ?? ''}
-        class="h-auto min-w-0 flex-1 bg-transparent py-0 text-sm outline-none placeholder:text-muted-foreground"
+        class="h-9 rounded-lg pr-16 text-sm"
         {placeholder}
         aria-label={ariaLabel}
         autocomplete="off"
         onfocus={handleComboFocus}
         oninput={handleComboInput}
       />
-      {#if loading}<Loader2 size={14} class="text-muted-foreground shrink-0 animate-spin" aria-hidden="true" />{/if}
-      {#if value && selectedOption}
-        <Button variant="secondary" type="button" size="icon-xs" class="shrink-0" aria-label={`Clear ${ariaLabel.toLowerCase()}`} onclick={clearCombo}>
-          <X size={14} />
+      <div class="pointer-events-none absolute top-[calc(50%+2px)] right-2 flex -translate-y-1/2 items-center gap-1">
+        {#if loading}<Loader2 size={14} class="text-muted-foreground shrink-0 animate-spin" aria-hidden="true" />{/if}
+        {#if value && selectedOption}
+          <Button variant="secondary" type="button" size="icon-xs" class="pointer-events-auto shrink-0" aria-label={`Clear ${ariaLabel.toLowerCase()}`} onclick={clearCombo}>
+            <X size={14} />
+          </Button>
+        {/if}
+        <Button variant="secondary" type="button" size="icon-xs" class="pointer-events-auto shrink-0" tabindex={-1} aria-label="Show suggestions" onclick={toggleCombo}>
+          <ChevronDown size={15} class="text-muted-foreground" aria-hidden="true" />
         </Button>
-      {/if}
-      <Button variant="secondary" type="button" size="icon-xs" class="shrink-0" tabindex={-1} aria-label="Show suggestions" onclick={toggleCombo}>
-        <ChevronDown size={15} class="text-muted-foreground" aria-hidden="true" />
-      </Button>
+      </div>
     </div>
     <Popover.Root
       bind:open
@@ -366,7 +368,7 @@
   </Command.Root>
 {:else}
   <Popover.Root bind:open>
-    <div class="flex h-8 min-w-0 items-center gap-1 rounded-lg border border-input bg-transparent px-2.5 dark:bg-input/30">
+    <div class="flex h-9 min-w-0 items-center gap-1 rounded-lg border border-input bg-transparent px-2.5 dark:bg-input/30">
       <Popover.Trigger
         bind:ref={triggerEl}
         id={inputId}
@@ -395,19 +397,15 @@
         class="z-[60] w-(--bits-floating-anchor-width) min-w-56 max-w-[92vw] overflow-hidden rounded-xl border border-border bg-card text-foreground shadow-xl outline-none"
       >
         <Command.Root shouldFilter={!asyncSearch} loop disableInitialScroll class="flex flex-col">
-          <div class="flex h-8 items-center gap-2 border-b border-border px-3">
-            <Search size={16} class="text-muted-foreground shrink-0" aria-hidden="true" />
-            <Command.Input
-              bind:value={query}
-              ref={inputEl}
-              class="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-[var(--muted-foreground)]"
-              {placeholder}
-              aria-label={ariaLabel}
-              autocomplete="off"
-              oninput={(e) => handleInput((e.currentTarget as HTMLInputElement).value)}
-            />
-            {#if loading}<Loader2 size={14} class="text-muted-foreground shrink-0 animate-spin" aria-hidden="true" />{/if}
-          </div>
+          <Command.Input
+            bind:value={query}
+            ref={inputEl}
+            class="text-sm placeholder:text-muted-foreground"
+            {placeholder}
+            aria-label={ariaLabel}
+            autocomplete="off"
+            oninput={(e) => handleInput((e.currentTarget as HTMLInputElement).value)}
+          />
           <Command.List class="max-h-[min(20rem,var(--bits-floating-available-height,20rem))] overflow-y-auto p-1 outline-none">
             {#if loading && !options.length}
               <div class="flex items-center justify-center gap-2 py-6 text-sm" role="status">
