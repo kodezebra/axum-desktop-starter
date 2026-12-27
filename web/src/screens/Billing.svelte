@@ -37,7 +37,7 @@ import SearchInput from '../lib/components/ui/SearchInput.svelte';
   import { badgeVariant } from '../lib/statusBadge.js';
 import { Badge } from '../lib/components/ui/badge/index.js';
   import Select from '../lib/components/ui/Select.svelte';
-  import Tabs from '../lib/components/ui/Tabs.svelte';
+  import * as Tabs from '../lib/components/ui/tabs/index.js';
   import SegmentedControl from '../lib/components/ui/SegmentedControl.svelte';
   import { createQuery, useQueryClient } from '@tanstack/svelte-query';
 
@@ -748,14 +748,14 @@ import { Badge } from '../lib/components/ui/badge/index.js';
   </section>
 {/snippet}
 
-<Tabs
-  bind:value={billingTab}
-  tabs={[
-    { value: 'collect', label: 'To collect' },
-    { value: 'transactions', label: 'Transactions' },
-  ]}
-  panels={{ collect: collectPanel, transactions: transactionsPanel }}
-/>
+<Tabs.Root bind:value={billingTab}>
+  <Tabs.List class="mb-4">
+    <Tabs.Trigger value="collect">To collect</Tabs.Trigger>
+    <Tabs.Trigger value="transactions">Transactions</Tabs.Trigger>
+  </Tabs.List>
+  <Tabs.Content value="collect">{@render collectPanel()}</Tabs.Content>
+  <Tabs.Content value="transactions">{@render transactionsPanel()}</Tabs.Content>
+</Tabs.Root>
 
 <PrintPreview bind:open={printOpen} title={printTitle} bodyHtml={printBody} watermark={printWatermark} docKind="invoice" facility={printFacility} />
 

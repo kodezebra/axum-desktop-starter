@@ -26,7 +26,7 @@
   import PatientPicker from '../lib/components/PatientPicker.svelte';
   import { Button } from '../lib/components/ui/button/index.js';
   import Field from '../lib/components/ui/Field.svelte';
-  import Tabs from '../lib/components/ui/Tabs.svelte';
+  import * as Tabs from '../lib/components/ui/tabs/index.js';
   import DatePicker from '../lib/components/ui/DatePicker.svelte';
   import { badgeVariant } from '../lib/statusBadge.js';
 import { Badge } from '../lib/components/ui/badge/index.js';
@@ -983,4 +983,11 @@ import { Badge } from '../lib/components/ui/badge/index.js';
   </div>
 </Dialog>
 
-<Tabs bind:value={tab} tabs={[{ value: 'queue', label: 'Queue' }, { value: 'appointments', label: 'Appointments' }]} panels={{ queue: queuePanel, appointments: appointmentsPanel }} />
+<Tabs.Root bind:value={tab}>
+  <Tabs.List class="mb-4">
+    <Tabs.Trigger value="queue">Queue</Tabs.Trigger>
+    <Tabs.Trigger value="appointments">Appointments</Tabs.Trigger>
+  </Tabs.List>
+  <Tabs.Content value="queue">{@render queuePanel()}</Tabs.Content>
+  <Tabs.Content value="appointments">{@render appointmentsPanel()}</Tabs.Content>
+</Tabs.Root>
