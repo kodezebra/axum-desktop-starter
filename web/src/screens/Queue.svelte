@@ -1212,7 +1212,7 @@ import { Badge } from '../lib/components/ui/badge/index.js';
 </Dialog.Root>
 
 <Tabs.Root bind:value={tab}>
-  <Tabs.List class="mb-4">
+  <Tabs.List variant="line" class="mb-5">
     <Tabs.Trigger value="queue">Queue</Tabs.Trigger>
     <Tabs.Trigger value="appointments">Appointments</Tabs.Trigger>
   </Tabs.List>

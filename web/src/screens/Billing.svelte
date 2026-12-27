@@ -823,7 +823,7 @@ import { Badge } from '../lib/components/ui/badge/index.js';
 {/snippet}
 
 <Tabs.Root bind:value={billingTab}>
-  <Tabs.List class="mb-4">
+  <Tabs.List variant="line" class="mb-5">
     <Tabs.Trigger value="collect">To collect</Tabs.Trigger>
     <Tabs.Trigger value="transactions">Transactions</Tabs.Trigger>
   </Tabs.List>
