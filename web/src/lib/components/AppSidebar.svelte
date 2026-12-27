@@ -48,7 +48,7 @@
   }
 
   const visibleGroups = $derived(
-    NAV_GROUPS.filter((g) => activeGroup === '' || activeGroup === g)
+    (activeGroup === '' ? [''] : NAV_GROUPS.filter((g) => activeGroup === g))
       .map((label) => ({
         label,
         items: NAV.filter((n) => n.group === label && (onlyMyRole ? canSee(n) : true)),
@@ -124,7 +124,7 @@
     <Sidebar.Header class="gap-2 border-b px-3 py-2.5 border-sidebar-border">
       <div class="flex items-center justify-between gap-2">
         <p class="truncate text-sm font-semibold">
-          {activeGroup === 'help' ? 'Help & manual' : activeGroup || 'Workspaces'}
+          {activeGroup === 'help' ? 'Help & manual' : activeGroup || 'Overview'}
         </p>
         <label class="flex shrink-0 items-center gap-1.5 text-[11px] text-muted-foreground" title="Show workspaces for other roles (greyed out)">
           <Switch bind:checked={onlyMyRole} aria-label="Show only my workspaces" class="shadow-none" />
@@ -187,7 +187,7 @@
           {@const shown = group.items.filter((i) => !search.trim() || i.label.toLowerCase().includes(search.trim().toLowerCase()))}
           {#if shown.length > 0}
             <Sidebar.Group class="px-0 py-1">
-              <Sidebar.GroupLabel class="px-1.5 text-[11px] uppercase tracking-wide">{group.label}</Sidebar.GroupLabel>
+              {#if group.label}<Sidebar.GroupLabel class="px-1.5 text-[11px] uppercase tracking-wide">{group.label}</Sidebar.GroupLabel>{/if}
               <Sidebar.Menu>
                 {#each shown as item (item.screen)}
                   {@const badge = badgeFor(item)}

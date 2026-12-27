@@ -21,6 +21,10 @@ test('reception: role-focused overview and register straight into queue', async 
   await expect(page.getByRole('button', { name: 'Clinical', exact: true })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Front desk', exact: true })).toBeVisible();
 
+  // Overview starts with only its own link; Front desk opens the patient links.
+  await expect(page.getByRole('button', { name: 'Patients' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Front desk', exact: true }).click();
+
   // Register a patient with only the essentials.
   await page.getByRole('button', { name: 'Patients' }).first().click();
   await page.locator('#main-content button', { hasText: 'New patient' }).click();

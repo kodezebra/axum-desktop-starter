@@ -47,6 +47,7 @@ test('queue inline actions, re-call and clearable search', async ({ page }) => {
     patient_id: p2.id, appointment_id: null, department: 'General', priority: 'NORMAL',
   });
 
+  await page.getByRole('button', { name: 'Front desk', exact: true }).click();
   await page.getByRole('button', { name: 'Queue', exact: true }).first().click();
   await expect(page.getByRole('heading', { name: "Today's queue" })).toBeVisible();
 
@@ -111,6 +112,7 @@ test('lab order cancel and queue priority/department edit', async ({ page }) => 
   });
 
   // Navigate via the workspace menu and open the order from the worklist.
+  await page.getByRole('button', { name: 'Clinical', exact: true }).click();
   await page.getByRole('button', { name: 'Laboratory & Imaging', exact: true }).first().click();
   await page.locator('[aria-label="Lab orders"] button', { hasText: 'Polish Demo' }).first().click();
   await expect(page.getByRole('heading', { level: 3, name: /Polish Demo/ })).toBeVisible();
