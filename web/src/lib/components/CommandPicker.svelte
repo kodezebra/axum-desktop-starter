@@ -323,7 +323,7 @@
           <X size={14} />
         </Button>
       {/if}
-      <Button variant="secondary" type="button" tabindex="-1" class="shrink-0 px-1.5" aria-label="Show suggestions" onclick={toggleCombo}>
+      <Button variant="secondary" type="button" tabindex={-1} class="shrink-0 px-1.5" aria-label="Show suggestions" onclick={toggleCombo}>
         <ChevronDown size={15} class="muted" aria-hidden="true" />
       </Button>
     </div>
