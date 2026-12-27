@@ -30,7 +30,7 @@
   import DatePicker from '../lib/components/ui/DatePicker.svelte';
   import { badgeVariant } from '../lib/statusBadge.js';
 import { Badge } from '../lib/components/ui/badge/index.js';
-  import SegmentedControl from '../lib/components/ui/SegmentedControl.svelte';
+  import * as ToggleGroup from '../lib/components/ui/toggle-group/index.js';
   import VitalsForm from '../lib/components/VitalsForm.svelte';
   import { roleCan, selectPatient, showToast, store } from '../lib/store.svelte';
   import { Input } from '../lib/components/ui/input/index.js';
@@ -614,17 +614,25 @@ import { Badge } from '../lib/components/ui/badge/index.js';
             <form class="mt-3 space-y-3" onsubmit={collectPrepaid}>
               <div>
                 <span class="label">Method</span>
-                <SegmentedControl
-                  ariaLabel="Prepaid fee method"
-                  bind:value={prepaidMethod}
-                  options={[
+                <ToggleGroup.Root
+                  type="single"
+                  value={prepaidMethod}
+                  onValueChange={(v) => {
+                    if (v) prepaidMethod = v;
+                  }}
+                  aria-label="Prepaid fee method"
+                  class="flex flex-wrap gap-2"
+                >
+                  {#each [
                     { value: 'CASH', label: 'Cash' },
                     { value: 'MTN_MOMO', label: 'MTN MoMo' },
                     { value: 'AIRTEL_MONEY', label: 'Airtel Money' },
                     { value: 'BANK', label: 'Bank' },
                     { value: 'CARD', label: 'Card' },
-                  ]}
-                />
+                  ] as opt (opt.value)}
+                    <ToggleGroup.Item value={opt.value}>{opt.label}</ToggleGroup.Item>
+                  {/each}
+                </ToggleGroup.Root>
               </div>
               <div class="grid grid-cols-1 gap-2 @md:grid-cols-2">
                 <Field label="Amount UGX" forId="qu-prepaid-amount" required>
@@ -788,7 +796,23 @@ import { Badge } from '../lib/components/ui/badge/index.js';
       <Button variant="default" class="min-h-11" onclick={() => (bookApptOpen = true)}><Plus size={14} aria-hidden="true" /> Book appointment</Button>
     </div>
     <div class="mb-3">
-      <SegmentedControl ariaLabel="Appointment filter" bind:value={apptFilter} options={[{ value: 'upcoming', label: 'Upcoming' }, { value: 'past', label: 'Past' }, { value: 'all', label: 'All' }]} />
+      <ToggleGroup.Root
+        type="single"
+        value={apptFilter}
+        onValueChange={(v) => {
+          if (v) apptFilter = v;
+        }}
+        aria-label="Appointment filter"
+        class="flex flex-wrap gap-2"
+      >
+        {#each [
+          { value: 'upcoming', label: 'Upcoming' },
+          { value: 'past', label: 'Past' },
+          { value: 'all', label: 'All' },
+        ] as opt (opt.value)}
+          <ToggleGroup.Item value={opt.value}>{opt.label}</ToggleGroup.Item>
+        {/each}
+      </ToggleGroup.Root>
     </div>
     <div class="flex flex-col gap-2" aria-label="Appointments">
       {#each filteredAppointments as a (a.id)}
@@ -890,11 +914,23 @@ import { Badge } from '../lib/components/ui/badge/index.js';
       {#each ['General', 'Dental', 'Outpatient'] as d (d)}<option value={d}></option>{/each}
     </datalist>
     <Field label="Priority">
-      <SegmentedControl ariaLabel="Priority" bind:value={priority} options={[
-        { value: 'NORMAL', label: 'Normal' },
-        { value: 'URGENT', label: 'Urgent' },
-        { value: 'EMERGENCY', label: 'Emergency' },
-      ]} />
+      <ToggleGroup.Root
+        type="single"
+        value={priority}
+        onValueChange={(v) => {
+          if (v) priority = v;
+        }}
+        aria-label="Priority"
+        class="flex flex-wrap gap-2"
+      >
+        {#each [
+          { value: 'NORMAL', label: 'Normal' },
+          { value: 'URGENT', label: 'Urgent' },
+          { value: 'EMERGENCY', label: 'Emergency' },
+        ] as opt (opt.value)}
+          <ToggleGroup.Item value={opt.value}>{opt.label}</ToggleGroup.Item>
+        {/each}
+      </ToggleGroup.Root>
     </Field>
   </div>
 </Dialog>
@@ -945,16 +981,24 @@ import { Badge } from '../lib/components/ui/badge/index.js';
     <form class="space-y-3" onsubmit={collectQueuePayment}>
       <div>
         <span class="label">Method</span>
-        <SegmentedControl
-          ariaLabel="Payment method"
-          bind:value={prepaidMethod}
-          options={[
+        <ToggleGroup.Root
+          type="single"
+          value={prepaidMethod}
+          onValueChange={(v) => {
+            if (v) prepaidMethod = v;
+          }}
+          aria-label="Payment method"
+          class="flex flex-wrap gap-2"
+        >
+          {#each [
             { value: 'CASH', label: 'Cash' },
             { value: 'MOBILE_MONEY', label: 'MoMo' },
             { value: 'CARD', label: 'Card' },
             { value: 'BANK_TRANSFER', label: 'Bank' },
-          ]}
-        />
+          ] as opt (opt.value)}
+            <ToggleGroup.Item value={opt.value}>{opt.label}</ToggleGroup.Item>
+          {/each}
+        </ToggleGroup.Root>
       </div>
       <Field label="Amount UGX" forId="qu-collect-amount" required>
         <input id="qu-collect-amount" class="input cell-input text-right font-mono" type="text" inputmode="numeric" required bind:value={collectTarget.amount} onfocus={(e) => e.currentTarget.select()} />
@@ -983,15 +1027,23 @@ import { Badge } from '../lib/components/ui/badge/index.js';
   <div class="space-y-3">
     <div>
       <span class="label">Priority</span>
-      <SegmentedControl
-        ariaLabel="Queue priority"
-        bind:value={editPriority}
-        options={[
+      <ToggleGroup.Root
+        type="single"
+        value={editPriority}
+        onValueChange={(v) => {
+          if (v) editPriority = v;
+        }}
+        aria-label="Queue priority"
+        class="flex flex-wrap gap-2"
+      >
+        {#each [
           { value: 'NORMAL', label: 'Normal' },
           { value: 'URGENT', label: 'Urgent' },
           { value: 'EMERGENCY', label: 'Emergency' },
-        ]}
-      />
+        ] as opt (opt.value)}
+          <ToggleGroup.Item value={opt.value}>{opt.label}</ToggleGroup.Item>
+        {/each}
+      </ToggleGroup.Root>
     </div>
     <Field label="Department" forId="qu-edit-department">
       <input id="qu-edit-department" class="input cell-input" list="qu-dept-list" maxlength="80" bind:value={editDepartment} placeholder="General, Dental…" />

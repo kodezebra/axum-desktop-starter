@@ -2,7 +2,7 @@
   import Dialog from './ui/Dialog.svelte';
   import { Button } from './ui/button/index.js';
 import { LoaderCircle } from '@lucide/svelte';
-  import SegmentedControl from './ui/SegmentedControl.svelte';
+  import * as ToggleGroup from './ui/toggle-group/index.js';
   import { buildPrintDocument, normalizePaper, PRINT_PAPERS, printDocumentWindow, type PrintPaper } from '../printReport';
   import type { FacilityProfile } from '../api';
 
@@ -64,13 +64,23 @@ import { LoaderCircle } from '@lucide/svelte';
 <Dialog bind:open {title} wide>
   <div class="mb-3 flex flex-wrap items-center gap-2">
     <span class="label mb-0" id="print-paper-label">Paper</span>
-    <SegmentedControl
-      ariaLabel="Paper format"
+    <ToggleGroup.Root
+      type="single"
       size="sm"
-      bind:value={paper}
-      options={PRINT_PAPERS.map((p) => ({ value: p.value, label: p.label }))}
-      onchange={(v) => localStorage.setItem(`droryx-print-paper-${docKind}`, v)}
-    />
+      value={paper}
+      onValueChange={(v) => {
+        if (v) {
+          paper = v as typeof paper;
+          localStorage.setItem(`droryx-print-paper-${docKind}`, v);
+        }
+      }}
+      aria-label="Paper format"
+      class="flex flex-wrap gap-2"
+    >
+      {#each PRINT_PAPERS.map((p) => ({ value: p.value, label: p.label })) as opt (opt.value)}
+        <ToggleGroup.Item value={opt.value}>{opt.label}</ToggleGroup.Item>
+      {/each}
+    </ToggleGroup.Root>
   </div>
   <iframe
     bind:this={frameEl}

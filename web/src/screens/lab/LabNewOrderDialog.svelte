@@ -7,7 +7,7 @@
   import { Button } from '../../lib/components/ui/button/index.js';
   import Dialog from '../../lib/components/ui/Dialog.svelte';
   import Field from '../../lib/components/ui/Field.svelte';
-  import SegmentedControl from '../../lib/components/ui/SegmentedControl.svelte';
+  import * as ToggleGroup from '../../lib/components/ui/toggle-group/index.js';
   import { selectPatient, showToast, store } from '../../lib/store.svelte';
   import { Plus, LoaderCircle } from '@lucide/svelte';
 
@@ -80,16 +80,24 @@
     <LabTestPicker bind:picked inputId="la-order-search" pricedOnly />
     <div class="mt-3">
       <span class="label">Priority</span>
-      <SegmentedControl
-        ariaLabel="Lab priority"
+      <ToggleGroup.Root
+        type="single"
         size="sm"
-        bind:value={priority}
-        options={[
+        value={priority}
+        onValueChange={(v) => {
+          if (v) priority = v;
+        }}
+        aria-label="Lab priority"
+        class="flex flex-wrap gap-2"
+      >
+        {#each [
           { value: 'ROUTINE', label: 'Routine' },
           { value: 'STAT', label: 'Stat' },
           { value: 'URGENT', label: 'Urgent' },
-        ]}
-      />
+        ] as opt (opt.value)}
+          <ToggleGroup.Item value={opt.value}>{opt.label}</ToggleGroup.Item>
+        {/each}
+      </ToggleGroup.Root>
     </div>
     <div class="mt-2">
       <Field label="Reason (optional)" forId="la-order-reason">

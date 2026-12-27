@@ -3,7 +3,7 @@
   import { archiveLabTest, restoreLabTest, setLabTestPrice, ugx, type LabTest } from '../../lib/api';
   import AlertDialog from '../../lib/components/ui/AlertDialog.svelte';
   import { Button } from '../../lib/components/ui/button/index.js';
-  import SegmentedControl from '../../lib/components/ui/SegmentedControl.svelte';
+  import * as ToggleGroup from '../../lib/components/ui/toggle-group/index.js';
   import { showToast } from '../../lib/store.svelte';
   import { Plus } from '@lucide/svelte';
 
@@ -149,15 +149,23 @@
   </div>
   <div class="mb-2 flex flex-wrap items-center gap-2">
     <input class="input cell-input min-w-52 flex-1" type="text" placeholder="Search tests…" aria-label="Search tests to price" bind:value={priceQuery} />
-    <SegmentedControl
-      ariaLabel="Catalogue segment"
-      bind:value={catalogueFilter}
-      options={[
+    <ToggleGroup.Root
+      type="single"
+      value={catalogueFilter}
+      onValueChange={(v) => {
+        if (v) catalogueFilter = v;
+      }}
+      aria-label="Catalogue segment"
+      class="flex flex-wrap gap-2"
+    >
+      {#each [
         { value: 'active', label: 'Active' },
         { value: 'unpriced', label: 'Needs price' },
         { value: 'archived', label: 'Archived' },
-      ]}
-    />
+      ] as opt (opt.value)}
+        <ToggleGroup.Item value={opt.value}>{opt.label}</ToggleGroup.Item>
+      {/each}
+    </ToggleGroup.Root>
   </div>
   <div class="table-wrap">
     <table class="tbl tbl-entry">

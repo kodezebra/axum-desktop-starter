@@ -21,7 +21,7 @@
   import { Plus, TriangleAlert, X, LoaderCircle } from '@lucide/svelte';
   import AlertDialog from '../../lib/components/ui/AlertDialog.svelte';
   import Dialog from '../../lib/components/ui/Dialog.svelte';
-  import SegmentedControl from '../../lib/components/ui/SegmentedControl.svelte';
+  import * as ToggleGroup from '../../lib/components/ui/toggle-group/index.js';
   import * as Select from '../../lib/components/ui/select/index.js';
   import CommandPicker, { type CommandOption } from '../../lib/components/CommandPicker.svelte';
   import { createPickerSearch } from '../../lib/pickerSearch.svelte';
@@ -621,7 +621,23 @@
           </button>
         {/if}
       </div>
-      <SegmentedControl ariaLabel="Catalogue segment" bind:value={catalogueFilter} options={[{ value: 'active', label: 'Active' }, { value: 'needs-price', label: `Needs price${needsPriceCount ? ` (${needsPriceCount})` : ''}` }, { value: 'archived', label: 'Archived' }]} />
+      <ToggleGroup.Root
+        type="single"
+        value={catalogueFilter}
+        onValueChange={(v) => {
+          if (v) catalogueFilter = v;
+        }}
+        aria-label="Catalogue segment"
+        class="flex flex-wrap gap-2"
+      >
+        {#each [
+          { value: 'active', label: 'Active' },
+          { value: 'needs-price', label: `Needs price${needsPriceCount ? ` (${needsPriceCount})` : ''}` },
+          { value: 'archived', label: 'Archived' },
+        ] as opt (opt.value)}
+          <ToggleGroup.Item value={opt.value}>{opt.label}</ToggleGroup.Item>
+        {/each}
+      </ToggleGroup.Root>
     </div>
     <div class="table-wrap">
     <table class="tbl tbl-entry">
@@ -926,7 +942,22 @@
 
 <Dialog bind:open={importOpen} placement="right" title="Import medicines" footer={importFooter} dirty={importText.trim() !== '' || importFileText !== ''}>
   <div class="space-y-3">
-    <SegmentedControl ariaLabel="Import source" bind:value={importMode} options={[{ value: 'paste', label: 'Paste rows' }, { value: 'file', label: 'CSV file' }]} />
+    <ToggleGroup.Root
+      type="single"
+      value={importMode}
+      onValueChange={(v) => {
+        if (v) importMode = v;
+      }}
+      aria-label="Import source"
+      class="flex flex-wrap gap-2"
+    >
+      {#each [
+        { value: 'paste', label: 'Paste rows' },
+        { value: 'file', label: 'CSV file' },
+      ] as opt (opt.value)}
+        <ToggleGroup.Item value={opt.value}>{opt.label}</ToggleGroup.Item>
+      {/each}
+    </ToggleGroup.Root>
     {#if importMode === 'paste'}
       <Field label="Rows" forId="ph-import-text" hint="One medicine per line: Name, Strength, Dosage form, Unit, Selling price — then optional Code, Generic. A header row using those names is recognised too.">
         <textarea id="ph-import-text" class="input" rows="8" bind:value={importText} placeholder={"Amoxicillin\t500mg\tCapsule\tcapsule\t2500\nParacetamol\t500mg\tTablet\ttablet\t300"}></textarea>

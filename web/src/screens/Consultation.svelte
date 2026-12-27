@@ -40,7 +40,7 @@
   import Field from '../lib/components/ui/Field.svelte';
   import EncounterPicker from '../lib/components/EncounterPicker.svelte';
   import * as Select from '../lib/components/ui/select/index.js';
-  import SegmentedControl from '../lib/components/ui/SegmentedControl.svelte';
+  import * as ToggleGroup from '../lib/components/ui/toggle-group/index.js';
   import { go, roleCan, selectPatient, showToast, store } from '../lib/store.svelte';
   import { FlaskConical, Pill, Plus, Settings as SettingsIcon, X, TriangleAlert, LoaderCircle } from '@lucide/svelte';
   import AlertDialog from '../lib/components/ui/AlertDialog.svelte';
@@ -1467,11 +1467,24 @@ import { Badge } from '../lib/components/ui/badge/index.js';
             {/key}
             <div>
               <span class="label">Priority</span>
-              <SegmentedControl ariaLabel="Lab priority" size="sm" bind:value={labPriority} options={[
-                { value: 'ROUTINE', label: 'Routine' },
-                { value: 'STAT', label: 'Stat' },
-                { value: 'URGENT', label: 'Urgent' },
-              ]} />
+              <ToggleGroup.Root
+                type="single"
+                size="sm"
+                value={labPriority}
+                onValueChange={(v) => {
+                  if (v) labPriority = v;
+                }}
+                aria-label="Lab priority"
+                class="flex flex-wrap gap-2"
+              >
+                {#each [
+                  { value: 'ROUTINE', label: 'Routine' },
+                  { value: 'STAT', label: 'Stat' },
+                  { value: 'URGENT', label: 'Urgent' },
+                ] as opt (opt.value)}
+                  <ToggleGroup.Item value={opt.value}>{opt.label}</ToggleGroup.Item>
+                {/each}
+              </ToggleGroup.Root>
             </div>
             <Field label="Reason (optional)" forId="co-lab-reason"><input id="co-lab-reason" class="input cell-input" bind:value={labReason} placeholder="e.g. fever workup" /></Field>
             <Button variant="default" type="submit" disabled={savingLabOrder} aria-busy={savingLabOrder || undefined}>{#if savingLabOrder}<LoaderCircle class="animate-spin" />{/if}<FlaskConical size={14} aria-hidden="true" /> {savingLabOrder ? 'Ordering…' : 'Order lab tests'}</Button>

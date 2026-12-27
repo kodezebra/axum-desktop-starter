@@ -38,7 +38,7 @@ let searchRef = $state<HTMLInputElement | null>(null);
   import { badgeVariant } from '../lib/statusBadge.js';
 import { Badge } from '../lib/components/ui/badge/index.js';
   import * as Tabs from '../lib/components/ui/tabs/index.js';
-  import SegmentedControl from '../lib/components/ui/SegmentedControl.svelte';
+  import * as ToggleGroup from '../lib/components/ui/toggle-group/index.js';
   import { createQuery, useQueryClient } from '@tanstack/svelte-query';
 
   const qc = useQueryClient();
@@ -506,7 +506,23 @@ import { Badge } from '../lib/components/ui/badge/index.js';
       </div>
     </div>
     <div class="mb-3">
-      <SegmentedControl ariaLabel="Invoice status filter" bind:value={statusFilter} options={[{ value: 'OPEN', label: 'To collect' }, { value: 'PAID', label: 'Paid' }, { value: '', label: 'All' }]} />
+      <ToggleGroup.Root
+        type="single"
+        value={statusFilter === '' ? '__all__' : statusFilter}
+        onValueChange={(v) => {
+          statusFilter = v === '__all__' ? '' : v;
+        }}
+        aria-label="Invoice status filter"
+        class="flex flex-wrap gap-2"
+      >
+        {#each [
+          { value: 'OPEN', label: 'To collect' },
+          { value: 'PAID', label: 'Paid' },
+          { value: '', label: 'All' },
+        ] as opt (opt.value)}
+          <ToggleGroup.Item value={opt.value === '' ? '__all__' : opt.value}>{opt.label}</ToggleGroup.Item>
+        {/each}
+      </ToggleGroup.Root>
     </div>
     <div class="table-wrap">
     <table class="tbl tbl-entry">
@@ -557,13 +573,25 @@ import { Badge } from '../lib/components/ui/badge/index.js';
         <form id="bi-payment-form" class="mt-3 space-y-3" onsubmit={submitPayment}>
           <div>
             <span class="label">Method</span>
-            <SegmentedControl ariaLabel="Method" bind:value={payment.payment_method} options={[
-              { value: 'CASH', label: 'Cash' },
-              { value: 'MTN_MOMO', label: 'MTN MoMo' },
-              { value: 'AIRTEL_MONEY', label: 'Airtel Money' },
-              { value: 'BANK', label: 'Bank' },
-              { value: 'CARD', label: 'Card' },
-            ]} />
+            <ToggleGroup.Root
+              type="single"
+              value={payment.payment_method}
+              onValueChange={(v) => {
+                if (v) payment.payment_method = v;
+              }}
+              aria-label="Method"
+              class="flex flex-wrap gap-2"
+            >
+              {#each [
+                { value: 'CASH', label: 'Cash' },
+                { value: 'MTN_MOMO', label: 'MTN MoMo' },
+                { value: 'AIRTEL_MONEY', label: 'Airtel Money' },
+                { value: 'BANK', label: 'Bank' },
+                { value: 'CARD', label: 'Card' },
+              ] as opt (opt.value)}
+                <ToggleGroup.Item value={opt.value}>{opt.label}</ToggleGroup.Item>
+              {/each}
+            </ToggleGroup.Root>
           </div>
           <div class="grid grid-cols-1 gap-2 @md:grid-cols-2">
             <Field label="Amount UGX" forId="bi-amount-ugx" required><input id="bi-amount-ugx" class="input cell-input text-right font-mono" type="text" inputmode="numeric" required bind:value={payment.amount} onfocus={(e) => e.currentTarget.select()} /></Field>
@@ -708,12 +736,48 @@ import { Badge } from '../lib/components/ui/badge/index.js';
       <h3 class="font-semibold">Transactions</h3>
       <span class="muted text-sm">{txPayments.length} shown</span>
       <span class="ml-auto">
-        <SegmentedControl ariaLabel="Transaction date range" bind:value={txRange} options={[{ value: 'today', label: 'Today' }, { value: 'yesterday', label: 'Yesterday' }, { value: '7days', label: 'Last 7 days' }, { value: 'all', label: 'All time' }]} />
+        <ToggleGroup.Root
+          type="single"
+          value={txRange}
+          onValueChange={(v) => {
+            if (v) txRange = v;
+          }}
+          aria-label="Transaction date range"
+          class="flex flex-wrap gap-2"
+        >
+          {#each [
+            { value: 'today', label: 'Today' },
+            { value: 'yesterday', label: 'Yesterday' },
+            { value: '7days', label: 'Last 7 days' },
+            { value: 'all', label: 'All time' },
+          ] as opt (opt.value)}
+            <ToggleGroup.Item value={opt.value}>{opt.label}</ToggleGroup.Item>
+          {/each}
+        </ToggleGroup.Root>
       </span>
     </div>
     <div class="mb-3 flex flex-wrap items-center gap-2">
       <input class="input cell-input min-w-52 flex-1" type="text" placeholder="Search receipt, patient or invoice no…" aria-label="Search transactions" bind:value={txSearch} />
-      <SegmentedControl ariaLabel="Payment method filter" bind:value={txMethod} options={[{ value: '', label: 'All methods' }, { value: 'CASH', label: 'Cash' }, { value: 'MTN_MOMO', label: 'MTN MoMo' }, { value: 'AIRTEL_MONEY', label: 'Airtel Money' }, { value: 'BANK', label: 'Bank' }, { value: 'CARD', label: 'Card' }]} />
+      <ToggleGroup.Root
+        type="single"
+        value={txMethod === '' ? '__all__' : txMethod}
+        onValueChange={(v) => {
+          txMethod = v === '__all__' ? '' : v;
+        }}
+        aria-label="Payment method filter"
+        class="flex flex-wrap gap-2"
+      >
+        {#each [
+          { value: '', label: 'All methods' },
+          { value: 'CASH', label: 'Cash' },
+          { value: 'MTN_MOMO', label: 'MTN MoMo' },
+          { value: 'AIRTEL_MONEY', label: 'Airtel Money' },
+          { value: 'BANK', label: 'Bank' },
+          { value: 'CARD', label: 'Card' },
+        ] as opt (opt.value)}
+          <ToggleGroup.Item value={opt.value === '' ? '__all__' : opt.value}>{opt.label}</ToggleGroup.Item>
+        {/each}
+      </ToggleGroup.Root>
     </div>
     <div class="mb-3 flex flex-wrap items-center gap-2" role="status" aria-label="Totals for this view, voided payments excluded">
       {#each txTotals as t (t.method)}

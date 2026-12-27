@@ -19,7 +19,7 @@ let searchRef = $state<HTMLInputElement | null>(null);
   import { Plus, Settings as SettingsIcon, TriangleAlert, LoaderCircle, X } from '@lucide/svelte';
   import DatePicker from '../lib/components/ui/DatePicker.svelte';
   import * as Select from '../lib/components/ui/select/index.js';
-  import SegmentedControl from '../lib/components/ui/SegmentedControl.svelte';
+  import * as ToggleGroup from '../lib/components/ui/toggle-group/index.js';
   import AlertDialog from '../lib/components/ui/AlertDialog.svelte';
   import CommandPicker, { type CommandOption } from '../lib/components/CommandPicker.svelte';
   import { Button } from '../lib/components/ui/button/index.js';
@@ -488,10 +488,23 @@ let searchRef = $state<HTMLInputElement | null>(null);
         <div>
           <span class="label">Date of birth</span>
           <div class="mt-1">
-            <SegmentedControl size="sm" ariaLabel="Date of birth or age" value={useAge ? 'age' : 'dob'} onchange={(v) => setDobMode(v === 'age')} options={[
-              { value: 'dob', label: 'Date of birth' },
-              { value: 'age', label: 'Age only' },
-            ]} />
+            <ToggleGroup.Root
+              type="single"
+              size="sm"
+              value={useAge ? 'age' : 'dob'}
+              onValueChange={(v) => {
+                if (v) setDobMode(v === 'age');
+              }}
+              aria-label="Date of birth or age"
+              class="flex flex-wrap gap-2"
+            >
+              {#each [
+                { value: 'dob', label: 'Date of birth' },
+                { value: 'age', label: 'Age only' },
+              ] as opt (opt.value)}
+                <ToggleGroup.Item value={opt.value}>{opt.label}</ToggleGroup.Item>
+              {/each}
+            </ToggleGroup.Root>
           </div>
         </div>
         {#if useAge}

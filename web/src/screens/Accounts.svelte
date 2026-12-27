@@ -17,7 +17,7 @@
 import { Badge } from '../lib/components/ui/badge/index.js';
   import * as Select from '../lib/components/ui/select/index.js';
   import Dialog from '../lib/components/ui/Dialog.svelte';
-  import SegmentedControl from '../lib/components/ui/SegmentedControl.svelte';
+  import * as ToggleGroup from '../lib/components/ui/toggle-group/index.js';
   import { createQuery, useQueryClient } from '@tanstack/svelte-query';
 
   const qc = useQueryClient();
@@ -193,13 +193,26 @@ import { Badge } from '../lib/components/ui/badge/index.js';
         <Field label="Reference" forId="ac-reference" hint={REF_HINTS[payment.payment_method]}><input id="ac-reference" class="input" bind:value={payment.reference_number} /></Field>
         <div class="@md:col-span-3">
           <span class="label">Method</span>
-          <SegmentedControl ariaLabel="Method" size="sm" bind:value={payment.payment_method} options={[
-            { value: 'BANK', label: 'Bank' },
-            { value: 'CASH', label: 'Cash' },
-            { value: 'MTN_MOMO', label: 'MTN MoMo' },
-            { value: 'AIRTEL_MONEY', label: 'Airtel Money' },
-            { value: 'CHEQUE', label: 'Cheque' },
-          ]} />
+          <ToggleGroup.Root
+            type="single"
+            size="sm"
+            value={payment.payment_method}
+            onValueChange={(v) => {
+              if (v) payment.payment_method = v;
+            }}
+            aria-label="Method"
+            class="flex flex-wrap gap-2"
+          >
+            {#each [
+              { value: 'BANK', label: 'Bank' },
+              { value: 'CASH', label: 'Cash' },
+              { value: 'MTN_MOMO', label: 'MTN MoMo' },
+              { value: 'AIRTEL_MONEY', label: 'Airtel Money' },
+              { value: 'CHEQUE', label: 'Cheque' },
+            ] as opt (opt.value)}
+              <ToggleGroup.Item value={opt.value}>{opt.label}</ToggleGroup.Item>
+            {/each}
+          </ToggleGroup.Root>
         </div>
         <div class="@md:col-span-3"><Button variant="default" type="submit" disabled={savingPayment} aria-busy={savingPayment || undefined}>{#if savingPayment}<LoaderCircle class="animate-spin" />{/if}<Wallet size={14} aria-hidden="true" /> {savingPayment ? 'Recording…' : 'Record account payment'}</Button></div>
       </form>

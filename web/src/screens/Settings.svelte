@@ -26,7 +26,7 @@
   import { Button } from '../lib/components/ui/button/index.js';
   import Field from '../lib/components/ui/Field.svelte';
   import { Download, Moon, Sun, LoaderCircle } from '@lucide/svelte';
-  import SegmentedControl from '../lib/components/ui/SegmentedControl.svelte';
+  import * as ToggleGroup from '../lib/components/ui/toggle-group/index.js';
   import AlertDialog from '../lib/components/ui/AlertDialog.svelte';
   import { escapeHtml, facilityAddressLine, invalidateFacilityCache, letterhead, loadFacility } from '../lib/printReport';
   import PrintPreview from '../lib/components/PrintPreview.svelte';
@@ -443,27 +443,48 @@
     <section class="card">
       <h3 class="mb-3 font-semibold">Appearance</h3>
       <span class="label">Theme</span>
-      <SegmentedControl
-        ariaLabel="Theme"
-        bind:value={store.theme}
-        onchange={() => applyTheme()}
-        options={[
+      <ToggleGroup.Root
+        type="single"
+        value={store.theme}
+        onValueChange={(v) => {
+          if (v) {
+            store.theme = v as 'light' | 'dark';
+            applyTheme();
+          }
+        }}
+        aria-label="Theme"
+        class="flex flex-wrap gap-2"
+      >
+        {#each [
           { value: 'light', label: 'Light', icon: Sun },
           { value: 'dark', label: 'Dark', icon: Moon },
-        ]}
-      />
+        ] as opt (opt.value)}
+          {@const Icon = opt.icon}
+          <ToggleGroup.Item value={opt.value}><Icon size={15} aria-hidden="true" />{opt.label}</ToggleGroup.Item>
+        {/each}
+      </ToggleGroup.Root>
       <div class="mt-4">
         <span class="label">Table density</span>
-        <SegmentedControl
-          ariaLabel="Table density"
-          bind:value={store.density}
-          onchange={() => applyTheme()}
-          options={[
+        <ToggleGroup.Root
+          type="single"
+          value={store.density}
+          onValueChange={(v) => {
+            if (v) {
+              store.density = v as 'compact' | 'comfortable' | 'large';
+              applyTheme();
+            }
+          }}
+          aria-label="Table density"
+          class="flex flex-wrap gap-2"
+        >
+          {#each [
             { value: 'compact', label: 'Compact' },
             { value: 'comfortable', label: 'Comfortable' },
             { value: 'large', label: 'Large' },
-          ]}
-        />
+          ] as opt (opt.value)}
+            <ToggleGroup.Item value={opt.value}>{opt.label}</ToggleGroup.Item>
+          {/each}
+        </ToggleGroup.Root>
         <p class="muted mt-1 text-xs">Row spacing for all tables. Large is easiest to read at a distance.</p>
       </div>
       <div class="mt-3 flex items-center gap-2">
@@ -491,15 +512,23 @@
         </form>
         <form class="mt-4" onsubmit={submitMode}>
           <span class="label">How patients pay</span>
-          <SegmentedControl
-            ariaLabel="Billing mode"
+          <ToggleGroup.Root
+            type="single"
             size="sm"
-            bind:value={billingMode}
-            options={[
+            value={billingMode}
+            onValueChange={(v) => {
+              if (v) billingMode = v as 'per_service' | 'checkout';
+            }}
+            aria-label="Billing mode"
+            class="flex flex-wrap gap-2"
+          >
+            {#each [
               { value: 'per_service', label: 'At cashier, step by step' },
               { value: 'checkout', label: 'Once at checkout' },
-            ]}
-          />
+            ] as opt (opt.value)}
+              <ToggleGroup.Item value={opt.value}>{opt.label}</ToggleGroup.Item>
+            {/each}
+          </ToggleGroup.Root>
           <p class="muted mt-1 text-xs">
             Step by step: cashier collects consultation fee at check-in, lab fee when the test is
             ordered, medicine fee when prepared — doctors, lab and pharmacy never handle money.
