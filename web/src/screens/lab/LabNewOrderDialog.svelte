@@ -13,6 +13,7 @@
   import * as ToggleGroup from '../../lib/components/ui/toggle-group/index.js';
   import { selectPatient, showToast, store } from '../../lib/store.svelte';
   import { Plus, LoaderCircle, X } from '@lucide/svelte';
+  import { Input } from '../../lib/components/ui/input/index.js';
 
   let {
     open = $bindable(false),
@@ -140,7 +141,7 @@
     </div>
     <div class="mt-2">
       <Field label="Reason (optional)" forId="la-order-reason">
-        <input id="la-order-reason" class="input" bind:value={reason} placeholder="e.g. fever workup" />
+        <Input id="la-order-reason" bind:value={reason} placeholder="e.g. fever workup" />
       </Field>
     </div>
   </form>

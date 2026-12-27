@@ -19,6 +19,8 @@
   import { Badge } from '../../lib/components/ui/badge/index.js';
   import { createMutation } from '@tanstack/svelte-query';
   import { EXP_MONTHS, EXP_YEARS, expiryDateFromMonthYear, monthYearFromDate } from './pharmacyHelpers';
+  import { Input } from '../../lib/components/ui/input/index.js';
+  import { Checkbox } from '../../lib/components/ui/checkbox/index.js';
 
   let {
     medicines,
@@ -287,9 +289,9 @@
           </p>
         {/if}
       </div>
-      <Field label="Quantity" forId="ph-quantity" required><input id="ph-quantity" class="input cell-input" type="text" inputmode="numeric" required bind:value={stock.quantity} /></Field>
+      <Field label="Quantity" forId="ph-quantity" required><Input id="ph-quantity" class="min-h-11 text-[15px]" type="text" inputmode="numeric" required bind:value={stock.quantity} /></Field>
       <div>
-        <Field label="Selling price (UGX)" forId="ph-selling-ugx" hint="Prefilled from the medicine price — this batch's price is what dispensing charges"><input id="ph-selling-ugx" class="input cell-input" type="text" inputmode="numeric" bind:value={stock.selling_price} /></Field>
+        <Field label="Selling price (UGX)" forId="ph-selling-ugx" hint="Prefilled from the medicine price — this batch's price is what dispensing charges"><Input id="ph-selling-ugx" class="min-h-11 text-[15px]" type="text" inputmode="numeric" bind:value={stock.selling_price} /></Field>
         {#if sellingNeedsPrice}
           <p class="mt-1 text-xs font-semibold text-warning" role="alert">Set a price above UGX 0 before staging this line.</p>
         {/if}
@@ -364,11 +366,11 @@
         <summary class="cursor-pointer px-3 py-2 text-sm font-semibold">More details <span class="muted font-normal">(batch, supplier, buying price)</span></summary>
         {#if moreOpen}
         <div class="grid grid-cols-1 gap-2 border-t border-border p-3 @sm:grid-cols-2">
-          <Field label="Delivery note ref (optional)" forId="ph-receipt-ref"><input id="ph-receipt-ref" class="input" placeholder="e.g. DN-1042" bind:value={receiptRef} /></Field>
-          <Field label="Supplier (optional)" forId="ph-receipt-supplier"><input id="ph-receipt-supplier" class="input" placeholder="Who delivered it" bind:value={receiptSupplier} /></Field>
+          <Field label="Delivery note ref (optional)" forId="ph-receipt-ref"><Input id="ph-receipt-ref" placeholder="e.g. DN-1042" bind:value={receiptRef} /></Field>
+          <Field label="Supplier (optional)" forId="ph-receipt-supplier"><Input id="ph-receipt-supplier" placeholder="Who delivered it" bind:value={receiptSupplier} /></Field>
           <Field label="Batch" forId="ph-batch" hint={stock.auto_batch_number ? 'Auto-generated — the final RCV number is confirmed when the receipt posts' : 'Type the batch printed on the pack, or leave blank for an internal RCV number'}>
             <div class="flex items-center gap-1.5">
-              <input id="ph-batch" class="input cell-input flex-1" disabled={stock.auto_batch_number} placeholder={stock.auto_batch_number ? currentBatchPreview : 'Pack batch (optional)'} bind:value={stock.batch_number} />
+              <Input id="ph-batch" class="min-h-11 text-[15px] flex-1" disabled={stock.auto_batch_number} placeholder={stock.auto_batch_number ? currentBatchPreview : 'Pack batch (optional)'} bind:value={stock.batch_number} />
               {#if stock.auto_batch_number}
                 <button type="button" class="btn min-h-10 min-w-10 shrink-0 px-2" aria-label="Clear generated batch number" onclick={clearAutoBatch}><X size={16} aria-hidden="true" /></button>
               {:else}
@@ -376,7 +378,7 @@
               {/if}
             </div>
           </Field>
-          <Field label="Purchase UGX" forId="ph-purchase-ugx" hint={selectedReceiveMed?.last_purchase_price != null ? 'Prefilled with the last purchase price — edit if the invoice differs' : undefined}><input id="ph-purchase-ugx" class="input cell-input" type="text" inputmode="numeric" bind:value={stock.purchase_price} /></Field>
+          <Field label="Purchase UGX" forId="ph-purchase-ugx" hint={selectedReceiveMed?.last_purchase_price != null ? 'Prefilled with the last purchase price — edit if the invoice differs' : undefined}><Input id="ph-purchase-ugx" class="min-h-11 text-[15px]" type="text" inputmode="numeric" bind:value={stock.purchase_price} /></Field>
           <div class="flex flex-wrap items-center gap-2 @sm:col-span-2">
             {#if exactExpiry}
               <Button type="button" variant="ghost" class="min-h-10" onclick={() => { exactExpiry = false; if (stock.expiry_date) { const { month, year } = monthYearFromDate(stock.expiry_date); expMonth = month; expYear = year; } }}>Use month &amp; year instead</Button>
@@ -384,11 +386,10 @@
               <Button type="button" variant="ghost" class="min-h-10" onclick={() => { exactExpiry = true; moreOpen = true; }}>Use exact day instead</Button>
             {/if}
             <label class="flex min-h-11 items-center gap-2 text-sm">
-              <input
-                type="checkbox"
+              <Checkbox
                 class="h-5 w-5 shrink-0"
                 bind:checked={stock.no_expiry_on_pack}
-                onchange={() => { if (stock.no_expiry_on_pack) moreOpen = true; }}
+                onCheckedChange={(v) => { if (v) moreOpen = true; }}
               />
               <span>No expiry date on pack <span class="muted text-xs">(only when the pack truly shows none — never invent a date)</span></span>
             </label>

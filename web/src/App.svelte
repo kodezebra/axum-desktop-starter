@@ -70,6 +70,7 @@
     BookOpen, LogIn, Plus, TriangleAlert,
   } from '@lucide/svelte';
   import { onMount } from 'svelte';
+  import { Input } from './lib/components/ui/input/index.js';
 
   let booted = $state(false);
   let needsSetup = $state(false);
@@ -361,8 +362,8 @@
           {#if needsSetup}
             <p class="muted mb-5 text-sm">First run on this computer: create the administrator account (on this machine only).</p>
             <form class="space-y-3" onsubmit={submitBootstrap}>
-              <Field label="Administrator username" forId="ap-administrator-username" required><input id="ap-administrator-username" class="input" required bind:value={bootstrapName} autocomplete="username" /></Field>
-              <Field label="Password (8+ characters)" forId="ap-password-8-characters" required><input id="ap-password-8-characters" class="input" type="password" required minlength="8" bind:value={bootstrapCred} autocomplete="new-password" /></Field>
+              <Field label="Administrator username" forId="ap-administrator-username" required><Input id="ap-administrator-username" required bind:value={bootstrapName} autocomplete="username" /></Field>
+              <Field label="Password (8+ characters)" forId="ap-password-8-characters" required><Input id="ap-password-8-characters" type="password" required minlength={8} bind:value={bootstrapCred} autocomplete="new-password" /></Field>
               {#if loginError}<p class="text-danger">{loginError}</p>{/if}
               <Button variant="default" disabled={busy} type="submit" class="w-full justify-center">Create administrator</Button>
             </form>
@@ -370,14 +371,10 @@
             <p class="muted mb-4 text-sm">Sign in with your username and password or PIN.</p>
             <form class="space-y-3" onsubmit={submitLogin}>
               <Field label="Username" forId="ap-username" required>
-                <input id="ap-username" class="input" type="text" required bind:value={loginName} autocomplete="username" placeholder="e.g. reception1" />
+                <Input id="ap-username" type="text" required bind:value={loginName} autocomplete="username" placeholder="e.g. reception1" />
               </Field>
               <Field label="Password / PIN" forId="ap-field" required>
-                <input id="ap-field"
-                  class="input" type="password" required bind:value={credential}
-                  autocomplete="current-password"
-                  placeholder="Your password or PIN"
-                />
+                <Input id="ap-field" type="password" required bind:value={credential} autocomplete="current-password" placeholder="Your password or PIN" />
               </Field>
               {#if loginError}<p class="text-danger">{loginError}</p>{/if}
               <Button variant="default" disabled={busy || !loginName.trim()} type="submit" class="w-full justify-center"><LogIn size={15} aria-hidden="true" /> Sign in</Button>
@@ -400,8 +397,8 @@
       </div>
       <p class="muted mb-4 text-sm">Signed in as {store.user.username}. Please replace the temporary credential before continuing.</p>
       <form class="space-y-3" onsubmit={submitChange}>
-        <Field label="Current credential" forId="ap-current-credential" required><input id="ap-current-credential" class="input" type="password" required bind:value={curCred} autocomplete="current-password" /></Field>
-        <Field label="New credential" forId="ap-new-credential" required><input id="ap-new-credential" class="input" type="password" required bind:value={newCred} autocomplete="new-password" /></Field>
+        <Field label="Current credential" forId="ap-current-credential" required><Input id="ap-current-credential" type="password" required bind:value={curCred} autocomplete="current-password" /></Field>
+        <Field label="New credential" forId="ap-new-credential" required><Input id="ap-new-credential" type="password" required bind:value={newCred} autocomplete="new-password" /></Field>
         {#if loginError}<p class="text-danger">{loginError}</p>{/if}
         <Button variant="default" disabled={busy} type="submit" class="w-full justify-center">Update credential</Button>
         <Button variant="secondary" type="button" onclick={doLogout} class="w-full justify-center">Sign out</Button>

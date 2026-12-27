@@ -10,6 +10,7 @@
     ARTICLES, CATEGORIES, articleSearchText, findArticle, type HelpArticle,
   } from '../lib/helpContent';
   import { go, goHelp, roleCan, showToast, store, type Screen } from '../lib/store.svelte';
+  import { Checkbox } from '../lib/components/ui/checkbox/index.js';
 
   // Screenshots captured by e2e/help-screenshots.spec.ts (fictional demo
   // data). Glob stays empty until they are captured, so the guide builds
@@ -153,7 +154,7 @@
           </div>
           {#if store.user}
             <label class="mt-2 flex items-center gap-2 text-sm">
-              <input type="checkbox" bind:checked={mineOnly} /> Only show guides for my role
+              <Checkbox bind:checked={mineOnly} /> Only show guides for my role
             </label>
           {/if}
         </div>

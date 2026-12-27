@@ -20,6 +20,7 @@
   import { Plus, X } from '@lucide/svelte';
   let discardOpen = $state(false);
   import { createQuery, useQueryClient } from '@tanstack/svelte-query';
+  import { Input } from '../lib/components/ui/input/index.js';
 
   const ROLES = ['ADMIN', 'RECEPTION', 'CLINICIAN', 'NURSE', 'PHARMACY', 'BILLING', 'LABORATORY', 'NONE'];
   const HINTS: Record<string, string> = {
@@ -199,7 +200,7 @@
       <form class="mt-4 border-t pt-3 border-border" onsubmit={doReset}>
         <p class="label">Reset credential for {resetFor.username} ({resetFor.credential_kind})</p>
         <div class="flex flex-wrap gap-2">
-          <input class="input min-w-48 flex-1" type="password" autocomplete="new-password" inputmode={resetFor.credential_kind === 'PIN' ? 'numeric' : undefined} aria-label={`New credential for ${resetFor.username}`} required bind:value={resetValue} oninput={() => { if (resetGeneratedPin && resetValue !== resetGeneratedPin) resetGeneratedPin = ''; }} placeholder={resetFor.credential_kind === 'PIN' ? 'New PIN (4–8 digits)' : 'New password (8+ chars)'} />
+          <Input class="min-w-48 flex-1" type="password" autocomplete="new-password" inputmode={resetFor.credential_kind === 'PIN' ? 'numeric' : undefined} aria-label={`New credential for ${resetFor.username}`} required bind:value={resetValue} oninput={() => { if (resetGeneratedPin && resetValue !== resetGeneratedPin) resetGeneratedPin = ''; }} placeholder={resetFor.credential_kind === 'PIN' ? 'New PIN (4–8 digits)' : 'New password (8+ chars)'} />
           {#if resetFor.credential_kind === 'PIN'}
             <Button variant="secondary" type="button" onclick={generateForReset}>Generate PIN</Button>
           {/if}
@@ -262,7 +263,7 @@
         <div class="min-h-0 flex-1 overflow-y-auto px-5 pb-5 @container">
     <form id="user-form" onsubmit={submit}>
       <div class="space-y-2">
-        <Field label="Username" forId="us-username" required><input id="us-username" class="input" required bind:value={form.username} /></Field>
+        <Field label="Username" forId="us-username" required><Input id="us-username" required bind:value={form.username} /></Field>
         <Field label="Role">
           <Select.Root
             type="single"
@@ -302,7 +303,7 @@
         </Field>
         <Field label={credentialKind} forId="us-field" required>
           <div class="flex flex-wrap gap-2">
-            <input id="us-field" class="input min-w-48 flex-1" type="password" autocomplete="new-password" inputmode={credentialKind === 'PIN' ? 'numeric' : undefined} required bind:value={form.credential} oninput={() => { if (createGeneratedPin && form.credential !== createGeneratedPin) createGeneratedPin = ''; }} placeholder={credentialKind === 'PIN' ? '4–8 digits, or generate' : 'At least 8 characters'} />
+            <Input id="us-field" class="min-w-48 flex-1" type="password" autocomplete="new-password" inputmode={credentialKind === 'PIN' ? 'numeric' : undefined} required bind:value={form.credential} oninput={() => { if (createGeneratedPin && form.credential !== createGeneratedPin) createGeneratedPin = ''; }} placeholder={credentialKind === 'PIN' ? '4–8 digits, or generate' : 'At least 8 characters'} />
             {#if credentialKind === 'PIN'}
               <Button variant="secondary" type="button" onclick={generateForCreate}>Generate PIN</Button>
             {/if}

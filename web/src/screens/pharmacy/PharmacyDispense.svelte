@@ -279,18 +279,7 @@ import { Badge } from '../../lib/components/ui/badge/index.js';
                 <span class="muted block text-xs">of {it.quantity} prescribed{#if it.quantity_dispensed > 0} · {it.quantity_dispensed} already given{/if}</span>
               </td>
               <td class="whitespace-nowrap">
-                <input
-                  id={`ph-dispense-${it.id}`}
-                  class={`input cell-input w-28 text-right font-mono ${invalidMsg ? 'ring-2 ring-danger' : ''}`}
-                  type="text"
-                  inputmode="numeric"
-                  aria-label={`Quantity to dispense for ${med?.name ?? 'medicine'}`}
-                  aria-invalid={invalidMsg ? true : undefined}
-                  value={dispenseQty[it.id] ?? String(defaultQty(it))}
-                  oninput={(e) => (dispenseQty = { ...dispenseQty, [it.id]: (e.currentTarget as HTMLInputElement).value })}
-                  onfocus={(e) => e.currentTarget.select()}
-                  onkeydown={(e) => onDispenseKeydown(e, it)}
-                />
+                <Input id={`ph-dispense-${it.id}`} class={`min-h-11 text-[15px] w-28 text-right font-mono ${invalidMsg ? 'ring-2 ring-danger' : ''}`} type="text" inputmode="numeric" aria-label={`Quantity to dispense for ${med?.name ?? 'medicine'}`} aria-invalid={invalidMsg ? true : undefined} value={dispenseQty[it.id] ?? String(defaultQty(it))} oninput={(e) => (dispenseQty = { ...dispenseQty, [it.id]: (e.currentTarget as HTMLInputElement).value })} onfocus={(e) => e.currentTarget.select()} onkeydown={(e) => onDispenseKeydown(e, it)} />
                 {#if invalidMsg}<span class="mt-1 block text-xs font-semibold text-danger">{invalidMsg}</span>{/if}
               </td>
             </tr>

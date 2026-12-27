@@ -594,9 +594,9 @@ import { Badge } from '../lib/components/ui/badge/index.js';
             </ToggleGroup.Root>
           </div>
           <div class="grid grid-cols-1 gap-2 @md:grid-cols-2">
-            <Field label="Amount UGX" forId="bi-amount-ugx" required><input id="bi-amount-ugx" class="input cell-input text-right font-mono" type="text" inputmode="numeric" required bind:value={payment.amount} onfocus={(e) => e.currentTarget.select()} /></Field>
+            <Field label="Amount UGX" forId="bi-amount-ugx" required><Input id="bi-amount-ugx" class="min-h-11 text-[15px] text-right font-mono" type="text" inputmode="numeric" required bind:value={payment.amount} onfocus={(e) => e.currentTarget.select()} /></Field>
             {#if payment.payment_method !== 'CASH'}
-              <Field label="Reference" forId="bi-reference" required hint={REF_HINTS[payment.payment_method]}><input id="bi-reference" class="input cell-input" required bind:value={payment.reference_number} /></Field>
+              <Field label="Reference" forId="bi-reference" required hint={REF_HINTS[payment.payment_method]}><Input id="bi-reference" class="min-h-11 text-[15px]" required bind:value={payment.reference_number} /></Field>
             {/if}
           </div>
           {#if billingMode === 'per_service' && balanceDue > 0}
@@ -631,8 +631,8 @@ import { Badge } from '../lib/components/ui/badge/index.js';
           <summary class="cursor-pointer px-3 py-2 text-sm font-semibold">More actions <span class="muted font-normal">(discount, account, due date)</span></summary>
           <div class="space-y-4 border-t border-border p-3">
             <form class="grid grid-cols-1 @sm:grid-cols-2 gap-2" onsubmit={(e) => { e.preventDefault(); void submitDiscount(); }}>
-              <Field label="Discount UGX" forId="bi-discount-ugx" required><input id="bi-discount-ugx" class="input" type="text" inputmode="numeric" required bind:value={discount.amount} /></Field>
-              <Field label="Reason" forId="bi-reason" required hint="Required for audit — e.g. staff waiver, billing correction"><input id="bi-reason" class="input" required bind:value={discount.reason} /></Field>
+              <Field label="Discount UGX" forId="bi-discount-ugx" required><Input id="bi-discount-ugx" type="text" inputmode="numeric" required bind:value={discount.amount} /></Field>
+              <Field label="Reason" forId="bi-reason" required hint="Required for audit — e.g. staff waiver, billing correction"><Input id="bi-reason" required bind:value={discount.reason} /></Field>
               <div class="flex flex-wrap items-center gap-2">
                 <Button variant="secondary" type="submit" disabled={savingDiscount} aria-busy={savingDiscount || undefined}>{#if savingDiscount}<LoaderCircle class="animate-spin" />{/if}Apply discount</Button>
                 <Button type="button" variant="ghost" disabled={detail.balance <= 0} onclick={() => (discount = { amount: String(detail.invoice.discount + detail.balance), reason: 'Free clinic camp waiver' })}>Waive full bill (Free camp)</Button>
@@ -716,7 +716,7 @@ import { Badge } from '../lib/components/ui/badge/index.js';
                 </li>
                 {#if voidingId === p.id}
                   <li class="flex flex-wrap items-center gap-2 rounded-lg border border-danger/50 bg-accent-soft p-2">
-                    <input class="input min-w-48 flex-1" placeholder="Reason for voiding (required)" aria-label="Void reason" bind:value={voidReason} />
+                    <Input class="min-w-48 flex-1" placeholder="Reason for voiding (required)" aria-label="Void reason" bind:value={voidReason} />
                     <Button size="sm" variant="destructive" disabled={!voidReason.trim()} onclick={() => confirmVoidPayment()}>Confirm void</Button>
                     <Button size="sm" variant="ghost" onclick={() => (voidingId = '')}>Cancel</Button>
                   </li>
@@ -757,7 +757,7 @@ import { Badge } from '../lib/components/ui/badge/index.js';
       </span>
     </div>
     <div class="mb-3 flex flex-wrap items-center gap-2">
-      <input class="input cell-input min-w-52 flex-1" type="text" placeholder="Search receipt, patient or invoice no…" aria-label="Search transactions" bind:value={txSearch} />
+      <Input class="min-h-11 text-[15px] min-w-52 flex-1" type="text" placeholder="Search receipt, patient or invoice no…" aria-label="Search transactions" bind:value={txSearch} />
       <ToggleGroup.Root
         type="single"
         value={txMethod === '' ? '__all__' : txMethod}

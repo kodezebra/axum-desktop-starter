@@ -33,6 +33,9 @@
   import { SYSTEM_PHRASES } from '../lib/phrases';
   import { DEFAULT_VITALS } from '../lib/vitalsDefaults';
   import { createQuery, useQueryClient } from '@tanstack/svelte-query';
+  import { Input } from '../lib/components/ui/input/index.js';
+  import { Textarea } from '../lib/components/ui/textarea/index.js';
+  import { Checkbox } from '../lib/components/ui/checkbox/index.js';
 
   const qc = useQueryClient();
   // Diagnostics (incl. integrity_check) hold the DB lock while
@@ -506,7 +509,7 @@
         </p>
         <form class="flex items-end gap-2" onsubmit={submitFee}>
           <Field label="Consultation fee (UGX)" forId="se-consultation-fee" class="flex-1">
-            <input id="se-consultation-fee" class="input" type="text" inputmode="numeric" required bind:value={feeInput} placeholder="0" />
+            <Input id="se-consultation-fee" type="text" inputmode="numeric" required bind:value={feeInput} placeholder="0" />
           </Field>
           <Button variant="default" type="submit" disabled={savingFee} aria-busy={savingFee || undefined}>{#if savingFee}<LoaderCircle class="animate-spin" />{/if}Save fee</Button>
         </form>
@@ -548,14 +551,14 @@
         </p>
         <form onsubmit={submitFacility}>
           <div class="grid grid-cols-1 @sm:grid-cols-2 gap-2">
-            <Field label="Facility name" forId="se-facility-name" class="@sm:col-span-2"><input id="se-facility-name" class="input" maxlength="120" bind:value={facility.name} /></Field>
-            <Field label="Phone" forId="se-facility-phone"><input id="se-facility-phone" class="input" maxlength="40" bind:value={facility.phone} /></Field>
-            <Field label="Email" forId="se-facility-email"><input id="se-facility-email" class="input" type="email" maxlength="254" bind:value={facility.email} /></Field>
-            <Field label="Website" forId="se-facility-website"><input id="se-facility-website" class="input" maxlength="200" bind:value={facility.website} placeholder="example.com" /></Field>
-            <Field label="Tax ID" forId="se-facility-tax-id"><input id="se-facility-tax-id" class="input" maxlength="60" bind:value={facility.tax_id} /></Field>
-            <Field label="Address" forId="se-facility-address" class="@sm:col-span-2"><textarea id="se-facility-address" class="input" rows="2" maxlength="500" bind:value={facility.address}></textarea></Field>
-            <Field label="City" forId="se-facility-city" hint="Shown alone on thermal receipts"><input id="se-facility-city" class="input" maxlength="80" bind:value={facility.city} placeholder="Mukono" /></Field>
-            <Field label="Receipt footer" forId="se-facility-footer" class="@sm:col-span-2"><input id="se-facility-footer" class="input" maxlength="500" bind:value={facility.receipt_footer} placeholder="Thank you." /></Field>
+            <Field label="Facility name" forId="se-facility-name" class="@sm:col-span-2"><Input id="se-facility-name" maxlength={120} bind:value={facility.name} /></Field>
+            <Field label="Phone" forId="se-facility-phone"><Input id="se-facility-phone" maxlength={40} bind:value={facility.phone} /></Field>
+            <Field label="Email" forId="se-facility-email"><Input id="se-facility-email" type="email" maxlength={254} bind:value={facility.email} /></Field>
+            <Field label="Website" forId="se-facility-website"><Input id="se-facility-website" maxlength={200} bind:value={facility.website} placeholder="example.com" /></Field>
+            <Field label="Tax ID" forId="se-facility-tax-id"><Input id="se-facility-tax-id" maxlength={60} bind:value={facility.tax_id} /></Field>
+            <Field label="Address" forId="se-facility-address" class="@sm:col-span-2"><Textarea id="se-facility-address" rows={2} maxlength={500} bind:value={facility.address} /></Field>
+            <Field label="City" forId="se-facility-city" hint="Shown alone on thermal receipts"><Input id="se-facility-city" maxlength={80} bind:value={facility.city} placeholder="Mukono" /></Field>
+            <Field label="Receipt footer" forId="se-facility-footer" class="@sm:col-span-2"><Input id="se-facility-footer" maxlength={500} bind:value={facility.receipt_footer} placeholder="Thank you." /></Field>
             <Field label="Invoice paper" forId="se-facility-invoice-paper">
               <select id="se-facility-invoice-paper" class="input" bind:value={facility.invoice_paper}>
                 <option value="a4">A4</option><option value="a5">A5</option><option value="thermal80">Thermal 80mm</option><option value="thermal58">Thermal 58mm</option>
@@ -595,7 +598,7 @@
             <p class="muted mt-1 text-[11px]">Letterhead preview</p>
           </div>
           <label class="mt-3 flex min-h-11 items-center gap-2 text-sm">
-            <input type="checkbox" class="h-5 w-5 shrink-0" bind:checked={facility.show_icd_refs} />
+            <Checkbox class="h-5 w-5 shrink-0" bind:checked={facility.show_icd_refs} />
             <span>Show ICD-10 references <span class="muted text-xs">(in consultation diagnoses and printed documents; codes are still stored and used for suggestions)</span></span>
           </label>
           <Button variant="default" type="submit" class="mt-3" disabled={savingFacility} aria-busy={savingFacility || undefined}>{#if savingFacility}<LoaderCircle class="animate-spin" />{/if}Save facility details</Button>
@@ -618,14 +621,14 @@
               {@const highKey = range.high}
               <Field label={label}>
                 <span class="flex items-center gap-1">
-                  <input class="input font-mono" type="text" inputmode="decimal" aria-label={`${label} low`} bind:value={vitalsForm[lowKey]} />
+                  <Input class="font-mono" type="text" inputmode="decimal" aria-label={`${label} low`} bind:value={vitalsForm[lowKey]} />
                   <span class="muted" aria-hidden="true">–</span>
-                  <input class="input font-mono" type="text" inputmode="decimal" aria-label={`${label} high`} bind:value={vitalsForm[highKey]} />
+                  <Input class="font-mono" type="text" inputmode="decimal" aria-label={`${label} high`} bind:value={vitalsForm[highKey]} />
                 </span>
               </Field>
             {/each}
             <Field label="Pain flag at or above">
-              <input class="input font-mono" type="text" inputmode="decimal" aria-label="Pain flag threshold" bind:value={vitalsForm.pain_high} />
+              <Input class="font-mono" type="text" inputmode="decimal" aria-label="Pain flag threshold" bind:value={vitalsForm.pain_high} />
             </Field>
           </div>
           <Button variant="default" type="submit" class="mt-3" disabled={savingVitalsDefaults} aria-busy={savingVitalsDefaults || undefined}>{#if savingVitalsDefaults}<LoaderCircle class="animate-spin" />{/if}Save ranges</Button>
@@ -656,8 +659,8 @@
         <p class="muted mb-3 text-sm">No personal phrases yet.</p>
       {/if}
       <form class="grid gap-2 sm:grid-cols-[180px_1fr_auto] sm:items-end" onsubmit={submitPhrase}>
-        <Field label="Abbreviation" forId="se-phrase-abbr"><input id="se-phrase-abbr" class="input font-mono" required maxlength="24" bind:value={phraseForm.abbreviation} placeholder="malaria-plan" /></Field>
-        <Field label="Expansion" forId="se-phrase-expansion"><input id="se-phrase-expansion" class="input" required maxlength="1000" bind:value={phraseForm.expansion} placeholder="Text inserted into the note…" /></Field>
+        <Field label="Abbreviation" forId="se-phrase-abbr"><Input id="se-phrase-abbr" class="font-mono" required maxlength={24} bind:value={phraseForm.abbreviation} placeholder="malaria-plan" /></Field>
+        <Field label="Expansion" forId="se-phrase-expansion"><Input id="se-phrase-expansion" required maxlength={1000} bind:value={phraseForm.expansion} placeholder="Text inserted into the note…" /></Field>
         <Button variant="default" type="submit" disabled={savingPhrase} aria-busy={savingPhrase || undefined}>{#if savingPhrase}<LoaderCircle class="animate-spin" />{/if}Save phrase</Button>
       </form>
       <p class="muted mt-3 text-xs">

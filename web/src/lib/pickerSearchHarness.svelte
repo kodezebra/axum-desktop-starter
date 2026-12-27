@@ -1,6 +1,7 @@
 <script lang="ts">
   import { QueryClient, setQueryClientContext } from '@tanstack/svelte-query';
   import { createPickerSearch } from './pickerSearch.svelte';
+  import { Input } from './components/ui/input/index.js';
 
   // Test-only harness: fresh client (no retries) per render so
   // behaviour is deterministic and fast.
@@ -17,11 +18,7 @@
   const search = createPickerSearch<string>('test-picker-search', fetchFn, 10, { minLength: minLength ?? 0 });
 </script>
 
-<input
-  data-testid="q"
-  aria-label="search"
-  oninput={(e) => search.search((e.currentTarget as HTMLInputElement).value)}
-/>
+<Input data-testid="q" aria-label="search" oninput={(e) => search.search((e.currentTarget as HTMLInputElement).value)} />
 <button data-testid="retry" onclick={() => search.retry()}>retry</button>
 <ul data-testid="results">
   {#each search.results as r (r)}<li>{r}</li>{/each}

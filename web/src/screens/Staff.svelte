@@ -19,6 +19,7 @@ import { Badge } from '../lib/components/ui/badge/index.js';
   import { focusFirstField } from '../lib/utils.js';
   let discardOpen = $state(false);
   import { createQuery, keepPreviousData, useQueryClient } from '@tanstack/svelte-query';
+  import { Input } from '../lib/components/ui/input/index.js';
 
   const qc = useQueryClient();
   let query = $state('');
@@ -94,7 +95,7 @@ import { Badge } from '../lib/components/ui/badge/index.js';
 <div>
   <section class="card">
     <div class="mb-3 flex gap-2">
-      <input class="input" placeholder="Search staff…" bind:value={query} />
+      <Input placeholder="Search staff…" bind:value={query} />
       <Button variant="secondary" onclick={startNew}><Plus size={14} aria-hidden="true" /> New</Button>
     </div>
     <div class="table-wrap">
@@ -162,12 +163,12 @@ import { Badge } from '../lib/components/ui/badge/index.js';
         <div class="min-h-0 flex-1 overflow-y-auto px-5 pb-5 @container">
     <form id="staff-form" onsubmit={submit}>
       <div class="space-y-2">
-        <Field label="Full name" forId="sf-full-name" required><input id="sf-full-name" class="input" required bind:value={form.full_name} /></Field>
-        <Field label="Job title" forId="sf-job-title" required><input id="sf-job-title" class="input" list="sf-job-title-list" required bind:value={form.job_title} placeholder="Nurse, Cook, Driver…" /></Field>
+        <Field label="Full name" forId="sf-full-name" required><Input id="sf-full-name" required bind:value={form.full_name} /></Field>
+        <Field label="Job title" forId="sf-job-title" required><Input id="sf-job-title" list="sf-job-title-list" required bind:value={form.job_title} placeholder="Nurse, Cook, Driver…" /></Field>
         <datalist id="sf-job-title-list">
           {#each ['Doctor', 'Clinical Officer', 'Nurse', 'Midwife', 'Pharmacist', 'Lab Technologist', 'Receptionist', 'Accounts', 'Cleaner', 'Cook', 'Driver'] as t (t)}<option value={t}></option>{/each}
         </datalist>
-        <Field label="Phone" forId="sf-phone"><input id="sf-phone" class="input" bind:value={form.phone} /></Field>
+        <Field label="Phone" forId="sf-phone"><Input id="sf-phone" bind:value={form.phone} /></Field>
         <div class="grid grid-cols-1 @sm:grid-cols-2 gap-2">
           <Field label="Status">
             <Select.Root type="single" bind:value={form.status}>
@@ -187,7 +188,7 @@ import { Badge } from '../lib/components/ui/badge/index.js';
           </Field>
           <Field label="Start date"><DatePicker bind:value={form.start_date} label="Start date" /></Field>
         </div>
-        <Field label="Monthly gross UGX" forId="sf-monthly-gross"><input id="sf-monthly-gross" class="input" type="text" inputmode="numeric" bind:value={form.monthly_gross_ugx} /></Field>
+        <Field label="Monthly gross UGX" forId="sf-monthly-gross"><Input id="sf-monthly-gross" type="text" inputmode="numeric" bind:value={form.monthly_gross_ugx} /></Field>
       </div>
     </form>
         </div>

@@ -23,6 +23,8 @@
     typeLabel,
     type BuilderPart,
   } from './labHelpers';
+  import { Input } from '../../lib/components/ui/input/index.js';
+  import { Textarea } from '../../lib/components/ui/textarea/index.js';
 
   let {
     open = $bindable(false),
@@ -361,13 +363,13 @@
       <div class="min-h-0 flex-1 overflow-y-auto px-5 pb-5 @container">
   <form id="lab-test-form" class="grid grid-cols-1 gap-2 @sm:grid-cols-2" onsubmit={submit}>
     <Field label="Name" forId="la-display-name" required class="@sm:col-span-2">
-      <input id="la-display-name" class="input" required placeholder="e.g. Urinalysis, Hemoglobin, Malaria slide" bind:value={form.display_name} />
+      <Input id="la-display-name" required placeholder="e.g. Urinalysis, Hemoglobin, Malaria slide" bind:value={form.display_name} />
     </Field>
     <Field label="Price (UGX)" forId="la-price-ugx" required hint="Must be greater than 0 to appear in ordering">
-      <input id="la-price-ugx" class="input font-mono" type="text" inputmode="numeric" required placeholder="e.g. 10000" bind:value={form.price_ugx} />
+      <Input id="la-price-ugx" class="font-mono" type="text" inputmode="numeric" required placeholder="e.g. 10000" bind:value={form.price_ugx} />
     </Field>
     <Field label="Note for lab (optional)" forId="la-test-comment" hint="Shown under the test name when entering results." class="@sm:col-span-2">
-      <input id="la-test-comment" class="input" placeholder="e.g. Analyse within 2 hours, keep refrigerated" bind:value={comment} />
+      <Input id="la-test-comment" placeholder="e.g. Analyse within 2 hours, keep refrigerated" bind:value={comment} />
     </Field>
 
     <div class="@sm:col-span-2">
@@ -429,11 +431,11 @@
                   {#each UNIT_CHIPS as u (u)}
                     <button type="button" aria-pressed={part.unit === u} class="min-h-9 rounded-full border border-border px-3 text-xs {part.unit === u ? 'border-accent bg-primary text-accent-ink' : ''}" onclick={() => (parts = parts.map((p) => (p.key === part.key ? { ...p, unit: u } : p)))}>{u}</button>
                   {/each}
-                  <input class="input w-24" value={part.unit} aria-label={`Unit for ${part.name}`} placeholder="Unit" oninput={(e) => (parts = parts.map((p) => (p.key === part.key ? { ...p, unit: e.currentTarget.value } : p)))} />
+                  <Input class="w-24" value={part.unit} aria-label={`Unit for ${part.name}`} placeholder="Unit" oninput={(e) => (parts = parts.map((p) => (p.key === part.key ? { ...p, unit: e.currentTarget.value } : p)))} />
                 </div>
                 <div class="flex gap-2">
-                  <input class="input flex-1 font-mono" type="text" inputmode="decimal" value={part.refLow} aria-label={`Normal from for ${part.name}`} placeholder="Normal from (optional)" oninput={(e) => (parts = parts.map((p) => (p.key === part.key ? { ...p, refLow: e.currentTarget.value } : p)))} />
-                  <input class="input flex-1 font-mono" type="text" inputmode="decimal" value={part.refHigh} aria-label={`Normal to for ${part.name}`} placeholder="to (optional)" oninput={(e) => (parts = parts.map((p) => (p.key === part.key ? { ...p, refHigh: e.currentTarget.value } : p)))} />
+                  <Input class="flex-1 font-mono" type="text" inputmode="decimal" value={part.refLow} aria-label={`Normal from for ${part.name}`} placeholder="Normal from (optional)" oninput={(e) => (parts = parts.map((p) => (p.key === part.key ? { ...p, refLow: e.currentTarget.value } : p)))} />
+                  <Input class="flex-1 font-mono" type="text" inputmode="decimal" value={part.refHigh} aria-label={`Normal to for ${part.name}`} placeholder="to (optional)" oninput={(e) => (parts = parts.map((p) => (p.key === part.key ? { ...p, refHigh: e.currentTarget.value } : p)))} />
                 </div>
               {:else if !part.existingId && part.valueType === 'TEXT'}
                 <div class="flex flex-wrap gap-1">
@@ -442,7 +444,7 @@
                   {/each}
                 </div>
               {:else if !part.existingId && part.valueType === 'CODED'}
-                <textarea class="input" rows="2" value={part.codedText} aria-label={`Choices for ${part.name}`} placeholder={"Choices, one per line\nPositive\nNegative"} oninput={(e) => (parts = parts.map((p) => (p.key === part.key ? { ...p, codedText: e.currentTarget.value } : p)))}></textarea>
+                <Textarea rows={2} value={part.codedText} aria-label={`Choices for ${part.name}`} placeholder={"Choices, one per line\nPositive\nNegative"} oninput={(e) => (parts = parts.map((p) => (p.key === part.key ? { ...p, codedText: e.currentTarget.value } : p)))} />
               {/if}
             </div>
           {/each}
@@ -455,13 +457,7 @@
           </div>
         {/if}
         <div class="flex gap-2">
-          <input
-            class="input min-w-0 flex-1"
-            bind:value={partNameInput}
-            aria-label="Search existing tests or type a new part"
-            placeholder="Search existing or type a new part…"
-            onkeydown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addTypedPart(); } }}
-          />
+          <Input class="min-w-0 flex-1" bind:value={partNameInput} aria-label="Search existing tests or type a new part" placeholder="Search existing or type a new part…" onkeydown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addTypedPart(); } }} />
           <Button variant="secondary" class="min-h-11 shrink-0" disabled={partNameInput.trim() === ''} onclick={addTypedPart}>Add part</Button>
         </div>
       </div>
@@ -513,10 +509,10 @@
             <button type="button" aria-pressed={form.unit === ''} class="min-h-9 rounded-full border border-border px-3 text-xs {form.unit === '' ? 'border-accent bg-primary text-accent-ink' : ''}" onclick={() => (form.unit = '')}>none</button>
           </div>
         </div>
-        <Field label="Unit (or type your own)" forId="la-unit" class="@sm:col-span-2"><input id="la-unit" class="input" list="la-unit-list" bind:value={form.unit} /></Field>
+        <Field label="Unit (or type your own)" forId="la-unit" class="@sm:col-span-2"><Input id="la-unit" list="la-unit-list" bind:value={form.unit} /></Field>
         <datalist id="la-unit-list">{#each unitOptions as u (u)}<option value={u}></option>{/each}</datalist>
-        <Field label="Normal from (optional)" forId="la-ref-low"><input id="la-ref-low" class="input font-mono" type="text" inputmode="decimal" placeholder="Leave blank if unsure" bind:value={form.ref_low} /></Field>
-        <Field label="Normal to (optional)" forId="la-ref-high"><input id="la-ref-high" class="input font-mono" type="text" inputmode="decimal" placeholder="Leave blank if unsure" bind:value={form.ref_high} /></Field>
+        <Field label="Normal from (optional)" forId="la-ref-low"><Input id="la-ref-low" class="font-mono" type="text" inputmode="decimal" placeholder="Leave blank if unsure" bind:value={form.ref_low} /></Field>
+        <Field label="Normal to (optional)" forId="la-ref-high"><Input id="la-ref-high" class="font-mono" type="text" inputmode="decimal" placeholder="Leave blank if unsure" bind:value={form.ref_high} /></Field>
       {:else if form.value_type === 'TEXT'}
         <div class="@sm:col-span-2">
           <p class="label">Quick words lab can tap (optional)</p>
@@ -527,7 +523,7 @@
           </div>
         </div>
         <Field label="Or type your own, one per line" forId="la-quick-phrases" class="@sm:col-span-2">
-          <textarea id="la-quick-phrases" class="input" rows="2" bind:value={quickText} placeholder={"Positive\nmps seen\nDone"}></textarea>
+          <Textarea id="la-quick-phrases" rows={2} bind:value={quickText} placeholder={"Positive\nmps seen\nDone"} />
         </Field>
       {:else}
         <div class="@sm:col-span-2">
@@ -537,7 +533,7 @@
             <Button variant="secondary" class="min-h-10" onclick={() => (codedText = [...new Set([...parseLineList(codedText), 'Present', 'Absent'])].join('\n'))}>Present / Absent</Button>
             <Button variant="secondary" class="min-h-10" onclick={() => (codedText = [...new Set([...parseLineList(codedText), 'Reactive', 'Non-reactive'])].join('\n'))}>Reactive / Non-reactive</Button>
           </div>
-          <textarea id="la-coded-values" class="input" rows="3" aria-label="Choices, one per line" bind:value={codedText} placeholder={"One choice per line\nPositive\nNegative"}></textarea>
+          <Textarea id="la-coded-values" rows={3} aria-label="Choices, one per line" bind:value={codedText} placeholder={"One choice per line\nPositive\nNegative"} />
           {#if parseLineList(codedText).length}
             <p class="label mt-2">Normal answers (optional — tap)</p>
             <div class="flex flex-wrap gap-1">
@@ -547,7 +543,7 @@
             </div>
           {/if}
           <Field label="Quick detail phrases (optional)" forId="la-coded-quick" class="mt-2">
-            <textarea id="la-coded-quick" class="input" rows="2" bind:value={quickText} placeholder={"2-3 mps\nPf trophozoites"}></textarea>
+            <Textarea id="la-coded-quick" rows={2} bind:value={quickText} placeholder={"2-3 mps\nPf trophozoites"} />
           </Field>
         </div>
       {/if}
@@ -575,8 +571,8 @@
       <datalist id="la-custom-specimen-list">{#each specimenOptions as s (s)}<option value={s}></option>{/each}</datalist>
       {#if detailsOpen}
         <div class="mt-2 grid grid-cols-1 gap-2 @sm:grid-cols-2">
-          <Field label="Category" forId="la-category"><input id="la-category" class="input" list="la-category-list" bind:value={form.category} /></Field>
-          <Field label="Specimen" forId="la-specimen"><input id="la-specimen" class="input" list="la-custom-specimen-list" bind:value={form.specimen_type} placeholder="Serum, Whole blood…" /></Field>
+          <Field label="Category" forId="la-category"><Input id="la-category" list="la-category-list" bind:value={form.category} /></Field>
+          <Field label="Specimen" forId="la-specimen"><Input id="la-specimen" list="la-custom-specimen-list" bind:value={form.specimen_type} placeholder="Serum, Whole blood…" /></Field>
           <Field label="Tube" class="@sm:col-span-2">
             <Select.Root
               type="single"
@@ -600,7 +596,7 @@
               </Select.Portal>
             </Select.Root>
             {#if form.tube_type === 'Other'}
-              <input class="input mt-1" aria-label="Other tube type" bind:value={otherTube} placeholder="e.g. Heparin - Green Top" />
+              <Input class="mt-1" aria-label="Other tube type" bind:value={otherTube} placeholder="e.g. Heparin - Green Top" />
             {/if}
           </Field>
         </div>

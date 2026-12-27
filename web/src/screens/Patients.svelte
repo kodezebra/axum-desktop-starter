@@ -27,6 +27,7 @@ let searchRef = $state<HTMLInputElement | null>(null);
   import { Button } from '../lib/components/ui/button/index.js';
   import Field from '../lib/components/ui/Field.svelte';
   import NameId from '../lib/components/NameId.svelte';
+  import { Checkbox } from '../lib/components/ui/checkbox/index.js';
 
   // Common allergens for the allergies typeahead (free text still allowed;
   // comma-separate multiples, e.g. "Penicillin, Septrin").
@@ -335,7 +336,7 @@ let searchRef = $state<HTMLInputElement | null>(null);
           </button>
         {/if}
       </div>
-      <label class="flex shrink-0 items-center gap-1.5 text-sm"><input type="checkbox" bind:checked={showArchived} /> Show archived</label>
+      <label class="flex shrink-0 items-center gap-1.5 text-sm"><Checkbox bind:checked={showArchived} /> Show archived</label>
       <Button variant="secondary" onclick={startNew}><Plus size={14} aria-hidden="true" /> New patient</Button>
     </div>
     <div class="table-wrap table-wrap-sticky max-h-[60vh] overflow-auto">
@@ -476,8 +477,8 @@ let searchRef = $state<HTMLInputElement | null>(null);
       <section class="space-y-2">
         <h4 class="font-semibold">Essentials</h4>
         <div class="grid grid-cols-1 @sm:grid-cols-2 gap-2">
-          <Field label="First name" forId="pf-first-name" required><input id="pf-first-name" class="input" required bind:value={form.first_name} /></Field>
-          <Field label="Last name" forId="pf-last-name" required><input id="pf-last-name" class="input" required bind:value={form.last_name} /></Field>
+          <Field label="First name" forId="pf-first-name" required><Input id="pf-first-name" required bind:value={form.first_name} /></Field>
+          <Field label="Last name" forId="pf-last-name" required><Input id="pf-last-name" required bind:value={form.last_name} /></Field>
         </div>
         {#if !editing && possibleDuplicates.length}
           <div class="rounded-lg border border-warning bg-accent-soft p-2 text-xs">
@@ -521,7 +522,7 @@ let searchRef = $state<HTMLInputElement | null>(null);
               </Select.Portal>
             </Select.Root>
           </Field>
-          <Field label="Phone" forId="pf-phone"><input id="pf-phone" class="input" bind:value={form.phone} /></Field>
+          <Field label="Phone" forId="pf-phone"><Input id="pf-phone" bind:value={form.phone} /></Field>
         </div>
         <div>
           <span class="label">Date of birth</span>
@@ -547,8 +548,8 @@ let searchRef = $state<HTMLInputElement | null>(null);
         </div>
         {#if useAge}
           <div class="flex gap-2">
-            <input class="input" inputmode="numeric" placeholder="Years" aria-label="Age in years" bind:value={ageYears} />
-            <input class="input" inputmode="numeric" placeholder="Months" aria-label="Age in months" bind:value={ageMonths} />
+            <Input inputmode="numeric" placeholder="Years" aria-label="Age in years" bind:value={ageYears} />
+            <Input inputmode="numeric" placeholder="Months" aria-label="Age in months" bind:value={ageMonths} />
           </div>
           <p class="muted text-xs">An approximate date of birth will be recorded from this age.</p>
         {:else}
@@ -616,11 +617,11 @@ let searchRef = $state<HTMLInputElement | null>(null);
           </section>
           <section class="space-y-2">
             <h4 class="font-semibold">Contact & next of kin</h4>
-            <Field label="Middle name" forId="pf-middle-name"><input id="pf-middle-name" class="input" bind:value={form.middle_name} /></Field>
-            <Field label="Address" forId="pf-address"><input id="pf-address" class="input" bind:value={form.address} /></Field>
+            <Field label="Middle name" forId="pf-middle-name"><Input id="pf-middle-name" bind:value={form.middle_name} /></Field>
+            <Field label="Address" forId="pf-address"><Input id="pf-address" bind:value={form.address} /></Field>
             <div class="grid grid-cols-1 @sm:grid-cols-2 gap-2">
-              <Field label="Next of kin" forId="pf-next-of-kin"><input id="pf-next-of-kin" class="input" bind:value={form.next_of_kin} /></Field>
-              <Field label="Kin phone" forId="pf-next-of-kin-phone"><input id="pf-next-of-kin-phone" class="input" bind:value={form.next_of_kin_phone} /></Field>
+              <Field label="Next of kin" forId="pf-next-of-kin"><Input id="pf-next-of-kin" bind:value={form.next_of_kin} /></Field>
+              <Field label="Kin phone" forId="pf-next-of-kin-phone"><Input id="pf-next-of-kin-phone" bind:value={form.next_of_kin_phone} /></Field>
             </div>
           </section>
         </div>

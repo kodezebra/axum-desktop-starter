@@ -19,6 +19,9 @@ import { LoaderCircle, X } from '@lucide/svelte';
   import * as Dialog from '../lib/components/ui/dialog/index.js';
   import * as AlertDialog from '../lib/components/ui/alert-dialog/index.js';
   import { focusFirstField } from '../lib/utils.js';
+  import { Input } from '../lib/components/ui/input/index.js';
+  import { Textarea } from '../lib/components/ui/textarea/index.js';
+  import { Checkbox } from '../lib/components/ui/checkbox/index.js';
   let discardOpen = $state(false);
 
   type Tab = { key: string; label: string; kind: string };
@@ -183,12 +186,7 @@ import { LoaderCircle, X } from '@lucide/svelte';
       {/each}
     </div>
     <div class="mb-3 flex flex-wrap items-center gap-2">
-      <input
-        class="input max-w-md"
-        placeholder="Search by name, code or synonym…"
-        bind:value={query}
-        aria-label="Search references"
-      />
+      <Input class="max-w-md" placeholder="Search by name, code or synonym…" bind:value={query} aria-label="Search references" />
       {#each [['active', 'Active'], ['standard', 'All standard'], ['custom', 'Custom']] as [key, label] (key)}
         <Button size="sm" variant={mode === key ? 'default' : 'ghost'} onclick={() => (mode = key as 'active' | 'standard' | 'custom')}>{label}</Button
         >
@@ -344,14 +342,13 @@ import { LoaderCircle, X } from '@lucide/svelte';
         These settings apply to this facility only. The standard library is never modified.
       </p>
       <Field label="Display name" forId="rl-name" hint="Leave empty to use the standard name">
-        <input id="rl-name" class="input" bind:value={form.displayNameOverride} />
+        <Input id="rl-name" bind:value={form.displayNameOverride} />
       </Field>
       <Field label="Description" forId="rl-description">
-        <textarea id="rl-description" class="input" rows="2" bind:value={form.descriptionOverride}
-        ></textarea>
+        <Textarea id="rl-description" rows={2} bind:value={form.descriptionOverride} />
       </Field>
       <label class="flex items-center gap-2">
-        <input type="checkbox" bind:checked={form.enabled} />
+        <Checkbox bind:checked={form.enabled} />
         Enabled for this facility
       </label>
       {#if history.length}

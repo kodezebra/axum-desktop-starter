@@ -29,6 +29,8 @@ import { Badge } from '../../lib/components/ui/badge/index.js';
   import { showToast } from '../../lib/store.svelte';
   import { ArrowLeft, Check, FlaskConical, Printer, TestTubeDiagonal, TriangleAlert, LoaderCircle, X } from '@lucide/svelte';
   import { STANDARD_SPECIMENS, TUBE_TYPES, enteredRaw, formatResult, resolveTube, tubeSelection } from './labHelpers';
+  import { Input } from '../../lib/components/ui/input/index.js';
+  import { Checkbox } from '../../lib/components/ui/checkbox/index.js';
 
   let {
     view,
@@ -631,7 +633,7 @@ import { Badge } from '../../lib/components/ui/badge/index.js';
       {#if sampleFormOpen}
         <form class="mt-2 grid grid-cols-1 @md:grid-cols-3 gap-2" onsubmit={submitSample}>
           <Field label={isImaging ? 'Modality' : 'Specimen'} forId="la-specimen-2">
-            <input id="la-specimen-2" class="input cell-input" list="la-specimen-list" bind:value={sample.specimen_type} />
+            <Input id="la-specimen-2" class="min-h-11 text-[15px]" list="la-specimen-list" bind:value={sample.specimen_type} />
           </Field>
           <datalist id="la-specimen-list">{#each specimenOptions as s (s)}<option value={s}></option>{/each}</datalist>
           {#if !isImaging}
@@ -658,7 +660,7 @@ import { Badge } from '../../lib/components/ui/badge/index.js';
                 </Select.Portal>
               </Select.Root>
               {#if sample.tube_type === 'Other'}
-                <input class="input cell-input mt-1" aria-label="Other tube type" bind:value={sampleOtherTube} placeholder="e.g. Heparin - Green Top" />
+                <Input class="min-h-11 text-[15px] mt-1" aria-label="Other tube type" bind:value={sampleOtherTube} placeholder="e.g. Heparin - Green Top" />
               {/if}
             </Field>
           {/if}
@@ -725,30 +727,16 @@ import { Badge } from '../../lib/components/ui/badge/index.js';
               </td>
               <td>
                 {#if t.value_type === 'NUMERIC'}
-                  <input
-                    id={`la-result-${t.id}`}
-                    class="input cell-input font-mono w-44 text-right"
-                    type="text"
-                    inputmode="decimal"
-                    placeholder={t.unit ? `e.g. 12.5 ${t.unit}` : 'e.g. 12.5'}
-                    aria-label={`Result for ${t.display_name}`}
-                    aria-invalid={invalidNum || undefined}
-                    disabled={rowLocked || savingResults || !activeSample}
-                    bind:value={resultValues[t.id]}
-                    onkeydown={(e) => onResultKeydown(e, t)}
-                    onfocus={(e) => e.currentTarget.select()}
-                    onblur={() => void commitIfChanged(t)}
-                  />
+                  <Input id={`la-result-${t.id}`} class="min-h-11 text-[15px] font-mono w-44 text-right" type="text" inputmode="decimal" placeholder={t.unit ? `e.g. 12.5 ${t.unit}` : 'e.g. 12.5'} aria-label={`Result for ${t.display_name}`} aria-invalid={invalidNum || undefined} disabled={rowLocked || savingResults || !activeSample} bind:value={resultValues[t.id]} onkeydown={(e) => onResultKeydown(e, t)} onfocus={(e) => e.currentTarget.select()} onblur={() => void commitIfChanged(t)} />
                   {#if invalidNum}<p class="mt-1 text-xs font-semibold text-danger">Numbers only</p>{/if}
                 {:else if t.value_type === 'CODED' && t.allowed_values.length === 1}
                   <label class="flex min-h-11 cursor-pointer items-center gap-3 px-1 text-[15px]">
-                    <input
+                    <Checkbox
                       id={`la-result-${t.id}`}
                       class="h-5 w-5 shrink-0"
-                      type="checkbox"
                       disabled={rowLocked || savingResults || !activeSample}
                       checked={resultValues[t.id] === t.allowed_values[0]}
-                      onchange={(e) => { resultValues[t.id] = e.currentTarget.checked ? t.allowed_values[0] : ''; if (e.currentTarget.checked) void saveOne(t); }}
+                      onCheckedChange={(v) => { resultValues[t.id] = v ? t.allowed_values[0] : ''; if (v) void saveOne(t); }}
                     />
                     {t.allowed_values[0]}
                   </label>
@@ -778,18 +766,7 @@ import { Badge } from '../../lib/components/ui/badge/index.js';
                         </Select.Content>
                       </Select.Portal>
                     </Select.Root>
-                    <input
-                      id={`la-detail-${t.id}`}
-                      class="input cell-input w-52 font-mono"
-                      type="text"
-                      placeholder="Detail e.g. 2-3 mps (optional)"
-                      aria-label={`Result detail for ${t.display_name}`}
-                      disabled={rowLocked || savingResults || !activeSample}
-                      bind:value={resultDetails[t.id]}
-                      onkeydown={(e) => onResultKeydown(e, t)}
-                      onfocus={(e) => e.currentTarget.select()}
-                      onblur={() => void commitIfChanged(t)}
-                    />
+                    <Input id={`la-detail-${t.id}`} class="min-h-11 text-[15px] w-52 font-mono" type="text" placeholder="Detail e.g. 2-3 mps (optional)" aria-label={`Result detail for ${t.display_name}`} disabled={rowLocked || savingResults || !activeSample} bind:value={resultDetails[t.id]} onkeydown={(e) => onResultKeydown(e, t)} onfocus={(e) => e.currentTarget.select()} onblur={() => void commitIfChanged(t)} />
                     {#if t.quick_comments?.length}
                       <div class="flex max-w-72 flex-wrap gap-2">
                         {#each t.quick_comments as qcItem (qcItem)}
@@ -800,17 +777,7 @@ import { Badge } from '../../lib/components/ui/badge/index.js';
                   </div>
                 {:else}
                   <div class="space-y-2">
-                    <input
-                      id={`la-result-${t.id}`}
-                      class="input cell-input w-52 font-mono"
-                      placeholder="Type result…"
-                      aria-label={`Result for ${t.display_name}`}
-                      disabled={rowLocked || savingResults || !activeSample}
-                      bind:value={resultValues[t.id]}
-                      onkeydown={(e) => onResultKeydown(e, t)}
-                      onfocus={(e) => e.currentTarget.select()}
-                      onblur={() => void commitIfChanged(t)}
-                    />
+                    <Input id={`la-result-${t.id}`} class="min-h-11 text-[15px] w-52 font-mono" placeholder="Type result…" aria-label={`Result for ${t.display_name}`} disabled={rowLocked || savingResults || !activeSample} bind:value={resultValues[t.id]} onkeydown={(e) => onResultKeydown(e, t)} onfocus={(e) => e.currentTarget.select()} onblur={() => void commitIfChanged(t)} />
                     {#if t.quick_comments?.length}
                       <div class="flex max-w-72 flex-wrap gap-2">
                         {#each t.quick_comments as qcItem (qcItem)}
@@ -858,9 +825,9 @@ import { Badge } from '../../lib/components/ui/badge/index.js';
                     <p class="label">Amend {entered.display_name_snapshot} (creates a corrected row)</p>
                     <p class="muted text-sm">Current: <strong>{formatResult(entered)}</strong>{#if entered.flag_label} ({entered.flag_label}){/if}</p>
                     <div class="grid grid-cols-1 @sm:grid-cols-2 gap-2">
-                      <Field label="Reason" forId={`la-reason-${entered.id}`} required><input id={`la-reason-${entered.id}`} class="input" required bind:value={amend.reason} /></Field>
+                      <Field label="Reason" forId={`la-reason-${entered.id}`} required><Input id={`la-reason-${entered.id}`} required bind:value={amend.reason} /></Field>
                       {#if t.value_type === 'NUMERIC'}
-                        <Field label="New numeric" forId={`la-new-numeric-${entered.id}`} required><input id={`la-new-numeric-${entered.id}`} class="input font-mono" type="text" inputmode="decimal" required bind:value={amend.value_numeric} /></Field>
+                        <Field label="New numeric" forId={`la-new-numeric-${entered.id}`} required><Input id={`la-new-numeric-${entered.id}`} class="font-mono" type="text" inputmode="decimal" required bind:value={amend.value_numeric} /></Field>
                       {:else if t.value_type === 'CODED' && t.allowed_values.length}
                         <Field label="New result" required>
                           <Select.Root
@@ -885,9 +852,9 @@ import { Badge } from '../../lib/components/ui/badge/index.js';
                             </Select.Portal>
                           </Select.Root>
                         </Field>
-                        <Field label="Detail (optional)" forId={`la-new-detail-${entered.id}`}><input id={`la-new-detail-${entered.id}`} class="input font-mono" bind:value={amend.value_text} /></Field>
+                        <Field label="Detail (optional)" forId={`la-new-detail-${entered.id}`}><Input id={`la-new-detail-${entered.id}`} class="font-mono" bind:value={amend.value_text} /></Field>
                       {:else}
-                        <Field label="New text" forId={`la-new-text-${entered.id}`} required><input id={`la-new-text-${entered.id}`} class="input font-mono" required bind:value={amend.value_text} /></Field>
+                        <Field label="New text" forId={`la-new-text-${entered.id}`} required><Input id={`la-new-text-${entered.id}`} class="font-mono" required bind:value={amend.value_text} /></Field>
                       {/if}
                     </div>
                     <div class="flex gap-2">
@@ -910,10 +877,10 @@ import { Badge } from '../../lib/components/ui/badge/index.js';
     <h4 class="font-semibold">3 · Complete &amp; release</h4>
     {#if view.order.status !== 'COMPLETED' && view.order.status !== 'CANCELLED'}
       <form class="mt-2 grid grid-cols-1 @sm:grid-cols-2 gap-2" onsubmit={requestVerify}>
-        <Field label="Lab comment (optional)" forId="la-verify-comment"><input id="la-verify-comment" class="input cell-input" bind:value={verify.comment} /></Field>
+        <Field label="Lab comment (optional)" forId="la-verify-comment"><Input id="la-verify-comment" class="min-h-11 text-[15px]" bind:value={verify.comment} /></Field>
         {#if hasCritical}
           <Field label="Critical value — who was notified?" forId="la-critical-notified-to-if-hh-ll" required hint="Required for dangerously high/low results">
-            <input id="la-critical-notified-to-if-hh-ll" class="input cell-input" bind:value={verify.critical_notified_to} />
+            <Input id="la-critical-notified-to-if-hh-ll" class="min-h-11 text-[15px]" bind:value={verify.critical_notified_to} />
           </Field>
         {/if}
         <div class="@sm:col-span-2">
@@ -1004,7 +971,7 @@ import { Badge } from '../../lib/components/ui/badge/index.js';
       </div>
       <div class="min-h-0 flex-1 overflow-y-auto px-5 pb-5 @container">
   <Field label="Reason for cancelling" forId="la-cancel-reason" required>
-    <input id="la-cancel-reason" class="input cell-input" required bind:value={cancelReason} placeholder="e.g. ordered for the wrong patient" />
+    <Input id="la-cancel-reason" class="min-h-11 text-[15px]" required bind:value={cancelReason} placeholder="e.g. ordered for the wrong patient" />
   </Field>
       </div>
       <div class="shrink-0 border-t border-border bg-card px-5 py-3">{@render footer(() => (cancelOrderOpen = false))}</div>

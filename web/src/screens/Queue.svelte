@@ -640,11 +640,11 @@ import { Badge } from '../lib/components/ui/badge/index.js';
               </div>
               <div class="grid grid-cols-1 gap-2 @md:grid-cols-2">
                 <Field label="Amount UGX" forId="qu-prepaid-amount" required>
-                  <input id="qu-prepaid-amount" class="input cell-input text-right font-mono" type="text" inputmode="numeric" required bind:value={prepaid.amount} onfocus={(e) => e.currentTarget.select()} />
+                  <Input id="qu-prepaid-amount" class="min-h-11 text-[15px] text-right font-mono" type="text" inputmode="numeric" required bind:value={prepaid.amount} onfocus={(e) => e.currentTarget.select()} />
                 </Field>
                 {#if prepaidMethod !== 'CASH'}
                   <Field label="Reference" forId="qu-prepaid-ref" required hint="MoMo / bank transaction reference">
-                    <input id="qu-prepaid-ref" class="input cell-input" required bind:value={prepaidRef} />
+                    <Input id="qu-prepaid-ref" class="min-h-11 text-[15px]" required bind:value={prepaidRef} />
                   </Field>
                 {/if}
               </div>
@@ -943,7 +943,7 @@ import { Badge } from '../lib/components/ui/badge/index.js';
       </div>
     {/if}
     <Field label="Department" forId="qu-department">
-      <input id="qu-department" class="input" list="qu-dept-list" bind:value={department} placeholder="General, Dental…" onkeydown={(e) => { if (e.key === 'Enter') { e.preventDefault(); void walkIn(); } }} />
+      <Input id="qu-department" list="qu-dept-list" bind:value={department} placeholder="General, Dental…" onkeydown={(e) => { if (e.key === 'Enter') { e.preventDefault(); void walkIn(); } }} />
       <span class="mt-1 flex flex-wrap gap-1">
         {#each ['General', 'Dental', 'Outpatient'] as d (d)}
           <button type="button" aria-pressed={department === d} class="min-h-9 rounded-full border border-border px-3 text-xs {department === d ? 'border-accent bg-primary text-accent-ink' : ''}" onclick={() => (department = d)}>{d}</button>
@@ -1056,7 +1056,7 @@ import { Badge } from '../lib/components/ui/badge/index.js';
     <div class="grid grid-cols-1 gap-2 @sm:grid-cols-2">
       <Field label="Date"><DatePicker bind:value={apptDate} label="Appointment date" /></Field>
       <Field label="Time">
-        <input id="qu-appt-time" class="input" type="time" step="900" aria-label="Appointment time" bind:value={apptTime} />
+        <Input id="qu-appt-time" type="time" step="900" aria-label="Appointment time" bind:value={apptTime} />
         <span class="mt-1 flex flex-wrap gap-1">
           {#each ['09:00', '14:00'] as t (t)}
             <button type="button" aria-pressed={apptTime === t} class="min-h-9 rounded-full border border-border px-3 text-xs {apptTime === t ? 'border-accent bg-primary text-accent-ink' : ''}" onclick={() => (apptTime = t)}>{t}</button>
@@ -1065,7 +1065,7 @@ import { Badge } from '../lib/components/ui/badge/index.js';
       </Field>
     </div>
     <Field label="Reason" forId="qu-reason">
-      <input id="qu-reason" class="input" list="qu-appt-reason-list" bind:value={apptReason} />
+      <Input id="qu-reason" list="qu-appt-reason-list" bind:value={apptReason} />
       <span class="mt-1 flex flex-wrap gap-1">
         {#each ['Follow-up', 'Review results', 'Medication refill', 'Consultation', 'Vaccination', 'Antenatal visit'] as r (r)}
           <button type="button" aria-pressed={apptReason === r} class="min-h-9 rounded-full border border-border px-3 text-xs {apptReason === r ? 'border-accent bg-primary text-accent-ink' : ''}" onclick={() => (apptReason = r)}>{r}</button>
@@ -1144,11 +1144,11 @@ import { Badge } from '../lib/components/ui/badge/index.js';
         </ToggleGroup.Root>
       </div>
       <Field label="Amount UGX" forId="qu-collect-amount" required>
-        <input id="qu-collect-amount" class="input cell-input text-right font-mono" type="text" inputmode="numeric" required bind:value={collectTarget.amount} onfocus={(e) => e.currentTarget.select()} />
+        <Input id="qu-collect-amount" class="min-h-11 text-[15px] text-right font-mono" type="text" inputmode="numeric" required bind:value={collectTarget.amount} onfocus={(e) => e.currentTarget.select()} />
       </Field>
       {#if prepaidMethod !== 'CASH'}
         <Field label="Reference" forId="qu-collect-ref" required hint="MoMo / bank transaction reference">
-          <input id="qu-collect-ref" class="input cell-input" required bind:value={prepaidRef} />
+          <Input id="qu-collect-ref" class="min-h-11 text-[15px]" required bind:value={prepaidRef} />
         </Field>
       {/if}
       <div class="flex gap-2">
@@ -1207,7 +1207,7 @@ import { Badge } from '../lib/components/ui/badge/index.js';
       </ToggleGroup.Root>
     </div>
     <Field label="Department" forId="qu-edit-department">
-      <input id="qu-edit-department" class="input cell-input" list="qu-dept-list" maxlength="80" bind:value={editDepartment} placeholder="General, Dental…" />
+      <Input id="qu-edit-department" class="min-h-11 text-[15px]" list="qu-dept-list" maxlength={80} bind:value={editDepartment} placeholder="General, Dental…" />
     </Field>
   </div>
       </div>

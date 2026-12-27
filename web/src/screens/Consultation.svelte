@@ -49,6 +49,8 @@ import { Badge } from '../lib/components/ui/badge/index.js';
   import PrintPreview from '../lib/components/PrintPreview.svelte';
   import { loadFacility, prescriptionBody } from '../lib/printReport';
   import { createQuery, createMutation, useQueryClient } from '@tanstack/svelte-query';
+  import { Input } from '../lib/components/ui/input/index.js';
+  import { Textarea } from '../lib/components/ui/textarea/index.js';
 
   const qc = useQueryClient();
   // Encounter detail is server-state: the query owns fetching,
@@ -1256,7 +1258,7 @@ import { Badge } from '../lib/components/ui/badge/index.js';
         {#if !readOnly}
         <form onsubmit={submitDiagnosis} class="space-y-2">
           <Field label="Diagnosis" forId="co-description" required>
-            <input id="co-description" class="input cell-input" required bind:value={diagnosis.description} placeholder="Search or type e.g. malaria…" oninput={() => { if (diagnosis.catalogue_id && diagnosis.description !== lastPickedText) diagnosis.catalogue_id = ''; searchCatalogue(diagnosis.description); }} onkeydown={onDiagKeydown} />
+            <Input id="co-description" class="min-h-11 text-[15px]" required bind:value={diagnosis.description} placeholder="Search or type e.g. malaria…" oninput={() => { if (diagnosis.catalogue_id && diagnosis.description !== lastPickedText) diagnosis.catalogue_id = ''; searchCatalogue(diagnosis.description); }} onkeydown={onDiagKeydown} />
           </Field>
           {#if diagnosis.description.trim().length === 1}
             <p class="muted text-xs">Type at least 2 characters to search the catalogue — or just type the wording and add it as-is.</p>
@@ -1278,7 +1280,7 @@ import { Badge } from '../lib/components/ui/badge/index.js';
           {/if}
           <div class="grid grid-cols-1 @sm:grid-cols-2 gap-2">
             {#if showIcdRefs}
-              <Field label="ICD-10 code" forId="co-icd-10-code" hint={diagnosis.catalogue_id ? 'Auto-filled from catalogue — wording above stays editable' : 'Optional — fills in when you pick a catalogue match'}><input id="co-icd-10-code" class="input cell-input font-mono" bind:value={diagnosis.icd10_code} /></Field>
+              <Field label="ICD-10 code" forId="co-icd-10-code" hint={diagnosis.catalogue_id ? 'Auto-filled from catalogue — wording above stays editable' : 'Optional — fills in when you pick a catalogue match'}><Input id="co-icd-10-code" class="min-h-11 text-[15px] font-mono" bind:value={diagnosis.icd10_code} /></Field>
             {/if}
             <Field label="Type">
               <Select.Root type="single" bind:value={diagnosis.diagnosis_type}>
@@ -1330,7 +1332,7 @@ import { Badge } from '../lib/components/ui/badge/index.js';
             <summary class="cursor-pointer text-sm font-semibold">History &amp; examination <span class="muted font-normal">(from triage)</span></summary>
             <div class="mt-2 space-y-2">
           <Field label="Subjective" forId="co-subjective" hint="Tap a chip below, or type .code + space to insert a phrase.">
-            <textarea id="co-subjective" class="input cell-input" rows="2" placeholder="Patient's story — symptoms, duration, what helps or worsens…" bind:value={note.subjective} onkeydown={(e) => onNoteKeydown(e, 'subjective')}></textarea>
+            <Textarea id="co-subjective" class="min-h-11 text-[15px]" rows={2} placeholder="Patient's story — symptoms, duration, what helps or worsens…" bind:value={note.subjective} onkeydown={(e) => onNoteKeydown(e, 'subjective')} />
             <div class="mt-1 flex flex-wrap gap-1">
               {#each SUBJECTIVE_CHIPS as chip (chip)}
                 <button type="button" class="rounded-full border border-border min-h-9 px-3 text-xs hover:bg-surface2" onclick={() => appendNote('subjective', chip)}>{chip}</button>
@@ -1338,7 +1340,7 @@ import { Badge } from '../lib/components/ui/badge/index.js';
             </div>
           </Field>
           <Field label="Objective" forId="co-objective">
-            <textarea id="co-objective" class="input cell-input" rows="2" placeholder="Examination findings — vitals are pre-filled where recorded…" bind:value={note.objective} onkeydown={(e) => onNoteKeydown(e, 'objective')}></textarea>
+            <Textarea id="co-objective" class="min-h-11 text-[15px]" rows={2} placeholder="Examination findings — vitals are pre-filled where recorded…" bind:value={note.objective} onkeydown={(e) => onNoteKeydown(e, 'objective')} />
             <div class="mt-1">
               <button type="button" class="rounded-full border border-border min-h-9 px-3 text-xs hover:bg-surface2 disabled:opacity-50" disabled={!latestVitalsText} onclick={() => appendNote('objective', latestVitalsText)}>Insert latest vitals</button>
             </div>
@@ -1346,8 +1348,8 @@ import { Badge } from '../lib/components/ui/badge/index.js';
             </div>
           </details>
           <Field label="Assessment" forId="co-assessment">
-            <textarea id="co-assessment" class="input cell-input" rows="2" placeholder="Your impression — most likely diagnoses, differentials…" bind:value={note.assessment} onkeydown={(e) => onNoteKeydown(e, 'assessment')}></textarea>
-            <input class="input cell-input mt-1" placeholder="Search catalogue to insert…" aria-label="Search diagnosis catalogue to insert into assessment" bind:value={assessQuery} oninput={() => searchAssess(assessQuery)} />
+            <Textarea id="co-assessment" class="min-h-11 text-[15px]" rows={2} placeholder="Your impression — most likely diagnoses, differentials…" bind:value={note.assessment} onkeydown={(e) => onNoteKeydown(e, 'assessment')} />
+            <Input class="min-h-11 text-[15px] mt-1" placeholder="Search catalogue to insert…" aria-label="Search diagnosis catalogue to insert into assessment" bind:value={assessQuery} oninput={() => searchAssess(assessQuery)} />
             {#if assessQuery.trim().length >= 2 && assessSearch.loading}
               <p class="muted mt-1 text-xs" role="status">Searching catalogue…</p>
             {:else if assessSearch.error}
@@ -1362,7 +1364,7 @@ import { Badge } from '../lib/components/ui/badge/index.js';
             {/if}
           </Field>
           <Field label="Plan" forId="co-plan">
-            <textarea id="co-plan" class="input cell-input" rows="2" placeholder="Treatment, tests ordered, follow-up and safety-net advice…" bind:value={note.plan} onkeydown={(e) => onNoteKeydown(e, 'plan')}></textarea>
+            <Textarea id="co-plan" class="min-h-11 text-[15px]" rows={2} placeholder="Treatment, tests ordered, follow-up and safety-net advice…" bind:value={note.plan} onkeydown={(e) => onNoteKeydown(e, 'plan')} />
             <div class="mt-1 flex flex-wrap gap-1">
               {#each PLAN_CHIPS as chip (chip)}
                 <button type="button" class="rounded-full border border-border min-h-9 px-3 text-xs hover:bg-surface2" onclick={() => appendNote('plan', chip)}>{chip}</button>
@@ -1486,7 +1488,7 @@ import { Badge } from '../lib/components/ui/badge/index.js';
                 {/each}
               </ToggleGroup.Root>
             </div>
-            <Field label="Reason (optional)" forId="co-lab-reason"><input id="co-lab-reason" class="input cell-input" bind:value={labReason} placeholder="e.g. fever workup" /></Field>
+            <Field label="Reason (optional)" forId="co-lab-reason"><Input id="co-lab-reason" class="min-h-11 text-[15px]" bind:value={labReason} placeholder="e.g. fever workup" /></Field>
             <Button variant="default" type="submit" disabled={savingLabOrder} aria-busy={savingLabOrder || undefined}>{#if savingLabOrder}<LoaderCircle class="animate-spin" />{/if}<FlaskConical size={14} aria-hidden="true" /> {savingLabOrder ? 'Ordering…' : 'Order lab tests'}</Button>
           </form>
         {:else if detail.encounter.status !== 'IN_PROGRESS'}
@@ -1605,7 +1607,7 @@ import { Badge } from '../lib/components/ui/badge/index.js';
                     <div class="grid grid-cols-1 @md:grid-cols-3 gap-2">
             <Field label="Dose" forId="co-dose" required>
               <div class="flex items-center gap-1.5">
-                <input id="co-dose" class="input cell-input min-w-0 flex-1" required inputmode="decimal" bind:value={rx.dose} placeholder="1" />
+                <Input id="co-dose" class="min-h-11 text-[15px] min-w-0 flex-1" required inputmode="decimal" bind:value={rx.dose} placeholder="1" />
                 <span class="muted shrink-0 text-sm">{pluralUnit(rx.doseUnit)}</span>
               </div>
               {#if doseConversionHint}
@@ -1629,7 +1631,7 @@ import { Badge } from '../lib/components/ui/badge/index.js';
             </Field>
             {#if isPrn}
               <Field label="Max doses per day" forId="co-max-per-day" hint="Sizes the dispense for as-needed medicines.">
-                <input id="co-max-per-day" class="input cell-input" inputmode="numeric" bind:value={rx.maxPerDay} placeholder="4" />
+                <Input id="co-max-per-day" class="min-h-11 text-[15px]" inputmode="numeric" bind:value={rx.maxPerDay} placeholder="4" />
               </Field>
             {/if}
             <Field label="For how long" required>
@@ -1644,7 +1646,7 @@ import { Badge } from '../lib/components/ui/badge/index.js';
             </Field>
             <Field label="Dispense" forId="co-quantity" required hint="Calculated from dose × frequency × duration — edit to override">
               <div class="flex items-center gap-1">
-                <input id="co-quantity" class="input cell-input font-mono" type="text" inputmode="numeric" required bind:value={rx.quantity} oninput={() => (qtyPinned = true)} />
+                <Input id="co-quantity" class="min-h-11 text-[15px] font-mono" type="text" inputmode="numeric" required bind:value={rx.quantity} oninput={() => (qtyPinned = true)} />
                 <span class="muted shrink-0 text-xs">{pluralUnit(qtyUnit)}</span>
               </div>
               {#if suggestedQty != null}
@@ -1665,10 +1667,10 @@ import { Badge } from '../lib/components/ui/badge/index.js';
             <summary class="muted cursor-pointer text-xs">More details (custom frequency or duration, dose unit, route, instructions)</summary>
             <div class="mt-2 grid grid-cols-1 @md:grid-cols-3 gap-2">
               <Field label="Frequency (custom)" forId="co-frequency">
-                <input id="co-frequency" class="input cell-input" list="rx-freq-list" bind:value={rx.frequency} placeholder="BD" />
+                <Input id="co-frequency" class="min-h-11 text-[15px]" list="rx-freq-list" bind:value={rx.frequency} placeholder="BD" />
               </Field>
               <Field label="Duration (custom)" forId="co-duration">
-                <input id="co-duration" class="input cell-input" bind:value={rx.duration} placeholder="3 days" />
+                <Input id="co-duration" class="min-h-11 text-[15px]" bind:value={rx.duration} placeholder="3 days" />
               </Field>
               <Field label="Dose unit">
                 <Select.Root type="single" bind:value={rx.doseUnit}>
@@ -1690,7 +1692,7 @@ import { Badge } from '../lib/components/ui/badge/index.js';
                 {#each FREQ_CHIPS as f (f.value)}<option value={f.value}>{f.label}</option>{/each}
               </datalist>
               <Field label="Route" forId="co-route">
-                <input id="co-route" class="input cell-input" list="rx-route-list" bind:value={rx.route} />
+                <Input id="co-route" class="min-h-11 text-[15px]" list="rx-route-list" bind:value={rx.route} />
                 <div class="mt-1 flex flex-wrap gap-1">
                   {#each ROUTE_CHIPS as r (r.value)}
                     <button type="button" class="rounded-full border border-border min-h-9 px-3 text-xs hover:bg-surface2 {rx.route === r.value ? 'bg-accent-soft font-semibold' : ''}" onclick={() => (rx.route = r.value)}>{r.label}</button>
@@ -1701,7 +1703,7 @@ import { Badge } from '../lib/components/ui/badge/index.js';
                 {#each ROUTE_CHIPS as r (r.value)}<option value={r.value}></option>{/each}
               </datalist>
               <Field label="Instructions" forId="co-instructions">
-                <input id="co-instructions" class="input cell-input" bind:value={rx.instructions} />
+                <Input id="co-instructions" class="min-h-11 text-[15px]" bind:value={rx.instructions} />
                 <div class="mt-1 flex flex-wrap gap-1">
                   {#each INSTRUCTION_CHIPS as chip (chip)}
                     <button type="button" class="rounded-full border border-border min-h-9 px-3 text-xs hover:bg-surface2" onclick={() => appendInstruction(chip)}>{chip}</button>

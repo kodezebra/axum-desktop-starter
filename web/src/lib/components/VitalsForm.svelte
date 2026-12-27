@@ -5,6 +5,7 @@
   import { showToast } from '../store.svelte';
   import { DEFAULT_VITALS, loadVitalsDefaults } from '../vitalsDefaults';
   import type { VitalsDefaults } from '../api';
+  import { Input } from './ui/input/index.js';
 
   /**
    * Shared vitals entry: consultation (clinician adds/updates) and
@@ -257,7 +258,7 @@
 {/if}
 {#if showComplaint}
   <Field label="Chief complaint (optional)" forId="{idPrefix}-complaint">
-    <input id="{idPrefix}-complaint" class="input cell-input" list="{idPrefix}-complaint-list" bind:value={complaint} oninput={() => (skipDraft = false)} placeholder="e.g. fever two days, abdominal pain…" />
+    <Input id="{idPrefix}-complaint" class="min-h-11 text-[15px]" list="{idPrefix}-complaint-list" bind:value={complaint} oninput={() => (skipDraft = false)} placeholder="e.g. fever two days, abdominal pain…" />
     <datalist id="{idPrefix}-complaint-list">
       {#each COMPLAINTS as c (c)}<option value={c}></option>{/each}
     </datalist>
@@ -281,16 +282,7 @@
             <td><span class="font-medium">{row.label}</span></td>
             <td class="muted font-mono text-xs">{refFor(row.key)}</td>
             <td>
-              <input
-                id={`${idPrefix}-${row.suffix}`}
-                class="input cell-input font-mono tabular-nums w-36"
-                type="text"
-                inputmode="decimal"
-                aria-label={row.label}
-                bind:value={fields[row.key]}
-                oninput={() => (skipDraft = false)}
-                onkeydown={(e) => onVitalKeydown(e, i)}
-              />
+              <Input id={`${idPrefix}-${row.suffix}`} class="min-h-11 text-[15px] font-mono tabular-nums w-36" type="text" inputmode="decimal" aria-label={row.label} bind:value={fields[row.key]} oninput={() => (skipDraft = false)} onkeydown={(e) => onVitalKeydown(e, i)} />
             </td>
             <td class="w-10 text-center">
               {#if flag}

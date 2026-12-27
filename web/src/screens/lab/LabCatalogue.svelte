@@ -6,6 +6,7 @@
   import * as ToggleGroup from '../../lib/components/ui/toggle-group/index.js';
   import { showToast } from '../../lib/store.svelte';
   import { Plus } from '@lucide/svelte';
+  import { Input } from '../../lib/components/ui/input/index.js';
 
   let {
     tests,
@@ -148,7 +149,7 @@
     <Button variant="default" class="min-h-11" onclick={onAdd}><Plus size={14} aria-hidden="true" /> Add test</Button>
   </div>
   <div class="mb-2 flex flex-wrap items-center gap-2">
-    <input class="input cell-input min-w-52 flex-1" type="text" placeholder="Search tests…" aria-label="Search tests to price" bind:value={priceQuery} />
+    <Input class="min-h-11 text-[15px] min-w-52 flex-1" type="text" placeholder="Search tests…" aria-label="Search tests to price" bind:value={priceQuery} />
     <ToggleGroup.Root
       type="single"
       value={catalogueFilter}
@@ -190,25 +191,12 @@
             </td>
             <td class="font-mono">{ugx(t.price_ugx)}</td>
             <td>
-              <input
-                id={`la-price-${t.id}`}
-                class={`input cell-input w-36 text-right font-mono ${invalid ? 'ring-2 ring-danger' : ''}`}
-                type="text"
-                inputmode="numeric"
-                aria-label={`Price for ${t.display_name}`}
-                aria-invalid={invalid || undefined}
-                disabled={!t.is_active}
-                value={draft ?? String(t.price_ugx)}
-                oninput={(e) => (priceDrafts = { ...priceDrafts, [t.id]: (e.currentTarget as HTMLInputElement).value })}
-                onfocus={(e) => e.currentTarget.select()}
-                onblur={() => { if (changed && !invalid) void saveTestPrice(t); }}
-                onkeydown={(e) => {
+              <Input id={`la-price-${t.id}`} class={`min-h-11 text-[15px] w-36 text-right font-mono ${invalid ? 'ring-2 ring-danger' : ''}`} type="text" inputmode="numeric" aria-label={`Price for ${t.display_name}`} aria-invalid={invalid || undefined} disabled={!t.is_active} value={draft ?? String(t.price_ugx)} oninput={(e) => (priceDrafts = { ...priceDrafts, [t.id]: (e.currentTarget as HTMLInputElement).value })} onfocus={(e) => e.currentTarget.select()} onblur={() => { if (changed && !invalid) void saveTestPrice(t); }} onkeydown={(e) => {
                   if (e.key === 'Enter') {
                     e.preventDefault();
                     void savePriceAndAdvance(t);
                   }
-                }}
-              />
+                }} />
             </td>
             <td>
               {#if invalid}

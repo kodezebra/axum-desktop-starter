@@ -32,6 +32,8 @@
   import { Badge } from '../../lib/components/ui/badge/index.js';
   import { createMutation } from '@tanstack/svelte-query';
   import { EXP_MONTHS, EXP_YEARS, expiryDateFromMonthYear } from './pharmacyHelpers';
+  import { Textarea } from '../../lib/components/ui/textarea/index.js';
+  import { Checkbox } from '../../lib/components/ui/checkbox/index.js';
 
   let {
     medicines,
@@ -657,25 +659,12 @@
               <span class="muted block font-mono text-xs">{m.code}{#if m.generic_name} · {m.generic_name}{/if}{#if m.strength} · {m.strength}{/if}</span>
             </td>
             <td>
-              <input
-                id={`ph-price-${m.id}`}
-                class={`input cell-input w-36 text-right font-mono ${invalid ? 'ring-2 ring-danger' : ''}`}
-                type="text"
-                inputmode="numeric"
-                aria-label={`Selling price for ${m.name}`}
-                aria-invalid={invalid || undefined}
-                disabled={!m.is_active}
-                value={draft ?? String(m.selling_price)}
-                oninput={(e) => (priceDrafts = { ...priceDrafts, [m.id]: (e.currentTarget as HTMLInputElement).value })}
-                onfocus={(e) => e.currentTarget.select()}
-                onblur={() => { if (changed && !invalid) void saveMedicinePrice(m); }}
-                onkeydown={(e) => {
+              <Input id={`ph-price-${m.id}`} class={`min-h-11 text-[15px] w-36 text-right font-mono ${invalid ? 'ring-2 ring-danger' : ''}`} type="text" inputmode="numeric" aria-label={`Selling price for ${m.name}`} aria-invalid={invalid || undefined} disabled={!m.is_active} value={draft ?? String(m.selling_price)} oninput={(e) => (priceDrafts = { ...priceDrafts, [m.id]: (e.currentTarget as HTMLInputElement).value })} onfocus={(e) => e.currentTarget.select()} onblur={() => { if (changed && !invalid) void saveMedicinePrice(m); }} onkeydown={(e) => {
                   if (e.key === 'Enter') {
                     e.preventDefault();
                     void saveMedPriceAndAdvance(m);
                   }
-                }}
-              />
+                }} />
             </td>
             <td>
               {#if invalid}
@@ -750,8 +739,8 @@
         {restockFor.code} · stock {restockFor.quantity_remaining}{#if restockFor.nearest_expiry} · nearest expiry {restockFor.nearest_expiry}{/if}
         · batch number assigned automatically
       </p>
-      <Field label="Quantity" forId="qr-quantity" required><input id="qr-quantity" class="input cell-input" type="text" inputmode="numeric" required bind:value={restockQty} /></Field>
-      <Field label="Selling price (UGX)" forId="qr-selling" required hint="Also updates the medicine's catalogue price"><input id="qr-selling" class="input cell-input" type="text" inputmode="numeric" required bind:value={restockSelling} /></Field>
+      <Field label="Quantity" forId="qr-quantity" required><Input id="qr-quantity" class="min-h-11 text-[15px]" type="text" inputmode="numeric" required bind:value={restockQty} /></Field>
+      <Field label="Selling price (UGX)" forId="qr-selling" required hint="Also updates the medicine's catalogue price"><Input id="qr-selling" class="min-h-11 text-[15px]" type="text" inputmode="numeric" required bind:value={restockSelling} /></Field>
       {#if restockFor.track_expiry}
         <div class="@sm:col-span-2">
           <p class="label">Expiry (month &amp; year on the pack)</p>
@@ -808,7 +797,7 @@
         <summary class="cursor-pointer px-3 py-2 text-sm font-semibold">More details <span class="muted font-normal">(buying price)</span></summary>
         {#if restockMoreOpen}
           <div class="border-t border-border p-3">
-            <Field label="Purchase UGX" forId="qr-purchase" hint={restockFor.last_purchase_price != null ? 'Prefilled with the last purchase price — edit if the invoice differs' : undefined}><input id="qr-purchase" class="input cell-input" type="text" inputmode="numeric" bind:value={restockPurchase} /></Field>
+            <Field label="Purchase UGX" forId="qr-purchase" hint={restockFor.last_purchase_price != null ? 'Prefilled with the last purchase price — edit if the invoice differs' : undefined}><Input id="qr-purchase" class="min-h-11 text-[15px]" type="text" inputmode="numeric" bind:value={restockPurchase} /></Field>
           </div>
         {/if}
       </details>
@@ -906,11 +895,11 @@
     {#if addRefId}
       <p class="muted text-xs @sm:col-span-2">Filled from the drug reference — check the strength and dosage form, then edit anything before adding.</p>
     {/if}
-    <Field label="Name" forId="ph-name" required class="@sm:col-span-2"><input id="ph-name" class="input" required placeholder="e.g. Amoxicillin" value={med.name} oninput={(e) => { med.name = e.currentTarget.value; duplicateMed = null; addRefId = null; }} /></Field>
-    <Field label="Strength" forId="ph-strength"><input id="ph-strength" class="input" placeholder="e.g. 500mg" bind:value={med.strength} /></Field>
-    <Field label="Selling price (UGX)" forId="ph-med-selling-price" required hint="Must be above UGX 0 to appear in prescribing"><input id="ph-med-selling-price" class="input" type="text" inputmode="numeric" required bind:value={med.selling_price} /></Field>
+    <Field label="Name" forId="ph-name" required class="@sm:col-span-2"><Input id="ph-name" required placeholder="e.g. Amoxicillin" value={med.name} oninput={(e) => { med.name = e.currentTarget.value; duplicateMed = null; addRefId = null; }} /></Field>
+    <Field label="Strength" forId="ph-strength"><Input id="ph-strength" placeholder="e.g. 500mg" bind:value={med.strength} /></Field>
+    <Field label="Selling price (UGX)" forId="ph-med-selling-price" required hint="Must be above UGX 0 to appear in prescribing"><Input id="ph-med-selling-price" type="text" inputmode="numeric" required bind:value={med.selling_price} /></Field>
     <div>
-      <Field label="Code" forId="ph-code" required><input id="ph-code" class="input font-mono" required bind:value={med.code} /></Field>
+      <Field label="Code" forId="ph-code" required><Input id="ph-code" class="font-mono" required bind:value={med.code} /></Field>
       {#if codeSuggestion && codeSuggestion.code !== med.code}
         <p class="mt-1 text-xs">
           <span class="muted">Suggested:</span>
@@ -927,9 +916,9 @@
       <summary class="cursor-pointer px-3 py-2 text-sm font-semibold">More details <span class="muted font-normal">(generic, form, unit)</span></summary>
       {#if addMoreOpen}
       <div class="grid grid-cols-1 gap-2 border-t border-border p-3 @sm:grid-cols-2">
-        <Field label="Generic name (optional)" forId="ph-generic"><input id="ph-generic" class="input" bind:value={med.generic_name} /></Field>
+        <Field label="Generic name (optional)" forId="ph-generic"><Input id="ph-generic" bind:value={med.generic_name} /></Field>
         <Field label="Dosage form" forId="ph-dosage-form">
-          <input id="ph-dosage-form" class="input" list="ph-dosage-form-list" bind:value={med.dosage_form} />
+          <Input id="ph-dosage-form" list="ph-dosage-form-list" bind:value={med.dosage_form} />
           <span class="mt-1 flex flex-wrap gap-1">
             {#each ['Tablet', 'Capsule', 'Syrup', 'Injection', 'Cream', 'Drops'] as f (f)}
               <button type="button" aria-pressed={med.dosage_form === f} class="min-h-9 rounded-full border border-border px-3 text-xs {med.dosage_form === f ? 'border-accent bg-primary text-accent-ink' : ''}" onclick={() => (med.dosage_form = f)}>{f}</button>
@@ -940,7 +929,7 @@
           {#each ['Tablet', 'Capsule', 'Syrup', 'Injection', 'Cream', 'Drops'] as f (f)}<option value={f}></option>{/each}
         </datalist>
         <Field label="Unit" forId="ph-unit" hint="What one item is counted in">
-          <input id="ph-unit" class="input" list="ph-unit-list" bind:value={med.unit} placeholder="tablet" />
+          <Input id="ph-unit" list="ph-unit-list" bind:value={med.unit} placeholder="tablet" />
           <span class="mt-1 flex flex-wrap gap-1">
             {#each ['tablet', 'capsule', 'bottle', 'vial', 'tube', 'sachet'] as u (u)}
               <button type="button" aria-pressed={med.unit === u} class="min-h-9 rounded-full border border-border px-3 text-xs {med.unit === u ? 'border-accent bg-primary text-accent-ink' : ''}" onclick={() => (med.unit = u)}>{u}</button>
@@ -951,7 +940,7 @@
           {#each ['tablet', 'capsule', 'bottle', 'vial', 'tube', 'sachet'] as u (u)}<option value={u}></option>{/each}
         </datalist>
         <label class="flex min-h-11 items-center gap-2 text-sm @sm:col-span-2">
-          <input type="checkbox" class="h-5 w-5 shrink-0" bind:checked={med.track_expiry} />
+          <Checkbox class="h-5 w-5 shrink-0" bind:checked={med.track_expiry} />
           <span>Track expiry date <span class="muted text-xs">(on for medicines; turn off only for non-perishable items)</span></span>
         </label>
       </div>
@@ -1024,12 +1013,12 @@
       </div>
       <div class="min-h-0 flex-1 overflow-y-auto px-5 pb-5 @container">
   <form id="ph-edit-med-form" class="grid grid-cols-1 gap-2 @sm:grid-cols-2" onsubmit={submitEditMedicine}>
-    <Field label="Name" forId="ph-edit-name" required class="@sm:col-span-2"><input id="ph-edit-name" class="input" required bind:value={editMed.name} /></Field>
-    <Field label="Code" forId="ph-edit-code" required hint="Changing the code changes it everywhere it is listed"><input id="ph-edit-code" class="input font-mono" required bind:value={editMed.code} /></Field>
-    <Field label="Generic name (optional)" forId="ph-edit-generic"><input id="ph-edit-generic" class="input" bind:value={editMed.generic_name} /></Field>
-    <Field label="Strength" forId="ph-edit-strength"><input id="ph-edit-strength" class="input" bind:value={editMed.strength} /></Field>
+    <Field label="Name" forId="ph-edit-name" required class="@sm:col-span-2"><Input id="ph-edit-name" required bind:value={editMed.name} /></Field>
+    <Field label="Code" forId="ph-edit-code" required hint="Changing the code changes it everywhere it is listed"><Input id="ph-edit-code" class="font-mono" required bind:value={editMed.code} /></Field>
+    <Field label="Generic name (optional)" forId="ph-edit-generic"><Input id="ph-edit-generic" bind:value={editMed.generic_name} /></Field>
+    <Field label="Strength" forId="ph-edit-strength"><Input id="ph-edit-strength" bind:value={editMed.strength} /></Field>
     <Field label="Dosage form" forId="ph-edit-dosage-form">
-      <input id="ph-edit-dosage-form" class="input" list="ph-dosage-form-list" bind:value={editMed.dosage_form} />
+      <Input id="ph-edit-dosage-form" list="ph-dosage-form-list" bind:value={editMed.dosage_form} />
       <span class="mt-1 flex flex-wrap gap-1">
         {#each ['Tablet', 'Capsule', 'Syrup', 'Injection', 'Cream', 'Drops'] as f (f)}
           <button type="button" aria-pressed={editMed.dosage_form === f} class="min-h-9 rounded-full border border-border px-3 text-xs {editMed.dosage_form === f ? 'border-accent bg-primary text-accent-ink' : ''}" onclick={() => (editMed.dosage_form = f)}>{f}</button>
@@ -1037,16 +1026,16 @@
       </span>
     </Field>
     <Field label="Unit" forId="ph-edit-unit" hint="What one item is counted in">
-      <input id="ph-edit-unit" class="input" list="ph-unit-list" bind:value={editMed.unit} placeholder="tablet" />
+      <Input id="ph-edit-unit" list="ph-unit-list" bind:value={editMed.unit} placeholder="tablet" />
       <span class="mt-1 flex flex-wrap gap-1">
         {#each ['tablet', 'capsule', 'bottle', 'vial', 'tube', 'sachet'] as u (u)}
           <button type="button" aria-pressed={editMed.unit === u} class="min-h-9 rounded-full border border-border px-3 text-xs {editMed.unit === u ? 'border-accent bg-primary text-accent-ink' : ''}" onclick={() => (editMed.unit = u)}>{u}</button>
         {/each}
       </span>
     </Field>
-    <Field label="Selling price (UGX)" forId="ph-edit-selling-price" required hint="Must be above UGX 0 to appear in prescribing"><input id="ph-edit-selling-price" class="input" type="text" inputmode="numeric" required bind:value={editMed.selling_price} /></Field>
+    <Field label="Selling price (UGX)" forId="ph-edit-selling-price" required hint="Must be above UGX 0 to appear in prescribing"><Input id="ph-edit-selling-price" type="text" inputmode="numeric" required bind:value={editMed.selling_price} /></Field>
     <label class="flex min-h-11 items-center gap-2 text-sm @sm:col-span-2">
-      <input type="checkbox" class="h-5 w-5 shrink-0" bind:checked={editMed.track_expiry} />
+      <Checkbox class="h-5 w-5 shrink-0" bind:checked={editMed.track_expiry} />
       <span>Track expiry date <span class="muted text-xs">(on for medicines; turn off only for non-perishable items)</span></span>
     </label>
   </form>
@@ -1143,7 +1132,7 @@
     </ToggleGroup.Root>
     {#if importMode === 'paste'}
       <Field label="Rows" forId="ph-import-text" hint="One medicine per line: Name, Strength, Dosage form, Unit, Selling price — then optional Code, Generic. A header row using those names is recognised too.">
-        <textarea id="ph-import-text" class="input" rows="8" bind:value={importText} placeholder={"Amoxicillin\t500mg\tCapsule\tcapsule\t2500\nParacetamol\t500mg\tTablet\ttablet\t300"}></textarea>
+        <Textarea id="ph-import-text" rows={8} bind:value={importText} placeholder={"Amoxicillin\t500mg\tCapsule\tcapsule\t2500\nParacetamol\t500mg\tTablet\ttablet\t300"} />
       </Field>
     {:else}
       <div>
@@ -1167,13 +1156,12 @@
         <p class="label">Preview — {importRows.filter((r) => r.status === 'new').length} new · {importRows.filter((r) => r.status === 'exists').length} already exists · {importRows.filter((r) => r.status === 'invalid').length} invalid</p>
         {#each importRows as row (row.key)}
           <div class="flex flex-wrap items-center gap-2 rounded-lg border border-border p-2">
-            <input
-              type="checkbox"
+            <Checkbox
               class="h-5 w-5 shrink-0"
               checked={row.include}
               disabled={row.status === 'exists' || row.status === 'done'}
               aria-label={`Include ${row.name || 'unnamed row'}`}
-              onchange={(e) => (importRows = importRows.map((r) => (r.key === row.key ? { ...r, include: e.currentTarget.checked } : r)))}
+              onCheckedChange={(v) => (importRows = importRows.map((r) => (r.key === row.key ? { ...r, include: v } : r)))}
             />
             <div class="min-w-40 flex-1">
               <span class="block font-semibold">{row.name || '(no name)'}</span>
@@ -1183,15 +1171,7 @@
             <Badge variant={row.status === 'new' || row.status === 'done' ? 'success' : row.status === 'exists' ? 'outline' : 'destructive'}>
               {row.status === 'new' ? 'New' : row.status === 'exists' ? 'Already exists' : row.status === 'invalid' ? 'Invalid' : row.status === 'done' ? 'Imported' : 'Failed'}
             </Badge>
-            <input
-              class="input cell-input w-32 text-right font-mono"
-              type="text"
-              inputmode="numeric"
-              value={row.price}
-              aria-label={`Price for ${row.name || 'unnamed row'}`}
-              disabled={row.status === 'done'}
-              oninput={(e) => updateImportPrice(row.key, e.currentTarget.value)}
-            />
+            <Input class="min-h-11 text-[15px] w-32 text-right font-mono" type="text" inputmode="numeric" value={row.price} aria-label={`Price for ${row.name || 'unnamed row'}`} disabled={row.status === 'done'} oninput={(e) => updateImportPrice(row.key, e.currentTarget.value)} />
           </div>
         {/each}
       </div>
