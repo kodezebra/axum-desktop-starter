@@ -27,7 +27,7 @@
   import Field from '../lib/components/ui/Field.svelte';
   import { Download, Moon, Sun, LoaderCircle } from '@lucide/svelte';
   import * as ToggleGroup from '../lib/components/ui/toggle-group/index.js';
-  import AlertDialog from '../lib/components/ui/AlertDialog.svelte';
+  import * as AlertDialog from '../lib/components/ui/alert-dialog/index.js';
   import { escapeHtml, facilityAddressLine, invalidateFacilityCache, letterhead, loadFacility } from '../lib/printReport';
   import PrintPreview from '../lib/components/PrintPreview.svelte';
   import { SYSTEM_PHRASES } from '../lib/phrases';
@@ -706,21 +706,45 @@
 
 <PrintPreview bind:open={printOpen} title={printTitle} bodyHtml={printBody} docKind="lab" facility={printFacility} />
 
-<AlertDialog
-  bind:open={restoreOpen}
-  title="Restore this database?"
-  description={`Restore ${restoreFile?.name ?? 'the selected file'}? The current database is backed up first, then the server restarts with the restored data.`}
-  confirmLabel="Restore database"
-  cancelLabel="Cancel"
-  danger
-  onConfirm={() => void doRestoreConfirmed()}
-/>
+<AlertDialog.Root bind:open={restoreOpen}>
+  <AlertDialog.Portal>
+    <AlertDialog.Overlay class="bg-black/50" />
+    <AlertDialog.Content class="w-[min(92vw,440px)] bg-card text-card-foreground p-5 gap-0 data-[size=default]:max-w-[440px] data-[size=default]:sm:max-w-[440px]">
+      <AlertDialog.Header class="text-left place-items-start">
+        <AlertDialog.Title class="text-lg font-semibold">Restore this database?</AlertDialog.Title>
+        <AlertDialog.Description>Restore {restoreFile?.name ?? 'the selected file'}? The current database is backed up first, then the server restarts with the restored data.</AlertDialog.Description>
+      </AlertDialog.Header>
+      <AlertDialog.Footer class="mx-0 mb-0 mt-5 border-t-0 bg-transparent p-0 rounded-none flex-row justify-end">
+        <AlertDialog.Cancel>Cancel</AlertDialog.Cancel>
+        <AlertDialog.Action
+          variant="destructive"
+          onclick={() => {
+            void doRestoreConfirmed();
+            restoreOpen = false;
+          }}>Restore database</AlertDialog.Action
+        >
+      </AlertDialog.Footer>
+    </AlertDialog.Content>
+  </AlertDialog.Portal>
+</AlertDialog.Root>
 
-<AlertDialog
-  bind:open={importOpen}
-  title="Import patients?"
-  description={`${importRows?.length ?? 0} patients will be created as new records with fresh patient numbers. If they already exist, they will be duplicated. Continue?`}
-  confirmLabel="Import patients"
-  cancelLabel="Cancel"
-  onConfirm={() => void runImport()}
-/>
+<AlertDialog.Root bind:open={importOpen}>
+  <AlertDialog.Portal>
+    <AlertDialog.Overlay class="bg-black/50" />
+    <AlertDialog.Content class="w-[min(92vw,440px)] bg-card text-card-foreground p-5 gap-0 data-[size=default]:max-w-[440px] data-[size=default]:sm:max-w-[440px]">
+      <AlertDialog.Header class="text-left place-items-start">
+        <AlertDialog.Title class="text-lg font-semibold">Import patients?</AlertDialog.Title>
+        <AlertDialog.Description>{importRows?.length ?? 0} patients will be created as new records with fresh patient numbers. If they already exist, they will be duplicated. Continue?</AlertDialog.Description>
+      </AlertDialog.Header>
+      <AlertDialog.Footer class="mx-0 mb-0 mt-5 border-t-0 bg-transparent p-0 rounded-none flex-row justify-end">
+        <AlertDialog.Cancel>Cancel</AlertDialog.Cancel>
+        <AlertDialog.Action
+          onclick={() => {
+            void runImport();
+            importOpen = false;
+          }}>Import patients</AlertDialog.Action
+        >
+      </AlertDialog.Footer>
+    </AlertDialog.Content>
+  </AlertDialog.Portal>
+</AlertDialog.Root>

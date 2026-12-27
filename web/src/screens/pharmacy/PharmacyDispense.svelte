@@ -14,7 +14,7 @@
   let searchRef = $state<HTMLInputElement | null>(null);
   import { Button } from '../../lib/components/ui/button/index.js';
   import { ArrowLeft, TriangleAlert, LoaderCircle, X } from '@lucide/svelte';
-  import AlertDialog from '../../lib/components/ui/AlertDialog.svelte';
+  import * as AlertDialog from '../../lib/components/ui/alert-dialog/index.js';
   import PrintPreview from '../../lib/components/PrintPreview.svelte';
   import { loadFacility, prescriptionBody } from '../../lib/printReport';
   import { badgeVariant, type BadgeVariant } from '../../lib/statusBadge.js';
@@ -352,11 +352,24 @@ import { Badge } from '../../lib/components/ui/badge/index.js';
 <PrintPreview bind:open={printOpen} title={printTitle} bodyHtml={printBody} docKind="invoice" facility={printFacility} />
 
 {#if selected}
-  <AlertDialog
-    bind:open={dispenseConfirmOpen}
-    title="Dispense this prescription?"
-    description={`${selected.patient_number} ${selected.patient_name} — ${selected.prescription.prescription_number}. Dispense: ${dispenseSummary.map((x) => `${x.name} × ${x.qty}`).join(' · ') || '—'}. Oldest expiry first, stock deducted, invoice charged.${selected.allergies ? ` Allergy on record: ${selected.allergies}.` : ''}`}
-    confirmLabel="Dispense — oldest expiry first"
-    onConfirm={() => dispense(selected!.prescription.id)}
-  />
+  <AlertDialog.Root bind:open={dispenseConfirmOpen}>
+    <AlertDialog.Portal>
+      <AlertDialog.Overlay class="bg-black/50" />
+      <AlertDialog.Content class="w-[min(92vw,440px)] bg-card text-card-foreground p-5 gap-0 data-[size=default]:max-w-[440px] data-[size=default]:sm:max-w-[440px]">
+        <AlertDialog.Header class="text-left place-items-start">
+          <AlertDialog.Title class="text-lg font-semibold">Dispense this prescription?</AlertDialog.Title>
+          <AlertDialog.Description>{selected.patient_number} {selected.patient_name} — {selected.prescription.prescription_number}. Dispense: {dispenseSummary.map((x) => `${x.name} × ${x.qty}`).join(' · ') || '—'}. Oldest expiry first, stock deducted, invoice charged.{selected.allergies ? ` Allergy on record: ${selected.allergies}.` : ''}</AlertDialog.Description>
+        </AlertDialog.Header>
+        <AlertDialog.Footer class="mx-0 mb-0 mt-5 border-t-0 bg-transparent p-0 rounded-none flex-row justify-end">
+          <AlertDialog.Cancel>Cancel</AlertDialog.Cancel>
+          <AlertDialog.Action
+            onclick={() => {
+              dispense(selected!.prescription.id);
+              dispenseConfirmOpen = false;
+            }}>Dispense — oldest expiry first</AlertDialog.Action
+          >
+        </AlertDialog.Footer>
+      </AlertDialog.Content>
+    </AlertDialog.Portal>
+  </AlertDialog.Root>
 {/if}

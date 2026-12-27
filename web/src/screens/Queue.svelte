@@ -38,7 +38,11 @@ import { Badge } from '../lib/components/ui/badge/index.js';
   let searchRef2 = $state<HTMLInputElement | null>(null);
   import { createQuery, useQueryClient } from '@tanstack/svelte-query';
   import { ArrowLeft, ChevronRight, MoreHorizontal, Plus, TriangleAlert, LoaderCircle, X } from '@lucide/svelte';
-  import Dialog from '../lib/components/ui/Dialog.svelte';
+  import * as Dialog from '../lib/components/ui/dialog/index.js';
+  import * as AlertDialog from '../lib/components/ui/alert-dialog/index.js';
+  import { focusFirstField } from '../lib/utils.js';
+  let discardWalkin = $state(false);
+  let discardAppt = $state(false);
   import * as DropdownMenu from '../lib/components/ui/dropdown-menu/index.js';
 
   let tab = $state('queue');
@@ -879,7 +883,43 @@ import { Badge } from '../lib/components/ui/badge/index.js';
   </div>
 {/snippet}
 
-<Dialog bind:open={addWalkinOpen} placement="right" title="Add walk-in" footer={walkinFooter} dirty={!!store.patient}>
+<Dialog.Root bind:open={addWalkinOpen}>
+  <Dialog.Portal>
+    <Dialog.Overlay class="bg-black/50" />
+    <Dialog.Content
+      showCloseButton={false}
+      onOpenAutoFocus={focusFirstField}
+      onInteractOutside={(e) => {
+        if (store.patient) {
+          e.preventDefault();
+          discardWalkin = true;
+        }
+      }}
+      onEscapeKeydown={(e) => {
+        if (store.patient) {
+          e.preventDefault();
+          discardWalkin = true;
+        }
+      }}
+      class="bg-card text-card-foreground gap-0 p-0 max-w-none sm:max-w-none top-auto inset-x-0 bottom-0 flex max-h-[88vh] translate-x-0 translate-y-0 flex-col rounded-t-xl border-t border-border shadow-xl sm:top-0 sm:left-auto sm:h-full sm:max-h-none sm:w-[min(92vw,600px)] sm:rounded-none sm:border-t-0 sm:border-l"
+    >
+      <div class="flex shrink-0 items-start gap-3 px-5 pt-5 pb-4">
+        <div class="min-w-0 flex-1">
+          <Dialog.Title class="text-lg font-semibold">Add walk-in</Dialog.Title>
+          <Dialog.Description class="sr-only">Add walk-in</Dialog.Description>
+        </div>
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          class="shrink-0"
+          aria-label="Close"
+          onclick={() => {
+            if (store.patient) discardWalkin = true;
+            else addWalkinOpen = false;
+          }}><X size={16} /></Button
+        >
+      </div>
+      <div class="min-h-0 flex-1 overflow-y-auto px-5 pb-5 @container">
   <div class="space-y-3">
     <PatientPicker
       inputId="qu-walkin-patient"
@@ -933,9 +973,71 @@ import { Badge } from '../lib/components/ui/badge/index.js';
       </ToggleGroup.Root>
     </Field>
   </div>
-</Dialog>
+      </div>
+      <div class="shrink-0 border-t border-border bg-card px-5 py-3">{@render walkinFooter(() => { if (store.patient) discardWalkin = true; else addWalkinOpen = false; })}</div>
+    </Dialog.Content>
+  </Dialog.Portal>
+</Dialog.Root>
 
-<Dialog bind:open={bookApptOpen} placement="right" title="Book appointment" footer={bookApptFooter} dirty={!!store.patient}>
+<AlertDialog.Root bind:open={discardWalkin}>
+  <AlertDialog.Portal>
+    <AlertDialog.Overlay class="bg-black/50" />
+    <AlertDialog.Content class="w-[min(92vw,440px)] bg-card text-card-foreground p-5 gap-0 data-[size=default]:max-w-[440px] data-[size=default]:sm:max-w-[440px]">
+      <AlertDialog.Header class="text-left place-items-start">
+        <AlertDialog.Title class="text-lg font-semibold">Discard changes?</AlertDialog.Title>
+        <AlertDialog.Description>You have unsaved changes. Discard them and close?</AlertDialog.Description>
+      </AlertDialog.Header>
+      <AlertDialog.Footer class="mx-0 mb-0 mt-5 border-t-0 bg-transparent p-0 rounded-none flex-row justify-end">
+        <AlertDialog.Cancel>Keep editing</AlertDialog.Cancel>
+        <AlertDialog.Action
+          variant="destructive"
+          onclick={() => {
+            discardWalkin = false;
+            addWalkinOpen = false;
+          }}>Discard changes</AlertDialog.Action
+        >
+      </AlertDialog.Footer>
+    </AlertDialog.Content>
+  </AlertDialog.Portal>
+</AlertDialog.Root>
+
+<Dialog.Root bind:open={bookApptOpen}>
+  <Dialog.Portal>
+    <Dialog.Overlay class="bg-black/50" />
+    <Dialog.Content
+      showCloseButton={false}
+      onOpenAutoFocus={focusFirstField}
+      onInteractOutside={(e) => {
+        if (store.patient) {
+          e.preventDefault();
+          discardAppt = true;
+        }
+      }}
+      onEscapeKeydown={(e) => {
+        if (store.patient) {
+          e.preventDefault();
+          discardAppt = true;
+        }
+      }}
+      class="bg-card text-card-foreground gap-0 p-0 max-w-none sm:max-w-none top-auto inset-x-0 bottom-0 flex max-h-[88vh] translate-x-0 translate-y-0 flex-col rounded-t-xl border-t border-border shadow-xl sm:top-0 sm:left-auto sm:h-full sm:max-h-none sm:w-[min(92vw,600px)] sm:rounded-none sm:border-t-0 sm:border-l"
+    >
+      <div class="flex shrink-0 items-start gap-3 px-5 pt-5 pb-4">
+        <div class="min-w-0 flex-1">
+          <Dialog.Title class="text-lg font-semibold">Book appointment</Dialog.Title>
+          <Dialog.Description class="sr-only">Book appointment</Dialog.Description>
+        </div>
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          class="shrink-0"
+          aria-label="Close"
+          onclick={() => {
+            if (store.patient) discardAppt = true;
+            else bookApptOpen = false;
+          }}><X size={16} /></Button
+        >
+      </div>
+      <div class="min-h-0 flex-1 overflow-y-auto px-5 pb-5 @container">
   <form id="qu-book-form" class="space-y-3" onsubmit={bookAppointment}>
     <PatientPicker
       inputId="qu-appt-patient"
@@ -974,9 +1076,50 @@ import { Badge } from '../lib/components/ui/badge/index.js';
       {#each ['Follow-up', 'Review results', 'Medication refill', 'Consultation', 'Vaccination', 'Antenatal visit'] as r (r)}<option value={r}></option>{/each}
     </datalist>
   </form>
-</Dialog>
+      </div>
+      <div class="shrink-0 border-t border-border bg-card px-5 py-3">{@render bookApptFooter(() => { if (store.patient) discardAppt = true; else bookApptOpen = false; })}</div>
+    </Dialog.Content>
+  </Dialog.Portal>
+</Dialog.Root>
 
-<Dialog bind:open={collectOpen} title={collectTarget ? `Collect payment — ${collectTarget.label}` : 'Collect payment'}>
+<AlertDialog.Root bind:open={discardAppt}>
+  <AlertDialog.Portal>
+    <AlertDialog.Overlay class="bg-black/50" />
+    <AlertDialog.Content class="w-[min(92vw,440px)] bg-card text-card-foreground p-5 gap-0 data-[size=default]:max-w-[440px] data-[size=default]:sm:max-w-[440px]">
+      <AlertDialog.Header class="text-left place-items-start">
+        <AlertDialog.Title class="text-lg font-semibold">Discard changes?</AlertDialog.Title>
+        <AlertDialog.Description>You have unsaved changes. Discard them and close?</AlertDialog.Description>
+      </AlertDialog.Header>
+      <AlertDialog.Footer class="mx-0 mb-0 mt-5 border-t-0 bg-transparent p-0 rounded-none flex-row justify-end">
+        <AlertDialog.Cancel>Keep editing</AlertDialog.Cancel>
+        <AlertDialog.Action
+          variant="destructive"
+          onclick={() => {
+            discardAppt = false;
+            bookApptOpen = false;
+          }}>Discard changes</AlertDialog.Action
+        >
+      </AlertDialog.Footer>
+    </AlertDialog.Content>
+  </AlertDialog.Portal>
+</AlertDialog.Root>
+
+<Dialog.Root bind:open={collectOpen}>
+  <Dialog.Portal>
+    <Dialog.Overlay class="bg-black/50" />
+    <Dialog.Content
+      showCloseButton={false}
+      onOpenAutoFocus={focusFirstField}
+      class="bg-card text-card-foreground gap-0 p-0 max-w-none sm:max-w-none flex max-h-[88vh] w-[min(92vw,580px)] flex-col overflow-hidden rounded-xl border border-border shadow-xl"
+    >
+      <div class="flex shrink-0 items-start gap-3 px-5 pt-5 pb-4">
+        <div class="min-w-0 flex-1">
+          <Dialog.Title class="text-lg font-semibold">{collectTarget ? `Collect payment — ${collectTarget.label}` : 'Collect payment'}</Dialog.Title>
+          <Dialog.Description class="sr-only">{collectTarget ? `Collect payment — ${collectTarget.label}` : 'Collect payment'}</Dialog.Description>
+        </div>
+        <Button variant="ghost" size="icon-sm" class="shrink-0" aria-label="Close" onclick={() => (collectOpen = false)}><X size={16} /></Button>
+      </div>
+      <div class="min-h-0 flex-1 overflow-y-auto px-5 pb-5 @container">
   {#if collectTarget}
     <form class="space-y-3" onsubmit={collectQueuePayment}>
       <div>
@@ -1014,7 +1157,10 @@ import { Badge } from '../lib/components/ui/badge/index.js';
       </div>
     </form>
   {/if}
-</Dialog>
+      </div>
+    </Dialog.Content>
+  </Dialog.Portal>
+</Dialog.Root>
 
 {#snippet queueEditFooter(requestClose: () => void)}
   <div class="flex justify-end gap-2">
@@ -1023,7 +1169,22 @@ import { Badge } from '../lib/components/ui/badge/index.js';
   </div>
 {/snippet}
 
-<Dialog bind:open={editQueueOpen} title={editQueueFor ? `Edit queue entry — ${who(editQueueFor)}` : 'Edit queue entry'} footer={queueEditFooter}>
+<Dialog.Root bind:open={editQueueOpen}>
+  <Dialog.Portal>
+    <Dialog.Overlay class="bg-black/50" />
+    <Dialog.Content
+      showCloseButton={false}
+      onOpenAutoFocus={focusFirstField}
+      class="bg-card text-card-foreground gap-0 p-0 max-w-none sm:max-w-none flex max-h-[88vh] w-[min(92vw,580px)] flex-col overflow-hidden rounded-xl border border-border shadow-xl"
+    >
+      <div class="flex shrink-0 items-start gap-3 px-5 pt-5 pb-4">
+        <div class="min-w-0 flex-1">
+          <Dialog.Title class="text-lg font-semibold">{editQueueFor ? `Edit queue entry — ${who(editQueueFor)}` : 'Edit queue entry'}</Dialog.Title>
+          <Dialog.Description class="sr-only">{editQueueFor ? `Edit queue entry — ${who(editQueueFor)}` : 'Edit queue entry'}</Dialog.Description>
+        </div>
+        <Button variant="ghost" size="icon-sm" class="shrink-0" aria-label="Close" onclick={() => (editQueueOpen = false)}><X size={16} /></Button>
+      </div>
+      <div class="min-h-0 flex-1 overflow-y-auto px-5 pb-5 @container">
   <div class="space-y-3">
     <div>
       <span class="label">Priority</span>
@@ -1049,7 +1210,11 @@ import { Badge } from '../lib/components/ui/badge/index.js';
       <input id="qu-edit-department" class="input cell-input" list="qu-dept-list" maxlength="80" bind:value={editDepartment} placeholder="General, Dental…" />
     </Field>
   </div>
-</Dialog>
+      </div>
+      <div class="shrink-0 border-t border-border bg-card px-5 py-3">{@render queueEditFooter(() => (editQueueOpen = false))}</div>
+    </Dialog.Content>
+  </Dialog.Portal>
+</Dialog.Root>
 
 <Tabs.Root bind:value={tab}>
   <Tabs.List class="mb-4">

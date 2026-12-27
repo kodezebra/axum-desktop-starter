@@ -11,7 +11,7 @@
   import { Button } from '../../lib/components/ui/button/index.js';
   import Field from '../../lib/components/ui/Field.svelte';
   import { Plus, X, LoaderCircle } from '@lucide/svelte';
-  import AlertDialog from '../../lib/components/ui/AlertDialog.svelte';
+  import * as AlertDialog from '../../lib/components/ui/alert-dialog/index.js';
   import DatePicker from '../../lib/components/ui/DatePicker.svelte';
   import * as Select from '../../lib/components/ui/select/index.js';
   import CommandPicker, { type CommandOption } from '../../lib/components/CommandPicker.svelte';
@@ -441,19 +441,46 @@
   </section>
 </div>
 
-<AlertDialog
-  bind:open={clearLinesOpen}
-  danger
-  title="Clear staged lines?"
-  description={`Remove all ${receiptLines.length} staged line${receiptLines.length === 1 ? '' : 's'}? They have not been posted to stock yet, and this cannot be undone.`}
-  confirmLabel="Clear lines"
-  onConfirm={() => { receiptLines = []; editingIndex = null; }}
-/>
+<AlertDialog.Root bind:open={clearLinesOpen}>
+  <AlertDialog.Portal>
+    <AlertDialog.Overlay class="bg-black/50" />
+    <AlertDialog.Content class="w-[min(92vw,440px)] bg-card text-card-foreground p-5 gap-0 data-[size=default]:max-w-[440px] data-[size=default]:sm:max-w-[440px]">
+      <AlertDialog.Header class="text-left place-items-start">
+        <AlertDialog.Title class="text-lg font-semibold">Clear staged lines?</AlertDialog.Title>
+        <AlertDialog.Description>Remove all {receiptLines.length} staged line{receiptLines.length === 1 ? '' : 's'}? They have not been posted to stock yet, and this cannot be undone.</AlertDialog.Description>
+      </AlertDialog.Header>
+      <AlertDialog.Footer class="mx-0 mb-0 mt-5 border-t-0 bg-transparent p-0 rounded-none flex-row justify-end">
+        <AlertDialog.Cancel>Cancel</AlertDialog.Cancel>
+        <AlertDialog.Action
+          variant="destructive"
+          onclick={() => {
+            receiptLines = [];
+            editingIndex = null;
+            clearLinesOpen = false;
+          }}>Clear lines</AlertDialog.Action
+        >
+      </AlertDialog.Footer>
+    </AlertDialog.Content>
+  </AlertDialog.Portal>
+</AlertDialog.Root>
 
-<AlertDialog
-  bind:open={postConfirmOpen}
-  title="Post this receipt?"
-  description={`${receiptLines.length} line${receiptLines.length === 1 ? '' : 's'} · ${receiptTotalQty} units · ${ugx(receiptTotalCost)} bought${receiptRef.trim() ? ` · Delivery note ${receiptRef.trim()}` : ''}${receiptSupplier.trim() ? ` · ${receiptSupplier.trim()}` : ''}. This adds the stock straight away.`}
-  confirmLabel="Post receipt"
-  onConfirm={() => void postReceipt()}
-/>
+<AlertDialog.Root bind:open={postConfirmOpen}>
+  <AlertDialog.Portal>
+    <AlertDialog.Overlay class="bg-black/50" />
+    <AlertDialog.Content class="w-[min(92vw,440px)] bg-card text-card-foreground p-5 gap-0 data-[size=default]:max-w-[440px] data-[size=default]:sm:max-w-[440px]">
+      <AlertDialog.Header class="text-left place-items-start">
+        <AlertDialog.Title class="text-lg font-semibold">Post this receipt?</AlertDialog.Title>
+        <AlertDialog.Description>{receiptLines.length} line{receiptLines.length === 1 ? '' : 's'} · {receiptTotalQty} units · {ugx(receiptTotalCost)} bought{receiptRef.trim() ? ` · Delivery note ${receiptRef.trim()}` : ''}{receiptSupplier.trim() ? ` · ${receiptSupplier.trim()}` : ''}. This adds the stock straight away.</AlertDialog.Description>
+      </AlertDialog.Header>
+      <AlertDialog.Footer class="mx-0 mb-0 mt-5 border-t-0 bg-transparent p-0 rounded-none flex-row justify-end">
+        <AlertDialog.Cancel>Cancel</AlertDialog.Cancel>
+        <AlertDialog.Action
+          onclick={() => {
+            void postReceipt();
+            postConfirmOpen = false;
+          }}>Post receipt</AlertDialog.Action
+        >
+      </AlertDialog.Footer>
+    </AlertDialog.Content>
+  </AlertDialog.Portal>
+</AlertDialog.Root>

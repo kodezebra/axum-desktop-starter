@@ -2,7 +2,10 @@
   import { createLabTest, getLabTest, ugx, updateLabTest, uuid, type LabTest, type LabTestDetail } from '../../lib/api';
   import { Badge } from '../../lib/components/ui/badge/index.js';
   import { Button } from '../../lib/components/ui/button/index.js';
-  import Dialog from '../../lib/components/ui/Dialog.svelte';
+  import * as Dialog from '../../lib/components/ui/dialog/index.js';
+  import * as AlertDialog from '../../lib/components/ui/alert-dialog/index.js';
+  import { focusFirstField } from '../../lib/utils.js';
+  let discardOpen = $state(false);
   import Field from '../../lib/components/ui/Field.svelte';
   import * as Select from '../../lib/components/ui/select/index.js';
   import { showToast } from '../../lib/store.svelte';
@@ -319,7 +322,43 @@
   </div>
 {/snippet}
 
-<Dialog bind:open placement="right" title={editFor ? `Edit ${editFor.display_name}` : 'Add test'} footer={testFooter} {dirty}>
+<Dialog.Root bind:open>
+  <Dialog.Portal>
+    <Dialog.Overlay class="bg-black/50" />
+    <Dialog.Content
+      showCloseButton={false}
+      onOpenAutoFocus={focusFirstField}
+      onInteractOutside={(e) => {
+        if (dirty) {
+          e.preventDefault();
+          discardOpen = true;
+        }
+      }}
+      onEscapeKeydown={(e) => {
+        if (dirty) {
+          e.preventDefault();
+          discardOpen = true;
+        }
+      }}
+      class="bg-card text-card-foreground gap-0 p-0 max-w-none sm:max-w-none top-auto inset-x-0 bottom-0 flex max-h-[88vh] translate-x-0 translate-y-0 flex-col rounded-t-xl border-t border-border shadow-xl sm:top-0 sm:left-auto sm:h-full sm:max-h-none sm:w-[min(92vw,600px)] sm:rounded-none sm:border-t-0 sm:border-l"
+    >
+      <div class="flex shrink-0 items-start gap-3 px-5 pt-5 pb-4">
+        <div class="min-w-0 flex-1">
+          <Dialog.Title class="text-lg font-semibold">{editFor ? `Edit ${editFor.display_name}` : 'Add test'}</Dialog.Title>
+          <Dialog.Description class="sr-only">{editFor ? `Edit ${editFor.display_name}` : 'Add test'}</Dialog.Description>
+        </div>
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          class="shrink-0"
+          aria-label="Close"
+          onclick={() => {
+            if (dirty) discardOpen = true;
+            else open = false;
+          }}><X size={16} /></Button
+        >
+      </div>
+      <div class="min-h-0 flex-1 overflow-y-auto px-5 pb-5 @container">
   <form id="lab-test-form" class="grid grid-cols-1 gap-2 @sm:grid-cols-2" onsubmit={submit}>
     <Field label="Name" forId="la-display-name" required class="@sm:col-span-2">
       <input id="la-display-name" class="input" required placeholder="e.g. Urinalysis, Hemoglobin, Malaria slide" bind:value={form.display_name} />
@@ -568,4 +607,30 @@
       {/if}
     </div>
   </form>
-</Dialog>
+      </div>
+      <div class="shrink-0 border-t border-border bg-card px-5 py-3">{@render testFooter(() => { if (dirty) discardOpen = true; else open = false; })}</div>
+    </Dialog.Content>
+  </Dialog.Portal>
+</Dialog.Root>
+
+<AlertDialog.Root bind:open={discardOpen}>
+  <AlertDialog.Portal>
+    <AlertDialog.Overlay class="bg-black/50" />
+    <AlertDialog.Content class="w-[min(92vw,440px)] bg-card text-card-foreground p-5 gap-0 data-[size=default]:max-w-[440px] data-[size=default]:sm:max-w-[440px]">
+      <AlertDialog.Header class="text-left place-items-start">
+        <AlertDialog.Title class="text-lg font-semibold">Discard changes?</AlertDialog.Title>
+        <AlertDialog.Description>You have unsaved changes. Discard them and close?</AlertDialog.Description>
+      </AlertDialog.Header>
+      <AlertDialog.Footer class="mx-0 mb-0 mt-5 border-t-0 bg-transparent p-0 rounded-none flex-row justify-end">
+        <AlertDialog.Cancel>Keep editing</AlertDialog.Cancel>
+        <AlertDialog.Action
+          variant="destructive"
+          onclick={() => {
+            discardOpen = false;
+            open = false;
+          }}>Discard changes</AlertDialog.Action
+        >
+      </AlertDialog.Footer>
+    </AlertDialog.Content>
+  </AlertDialog.Portal>
+</AlertDialog.Root>

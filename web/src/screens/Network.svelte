@@ -3,7 +3,7 @@
   import { Button } from '../lib/components/ui/button/index.js';
   import { showToast } from '../lib/store.svelte';
   import { Power, RotateCcw } from '@lucide/svelte';
-  import AlertDialog from '../lib/components/ui/AlertDialog.svelte';
+  import * as AlertDialog from '../lib/components/ui/alert-dialog/index.js';
   import { onMount } from 'svelte';
   import { createQuery } from '@tanstack/svelte-query';
 
@@ -107,12 +107,25 @@
     {/if}
   </section>
 
-  <AlertDialog
-    bind:open={confirmOpen}
-    title={pending === 'quit' ? 'Shut down the server?' : 'Restart the server?'}
-    description={pending === 'quit' ? 'The server process will stop. Reopen the app to start it again.' : 'Clients will reconnect in a few seconds.'}
-    confirmLabel={pending === 'quit' ? 'Shut down' : 'Restart'}
-    danger={pending === 'quit'}
-    onConfirm={confirmPending}
-  />
+  <AlertDialog.Root bind:open={confirmOpen}>
+    <AlertDialog.Portal>
+      <AlertDialog.Overlay class="bg-black/50" />
+      <AlertDialog.Content class="w-[min(92vw,440px)] bg-card text-card-foreground p-5 gap-0 data-[size=default]:max-w-[440px] data-[size=default]:sm:max-w-[440px]">
+        <AlertDialog.Header class="text-left place-items-start">
+          <AlertDialog.Title class="text-lg font-semibold">{pending === 'quit' ? 'Shut down the server?' : 'Restart the server?'}</AlertDialog.Title>
+          <AlertDialog.Description>{pending === 'quit' ? 'The server process will stop. Reopen the app to start it again.' : 'Clients will reconnect in a few seconds.'}</AlertDialog.Description>
+        </AlertDialog.Header>
+        <AlertDialog.Footer class="mx-0 mb-0 mt-5 border-t-0 bg-transparent p-0 rounded-none flex-row justify-end">
+          <AlertDialog.Cancel>Cancel</AlertDialog.Cancel>
+          <AlertDialog.Action
+            variant={pending === 'quit' ? 'destructive' : 'default'}
+            onclick={() => {
+              confirmPending();
+              confirmOpen = false;
+            }}>{pending === 'quit' ? 'Shut down' : 'Restart'}</AlertDialog.Action
+          >
+        </AlertDialog.Footer>
+      </AlertDialog.Content>
+    </AlertDialog.Portal>
+  </AlertDialog.Root>
 </div>

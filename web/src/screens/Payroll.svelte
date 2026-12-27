@@ -13,7 +13,7 @@
   import { showToast } from '../lib/store.svelte';
   import { Button } from '../lib/components/ui/button/index.js';
   import Field from '../lib/components/ui/Field.svelte';
-  import AlertDialog from '../lib/components/ui/AlertDialog.svelte';
+  import * as AlertDialog from '../lib/components/ui/alert-dialog/index.js';
   import * as Select from '../lib/components/ui/select/index.js';
   import { createQuery, useQueryClient } from '@tanstack/svelte-query';
 
@@ -146,5 +146,25 @@
     {/if}
   </section>
 
-  <AlertDialog bind:open={finalizeOpen} title="Finalize payroll?" description={`Finalize payroll for ${period}? This cannot be undone.`} confirmLabel="Finalize payroll" danger onConfirm={doFinalize} />
+  <AlertDialog.Root bind:open={finalizeOpen}>
+    <AlertDialog.Portal>
+      <AlertDialog.Overlay class="bg-black/50" />
+      <AlertDialog.Content class="w-[min(92vw,440px)] bg-card text-card-foreground p-5 gap-0 data-[size=default]:max-w-[440px] data-[size=default]:sm:max-w-[440px]">
+        <AlertDialog.Header class="text-left place-items-start">
+          <AlertDialog.Title class="text-lg font-semibold">Finalize payroll?</AlertDialog.Title>
+          <AlertDialog.Description>Finalize payroll for {period}? This cannot be undone.</AlertDialog.Description>
+        </AlertDialog.Header>
+        <AlertDialog.Footer class="mx-0 mb-0 mt-5 border-t-0 bg-transparent p-0 rounded-none flex-row justify-end">
+          <AlertDialog.Cancel>Cancel</AlertDialog.Cancel>
+          <AlertDialog.Action
+            variant="destructive"
+            onclick={() => {
+              doFinalize();
+              finalizeOpen = false;
+            }}>Finalize payroll</AlertDialog.Action
+          >
+        </AlertDialog.Footer>
+      </AlertDialog.Content>
+    </AlertDialog.Portal>
+  </AlertDialog.Root>
 </div>

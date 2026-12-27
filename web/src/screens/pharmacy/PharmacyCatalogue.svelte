@@ -19,8 +19,12 @@
   import { Button } from '../../lib/components/ui/button/index.js';
   import Field from '../../lib/components/ui/Field.svelte';
   import { Plus, TriangleAlert, X, LoaderCircle } from '@lucide/svelte';
-  import AlertDialog from '../../lib/components/ui/AlertDialog.svelte';
-  import Dialog from '../../lib/components/ui/Dialog.svelte';
+  import * as AlertDialog from '../../lib/components/ui/alert-dialog/index.js';
+  import * as Dialog from '../../lib/components/ui/dialog/index.js';
+  import { focusFirstField } from '../../lib/utils.js';
+  let discardAdd = $state(false);
+  let discardEdit = $state(false);
+  let discardImport = $state(false);
   import * as ToggleGroup from '../../lib/components/ui/toggle-group/index.js';
   import * as Select from '../../lib/components/ui/select/index.js';
   import CommandPicker, { type CommandOption } from '../../lib/components/CommandPicker.svelte';
@@ -724,7 +728,22 @@
   </div>
 {/snippet}
 
-<Dialog bind:open={restockOpen} title={restockFor ? `Restock — ${restockFor.name}` : 'Restock'} footer={restockFooter}>
+<Dialog.Root bind:open={restockOpen}>
+  <Dialog.Portal>
+    <Dialog.Overlay class="bg-black/50" />
+    <Dialog.Content
+      showCloseButton={false}
+      onOpenAutoFocus={focusFirstField}
+      class="bg-card text-card-foreground gap-0 p-0 max-w-none sm:max-w-none flex max-h-[88vh] w-[min(92vw,580px)] flex-col overflow-hidden rounded-xl border border-border shadow-xl"
+    >
+      <div class="flex shrink-0 items-start gap-3 px-5 pt-5 pb-4">
+        <div class="min-w-0 flex-1">
+          <Dialog.Title class="text-lg font-semibold">{restockFor ? `Restock — ${restockFor.name}` : 'Restock'}</Dialog.Title>
+          <Dialog.Description class="sr-only">{restockFor ? `Restock — ${restockFor.name}` : 'Restock'}</Dialog.Description>
+        </div>
+        <Button variant="ghost" size="icon-sm" class="shrink-0" aria-label="Close" onclick={() => (restockOpen = false)}><X size={16} /></Button>
+      </div>
+      <div class="min-h-0 flex-1 overflow-y-auto px-5 pb-5 @container">
   {#if restockFor}
     <form id="ph-quick-restock-form" class="grid grid-cols-1 gap-2 @sm:grid-cols-2" onsubmit={submitQuickRestock}>
       <p class="muted text-xs @sm:col-span-2">
@@ -796,7 +815,11 @@
       <p class="muted text-xs @sm:col-span-2">Packs with no expiry date, a printed batch number, or a delivery note: use the <strong>Receive stock</strong> tab instead.</p>
     </form>
   {/if}
-</Dialog>
+      </div>
+      <div class="shrink-0 border-t border-border bg-card px-5 py-3">{@render restockFooter(() => (restockOpen = false))}</div>
+    </Dialog.Content>
+  </Dialog.Portal>
+</Dialog.Root>
 
 {#snippet addMedFooter(requestClose: () => void)}
   <div class="flex justify-end gap-2">
@@ -815,7 +838,43 @@
   </div>
 {/snippet}
 
-<Dialog bind:open={addMedOpen} placement="right" title="Add medicine" footer={addMedFooter} dirty={med.name.trim() !== ''}>
+<Dialog.Root bind:open={addMedOpen}>
+  <Dialog.Portal>
+    <Dialog.Overlay class="bg-black/50" />
+    <Dialog.Content
+      showCloseButton={false}
+      onOpenAutoFocus={focusFirstField}
+      onInteractOutside={(e) => {
+        if (med.name.trim() !== '') {
+          e.preventDefault();
+          discardAdd = true;
+        }
+      }}
+      onEscapeKeydown={(e) => {
+        if (med.name.trim() !== '') {
+          e.preventDefault();
+          discardAdd = true;
+        }
+      }}
+      class="bg-card text-card-foreground gap-0 p-0 max-w-none sm:max-w-none top-auto inset-x-0 bottom-0 flex max-h-[88vh] translate-x-0 translate-y-0 flex-col rounded-t-xl border-t border-border shadow-xl sm:top-0 sm:left-auto sm:h-full sm:max-h-none sm:w-[min(92vw,600px)] sm:rounded-none sm:border-t-0 sm:border-l"
+    >
+      <div class="flex shrink-0 items-start gap-3 px-5 pt-5 pb-4">
+        <div class="min-w-0 flex-1">
+          <Dialog.Title class="text-lg font-semibold">Add medicine</Dialog.Title>
+          <Dialog.Description class="sr-only">Add medicine</Dialog.Description>
+        </div>
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          class="shrink-0"
+          aria-label="Close"
+          onclick={() => {
+            if (med.name.trim() !== '') discardAdd = true;
+            else addMedOpen = false;
+          }}><X size={16} /></Button
+        >
+      </div>
+      <div class="min-h-0 flex-1 overflow-y-auto px-5 pb-5 @container">
   <form id="ph-add-med-form" class="grid grid-cols-1 gap-2 @sm:grid-cols-2" onsubmit={submitMedicine}>
     <Field label="Search your catalogue or drug reference" hint="Existing medicine: restock it instead of duplicating · Reference drug: fills the form below" class="@sm:col-span-2">
       <CommandPicker
@@ -899,9 +958,71 @@
       {/if}
     </details>
   </form>
-</Dialog>
+      </div>
+      <div class="shrink-0 border-t border-border bg-card px-5 py-3">{@render addMedFooter(() => { if (med.name.trim() !== '') discardAdd = true; else addMedOpen = false; })}</div>
+    </Dialog.Content>
+  </Dialog.Portal>
+</Dialog.Root>
 
-<Dialog bind:open={editMedOpen} placement="right" title={editMedFor ? `Edit ${editMedFor.name}` : 'Edit medicine'} footer={editMedFooter} dirty={editMedDirty}>
+<AlertDialog.Root bind:open={discardAdd}>
+  <AlertDialog.Portal>
+    <AlertDialog.Overlay class="bg-black/50" />
+    <AlertDialog.Content class="w-[min(92vw,440px)] bg-card text-card-foreground p-5 gap-0 data-[size=default]:max-w-[440px] data-[size=default]:sm:max-w-[440px]">
+      <AlertDialog.Header class="text-left place-items-start">
+        <AlertDialog.Title class="text-lg font-semibold">Discard changes?</AlertDialog.Title>
+        <AlertDialog.Description>You have unsaved changes. Discard them and close?</AlertDialog.Description>
+      </AlertDialog.Header>
+      <AlertDialog.Footer class="mx-0 mb-0 mt-5 border-t-0 bg-transparent p-0 rounded-none flex-row justify-end">
+        <AlertDialog.Cancel>Keep editing</AlertDialog.Cancel>
+        <AlertDialog.Action
+          variant="destructive"
+          onclick={() => {
+            discardAdd = false;
+            addMedOpen = false;
+          }}>Discard changes</AlertDialog.Action
+        >
+      </AlertDialog.Footer>
+    </AlertDialog.Content>
+  </AlertDialog.Portal>
+</AlertDialog.Root>
+
+<Dialog.Root bind:open={editMedOpen}>
+  <Dialog.Portal>
+    <Dialog.Overlay class="bg-black/50" />
+    <Dialog.Content
+      showCloseButton={false}
+      onOpenAutoFocus={focusFirstField}
+      onInteractOutside={(e) => {
+        if (editMedDirty) {
+          e.preventDefault();
+          discardEdit = true;
+        }
+      }}
+      onEscapeKeydown={(e) => {
+        if (editMedDirty) {
+          e.preventDefault();
+          discardEdit = true;
+        }
+      }}
+      class="bg-card text-card-foreground gap-0 p-0 max-w-none sm:max-w-none top-auto inset-x-0 bottom-0 flex max-h-[88vh] translate-x-0 translate-y-0 flex-col rounded-t-xl border-t border-border shadow-xl sm:top-0 sm:left-auto sm:h-full sm:max-h-none sm:w-[min(92vw,600px)] sm:rounded-none sm:border-t-0 sm:border-l"
+    >
+      <div class="flex shrink-0 items-start gap-3 px-5 pt-5 pb-4">
+        <div class="min-w-0 flex-1">
+          <Dialog.Title class="text-lg font-semibold">{editMedFor ? `Edit ${editMedFor.name}` : 'Edit medicine'}</Dialog.Title>
+          <Dialog.Description class="sr-only">{editMedFor ? `Edit ${editMedFor.name}` : 'Edit medicine'}</Dialog.Description>
+        </div>
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          class="shrink-0"
+          aria-label="Close"
+          onclick={() => {
+            if (editMedDirty) discardEdit = true;
+            else editMedOpen = false;
+          }}><X size={16} /></Button
+        >
+      </div>
+      <div class="min-h-0 flex-1 overflow-y-auto px-5 pb-5 @container">
   <form id="ph-edit-med-form" class="grid grid-cols-1 gap-2 @sm:grid-cols-2" onsubmit={submitEditMedicine}>
     <Field label="Name" forId="ph-edit-name" required class="@sm:col-span-2"><input id="ph-edit-name" class="input" required bind:value={editMed.name} /></Field>
     <Field label="Code" forId="ph-edit-code" required hint="Changing the code changes it everywhere it is listed"><input id="ph-edit-code" class="input font-mono" required bind:value={editMed.code} /></Field>
@@ -929,7 +1050,33 @@
       <span>Track expiry date <span class="muted text-xs">(on for medicines; turn off only for non-perishable items)</span></span>
     </label>
   </form>
-</Dialog>
+      </div>
+      <div class="shrink-0 border-t border-border bg-card px-5 py-3">{@render editMedFooter(() => { if (editMedDirty) discardEdit = true; else editMedOpen = false; })}</div>
+    </Dialog.Content>
+  </Dialog.Portal>
+</Dialog.Root>
+
+<AlertDialog.Root bind:open={discardEdit}>
+  <AlertDialog.Portal>
+    <AlertDialog.Overlay class="bg-black/50" />
+    <AlertDialog.Content class="w-[min(92vw,440px)] bg-card text-card-foreground p-5 gap-0 data-[size=default]:max-w-[440px] data-[size=default]:sm:max-w-[440px]">
+      <AlertDialog.Header class="text-left place-items-start">
+        <AlertDialog.Title class="text-lg font-semibold">Discard changes?</AlertDialog.Title>
+        <AlertDialog.Description>You have unsaved changes. Discard them and close?</AlertDialog.Description>
+      </AlertDialog.Header>
+      <AlertDialog.Footer class="mx-0 mb-0 mt-5 border-t-0 bg-transparent p-0 rounded-none flex-row justify-end">
+        <AlertDialog.Cancel>Keep editing</AlertDialog.Cancel>
+        <AlertDialog.Action
+          variant="destructive"
+          onclick={() => {
+            discardEdit = false;
+            editMedOpen = false;
+          }}>Discard changes</AlertDialog.Action
+        >
+      </AlertDialog.Footer>
+    </AlertDialog.Content>
+  </AlertDialog.Portal>
+</AlertDialog.Root>
 
 {#snippet importFooter(requestClose: () => void)}
   <div class="flex justify-end gap-2">
@@ -940,7 +1087,43 @@
   </div>
 {/snippet}
 
-<Dialog bind:open={importOpen} placement="right" title="Import medicines" footer={importFooter} dirty={importText.trim() !== '' || importFileText !== ''}>
+<Dialog.Root bind:open={importOpen}>
+  <Dialog.Portal>
+    <Dialog.Overlay class="bg-black/50" />
+    <Dialog.Content
+      showCloseButton={false}
+      onOpenAutoFocus={focusFirstField}
+      onInteractOutside={(e) => {
+        if (importText.trim() !== '' || importFileText !== '') {
+          e.preventDefault();
+          discardImport = true;
+        }
+      }}
+      onEscapeKeydown={(e) => {
+        if (importText.trim() !== '' || importFileText !== '') {
+          e.preventDefault();
+          discardImport = true;
+        }
+      }}
+      class="bg-card text-card-foreground gap-0 p-0 max-w-none sm:max-w-none top-auto inset-x-0 bottom-0 flex max-h-[88vh] translate-x-0 translate-y-0 flex-col rounded-t-xl border-t border-border shadow-xl sm:top-0 sm:left-auto sm:h-full sm:max-h-none sm:w-[min(92vw,600px)] sm:rounded-none sm:border-t-0 sm:border-l"
+    >
+      <div class="flex shrink-0 items-start gap-3 px-5 pt-5 pb-4">
+        <div class="min-w-0 flex-1">
+          <Dialog.Title class="text-lg font-semibold">Import medicines</Dialog.Title>
+          <Dialog.Description class="sr-only">Import medicines</Dialog.Description>
+        </div>
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          class="shrink-0"
+          aria-label="Close"
+          onclick={() => {
+            if (importText.trim() !== '' || importFileText !== '') discardImport = true;
+            else importOpen = false;
+          }}><X size={16} /></Button
+        >
+      </div>
+      <div class="min-h-0 flex-1 overflow-y-auto px-5 pb-5 @container">
   <div class="space-y-3">
     <ToggleGroup.Root
       type="single"
@@ -1014,13 +1197,53 @@
       </div>
     {/if}
   </div>
-</Dialog>
+      </div>
+      <div class="shrink-0 border-t border-border bg-card px-5 py-3">{@render importFooter(() => { if (importText.trim() !== '' || importFileText !== '') discardImport = true; else importOpen = false; })}</div>
+    </Dialog.Content>
+  </Dialog.Portal>
+</Dialog.Root>
 
-<AlertDialog
-  bind:open={removeMedOpen}
-  danger
-  title="Archive this medicine?"
-  description={removeMedFor ? `Archive ${removeMedFor.name} (${removeMedFor.code})? It will no longer be offered for prescribing or restocking. Its batches and prescription history stay intact, and it can be restored from the Archived segment if this was a mistake.` : ''}
-  confirmLabel={removingMed ? 'Archiving…' : 'Archive medicine'}
-  onConfirm={() => void submitRemoveMedicine()}
-/>
+<AlertDialog.Root bind:open={discardImport}>
+  <AlertDialog.Portal>
+    <AlertDialog.Overlay class="bg-black/50" />
+    <AlertDialog.Content class="w-[min(92vw,440px)] bg-card text-card-foreground p-5 gap-0 data-[size=default]:max-w-[440px] data-[size=default]:sm:max-w-[440px]">
+      <AlertDialog.Header class="text-left place-items-start">
+        <AlertDialog.Title class="text-lg font-semibold">Discard changes?</AlertDialog.Title>
+        <AlertDialog.Description>You have unsaved changes. Discard them and close?</AlertDialog.Description>
+      </AlertDialog.Header>
+      <AlertDialog.Footer class="mx-0 mb-0 mt-5 border-t-0 bg-transparent p-0 rounded-none flex-row justify-end">
+        <AlertDialog.Cancel>Keep editing</AlertDialog.Cancel>
+        <AlertDialog.Action
+          variant="destructive"
+          onclick={() => {
+            discardImport = false;
+            importOpen = false;
+          }}>Discard changes</AlertDialog.Action
+        >
+      </AlertDialog.Footer>
+    </AlertDialog.Content>
+  </AlertDialog.Portal>
+</AlertDialog.Root>
+
+<AlertDialog.Root bind:open={removeMedOpen}>
+  <AlertDialog.Portal>
+    <AlertDialog.Overlay class="bg-black/50" />
+    <AlertDialog.Content class="w-[min(92vw,440px)] bg-card text-card-foreground p-5 gap-0 data-[size=default]:max-w-[440px] data-[size=default]:sm:max-w-[440px]">
+      <AlertDialog.Header class="text-left place-items-start">
+        <AlertDialog.Title class="text-lg font-semibold">Archive this medicine?</AlertDialog.Title>
+        {#if removeMedFor}<AlertDialog.Description>Archive {removeMedFor.name} ({removeMedFor.code})? It will no longer be offered for prescribing or restocking. Its batches and prescription history stay intact, and it can be restored from the Archived segment if this was a mistake.</AlertDialog.Description>{/if}
+      </AlertDialog.Header>
+      <AlertDialog.Footer class="mx-0 mb-0 mt-5 border-t-0 bg-transparent p-0 rounded-none flex-row justify-end">
+        <AlertDialog.Cancel>Cancel</AlertDialog.Cancel>
+        <AlertDialog.Action
+          variant="destructive"
+          disabled={removingMed}
+          onclick={() => {
+            void submitRemoveMedicine();
+            removeMedOpen = false;
+          }}>{removingMed ? 'Archiving…' : 'Archive medicine'}</AlertDialog.Action
+        >
+      </AlertDialog.Footer>
+    </AlertDialog.Content>
+  </AlertDialog.Portal>
+</AlertDialog.Root>

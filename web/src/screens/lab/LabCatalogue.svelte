@@ -1,7 +1,7 @@
 <script lang="ts">
   import { createMutation } from '@tanstack/svelte-query';
   import { archiveLabTest, restoreLabTest, setLabTestPrice, ugx, type LabTest } from '../../lib/api';
-  import AlertDialog from '../../lib/components/ui/AlertDialog.svelte';
+  import * as AlertDialog from '../../lib/components/ui/alert-dialog/index.js';
   import { Button } from '../../lib/components/ui/button/index.js';
   import * as ToggleGroup from '../../lib/components/ui/toggle-group/index.js';
   import { showToast } from '../../lib/store.svelte';
@@ -247,11 +247,25 @@
   </div>
 </section>
 
-<AlertDialog
-  bind:open={removeTestOpen}
-  danger
-  title="Archive this test?"
-  description={removeTestFor ? `Archive ${removeTestFor.display_name} (${removeTestFor.local_code})? It will no longer be offered for new orders. Past orders and results stay intact.` : ''}
-  confirmLabel={removingTest ? 'Archiving…' : 'Archive test'}
-  onConfirm={() => void submitRemoveTest()}
-/>
+<AlertDialog.Root bind:open={removeTestOpen}>
+  <AlertDialog.Portal>
+    <AlertDialog.Overlay class="bg-black/50" />
+    <AlertDialog.Content class="w-[min(92vw,440px)] bg-card text-card-foreground p-5 gap-0 data-[size=default]:max-w-[440px] data-[size=default]:sm:max-w-[440px]">
+      <AlertDialog.Header class="text-left place-items-start">
+        <AlertDialog.Title class="text-lg font-semibold">Archive this test?</AlertDialog.Title>
+        {#if removeTestFor}<AlertDialog.Description>Archive {removeTestFor.display_name} ({removeTestFor.local_code})? It will no longer be offered for new orders. Past orders and results stay intact.</AlertDialog.Description>{/if}
+      </AlertDialog.Header>
+      <AlertDialog.Footer class="mx-0 mb-0 mt-5 border-t-0 bg-transparent p-0 rounded-none flex-row justify-end">
+        <AlertDialog.Cancel>Cancel</AlertDialog.Cancel>
+        <AlertDialog.Action
+          variant="destructive"
+          disabled={removingTest}
+          onclick={() => {
+            void submitRemoveTest();
+            removeTestOpen = false;
+          }}>{removingTest ? 'Archiving…' : 'Archive test'}</AlertDialog.Action
+        >
+      </AlertDialog.Footer>
+    </AlertDialog.Content>
+  </AlertDialog.Portal>
+</AlertDialog.Root>

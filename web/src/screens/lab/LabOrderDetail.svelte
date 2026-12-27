@@ -17,16 +17,17 @@
     type LabTest,
   } from '../../lib/api';
   import PrintPreview from '../../lib/components/PrintPreview.svelte';
-  import AlertDialog from '../../lib/components/ui/AlertDialog.svelte';
+  import * as AlertDialog from '../../lib/components/ui/alert-dialog/index.js';
   import { badgeVariant, type BadgeVariant } from '../../lib/statusBadge.js';
 import { Badge } from '../../lib/components/ui/badge/index.js';
   import { Button } from '../../lib/components/ui/button/index.js';
-  import Dialog from '../../lib/components/ui/Dialog.svelte';
+  import * as Dialog from '../../lib/components/ui/dialog/index.js';
+  import { focusFirstField } from '../../lib/utils.js';
   import Field from '../../lib/components/ui/Field.svelte';
   import * as Select from '../../lib/components/ui/select/index.js';
   import { escapeHtml, letterhead, loadFacility, metaStrip, paperDate, patientAge } from '../../lib/printReport';
   import { showToast } from '../../lib/store.svelte';
-  import { ArrowLeft, Check, FlaskConical, Printer, TestTubeDiagonal, TriangleAlert, LoaderCircle } from '@lucide/svelte';
+  import { ArrowLeft, Check, FlaskConical, Printer, TestTubeDiagonal, TriangleAlert, LoaderCircle, X } from '@lucide/svelte';
   import { STANDARD_SPECIMENS, TUBE_TYPES, enteredRaw, formatResult, resolveTube, tubeSelection } from './labHelpers';
 
   let {
@@ -958,26 +959,55 @@ import { Badge } from '../../lib/components/ui/badge/index.js';
 
 <PrintPreview bind:open={printOpen} title={printTitle} bodyHtml={printBody} watermark={printWatermark} docKind="lab" facility={printFacility} />
 
-<AlertDialog
-  bind:open={verifyConfirmOpen}
-  title="Complete & release results?"
-  description={`Release ${enteredCount} of ${view.tests.length} results for ${view.patient_name}?${hasCritical ? ` Critical value(s) flagged — notified: ${verify.critical_notified_to}.` : ' Some tests do not have results yet.'}`}
-  confirmLabel="Complete & release"
-  onConfirm={() => void submitVerify()}
-/>
+<AlertDialog.Root bind:open={verifyConfirmOpen}>
+  <AlertDialog.Portal>
+    <AlertDialog.Overlay class="bg-black/50" />
+    <AlertDialog.Content class="w-[min(92vw,440px)] bg-card text-card-foreground p-5 gap-0 data-[size=default]:max-w-[440px] data-[size=default]:sm:max-w-[440px]">
+      <AlertDialog.Header class="text-left place-items-start">
+        <AlertDialog.Title class="text-lg font-semibold">Complete &amp; release results?</AlertDialog.Title>
+        <AlertDialog.Description>Release {enteredCount} of {view.tests.length} results for {view.patient_name}?{hasCritical ? ` Critical value(s) flagged — notified: ${verify.critical_notified_to}.` : ' Some tests do not have results yet.'}</AlertDialog.Description>
+      </AlertDialog.Header>
+      <AlertDialog.Footer class="mx-0 mb-0 mt-5 border-t-0 bg-transparent p-0 rounded-none flex-row justify-end">
+        <AlertDialog.Cancel>Cancel</AlertDialog.Cancel>
+        <AlertDialog.Action
+          onclick={() => {
+            void submitVerify();
+            verifyConfirmOpen = false;
+          }}>Complete &amp; release</AlertDialog.Action
+        >
+      </AlertDialog.Footer>
+    </AlertDialog.Content>
+  </AlertDialog.Portal>
+</AlertDialog.Root>
 
-<Dialog
-  bind:open={cancelOrderOpen}
-  title="Cancel lab order?"
-  description="This removes the order from the worklist and drops any unpaid lab charge on the visit bill."
->
-  {#snippet footer(requestClose)}
-    <div class="flex justify-end gap-2">
-      <Button variant="secondary" onclick={requestClose}>Keep order</Button>
-      <Button variant="destructive" disabled={(cancellingOrder) || (!cancelReason.trim())} onclick={() => void submitCancelOrder()} aria-busy={cancellingOrder || undefined}>{#if cancellingOrder}<LoaderCircle class="animate-spin" />{/if}Yes, cancel order</Button>
-    </div>
-  {/snippet}
+{#snippet footer(requestClose: () => void)}
+  <div class="flex justify-end gap-2">
+    <Button variant="secondary" onclick={requestClose}>Keep order</Button>
+    <Button variant="destructive" disabled={(cancellingOrder) || (!cancelReason.trim())} onclick={() => void submitCancelOrder()} aria-busy={cancellingOrder || undefined}>{#if cancellingOrder}<LoaderCircle class="animate-spin" />{/if}Yes, cancel order</Button>
+  </div>
+{/snippet}
+
+<Dialog.Root bind:open={cancelOrderOpen}>
+  <Dialog.Portal>
+    <Dialog.Overlay class="bg-black/50" />
+    <Dialog.Content
+      showCloseButton={false}
+      onOpenAutoFocus={focusFirstField}
+      class="bg-card text-card-foreground gap-0 p-0 max-w-none sm:max-w-none flex max-h-[88vh] w-[min(92vw,580px)] flex-col overflow-hidden rounded-xl border border-border shadow-xl"
+    >
+      <div class="flex shrink-0 items-start gap-3 px-5 pt-5 pb-4">
+        <div class="min-w-0 flex-1">
+          <Dialog.Title class="text-lg font-semibold">Cancel lab order?</Dialog.Title>
+          <Dialog.Description class="sr-only">This removes the order from the worklist and drops any unpaid lab charge on the visit bill.</Dialog.Description>
+        </div>
+        <Button variant="ghost" size="icon-sm" class="shrink-0" aria-label="Close" onclick={() => (cancelOrderOpen = false)}><X size={16} /></Button>
+      </div>
+      <div class="min-h-0 flex-1 overflow-y-auto px-5 pb-5 @container">
   <Field label="Reason for cancelling" forId="la-cancel-reason" required>
     <input id="la-cancel-reason" class="input cell-input" required bind:value={cancelReason} placeholder="e.g. ordered for the wrong patient" />
   </Field>
-</Dialog>
+      </div>
+      <div class="shrink-0 border-t border-border bg-card px-5 py-3">{@render footer(() => (cancelOrderOpen = false))}</div>
+    </Dialog.Content>
+  </Dialog.Portal>
+</Dialog.Root>

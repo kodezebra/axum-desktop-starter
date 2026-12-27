@@ -43,7 +43,7 @@
   import * as ToggleGroup from '../lib/components/ui/toggle-group/index.js';
   import { go, roleCan, selectPatient, showToast, store } from '../lib/store.svelte';
   import { FlaskConical, Pill, Plus, Settings as SettingsIcon, X, TriangleAlert, LoaderCircle } from '@lucide/svelte';
-  import AlertDialog from '../lib/components/ui/AlertDialog.svelte';
+  import * as AlertDialog from '../lib/components/ui/alert-dialog/index.js';
   import { badgeVariant } from '../lib/statusBadge.js';
 import { Badge } from '../lib/components/ui/badge/index.js';
   import PrintPreview from '../lib/components/PrintPreview.svelte';
@@ -1831,35 +1831,72 @@ import { Badge } from '../lib/components/ui/badge/index.js';
 
 
 {#if detail}
-  <AlertDialog
-    bind:open={closeConfirmOpen}
-    title="Close encounter?"
-    description={`Close encounter ${detail.encounter.encounter_number} for ${detail.patient.patient_number} ${detail.patient.first_name} ${detail.patient.last_name}?${pendingLabOrders > 0 ? ` ${pendingLabOrders} lab order${pendingLabOrders === 1 ? '' : 's'} still pending results.` : ''}${stagedRxLines.length ? ` ${stagedRxLines.length} staged medicine${stagedRxLines.length === 1 ? '' : 's'} not sent to pharmacy.` : ''}`}
-    confirmLabel="Close encounter"
-    danger
-    onConfirm={() => void close()}
-  />
-  <AlertDialog
-    bind:open={diagRemoveConfirmOpen}
-    title="Remove diagnosis?"
-    description={`Remove provisional diagnosis "${diagRemoveTarget?.description ?? ''}"?`}
-    confirmLabel="Remove"
-    danger
-    onConfirm={() => void confirmRemoveDiagnosis()}
-  />
-  <AlertDialog
-    bind:open={clearRxConfirmOpen}
-    title="Clear staged prescriptions?"
-    description="Remove all medicines staged in the basket for this visit? Prescriptions already sent to pharmacy are not affected."
-    confirmLabel="Clear basket"
-    danger
-    onConfirm={() => {
-      stagedRxLines = [];
-      editingRxIndex = null;
-      rx = blankRx();
-      qtyPinned = false;
-      qtyEditable = false;
-      if (store.encounterId) localStorage.removeItem(`rx-lines-draft-${store.encounterId}`);
-    }}
-  />
+  <AlertDialog.Root bind:open={closeConfirmOpen}>
+    <AlertDialog.Portal>
+      <AlertDialog.Overlay class="bg-black/50" />
+      <AlertDialog.Content class="w-[min(92vw,440px)] bg-card text-card-foreground p-5 gap-0 data-[size=default]:max-w-[440px] data-[size=default]:sm:max-w-[440px]">
+        <AlertDialog.Header class="text-left place-items-start">
+          <AlertDialog.Title class="text-lg font-semibold">Close encounter?</AlertDialog.Title>
+          <AlertDialog.Description>Close encounter {detail.encounter.encounter_number} for {detail.patient.patient_number} {detail.patient.first_name} {detail.patient.last_name}?{pendingLabOrders > 0 ? ` ${pendingLabOrders} lab order${pendingLabOrders === 1 ? '' : 's'} still pending results.` : ''}{stagedRxLines.length ? ` ${stagedRxLines.length} staged medicine${stagedRxLines.length === 1 ? '' : 's'} not sent to pharmacy.` : ''}</AlertDialog.Description>
+        </AlertDialog.Header>
+        <AlertDialog.Footer class="mx-0 mb-0 mt-5 border-t-0 bg-transparent p-0 rounded-none flex-row justify-end">
+          <AlertDialog.Cancel>Cancel</AlertDialog.Cancel>
+          <AlertDialog.Action
+            variant="destructive"
+            onclick={() => {
+              void close();
+              closeConfirmOpen = false;
+            }}>Close encounter</AlertDialog.Action
+          >
+        </AlertDialog.Footer>
+      </AlertDialog.Content>
+    </AlertDialog.Portal>
+  </AlertDialog.Root>
+  <AlertDialog.Root bind:open={diagRemoveConfirmOpen}>
+    <AlertDialog.Portal>
+      <AlertDialog.Overlay class="bg-black/50" />
+      <AlertDialog.Content class="w-[min(92vw,440px)] bg-card text-card-foreground p-5 gap-0 data-[size=default]:max-w-[440px] data-[size=default]:sm:max-w-[440px]">
+        <AlertDialog.Header class="text-left place-items-start">
+          <AlertDialog.Title class="text-lg font-semibold">Remove diagnosis?</AlertDialog.Title>
+          <AlertDialog.Description>Remove provisional diagnosis "{diagRemoveTarget?.description ?? ''}"?</AlertDialog.Description>
+        </AlertDialog.Header>
+        <AlertDialog.Footer class="mx-0 mb-0 mt-5 border-t-0 bg-transparent p-0 rounded-none flex-row justify-end">
+          <AlertDialog.Cancel>Cancel</AlertDialog.Cancel>
+          <AlertDialog.Action
+            variant="destructive"
+            onclick={() => {
+              void confirmRemoveDiagnosis();
+              diagRemoveConfirmOpen = false;
+            }}>Remove</AlertDialog.Action
+          >
+        </AlertDialog.Footer>
+      </AlertDialog.Content>
+    </AlertDialog.Portal>
+  </AlertDialog.Root>
+  <AlertDialog.Root bind:open={clearRxConfirmOpen}>
+    <AlertDialog.Portal>
+      <AlertDialog.Overlay class="bg-black/50" />
+      <AlertDialog.Content class="w-[min(92vw,440px)] bg-card text-card-foreground p-5 gap-0 data-[size=default]:max-w-[440px] data-[size=default]:sm:max-w-[440px]">
+        <AlertDialog.Header class="text-left place-items-start">
+          <AlertDialog.Title class="text-lg font-semibold">Clear staged prescriptions?</AlertDialog.Title>
+          <AlertDialog.Description>Remove all medicines staged in the basket for this visit? Prescriptions already sent to pharmacy are not affected.</AlertDialog.Description>
+        </AlertDialog.Header>
+        <AlertDialog.Footer class="mx-0 mb-0 mt-5 border-t-0 bg-transparent p-0 rounded-none flex-row justify-end">
+          <AlertDialog.Cancel>Cancel</AlertDialog.Cancel>
+          <AlertDialog.Action
+            variant="destructive"
+            onclick={() => {
+              stagedRxLines = [];
+              editingRxIndex = null;
+              rx = blankRx();
+              qtyPinned = false;
+              qtyEditable = false;
+              if (store.encounterId) localStorage.removeItem(`rx-lines-draft-${store.encounterId}`);
+              clearRxConfirmOpen = false;
+            }}>Clear basket</AlertDialog.Action
+          >
+        </AlertDialog.Footer>
+      </AlertDialog.Content>
+    </AlertDialog.Portal>
+  </AlertDialog.Root>
 {/if}

@@ -15,12 +15,14 @@
 import { Input } from '../lib/components/ui/input/index.js';
 let searchRef = $state<HTMLInputElement | null>(null);
   import { createQuery, keepPreviousData, useQueryClient } from '@tanstack/svelte-query';
-  import Dialog from '../lib/components/ui/Dialog.svelte';
+  import * as Dialog from '../lib/components/ui/dialog/index.js';
+  import { focusFirstField } from '../lib/utils.js';
+  let discardOpen = $state(false);
   import { Plus, Settings as SettingsIcon, TriangleAlert, LoaderCircle, X } from '@lucide/svelte';
   import DatePicker from '../lib/components/ui/DatePicker.svelte';
   import * as Select from '../lib/components/ui/select/index.js';
   import * as ToggleGroup from '../lib/components/ui/toggle-group/index.js';
-  import AlertDialog from '../lib/components/ui/AlertDialog.svelte';
+  import * as AlertDialog from '../lib/components/ui/alert-dialog/index.js';
   import CommandPicker, { type CommandOption } from '../lib/components/CommandPicker.svelte';
   import { Button } from '../lib/components/ui/button/index.js';
   import Field from '../lib/components/ui/Field.svelte';
@@ -432,7 +434,43 @@ let searchRef = $state<HTMLInputElement | null>(null);
     </div>
   {/snippet}
 
-  <Dialog bind:open={dialogOpen} placement="right" dirty={isDirty} title={editing ? `Edit ${editing.first_name} ${editing.last_name}` : 'Register patient'} footer={patientFooter}>
+  <Dialog.Root bind:open={dialogOpen}>
+    <Dialog.Portal>
+      <Dialog.Overlay class="bg-black/50" />
+      <Dialog.Content
+        showCloseButton={false}
+        onOpenAutoFocus={focusFirstField}
+        onInteractOutside={(e) => {
+          if (isDirty) {
+            e.preventDefault();
+            discardOpen = true;
+          }
+        }}
+        onEscapeKeydown={(e) => {
+          if (isDirty) {
+            e.preventDefault();
+            discardOpen = true;
+          }
+        }}
+        class="bg-card text-card-foreground gap-0 p-0 max-w-none sm:max-w-none top-auto inset-x-0 bottom-0 flex max-h-[88vh] translate-x-0 translate-y-0 flex-col rounded-t-xl border-t border-border shadow-xl sm:top-0 sm:left-auto sm:h-full sm:max-h-none sm:w-[min(92vw,600px)] sm:rounded-none sm:border-t-0 sm:border-l"
+      >
+        <div class="flex shrink-0 items-start gap-3 px-5 pt-5 pb-4">
+          <div class="min-w-0 flex-1">
+            <Dialog.Title class="text-lg font-semibold">{editing ? `Edit ${editing.first_name} ${editing.last_name}` : 'Register patient'}</Dialog.Title>
+            <Dialog.Description class="sr-only">{editing ? `Edit ${editing.first_name} ${editing.last_name}` : 'Register patient'}</Dialog.Description>
+          </div>
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            class="shrink-0"
+            aria-label="Close"
+            onclick={() => {
+              if (isDirty) discardOpen = true;
+              else dialogOpen = false;
+            }}><X size={16} /></Button
+          >
+        </div>
+        <div class="min-h-0 flex-1 overflow-y-auto px-5 pb-5 @container">
   <form id="patient-form" onsubmit={submit}>
     <div class="space-y-4">
       <section class="space-y-2">
@@ -589,16 +627,56 @@ let searchRef = $state<HTMLInputElement | null>(null);
       </details>
     </div>
   </form>
-  </Dialog>
+        </div>
+        <div class="shrink-0 border-t border-border bg-card px-5 py-3">{@render patientFooter(() => { if (isDirty) discardOpen = true; else dialogOpen = false; })}</div>
+      </Dialog.Content>
+    </Dialog.Portal>
+  </Dialog.Root>
+
+  <AlertDialog.Root bind:open={discardOpen}>
+    <AlertDialog.Portal>
+      <AlertDialog.Overlay class="bg-black/50" />
+      <AlertDialog.Content class="w-[min(92vw,440px)] bg-card text-card-foreground p-5 gap-0 data-[size=default]:max-w-[440px] data-[size=default]:sm:max-w-[440px]">
+        <AlertDialog.Header class="text-left place-items-start">
+          <AlertDialog.Title class="text-lg font-semibold">Discard changes?</AlertDialog.Title>
+          <AlertDialog.Description>You have unsaved changes. Discard them and close?</AlertDialog.Description>
+        </AlertDialog.Header>
+        <AlertDialog.Footer class="mx-0 mb-0 mt-5 border-t-0 bg-transparent p-0 rounded-none flex-row justify-end">
+          <AlertDialog.Cancel>Keep editing</AlertDialog.Cancel>
+          <AlertDialog.Action
+            variant="destructive"
+            onclick={() => {
+              discardOpen = false;
+              dialogOpen = false;
+            }}>Discard changes</AlertDialog.Action
+          >
+        </AlertDialog.Footer>
+      </AlertDialog.Content>
+    </AlertDialog.Portal>
+  </AlertDialog.Root>
 
   {#if archiveFor}
-    <AlertDialog
-      bind:open={archiveOpen}
-      title="Archive this patient?"
-      description={`${archiveFor.first_name} ${archiveFor.last_name} (${archiveFor.patient_number}) will be hidden from patient lists and pickers and cannot be queued for visits. The record and its history are kept intact and the patient can be restored later — records are never deleted.`}
-      confirmLabel={archiving ? 'Archiving…' : 'Archive patient'}
-      danger
-      onConfirm={() => void submitArchive()}
-    />
+    <AlertDialog.Root bind:open={archiveOpen}>
+      <AlertDialog.Portal>
+        <AlertDialog.Overlay class="bg-black/50" />
+        <AlertDialog.Content class="w-[min(92vw,440px)] bg-card text-card-foreground p-5 gap-0 data-[size=default]:max-w-[440px] data-[size=default]:sm:max-w-[440px]">
+          <AlertDialog.Header class="text-left place-items-start">
+            <AlertDialog.Title class="text-lg font-semibold">Archive this patient?</AlertDialog.Title>
+            <AlertDialog.Description>{archiveFor.first_name} {archiveFor.last_name} ({archiveFor.patient_number}) will be hidden from patient lists and pickers and cannot be queued for visits. The record and its history are kept intact and the patient can be restored later — records are never deleted.</AlertDialog.Description>
+          </AlertDialog.Header>
+          <AlertDialog.Footer class="mx-0 mb-0 mt-5 border-t-0 bg-transparent p-0 rounded-none flex-row justify-end">
+            <AlertDialog.Cancel>Cancel</AlertDialog.Cancel>
+            <AlertDialog.Action
+              variant="destructive"
+              disabled={archiving}
+              onclick={() => {
+                void submitArchive();
+                archiveOpen = false;
+              }}>{archiving ? 'Archiving…' : 'Archive patient'}</AlertDialog.Action
+            >
+          </AlertDialog.Footer>
+        </AlertDialog.Content>
+      </AlertDialog.Portal>
+    </AlertDialog.Root>
   {/if}
 </div>

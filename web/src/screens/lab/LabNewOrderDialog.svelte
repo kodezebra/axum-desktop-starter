@@ -5,11 +5,14 @@
   import LabTestPicker from '../../lib/components/LabTestPicker.svelte';
   import PatientPicker from '../../lib/components/PatientPicker.svelte';
   import { Button } from '../../lib/components/ui/button/index.js';
-  import Dialog from '../../lib/components/ui/Dialog.svelte';
+  import * as Dialog from '../../lib/components/ui/dialog/index.js';
+  import * as AlertDialog from '../../lib/components/ui/alert-dialog/index.js';
+  import { focusFirstField } from '../../lib/utils.js';
+  let discardOpen = $state(false);
   import Field from '../../lib/components/ui/Field.svelte';
   import * as ToggleGroup from '../../lib/components/ui/toggle-group/index.js';
   import { selectPatient, showToast, store } from '../../lib/store.svelte';
-  import { Plus, LoaderCircle } from '@lucide/svelte';
+  import { Plus, LoaderCircle, X } from '@lucide/svelte';
 
   let {
     open = $bindable(false),
@@ -67,7 +70,43 @@
   </div>
 {/snippet}
 
-<Dialog bind:open placement="right" dirty={picked.length > 0 || reason.trim() !== ''} title="New lab / imaging order" footer={orderFooter}>
+<Dialog.Root bind:open>
+  <Dialog.Portal>
+    <Dialog.Overlay class="bg-black/50" />
+    <Dialog.Content
+      showCloseButton={false}
+      onOpenAutoFocus={focusFirstField}
+      onInteractOutside={(e) => {
+        if (picked.length > 0 || reason.trim() !== '') {
+          e.preventDefault();
+          discardOpen = true;
+        }
+      }}
+      onEscapeKeydown={(e) => {
+        if (picked.length > 0 || reason.trim() !== '') {
+          e.preventDefault();
+          discardOpen = true;
+        }
+      }}
+      class="bg-card text-card-foreground gap-0 p-0 max-w-none sm:max-w-none top-auto inset-x-0 bottom-0 flex max-h-[88vh] translate-x-0 translate-y-0 flex-col rounded-t-xl border-t border-border shadow-xl sm:top-0 sm:left-auto sm:h-full sm:max-h-none sm:w-[min(92vw,600px)] sm:rounded-none sm:border-t-0 sm:border-l"
+    >
+      <div class="flex shrink-0 items-start gap-3 px-5 pt-5 pb-4">
+        <div class="min-w-0 flex-1">
+          <Dialog.Title class="text-lg font-semibold">New lab / imaging order</Dialog.Title>
+          <Dialog.Description class="sr-only">New lab / imaging order</Dialog.Description>
+        </div>
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          class="shrink-0"
+          aria-label="Close"
+          onclick={() => {
+            if (picked.length > 0 || reason.trim() !== '') discardOpen = true;
+            else open = false;
+          }}><X size={16} /></Button
+        >
+      </div>
+      <div class="min-h-0 flex-1 overflow-y-auto px-5 pb-5 @container">
   <form id="lab-order-form" onsubmit={(e) => { e.preventDefault(); void submitOrder(); }}>
     <PatientPicker onselect={(p) => selectPatient(p)} onclear={() => selectPatient(null)} />
     <div class="mt-2"><EncounterPicker /></div>
@@ -105,4 +144,30 @@
       </Field>
     </div>
   </form>
-</Dialog>
+      </div>
+      <div class="shrink-0 border-t border-border bg-card px-5 py-3">{@render orderFooter(() => { if (picked.length > 0 || reason.trim() !== '') discardOpen = true; else open = false; })}</div>
+    </Dialog.Content>
+  </Dialog.Portal>
+</Dialog.Root>
+
+<AlertDialog.Root bind:open={discardOpen}>
+  <AlertDialog.Portal>
+    <AlertDialog.Overlay class="bg-black/50" />
+    <AlertDialog.Content class="w-[min(92vw,440px)] bg-card text-card-foreground p-5 gap-0 data-[size=default]:max-w-[440px] data-[size=default]:sm:max-w-[440px]">
+      <AlertDialog.Header class="text-left place-items-start">
+        <AlertDialog.Title class="text-lg font-semibold">Discard changes?</AlertDialog.Title>
+        <AlertDialog.Description>You have unsaved changes. Discard them and close?</AlertDialog.Description>
+      </AlertDialog.Header>
+      <AlertDialog.Footer class="mx-0 mb-0 mt-5 border-t-0 bg-transparent p-0 rounded-none flex-row justify-end">
+        <AlertDialog.Cancel>Keep editing</AlertDialog.Cancel>
+        <AlertDialog.Action
+          variant="destructive"
+          onclick={() => {
+            discardOpen = false;
+            open = false;
+          }}>Discard changes</AlertDialog.Action
+        >
+      </AlertDialog.Footer>
+    </AlertDialog.Content>
+  </AlertDialog.Portal>
+</AlertDialog.Root>
