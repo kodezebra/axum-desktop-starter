@@ -1,7 +1,6 @@
 <script lang="ts">
   import {
-    BookOpen, ChevronDown, CircleCheck, LogOut, RotateCcw, Settings as SettingsIcon,
-    TriangleAlert, WifiOff, X,
+    BookOpen, ChevronDown, LogOut, Settings as SettingsIcon, WifiOff,
   } from '@lucide/svelte';
   import { Button } from '$lib/components/ui/button/index.js';
   import * as Breadcrumb from '$lib/components/ui/breadcrumb/index.js';
@@ -10,9 +9,7 @@
   import * as DropdownMenu from '$lib/components/ui/dropdown-menu/index.js';
   import AppSidebar from './AppSidebar.svelte';
   import { NAV, TITLES } from '$lib/nav';
-  import {
-    dismissToast, go, roleLabel, type Screen, type ToastMsg,
-  } from '$lib/store.svelte';
+  import { go, roleLabel, type Screen } from '$lib/store.svelte';
   import type { CurrentUser, DashboardSummary } from '$lib/api';
   import type { Snippet } from 'svelte';
 
@@ -21,22 +18,18 @@
     screen,
     summary = null,
     online,
-    toasts,
     onNavigate,
     onHelp,
     onLogout,
-    onUndo,
     children,
   }: {
     user: CurrentUser;
     screen: Screen;
     summary?: DashboardSummary | null;
     online: boolean;
-    toasts: ToastMsg[];
     onNavigate: (screen: Screen) => void;
     onHelp: (slug?: string) => void;
     onLogout: () => void;
-    onUndo?: (fn: () => void) => void;
     children: Snippet;
   } = $props();
 
@@ -139,26 +132,6 @@
         <WifiOff size={15} aria-hidden="true" /> Disconnected from the host — showing last loaded data. Changes will fail until it reconnects.
       </div>
     {/if}
-
-    <div class="pointer-events-none fixed right-4 bottom-4 z-[60] w-[min(92vw,380px)] space-y-2" aria-live="polite">
-      {#each toasts as t (t.id)}
-        <div
-          class="card pointer-events-auto flex items-start gap-2 border-l-4 shadow-xl"
-          class:border-l-success={t.kind === 'ok'}
-          class:border-l-danger={t.kind === 'err'}
-          role={t.kind === 'err' ? 'alert' : 'status'}
-        >
-          <span class="mt-0.5 shrink-0" class:text-success={t.kind === 'ok'} class:text-danger={t.kind === 'err'} aria-hidden="true">
-            {#if t.kind === 'err'}<TriangleAlert size={16} />{:else}<CircleCheck size={16} />{/if}
-          </span>
-          <span class="min-w-0 flex-1 text-sm">{t.message}</span>
-          {#if t.undo}
-            <Button variant="ghost" size="sm" onclick={() => { onUndo?.(t.undo!); dismissToast(t.id); }}><RotateCcw size={13} aria-hidden="true" /> Undo</Button>
-          {/if}
-          <Button variant="ghost" size="sm" aria-label="Dismiss notification" onclick={() => dismissToast(t.id)} class="px-1"><X size={14} aria-hidden="true" /></Button>
-        </div>
-      {/each}
-    </div>
 
     {#if showTop}
       <button

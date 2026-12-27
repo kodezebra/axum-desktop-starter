@@ -17,6 +17,7 @@
 
   setQueryClientContext(queryClient);
   import { applyTheme, go, showToast, store, type Screen } from './lib/store.svelte';
+  import { Toaster as Sonner } from './lib/components/ui/sonner/index.js';
   import Logo from './lib/components/Logo.svelte';
   import AppShell from './lib/components/AppShell.svelte';
   // Screens load lazily (one chunk each): the shell stays small so
@@ -413,7 +414,6 @@
     screen={store.screen}
     summary={summaryQuery.data ?? null}
     online={store.online}
-    toasts={store.toasts}
     onNavigate={(screen) => { void loadScreenComponent(screen); go(screen); }}
     onHelp={(slug) => { void loadScreenComponent('help'); go('help', slug ?? store.helpSlug); }}
     onLogout={doLogout}
@@ -433,3 +433,5 @@
     {/key}
   </AppShell>
 {/if}
+
+<Sonner theme={store.theme} />

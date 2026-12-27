@@ -1,3 +1,4 @@
+import { toast } from 'svelte-sonner';
 import type { CurrentUser, Patient } from './api';
 
 export type Screen =
@@ -74,30 +75,19 @@ export const store = $state({
   selectedPrescriptionId: '',
   selectedLabOrderId: '',
   online: true,
-  toasts: [] as ToastMsg[],
   theme: (['light', 'dark'] as const).find((t) => t === localStorage.getItem('droryx-theme')) ?? 'light',
   density: (['compact', 'comfortable', 'large'] as const).find((d) => d === localStorage.getItem('droryx-density')) ?? 'comfortable',
   zoom: Number(localStorage.getItem('droryx-zoom') || '100'),
 });
 
-export interface ToastMsg {
-  id: number;
-  kind: 'ok' | 'err';
-  message: string;
-  undo?: () => void;
-}
-
-let toastSeq = 0;
-
-/** Stacked toasts: ok auto-dismiss 4s, err 8s, undoable 6s. */
+/** Toasts via Sonner: ok auto-dismiss 4s, err 8s, undoable 6s with an Undo action. */
 export function showToast(message: string, kind: 'ok' | 'err' = 'ok', undo?: () => void) {
-  const id = ++toastSeq;
-  store.toasts = [...store.toasts.slice(-2), { id, kind, message, undo }];
-  window.setTimeout(() => dismissToast(id), undo ? 6000 : kind === 'ok' ? 4000 : 8000);
-}
-
-export function dismissToast(id: number) {
-  store.toasts = store.toasts.filter((t) => t.id !== id);
+  const options = {
+    duration: undo ? 6000 : kind === 'ok' ? 4000 : 8000,
+    ...(undo ? { action: { label: 'Undo', onClick: undo } } : {}),
+  };
+  if (kind === 'err') toast.error(message, options);
+  else toast.success(message, options);
 }
 
 /** Path for a help article ('' = help home). The server already
