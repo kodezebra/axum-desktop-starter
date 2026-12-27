@@ -13,7 +13,7 @@
   import { Plus, X, LoaderCircle } from '@lucide/svelte';
   import AlertDialog from '../../lib/components/ui/AlertDialog.svelte';
   import DatePicker from '../../lib/components/ui/DatePicker.svelte';
-  import Select from '../../lib/components/ui/Select.svelte';
+  import * as Select from '../../lib/components/ui/select/index.js';
   import CommandPicker, { type CommandOption } from '../../lib/components/CommandPicker.svelte';
   import { createPickerSearch } from '../../lib/pickerSearch.svelte';
   import { Badge } from '../../lib/components/ui/badge/index.js';
@@ -308,8 +308,50 @@
         <div class="@sm:col-span-2">
           <p class="label">Expiry (month &amp; year on the pack)</p>
           <div class="grid grid-cols-2 gap-2">
-            <Select ariaLabel="Expiry month" class="cell-input" allowEmpty bind:value={expMonth} placeholder="Month" options={[{ value: '', label: 'Month' }, ...EXP_MONTHS]} onchange={(v) => setExpiryMonthYear(v, expYear)} />
-            <Select ariaLabel="Expiry year" class="cell-input" allowEmpty bind:value={expYear} placeholder="Year" options={[{ value: '', label: 'Year' }, ...EXP_YEARS]} onchange={(v) => setExpiryMonthYear(expMonth, v)} />
+            <Select.Root
+              type="single"
+              value={expMonth === '' ? '__empty__' : expMonth}
+              onValueChange={(v) => {
+                const next = v === '__empty__' ? '' : v;
+                expMonth = next;
+                setExpiryMonthYear(next, expYear);
+              }}
+            >
+              <Select.Trigger aria-label="Expiry month" class="min-h-11 w-full text-[15px]">
+                <Select.Value placeholder="Month" />
+              </Select.Trigger>
+              <Select.Portal>
+                <Select.Content>
+                  <Select.Group>
+                    {#each [{ value: '', label: 'Month' }, ...EXP_MONTHS] as opt (opt.value)}
+                      <Select.Item value={opt.value === '' ? '__empty__' : opt.value} label={opt.label}>{opt.label}</Select.Item>
+                    {/each}
+                  </Select.Group>
+                </Select.Content>
+              </Select.Portal>
+            </Select.Root>
+            <Select.Root
+              type="single"
+              value={expYear === '' ? '__empty__' : expYear}
+              onValueChange={(v) => {
+                const next = v === '__empty__' ? '' : v;
+                expYear = next;
+                setExpiryMonthYear(expMonth, next);
+              }}
+            >
+              <Select.Trigger aria-label="Expiry year" class="min-h-11 w-full text-[15px]">
+                <Select.Value placeholder="Year" />
+              </Select.Trigger>
+              <Select.Portal>
+                <Select.Content>
+                  <Select.Group>
+                    {#each [{ value: '', label: 'Year' }, ...EXP_YEARS] as opt (opt.value)}
+                      <Select.Item value={opt.value === '' ? '__empty__' : opt.value} label={opt.label}>{opt.label}</Select.Item>
+                    {/each}
+                  </Select.Group>
+                </Select.Content>
+              </Select.Portal>
+            </Select.Root>
           </div>
           {#if stock.expiry_date}<p class="mt-1 text-sm">Records <strong>{stock.expiry_date}</strong> (last day of the month)</p>{/if}
         </div>

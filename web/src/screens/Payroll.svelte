@@ -14,7 +14,7 @@
   import { Button } from '../lib/components/ui/button/index.js';
   import Field from '../lib/components/ui/Field.svelte';
   import AlertDialog from '../lib/components/ui/AlertDialog.svelte';
-  import NativeSelect from '../lib/components/ui/NativeSelect.svelte';
+  import * as Select from '../lib/components/ui/select/index.js';
   import { createQuery, useQueryClient } from '@tanstack/svelte-query';
 
   const MONTH_OPTS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'].map(
@@ -83,8 +83,8 @@
   <section class="card h-fit">
     <h3 class="mb-3 font-semibold">Preview & finalize</h3>
     <div class="flex items-end gap-2">
-      <Field label="Month"><NativeSelect ariaLabel="Payroll month" options={MONTH_OPTS} value={periodMonth} onchange={(v) => (periodMonth = v)} /></Field>
-      <Field label="Year"><NativeSelect ariaLabel="Payroll year" options={YEAR_OPTS} value={periodYear} onchange={(v) => (periodYear = v)} /></Field>
+      <Field label="Month"><Select.Root type="single" bind:value={periodMonth}><Select.Trigger aria-label="Payroll month" class="w-full"><Select.Value /></Select.Trigger><Select.Portal><Select.Content><Select.Group>{#each MONTH_OPTS as opt (opt.value)}<Select.Item value={opt.value} label={opt.label}>{opt.label}</Select.Item>{/each}</Select.Group></Select.Content></Select.Portal></Select.Root></Field>
+      <Field label="Year"><Select.Root type="single" bind:value={periodYear}><Select.Trigger aria-label="Payroll year" class="w-full"><Select.Value /></Select.Trigger><Select.Portal><Select.Content><Select.Group>{#each YEAR_OPTS as opt (opt.value)}<Select.Item value={opt.value} label={opt.label}>{opt.label}</Select.Item>{/each}</Select.Group></Select.Content></Select.Portal></Select.Root></Field>
       <Button variant="secondary" onclick={doPreview}>Preview</Button>
       <Button variant="default" disabled={!preview || previewPeriod !== period} title={!preview || previewPeriod !== period ? `Preview ${period} first` : ''} onclick={() => (finalizeOpen = true)}>Finalize</Button>
     </div>

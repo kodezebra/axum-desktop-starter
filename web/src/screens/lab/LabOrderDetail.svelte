@@ -23,7 +23,7 @@ import { Badge } from '../../lib/components/ui/badge/index.js';
   import { Button } from '../../lib/components/ui/button/index.js';
   import Dialog from '../../lib/components/ui/Dialog.svelte';
   import Field from '../../lib/components/ui/Field.svelte';
-  import Select from '../../lib/components/ui/Select.svelte';
+  import * as Select from '../../lib/components/ui/select/index.js';
   import { escapeHtml, letterhead, loadFacility, metaStrip, paperDate, patientAge } from '../../lib/printReport';
   import { showToast } from '../../lib/store.svelte';
   import { ArrowLeft, Check, FlaskConical, Printer, TestTubeDiagonal, TriangleAlert, LoaderCircle } from '@lucide/svelte';
@@ -635,14 +635,47 @@ import { Badge } from '../../lib/components/ui/badge/index.js';
           <datalist id="la-specimen-list">{#each specimenOptions as s (s)}<option value={s}></option>{/each}</datalist>
           {#if !isImaging}
             <Field label="Tube">
-              <Select ariaLabel="Tube type" allowEmpty class="cell-input" bind:value={sample.tube_type} placeholder="— select —" options={[{ value: '', label: '— select —' }, ...TUBE_TYPES.map((v) => ({ value: v, label: v }))]} />
+              <Select.Root
+                type="single"
+                value={sample.tube_type === '' ? '__empty__' : sample.tube_type}
+                onValueChange={(v) => {
+                  sample.tube_type = v === '__empty__' ? '' : v;
+                }}
+              >
+                <Select.Trigger aria-label="Tube type" class="min-h-11 w-full text-[15px]">
+                  <Select.Value placeholder="— select —" />
+                </Select.Trigger>
+                <Select.Portal>
+                  <Select.Content>
+                    <Select.Group>
+                      {@const selectOptions = [{ value: '', label: '— select —' }, ...TUBE_TYPES.map((v) => ({ value: v, label: v }))]}}
+                      {#each selectOptions as opt (opt.value)}
+                        <Select.Item value={opt.value === '' ? '__empty__' : opt.value} label={opt.label}>{opt.label}</Select.Item>
+                      {/each}
+                    </Select.Group>
+                  </Select.Content>
+                </Select.Portal>
+              </Select.Root>
               {#if sample.tube_type === 'Other'}
                 <input class="input cell-input mt-1" aria-label="Other tube type" bind:value={sampleOtherTube} placeholder="e.g. Heparin - Green Top" />
               {/if}
             </Field>
           {/if}
           <Field label="Condition">
-            <Select ariaLabel="Condition" class="cell-input" bind:value={sample.condition} options={['ACCEPTABLE', 'REJECTED'].map((v) => ({ value: v, label: v }))} />
+            <Select.Root type="single" bind:value={sample.condition}>
+              <Select.Trigger aria-label="Condition" class="min-h-11 w-full text-[15px]">
+                <Select.Value placeholder="— select —" />
+              </Select.Trigger>
+              <Select.Portal>
+                <Select.Content>
+                  <Select.Group>
+                    {#each ['ACCEPTABLE', 'REJECTED'].map((v) => ({ value: v, label: v })) as opt (opt.value)}
+                      <Select.Item value={opt.value} label={opt.label}>{opt.label}</Select.Item>
+                    {/each}
+                  </Select.Group>
+                </Select.Content>
+              </Select.Portal>
+            </Select.Root>
           </Field>
           <div>
             <Button variant="secondary" type="submit" class="min-h-11" disabled={savingSample} aria-busy={savingSample || undefined}>{#if savingSample}<LoaderCircle class="animate-spin" />{/if}
@@ -720,16 +753,30 @@ import { Badge } from '../../lib/components/ui/badge/index.js';
                   </label>
                 {:else if t.value_type === 'CODED' && t.allowed_values.length}
                   <div class="space-y-2">
-                    <Select
-                      ariaLabel={`Result for ${t.display_name}`}
-                      allowEmpty
-                      class="cell-input w-52"
+                    <Select.Root
+                      type="single"
                       disabled={!activeSample || rowLocked}
-                      bind:value={resultValues[t.id]}
-                      onchange={(v) => { if (v) void saveOne(t, 'none'); }}
-                      placeholder="— select —"
-                      options={[{ value: '', label: '— select —' }, ...t.allowed_values.map((v) => ({ value: v, label: v }))]}
-                    />
+                      value={(resultValues[t.id] ?? '') === '' ? '__empty__' : resultValues[t.id]}
+                      onValueChange={(v) => {
+                        const next = v === '__empty__' ? '' : v;
+                        resultValues[t.id] = next;
+                        if (next) void saveOne(t, 'none');
+                      }}
+                    >
+                      <Select.Trigger aria-label={`Result for ${t.display_name}`} class="min-h-11 w-52 text-[15px]">
+                        <Select.Value placeholder="— select —" />
+                      </Select.Trigger>
+                      <Select.Portal>
+                        <Select.Content>
+                          <Select.Group>
+                            {@const selectOptions = [{ value: '', label: '— select —' }, ...t.allowed_values.map((v) => ({ value: v, label: v }))]}}
+                            {#each selectOptions as opt (opt.value)}
+                              <Select.Item value={opt.value === '' ? '__empty__' : opt.value} label={opt.label}>{opt.label}</Select.Item>
+                            {/each}
+                          </Select.Group>
+                        </Select.Content>
+                      </Select.Portal>
+                    </Select.Root>
                     <input
                       id={`la-detail-${t.id}`}
                       class="input cell-input w-52 font-mono"
@@ -815,7 +862,27 @@ import { Badge } from '../../lib/components/ui/badge/index.js';
                         <Field label="New numeric" forId={`la-new-numeric-${entered.id}`} required><input id={`la-new-numeric-${entered.id}`} class="input font-mono" type="text" inputmode="decimal" required bind:value={amend.value_numeric} /></Field>
                       {:else if t.value_type === 'CODED' && t.allowed_values.length}
                         <Field label="New result" required>
-                          <Select ariaLabel={`Amended result for ${t.display_name}`} allowEmpty bind:value={amend.value_code} placeholder="— select —" options={[{ value: '', label: '— select —' }, ...t.allowed_values.map((v) => ({ value: v, label: v }))]} />
+                          <Select.Root
+                            type="single"
+                            value={amend.value_code === '' ? '__empty__' : amend.value_code}
+                            onValueChange={(v) => {
+                              amend.value_code = v === '__empty__' ? '' : v;
+                            }}
+                          >
+                            <Select.Trigger aria-label={`Amended result for ${t.display_name}`} class="w-full">
+                              <Select.Value placeholder="— select —" />
+                            </Select.Trigger>
+                            <Select.Portal>
+                              <Select.Content>
+                                <Select.Group>
+                                  {@const selectOptions = [{ value: '', label: '— select —' }, ...t.allowed_values.map((v) => ({ value: v, label: v }))]}}
+                                  {#each selectOptions as opt (opt.value)}
+                                    <Select.Item value={opt.value === '' ? '__empty__' : opt.value} label={opt.label}>{opt.label}</Select.Item>
+                                  {/each}
+                                </Select.Group>
+                              </Select.Content>
+                            </Select.Portal>
+                          </Select.Root>
                         </Field>
                         <Field label="Detail (optional)" forId={`la-new-detail-${entered.id}`}><input id={`la-new-detail-${entered.id}`} class="input font-mono" bind:value={amend.value_text} /></Field>
                       {:else}

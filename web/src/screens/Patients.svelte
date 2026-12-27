@@ -18,7 +18,7 @@ let searchRef = $state<HTMLInputElement | null>(null);
   import Dialog from '../lib/components/ui/Dialog.svelte';
   import { Plus, Settings as SettingsIcon, TriangleAlert, LoaderCircle, X } from '@lucide/svelte';
   import DatePicker from '../lib/components/ui/DatePicker.svelte';
-  import Select from '../lib/components/ui/Select.svelte';
+  import * as Select from '../lib/components/ui/select/index.js';
   import SegmentedControl from '../lib/components/ui/SegmentedControl.svelte';
   import AlertDialog from '../lib/components/ui/AlertDialog.svelte';
   import CommandPicker, { type CommandOption } from '../lib/components/CommandPicker.svelte';
@@ -457,11 +457,31 @@ let searchRef = $state<HTMLInputElement | null>(null);
         {/if}
         <div class="grid grid-cols-1 @sm:grid-cols-2 gap-2">
           <Field label="Sex" required>
-            <Select required allowEmpty placeholder="Select sex" ariaLabel="Sex" bind:value={form.sex} options={[
-              { value: 'F', label: 'Female' },
-              { value: 'M', label: 'Male' },
-              { value: 'U', label: 'Unknown' },
-            ]} />
+            <Select.Root
+              type="single"
+              required
+              value={form.sex === '' ? '__empty__' : form.sex}
+              onValueChange={(v) => {
+                form.sex = v === '__empty__' ? '' : v;
+              }}
+            >
+              <Select.Trigger aria-label="Sex" class="w-full">
+                <Select.Value placeholder="Select sex" />
+              </Select.Trigger>
+              <Select.Portal>
+                <Select.Content>
+                  <Select.Group>
+                    {#each [
+                      { value: 'F', label: 'Female' },
+                      { value: 'M', label: 'Male' },
+                      { value: 'U', label: 'Unknown' },
+                    ] as opt (opt.value)}
+                      <Select.Item value={opt.value} label={opt.label}>{opt.label}</Select.Item>
+                    {/each}
+                  </Select.Group>
+                </Select.Content>
+              </Select.Portal>
+            </Select.Root>
           </Field>
           <Field label="Phone" forId="pf-phone"><input id="pf-phone" class="input" bind:value={form.phone} /></Field>
         </div>
@@ -505,7 +525,29 @@ let searchRef = $state<HTMLInputElement | null>(null);
               />
             </Field>
             <div class="grid grid-cols-1 @sm:grid-cols-2 gap-2">
-              <Field label="Blood group"><Select allowEmpty ariaLabel="Blood group" bind:value={form.blood_group} options={[{ value: '', label: '—' }, ...['O+', 'O-', 'A+', 'A-', 'B+', 'B-', 'AB+', 'AB-'].map((v) => ({ value: v, label: v }))]} /></Field>
+              <Field label="Blood group">
+                <Select.Root
+                  type="single"
+                  value={form.blood_group === '' ? '__empty__' : form.blood_group}
+                  onValueChange={(v) => {
+                    form.blood_group = v === '__empty__' ? '' : v;
+                  }}
+                >
+                  <Select.Trigger aria-label="Blood group" class="w-full">
+                    <Select.Value placeholder="— select —" />
+                  </Select.Trigger>
+                  <Select.Portal>
+                    <Select.Content>
+                      <Select.Group>
+                        {@const selectOptions = [{ value: '', label: '—' }, ...['O+', 'O-', 'A+', 'A-', 'B+', 'B-', 'AB+', 'AB-'].map((v) => ({ value: v, label: v }))]}}
+                        {#each selectOptions as opt (opt.value)}
+                          <Select.Item value={opt.value === '' ? '__empty__' : opt.value} label={opt.label}>{opt.label}</Select.Item>
+                        {/each}
+                      </Select.Group>
+                    </Select.Content>
+                  </Select.Portal>
+                </Select.Root>
+              </Field>
               <Field label="Chronic conditions" forId="pf-chronic">
                 <CommandPicker
                   mode="multi"

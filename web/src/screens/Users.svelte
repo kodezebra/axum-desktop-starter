@@ -12,7 +12,7 @@
   import { Button } from '../lib/components/ui/button/index.js';
   import Field from '../lib/components/ui/Field.svelte';
   import { Switch } from '../lib/components/ui/switch/index.js';
-  import Select from '../lib/components/ui/Select.svelte';
+  import * as Select from '../lib/components/ui/select/index.js';
   import CommandPicker, { type CommandOption } from '../lib/components/CommandPicker.svelte';
   import Dialog from '../lib/components/ui/Dialog.svelte';
   import { Plus } from '@lucide/svelte';
@@ -225,7 +225,29 @@
       <div class="space-y-2">
         <Field label="Username" forId="us-username" required><input id="us-username" class="input" required bind:value={form.username} /></Field>
         <Field label="Role">
-          <Select ariaLabel="Role" options={ROLES.map((r) => ({ value: r, label: roleLabel(r) }))} bind:value={form.role} onchange={onRoleChange} />
+          <Select.Root
+            type="single"
+            value={form.role}
+            onValueChange={(v) => {
+              if (v) {
+                form.role = v;
+                onRoleChange(v);
+              }
+            }}
+          >
+            <Select.Trigger aria-label="Role" class="w-full">
+              <Select.Value placeholder="— select —" />
+            </Select.Trigger>
+            <Select.Portal>
+              <Select.Content>
+                <Select.Group>
+                  {#each ROLES.map((r) => ({ value: r, label: roleLabel(r) })) as opt (opt.value)}
+                    <Select.Item value={opt.value} label={opt.label}>{opt.label}</Select.Item>
+                  {/each}
+                </Select.Group>
+              </Select.Content>
+            </Select.Portal>
+          </Select.Root>
           <span class="muted text-xs">{HINTS[form.role]}</span>
         </Field>
         <Field label="Linked staff member (optional)">

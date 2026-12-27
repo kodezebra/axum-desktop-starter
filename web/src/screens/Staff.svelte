@@ -9,7 +9,7 @@
   import { showToast } from '../lib/store.svelte';
   import { Plus, Settings as SettingsIcon, LoaderCircle } from '@lucide/svelte';
   import DatePicker from '../lib/components/ui/DatePicker.svelte';
-  import Select from '../lib/components/ui/Select.svelte';
+  import * as Select from '../lib/components/ui/select/index.js';
   import { Button } from '../lib/components/ui/button/index.js';
   import Field from '../lib/components/ui/Field.svelte';
   import { badgeVariant } from '../lib/statusBadge.js';
@@ -130,7 +130,22 @@ import { Badge } from '../lib/components/ui/badge/index.js';
         </datalist>
         <Field label="Phone" forId="sf-phone"><input id="sf-phone" class="input" bind:value={form.phone} /></Field>
         <div class="grid grid-cols-1 @sm:grid-cols-2 gap-2">
-          <Field label="Status"><Select ariaLabel="Status" bind:value={form.status} options={['ACTIVE', 'ON_LEAVE', 'INACTIVE'].map((v) => ({ value: v, label: v }))} /></Field>
+          <Field label="Status">
+            <Select.Root type="single" bind:value={form.status}>
+              <Select.Trigger aria-label="Status" class="w-full">
+                <Select.Value placeholder="— select —" />
+              </Select.Trigger>
+              <Select.Portal>
+                <Select.Content>
+                  <Select.Group>
+                    {#each ['ACTIVE', 'ON_LEAVE', 'INACTIVE'].map((v) => ({ value: v, label: v })) as opt (opt.value)}
+                      <Select.Item value={opt.value} label={opt.label}>{opt.label}</Select.Item>
+                    {/each}
+                  </Select.Group>
+                </Select.Content>
+              </Select.Portal>
+            </Select.Root>
+          </Field>
           <Field label="Start date"><DatePicker bind:value={form.start_date} label="Start date" /></Field>
         </div>
         <Field label="Monthly gross UGX" forId="sf-monthly-gross"><input id="sf-monthly-gross" class="input" type="text" inputmode="numeric" bind:value={form.monthly_gross_ugx} /></Field>

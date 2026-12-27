@@ -39,7 +39,7 @@
   import { Button } from '../lib/components/ui/button/index.js';
   import Field from '../lib/components/ui/Field.svelte';
   import EncounterPicker from '../lib/components/EncounterPicker.svelte';
-  import Select from '../lib/components/ui/Select.svelte';
+  import * as Select from '../lib/components/ui/select/index.js';
   import SegmentedControl from '../lib/components/ui/SegmentedControl.svelte';
   import { go, roleCan, selectPatient, showToast, store } from '../lib/store.svelte';
   import { FlaskConical, Pill, Plus, Settings as SettingsIcon, X, TriangleAlert, LoaderCircle } from '@lucide/svelte';
@@ -1281,7 +1281,20 @@ import { Badge } from '../lib/components/ui/badge/index.js';
               <Field label="ICD-10 code" forId="co-icd-10-code" hint={diagnosis.catalogue_id ? 'Auto-filled from catalogue — wording above stays editable' : 'Optional — fills in when you pick a catalogue match'}><input id="co-icd-10-code" class="input cell-input font-mono" bind:value={diagnosis.icd10_code} /></Field>
             {/if}
             <Field label="Type">
-              <Select ariaLabel="Type" bind:value={diagnosis.diagnosis_type} options={['PROVISIONAL', 'CONFIRMED', 'DIFFERENTIAL'].map((v) => ({ value: v, label: v }))} />
+              <Select.Root type="single" bind:value={diagnosis.diagnosis_type}>
+                <Select.Trigger aria-label="Type" class="w-full">
+                  <Select.Value placeholder="— select —" />
+                </Select.Trigger>
+                <Select.Portal>
+                  <Select.Content>
+                    <Select.Group>
+                      {#each ['PROVISIONAL', 'CONFIRMED', 'DIFFERENTIAL'].map((v) => ({ value: v, label: v })) as opt (opt.value)}
+                        <Select.Item value={opt.value} label={opt.label}>{opt.label}</Select.Item>
+                      {/each}
+                    </Select.Group>
+                  </Select.Content>
+                </Select.Portal>
+              </Select.Root>
             </Field>
           </div>
           <Button variant="secondary" type="submit"><Plus size={14} aria-hidden="true" /> Add diagnosis</Button>
@@ -1645,12 +1658,20 @@ import { Badge } from '../lib/components/ui/badge/index.js';
                 <input id="co-duration" class="input cell-input" bind:value={rx.duration} placeholder="3 days" />
               </Field>
               <Field label="Dose unit">
-                <Select
-                  class="w-full"
-                  options={DOSE_UNITS.map((u) => ({ value: u, label: pluralUnit(u) }))}
-                  bind:value={rx.doseUnit}
-                  ariaLabel="Dose unit"
-                />
+                <Select.Root type="single" bind:value={rx.doseUnit}>
+                  <Select.Trigger aria-label="Dose unit" class="w-full">
+                    <Select.Value placeholder="— select —" />
+                  </Select.Trigger>
+                  <Select.Portal>
+                    <Select.Content>
+                      <Select.Group>
+                        {#each DOSE_UNITS.map((u) => ({ value: u, label: pluralUnit(u) })) as opt (opt.value)}
+                          <Select.Item value={opt.value} label={opt.label}>{opt.label}</Select.Item>
+                        {/each}
+                      </Select.Group>
+                    </Select.Content>
+                  </Select.Portal>
+                </Select.Root>
               </Field>
               <datalist id="rx-freq-list">
                 {#each FREQ_CHIPS as f (f.value)}<option value={f.value}>{f.label}</option>{/each}

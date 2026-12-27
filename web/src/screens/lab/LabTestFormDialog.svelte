@@ -4,7 +4,7 @@
   import { Button } from '../../lib/components/ui/button/index.js';
   import Dialog from '../../lib/components/ui/Dialog.svelte';
   import Field from '../../lib/components/ui/Field.svelte';
-  import Select from '../../lib/components/ui/Select.svelte';
+  import * as Select from '../../lib/components/ui/select/index.js';
   import { showToast } from '../../lib/store.svelte';
   import { FlaskConical, Layers, Plus, X, LoaderCircle } from '@lucide/svelte';
   import {
@@ -539,7 +539,27 @@
           <Field label="Category" forId="la-category"><input id="la-category" class="input" list="la-category-list" bind:value={form.category} /></Field>
           <Field label="Specimen" forId="la-specimen"><input id="la-specimen" class="input" list="la-custom-specimen-list" bind:value={form.specimen_type} placeholder="Serum, Whole blood…" /></Field>
           <Field label="Tube" class="@sm:col-span-2">
-            <Select ariaLabel="Tube type for test" allowEmpty bind:value={form.tube_type} placeholder="— select —" options={[{ value: '', label: '— select —' }, ...TUBE_TYPES.map((v) => ({ value: v, label: v }))]} />
+            <Select.Root
+              type="single"
+              value={form.tube_type === '' ? '__empty__' : form.tube_type}
+              onValueChange={(v) => {
+                form.tube_type = v === '__empty__' ? '' : v;
+              }}
+            >
+              <Select.Trigger aria-label="Tube type for test" class="w-full">
+                <Select.Value placeholder="— select —" />
+              </Select.Trigger>
+              <Select.Portal>
+                <Select.Content>
+                  <Select.Group>
+                    {@const selectOptions = [{ value: '', label: '— select —' }, ...TUBE_TYPES.map((v) => ({ value: v, label: v }))]}}
+                    {#each selectOptions as opt (opt.value)}
+                      <Select.Item value={opt.value === '' ? '__empty__' : opt.value} label={opt.label}>{opt.label}</Select.Item>
+                    {/each}
+                  </Select.Group>
+                </Select.Content>
+              </Select.Portal>
+            </Select.Root>
             {#if form.tube_type === 'Other'}
               <input class="input mt-1" aria-label="Other tube type" bind:value={otherTube} placeholder="e.g. Heparin - Green Top" />
             {/if}

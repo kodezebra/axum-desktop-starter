@@ -37,7 +37,6 @@ let searchRef = $state<HTMLInputElement | null>(null);
   import DatePicker from '../lib/components/ui/DatePicker.svelte';
   import { badgeVariant } from '../lib/statusBadge.js';
 import { Badge } from '../lib/components/ui/badge/index.js';
-  import Select from '../lib/components/ui/Select.svelte';
   import * as Tabs from '../lib/components/ui/tabs/index.js';
   import SegmentedControl from '../lib/components/ui/SegmentedControl.svelte';
   import { createQuery, useQueryClient } from '@tanstack/svelte-query';

@@ -22,7 +22,7 @@
   import AlertDialog from '../../lib/components/ui/AlertDialog.svelte';
   import Dialog from '../../lib/components/ui/Dialog.svelte';
   import SegmentedControl from '../../lib/components/ui/SegmentedControl.svelte';
-  import Select from '../../lib/components/ui/Select.svelte';
+  import * as Select from '../../lib/components/ui/select/index.js';
   import CommandPicker, { type CommandOption } from '../../lib/components/CommandPicker.svelte';
   import { createPickerSearch } from '../../lib/pickerSearch.svelte';
   import { Badge } from '../../lib/components/ui/badge/index.js';
@@ -721,8 +721,46 @@
         <div class="@sm:col-span-2">
           <p class="label">Expiry (month &amp; year on the pack)</p>
           <div class="grid grid-cols-2 gap-2">
-            <Select ariaLabel="Restock expiry month" class="cell-input" allowEmpty bind:value={restockMonth} placeholder="Month" options={[{ value: '', label: 'Month' }, ...EXP_MONTHS]} />
-            <Select ariaLabel="Restock expiry year" class="cell-input" allowEmpty bind:value={restockYear} placeholder="Year" options={[{ value: '', label: 'Year' }, ...EXP_YEARS]} />
+            <Select.Root
+              type="single"
+              value={restockMonth === '' ? '__empty__' : restockMonth}
+              onValueChange={(v) => {
+                restockMonth = v === '__empty__' ? '' : v;
+              }}
+            >
+              <Select.Trigger aria-label="Restock expiry month" class="min-h-11 w-full text-[15px]">
+                <Select.Value placeholder="Month" />
+              </Select.Trigger>
+              <Select.Portal>
+                <Select.Content>
+                  <Select.Group>
+                    {#each [{ value: '', label: 'Month' }, ...EXP_MONTHS] as opt (opt.value)}
+                      <Select.Item value={opt.value === '' ? '__empty__' : opt.value} label={opt.label}>{opt.label}</Select.Item>
+                    {/each}
+                  </Select.Group>
+                </Select.Content>
+              </Select.Portal>
+            </Select.Root>
+            <Select.Root
+              type="single"
+              value={restockYear === '' ? '__empty__' : restockYear}
+              onValueChange={(v) => {
+                restockYear = v === '__empty__' ? '' : v;
+              }}
+            >
+              <Select.Trigger aria-label="Restock expiry year" class="min-h-11 w-full text-[15px]">
+                <Select.Value placeholder="Year" />
+              </Select.Trigger>
+              <Select.Portal>
+                <Select.Content>
+                  <Select.Group>
+                    {#each [{ value: '', label: 'Year' }, ...EXP_YEARS] as opt (opt.value)}
+                      <Select.Item value={opt.value === '' ? '__empty__' : opt.value} label={opt.label}>{opt.label}</Select.Item>
+                    {/each}
+                  </Select.Group>
+                </Select.Content>
+              </Select.Portal>
+            </Select.Root>
           </div>
           {#if expiryDateFromMonthYear(restockMonth, restockYear)}<p class="mt-1 text-sm">Records <strong>{expiryDateFromMonthYear(restockMonth, restockYear)}</strong> (last day of the month)</p>{/if}
         </div>

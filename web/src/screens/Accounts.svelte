@@ -15,7 +15,7 @@
   import { Plus, Wallet, LoaderCircle } from '@lucide/svelte';
   import { badgeVariant } from '../lib/statusBadge.js';
 import { Badge } from '../lib/components/ui/badge/index.js';
-  import Select from '../lib/components/ui/Select.svelte';
+  import * as Select from '../lib/components/ui/select/index.js';
   import Dialog from '../lib/components/ui/Dialog.svelte';
   import SegmentedControl from '../lib/components/ui/SegmentedControl.svelte';
   import { createQuery, useQueryClient } from '@tanstack/svelte-query';
@@ -221,15 +221,41 @@ import { Badge } from '../lib/components/ui/badge/index.js';
     <div class="grid grid-cols-1 @sm:grid-cols-2 gap-2">
       <Field label="Name" forId="ac-name" required class="@sm:col-span-2"><input id="ac-name" class="input" required bind:value={form.name} /></Field>
       <Field label="Type">
-        <Select ariaLabel="Type" bind:value={form.account_type} options={['COMPANY', 'INSURANCE', 'NGO', 'GOVERNMENT'].map((v) => ({ value: v, label: v }))} />
+        <Select.Root type="single" bind:value={form.account_type}>
+          <Select.Trigger aria-label="Type" class="w-full">
+            <Select.Value placeholder="— select —" />
+          </Select.Trigger>
+          <Select.Portal>
+            <Select.Content>
+              <Select.Group>
+                {#each ['COMPANY', 'INSURANCE', 'NGO', 'GOVERNMENT'].map((v) => ({ value: v, label: v })) as opt (opt.value)}
+                  <Select.Item value={opt.value} label={opt.label}>{opt.label}</Select.Item>
+                {/each}
+              </Select.Group>
+            </Select.Content>
+          </Select.Portal>
+        </Select.Root>
       </Field>
       <Field label="Payment terms">
-        <Select ariaLabel="Payment terms" bind:value={form.payment_terms} options={[
-          { value: 'MONTH_END', label: 'Month end' },
-          { value: 'NET_15', label: 'Net 15 days' },
-          { value: 'NET_30', label: 'Net 30 days' },
-          { value: 'CUSTOM_DAYS', label: 'Custom days' },
-        ]} />
+        <Select.Root type="single" bind:value={form.payment_terms}>
+          <Select.Trigger aria-label="Payment terms" class="w-full">
+            <Select.Value placeholder="— select —" />
+          </Select.Trigger>
+          <Select.Portal>
+            <Select.Content>
+              <Select.Group>
+                {#each [
+                  { value: 'MONTH_END', label: 'Month end' },
+                  { value: 'NET_15', label: 'Net 15 days' },
+                  { value: 'NET_30', label: 'Net 30 days' },
+                  { value: 'CUSTOM_DAYS', label: 'Custom days' },
+                ] as opt (opt.value)}
+                  <Select.Item value={opt.value} label={opt.label}>{opt.label}</Select.Item>
+                {/each}
+              </Select.Group>
+            </Select.Content>
+          </Select.Portal>
+        </Select.Root>
       </Field>
       {#if form.payment_terms === 'CUSTOM_DAYS'}
         <Field label="Terms days" forId="ac-terms-days" required><input id="ac-terms-days" class="input" type="text" inputmode="numeric" required bind:value={form.terms_days} /></Field>
