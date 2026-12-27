@@ -678,10 +678,10 @@ export const ARTICLES: HelpArticle[] = [
     roles: ['Administrator'],
     areas: ['admin'],
     intro: [
-      'Settings is mostly administrator territory because changes here affect everyone: appearance is personal (theme, colour palette, table density, display zoom — stored on this device), while pricing, facility documents, vitals ranges and note phrases change clinic-wide behaviour and printed documents.',
+      'Settings is mostly administrator territory because changes here affect everyone: appearance is personal (theme, table density, display zoom — stored on this device), while pricing, facility documents, vitals ranges and note phrases change clinic-wide behaviour and printed documents.',
     ],
     steps: [
-      'Appearance: choose Theme (light/dark/high contrast), Colour palette, Table density (compact/comfortable/large) and Display zoom (Reset returns to 100%).',
+      'Appearance: choose Theme (light/dark), Table density (compact/comfortable/large) and Display zoom (Reset returns to 100%).',
       'Pricing: set the Consultation fee (UGX) and choose How patients pay — per service, or cashier-collects-step-by-step where the fee is prepaid at check-in.',
       'Facility & documents: facility name, phone, email, website, tax ID, address/ city and receipt footer; upload the logo; choose invoice and lab-result paper sizes (thermal 80mm/58mm or A4). The letterhead preview shows exactly what prints.',
       'Vitals reference ranges: adjust the guide ranges and pain flag threshold used to highlight triage values.',

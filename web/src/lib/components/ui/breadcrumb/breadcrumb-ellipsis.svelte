@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { MoreHorizontal } from 'lucide-svelte';
+  import { MoreHorizontal } from '@lucide/svelte';
 	import { cn, type WithElementRef, type WithoutChildren } from "$lib/utils.js";
 	import type { HTMLAttributes } from "svelte/elements";
 

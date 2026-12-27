@@ -1,11 +1,14 @@
 <script lang="ts">
+  import { Card } from '../../lib/components/ui/card/index.js';
+  import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '../../lib/components/ui/table/index.js';
   import { createMutation } from '@tanstack/svelte-query';
   import { archiveLabTest, restoreLabTest, setLabTestPrice, ugx, type LabTest } from '../../lib/api';
-  import AlertDialog from '../../lib/components/ui/AlertDialog.svelte';
-  import Button from '../../lib/components/ui/Button.svelte';
-  import SegmentedControl from '../../lib/components/ui/SegmentedControl.svelte';
+  import * as AlertDialog from '../../lib/components/ui/alert-dialog/index.js';
+  import { Button } from '../../lib/components/ui/button/index.js';
+  import * as ToggleGroup from '../../lib/components/ui/toggle-group/index.js';
   import { showToast } from '../../lib/store.svelte';
-  import { Plus } from 'lucide-svelte';
+  import { Plus } from '@lucide/svelte';
+  import { Input } from '../../lib/components/ui/input/index.js';
 
   let {
     tests,
@@ -137,113 +140,122 @@
   }
 </script>
 
-<section class="card">
+<Card class="gap-0 p-4">
   <div class="flex flex-wrap items-start gap-2">
     <div class="min-w-0 flex-1">
       <h4 class="mb-1 font-semibold">Lab &amp; imaging prices</h4>
-      <p class="muted mb-2 text-xs">
+      <p class="text-muted-foreground mb-2 text-xs">
         Tests priced UGX 0 are hidden from ordering. Set prices below to enable them; changes apply to future orders.
       </p>
     </div>
-    <Button variant="primary" class="min-h-11" onclick={onAdd}><Plus size={14} aria-hidden="true" /> Add test</Button>
+    <Button variant="default" class="min-h-11" onclick={onAdd}><Plus size={14} aria-hidden="true" /> Add test</Button>
   </div>
   <div class="mb-2 flex flex-wrap items-center gap-2">
-    <input class="input cell-input min-w-52 flex-1" type="text" placeholder="Search tests…" aria-label="Search tests to price" bind:value={priceQuery} />
-    <SegmentedControl
-      ariaLabel="Catalogue segment"
-      bind:value={catalogueFilter}
-      options={[
+    <Input class="min-h-11 text-[15px] min-w-52 flex-1" type="text" placeholder="Search tests…" aria-label="Search tests to price" bind:value={priceQuery} />
+    <ToggleGroup.Root
+      type="single"
+      value={catalogueFilter}
+      onValueChange={(v) => {
+        if (v) catalogueFilter = v;
+      }}
+      aria-label="Catalogue segment"
+      class="flex flex-wrap gap-2"
+    >
+      {#each [
         { value: 'active', label: 'Active' },
         { value: 'unpriced', label: 'Needs price' },
         { value: 'archived', label: 'Archived' },
-      ]}
-    />
+      ] as opt (opt.value)}
+        <ToggleGroup.Item value={opt.value}>{opt.label}</ToggleGroup.Item>
+      {/each}
+    </ToggleGroup.Root>
   </div>
   <div class="table-wrap">
-    <table class="tbl tbl-entry">
-      <thead>
-        <tr>
-          <th scope="col">Test</th>
-          <th scope="col">Current</th>
-          <th scope="col">New price (UGX)</th>
-          <th scope="col">Status</th>
-          <th scope="col"><span class="sr-only">Actions</span></th>
-        </tr>
-      </thead>
-      <tbody>
+    <Table>
+      <TableHeader>
+        <TableRow>
+          <TableHead scope="col">Test</TableHead>
+          <TableHead scope="col">Current</TableHead>
+          <TableHead scope="col">New price (UGX)</TableHead>
+          <TableHead scope="col">Status</TableHead>
+          <TableHead scope="col"><span class="sr-only">Actions</span></TableHead>
+        </TableRow>
+      </TableHeader>
+      <TableBody>
         {#each priceMatches as t (t.id)}
           {@const draft = priceDrafts[t.id]}
           {@const changed = priceChanged(t)}
           {@const invalid = priceInvalid(t)}
-          <tr class={changed ? 'bg-accent-soft' : ''}>
-            <td>
-              <span class="font-semibold">{t.display_name}</span>{#if !t.is_active}<span class="muted ml-1 text-xs font-semibold">Archived</span>{/if}<br />
-              <span class="muted text-xs">{t.local_code} · {t.category}{t.is_panel ? ' · panel' : ''}</span>
-            </td>
-            <td class="font-mono">{ugx(t.price_ugx)}</td>
-            <td>
-              <input
-                id={`la-price-${t.id}`}
-                class={`input cell-input w-36 text-right font-mono ${invalid ? 'ring-2 ring-danger' : ''}`}
-                type="text"
-                inputmode="numeric"
-                aria-label={`Price for ${t.display_name}`}
-                aria-invalid={invalid || undefined}
-                disabled={!t.is_active}
-                value={draft ?? String(t.price_ugx)}
-                oninput={(e) => (priceDrafts = { ...priceDrafts, [t.id]: (e.currentTarget as HTMLInputElement).value })}
-                onfocus={(e) => e.currentTarget.select()}
-                onblur={() => { if (changed && !invalid) void saveTestPrice(t); }}
-                onkeydown={(e) => {
+          <TableRow class={changed ? 'bg-accent' : ''}>
+            <TableCell>
+              <span class="font-semibold">{t.display_name}</span>{#if !t.is_active}<span class="text-muted-foreground ml-1 text-xs font-semibold">Archived</span>{/if}<br />
+              <span class="text-muted-foreground text-xs">{t.local_code} · {t.category}{t.is_panel ? ' · panel' : ''}</span>
+            </TableCell>
+            <TableCell class="font-mono">{ugx(t.price_ugx)}</TableCell>
+            <TableCell>
+              <Input id={`la-price-${t.id}`} class={`min-h-11 text-[15px] w-36 text-right font-mono ${invalid ? 'ring-2 ring-destructive' : ''}`} type="text" inputmode="numeric" aria-label={`Price for ${t.display_name}`} aria-invalid={invalid || undefined} disabled={!t.is_active} value={draft ?? String(t.price_ugx)} oninput={(e) => (priceDrafts = { ...priceDrafts, [t.id]: (e.currentTarget as HTMLInputElement).value })} onfocus={(e) => e.currentTarget.select()} onblur={() => { if (changed && !invalid) void saveTestPrice(t); }} onkeydown={(e) => {
                   if (e.key === 'Enter') {
                     e.preventDefault();
                     void savePriceAndAdvance(t);
                   }
-                }}
-              />
-            </td>
-            <td>
+                }} />
+            </TableCell>
+            <TableCell>
               {#if invalid}
-                <span class="text-xs font-semibold text-danger">Invalid</span>
+                <span class="text-xs font-semibold text-destructive">Invalid</span>
               {:else if changed}
                 <span class="text-xs font-semibold text-warning">Unsaved</span>
               {:else if t.price_ugx === 0}
                 <span class="text-xs font-semibold text-warning">Hidden (UGX 0)</span>
               {:else}
-                <span class="muted">—</span>
+                <span class="text-muted-foreground">—</span>
               {/if}
-            </td>
-            <td class="whitespace-nowrap">
+            </TableCell>
+            <TableCell class="whitespace-nowrap">
               {#if t.is_active}
                 <Button class="min-h-10" variant="ghost" onclick={() => onEdit(t)}>Edit</Button>
                 <Button class="min-h-10" variant="ghost" onclick={() => promptArchive(t)}>Archive</Button>
               {:else}
-                <Button class="min-h-10" onclick={() => void submitRestoreTest(t)}>Restore</Button>
+                <Button variant="secondary" class="min-h-10" onclick={() => void submitRestoreTest(t)}>Restore</Button>
               {/if}
-            </td>
-          </tr>
+            </TableCell>
+          </TableRow>
         {/each}
-        {#if !priceMatches.length}<tr><td colspan="5" class="muted">No tests match.</td></tr>{/if}
-      </tbody>
-    </table>
+        {#if !priceMatches.length}<TableRow><TableCell colspan={5} class="text-muted-foreground">No tests match.</TableCell></TableRow>{/if}
+      </TableBody>
+    </Table>
   </div>
-  <div class="sticky bottom-0 mt-2 flex flex-wrap items-center gap-2 border-t border-border bg-surface py-2">
+  <div class="sticky bottom-0 mt-2 flex flex-wrap items-center gap-2 border-t border-border bg-card py-2">
     <span class="text-sm">
       <strong>{changedPriceCount} unsaved change{changedPriceCount === 1 ? '' : 's'}</strong>
-      {#if anyPriceInvalid}<span class="font-semibold text-danger"> · some values invalid</span>{/if}
+      {#if anyPriceInvalid}<span class="font-semibold text-destructive"> · some values invalid</span>{/if}
     </span>
-    <span class="muted ml-auto hidden text-xs sm:inline">Enter in a price saves it and moves to the next test.</span>
-    <Button variant="primary" class="min-h-11" disabled={!changedPriceCount || anyPriceInvalid} onclick={() => void saveAllPrices()}>
+    <span class="text-muted-foreground ml-auto hidden text-xs sm:inline">Enter in a price saves it and moves to the next test.</span>
+    <Button variant="default" class="min-h-11" disabled={!changedPriceCount || anyPriceInvalid} onclick={() => void saveAllPrices()}>
       Save all prices
     </Button>
   </div>
-</section>
+</Card>
 
-<AlertDialog
-  bind:open={removeTestOpen}
-  danger
-  title="Archive this test?"
-  description={removeTestFor ? `Archive ${removeTestFor.display_name} (${removeTestFor.local_code})? It will no longer be offered for new orders. Past orders and results stay intact.` : ''}
-  confirmLabel={removingTest ? 'Archiving…' : 'Archive test'}
-  onConfirm={() => void submitRemoveTest()}
-/>
+<AlertDialog.Root bind:open={removeTestOpen}>
+  <AlertDialog.Portal>
+    <AlertDialog.Overlay class="bg-black/50" />
+    <AlertDialog.Content class="w-[min(92vw,440px)] bg-card text-card-foreground p-5 gap-0 data-[size=default]:max-w-[440px] data-[size=default]:sm:max-w-[440px]">
+      <AlertDialog.Header class="text-left place-items-start">
+        <AlertDialog.Title class="text-lg font-semibold">Archive this test?</AlertDialog.Title>
+        {#if removeTestFor}<AlertDialog.Description>Archive {removeTestFor.display_name} ({removeTestFor.local_code})? It will no longer be offered for new orders. Past orders and results stay intact.</AlertDialog.Description>{/if}
+      </AlertDialog.Header>
+      <AlertDialog.Footer class="mx-0 mb-0 mt-5 border-t-0 bg-transparent p-0 rounded-none flex-row justify-end">
+        <AlertDialog.Cancel>Cancel</AlertDialog.Cancel>
+        <AlertDialog.Action
+          variant="destructive"
+          disabled={removingTest}
+          onclick={() => {
+            void submitRemoveTest();
+            removeTestOpen = false;
+          }}>{removingTest ? 'Archiving…' : 'Archive test'}</AlertDialog.Action
+        >
+      </AlertDialog.Footer>
+    </AlertDialog.Content>
+  </AlertDialog.Portal>
+</AlertDialog.Root>

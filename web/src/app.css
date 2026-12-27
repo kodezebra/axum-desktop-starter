@@ -1,55 +1,200 @@
 @import "tailwindcss";
+@import "tw-animate-css";
 
-/* Bind the CSS-variable palette into Tailwind (v4 @theme inline: utilities
-   reference the runtime vars, so data-theme/data-palette still drive them).
-   Enables bg-surface, text-muted, border-border, bg-accent, … */
+@custom-variant dark (&:is(.dark *));
+
+/* shadcn theme (light/dark only; .dark class on <html>). Adjusted from
+   the supplied values so text pairs meet WCAG AA 4.5:1: light --primary/
+   --ring darkened (0.6404→0.5800, white-on-primary 4.74:1) and
+   --destructive darkened in both themes; dark --primary keeps the supplied
+   lightness but its foreground is black (white failed AA on it), and dark
+   --secondary / --sidebar-accent-foreground lightness tuned. Hue/chroma
+   unchanged throughout.
+   Fonts stay the bundled Plus Jakarta Sans / IBM Plex Mono faces below —
+   the stacks here only name them. Clinic semantic extensions
+   (--success/--warning/--border-strong, no shadcn equivalent) and interim
+   clinic aliases
+   (--bg/--surface/--surface2/--ink) follow the supplied vars; aliases and
+   interim @theme colours are removed once screens migrate (phase 3/4). */
+:root {
+  --background: oklch(0.9940 0 0);
+  --foreground: oklch(0 0 0);
+  --card: oklch(0.9940 0 0);
+  --card-foreground: oklch(0 0 0);
+  --popover: oklch(0.9911 0 0);
+  --popover-foreground: oklch(0 0 0);
+  --primary: oklch(0.5800 0.2153 35.9003);
+  --primary-foreground: oklch(1.0000 0 0);
+  --secondary: oklch(0.9540 0.0063 255.4755);
+  --secondary-foreground: oklch(0.1344 0 0);
+  --muted: oklch(0.9702 0 0);
+  --muted-foreground: oklch(0.4386 0 0);
+  --accent: oklch(0.9656 0.0176 39.4009);
+  --accent-foreground: oklch(0.5581 0.1911 35.3377);
+  --destructive: oklch(0.5840 0.1902 23.0704);
+  --destructive-foreground: oklch(1.0000 0 0);
+  --border: oklch(0.9300 0.0094 286.2156);
+  --input: oklch(0.9401 0 0);
+  --ring: oklch(0.5800 0.2153 35.9003);
+  --chart-1: oklch(0.5800 0.2153 35.9003);
+  --chart-2: oklch(0.8231 0.0995 30.7543);
+  --chart-3: oklch(0.7336 0.1758 50.5517);
+  --chart-4: oklch(0.5828 0.1809 259.7276);
+  --chart-5: oklch(0.8860 0.1230 84.7452);
+  --sidebar: oklch(0.9777 0.0051 247.8763);
+  --sidebar-foreground: oklch(0 0 0);
+  --sidebar-primary: oklch(0 0 0);
+  --sidebar-primary-foreground: oklch(1.0000 0 0);
+  --sidebar-accent: oklch(0.9563 0.0228 41.4107);
+  --sidebar-accent-foreground: oklch(0 0 0);
+  --sidebar-border: oklch(0.9401 0 0);
+  --sidebar-ring: oklch(0 0 0);
+  --font-sans: Plus Jakarta Sans, sans-serif;
+  --font-serif: Lora, serif;
+  --font-mono: IBM Plex Mono, monospace;
+  --radius: 1.4rem;
+  --shadow-x: 0;
+  --shadow-y: 1px;
+  --shadow-blur: 3px;
+  --shadow-spread: 0px;
+  --shadow-opacity: 0.1;
+  --shadow-color: oklch(0 0 0);
+  --shadow-2xs: 0 1px 3px 0px hsl(0 0% 0% / 0.05);
+  --shadow-xs: 0 1px 3px 0px hsl(0 0% 0% / 0.05);
+  --shadow-sm: 0 1px 3px 0px hsl(0 0% 0% / 0.10), 0 1px 2px -1px hsl(0 0% 0% / 0.10);
+  --shadow: 0 1px 3px 0px hsl(0 0% 0% / 0.10), 0 1px 2px -1px hsl(0 0% 0% / 0.10);
+  --shadow-md: 0 1px 3px 0px hsl(0 0% 0% / 0.10), 0 2px 4px -1px hsl(0 0% 0% / 0.10);
+  --shadow-lg: 0 1px 3px 0px hsl(0 0% 0% / 0.10), 0 4px 6px -1px hsl(0 0% 0% / 0.10);
+  --shadow-xl: 0 1px 3px 0px hsl(0 0% 0% / 0.10), 0 8px 10px -1px hsl(0 0% 0% / 0.10);
+  --shadow-2xl: 0 1px 3px 0px hsl(0 0% 0% / 0.25);
+  --tracking-normal: 0em;
+  --spacing: 0.27rem;
+  --border-strong: color-mix(in oklch, var(--foreground) 30%, var(--background));
+  --success: #067647;
+  --warning: #b54708;
+}
+
+.dark {
+  --background: oklch(0.1448 0 0);
+  --foreground: oklch(0.9551 0 0);
+  --card: oklch(0.1822 0 0);
+  --card-foreground: oklch(0.9551 0 0);
+  --popover: oklch(0.2138 0.0019 286.2347);
+  --popover-foreground: oklch(0.9551 0 0);
+  --primary: oklch(0.6404 0.2153 35.9003);
+  --primary-foreground: oklch(0 0 0);
+  --secondary: oklch(0.5490 0.1905 35.5743);
+  --secondary-foreground: oklch(0.9551 0 0);
+  --muted: oklch(0.2570 0.0037 286.1360);
+  --muted-foreground: oklch(0.6731 0 0);
+  --accent: oklch(0.3734 0.1246 36.3840);
+  --accent-foreground: oklch(0.9970 0 0);
+  --destructive: oklch(0.5840 0.1781 22.7836);
+  --destructive-foreground: oklch(1.0000 0 0);
+  --border: oklch(0.2393 0 0);
+  --input: oklch(0.3523 0 0);
+  --ring: oklch(0.6404 0.2153 35.9003);
+  --chart-1: oklch(0.6404 0.2153 35.9003);
+  --chart-2: oklch(0.8565 0.1745 94.9076);
+  --chart-3: oklch(0.8077 0.1035 19.5706);
+  --chart-4: oklch(0.6691 0.1569 260.1063);
+  --chart-5: oklch(0.8860 0.1230 84.7452);
+  --sidebar: oklch(0.1822 0 0);
+  --sidebar-foreground: oklch(0.9551 0 0);
+  --sidebar-primary: oklch(0.6404 0.2153 35.9003);
+  --sidebar-primary-foreground: oklch(0 0 0);
+  --sidebar-accent: oklch(0.2562 0.0765 39.7885);
+  --sidebar-accent-foreground: oklch(0.6550 0.2032 35.1825);
+  --sidebar-border: oklch(0.3289 0.0092 268.3843);
+  --sidebar-ring: oklch(0.6404 0.2153 35.9003);
+  --font-sans: Plus Jakarta Sans, sans-serif;
+  --font-serif: Lora, serif;
+  --font-mono: IBM Plex Mono, monospace;
+  --radius: 1.4rem;
+  --shadow-x: 0;
+  --shadow-y: 1px;
+  --shadow-blur: 3px;
+  --shadow-spread: 0px;
+  --shadow-opacity: 0.1;
+  --shadow-color: oklch(0 0 0);
+  --shadow-2xs: 0 1px 3px 0px hsl(0 0% 0% / 0.05);
+  --shadow-xs: 0 1px 3px 0px hsl(0 0% 0% / 0.05);
+  --shadow-sm: 0 1px 3px 0px hsl(0 0% 0% / 0.10), 0 1px 2px -1px hsl(0 0% 0% / 0.10);
+  --shadow: 0 1px 3px 0px hsl(0 0% 0% / 0.10), 0 1px 2px -1px hsl(0 0% 0% / 0.10);
+  --shadow-md: 0 1px 3px 0px hsl(0 0% 0% / 0.10), 0 2px 4px -1px hsl(0 0% 0% / 0.10);
+  --shadow-lg: 0 1px 3px 0px hsl(0 0% 0% / 0.10), 0 4px 6px -1px hsl(0 0% 0% / 0.10);
+  --shadow-xl: 0 1px 3px 0px hsl(0 0% 0% / 0.10), 0 8px 10px -1px hsl(0 0% 0% / 0.10);
+  --shadow-2xl: 0 1px 3px 0px hsl(0 0% 0% / 0.25);
+  --border-strong: color-mix(in oklch, var(--foreground) 30%, var(--background));
+  --success: #32d583;
+  --warning: #fdb022;
+}
+
 @theme inline {
-  --color-bg: var(--bg);
-  --color-surface: var(--surface);
-  --color-surface-2: var(--surface2);
-  --color-ink: var(--ink);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
   --color-muted: var(--muted);
-  --color-border: var(--border);
-  --color-border-strong: var(--border-strong);
+  --color-muted-foreground: var(--muted-foreground);
   --color-accent: var(--accent);
-  --color-accent-ink: var(--accent-ink);
-  --color-accent-ink-text: var(--accent-ink-text);
-  --color-accent-soft: var(--accent-soft);
-  --color-danger: var(--danger);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+
+  --font-sans: var(--font-sans);
+  --font-mono: var(--font-mono);
+  --font-serif: var(--font-serif);
+
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+
+  --shadow-2xs: var(--shadow-2xs);
+  --shadow-xs: var(--shadow-xs);
+  --shadow-sm: var(--shadow-sm);
+  --shadow: var(--shadow);
+  --shadow-md: var(--shadow-md);
+  --shadow-lg: var(--shadow-lg);
+  --shadow-xl: var(--shadow-xl);
+  --shadow-2xl: var(--shadow-2xl);
+
+  /* Clinic extensions kept permanently (no shadcn equivalent). */
+  --color-border-strong: var(--border-strong);
   --color-success: var(--success);
   --color-warning: var(--warning);
-  --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-  /* Data face: numbers, IDs and lab values only (never prose/headings),
-     so every LAN machine renders digits identically. */
-  --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
 
-  /* shadcn-svelte token bridge: aliases onto the clinic palette above so
-     copied shadcn components inherit our light/dark/contrast themes and
-     all four accent palettes without duplicating colour definitions. */
-  --color-background: var(--bg);
-  --color-foreground: var(--ink);
-  --color-card: var(--surface);
-  --color-card-foreground: var(--ink);
-  --color-popover: var(--surface);
-  --color-popover-foreground: var(--ink);
-  --color-primary: var(--accent);
-  --color-primary-foreground: var(--accent-ink);
-  --color-secondary: var(--surface2);
-  --color-secondary-foreground: var(--ink);
-  --color-muted-foreground: var(--muted);
-  --color-accent-foreground: var(--accent-ink);
-  --color-destructive: var(--danger);
-  --color-destructive-foreground: var(--accent-ink);
-  --color-input: var(--border);
-  --color-ring: var(--accent);
-  --color-sidebar: var(--surface);
-  --color-sidebar-foreground: var(--ink);
-  --color-sidebar-primary: var(--accent);
-  --color-sidebar-primary-foreground: var(--accent-ink);
-  --color-sidebar-accent: var(--accent-soft);
-  --color-sidebar-accent-foreground: var(--accent-ink-text);
-  --color-sidebar-border: var(--border);
-  --color-sidebar-ring: var(--accent);
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground;
+  }
 }
 
 /* Plus Jakarta Sans — same bundled subset as the desktop egui app
@@ -95,288 +240,34 @@
   font-display: swap;
 }
 
-/* Palette borrowed from Desktop DrOryx (crates/app-egui/src/theme.rs
-   LIGHT/DARK, AA-checked there). Contrast theme intentionally untouched
-   for now. --accent-ink-text is the derived accent-as-text colour
-   (desktop accent_ink()); --accent-ink is text drawn on --accent. */
-:root {
-  --radius: 0.5rem;
-  --bg: #f6f6f4;
-  --surface: #ffffff;
-  --surface2: #e5e0d8;
-  --ink: #262626;
-  --muted: #52525b;
-  --border: #e7e5e4;
-  --border-strong: #78716c;
-  --accent: #c75109;
-  --accent-ink: #ffffff;
-  --accent-ink-text: #a94508;
-  --accent-soft: #f7e7dd;
-  --danger: #b42318;
-  --success: #067647;
-  --warning: #b54708;
-}
-html[data-theme='dark'] {
-  --bg: #171412;
-  --surface: #211d1b;
-  --surface2: #2e2825;
-  --ink: #f5f0ea;
-  --muted: #a79e96;
-  --border: #3a332e;
-  --border-strong: #8a7f76;
-  --accent: #ea7b32;
-  --accent-ink: #000000;
-  --accent-ink-text: #ea7e36;
-  --accent-soft: #452e1f;
-  --danger: #f97066;
-  --success: #32d583;
-  --warning: #fdb022;
-}
-/* Accent palettes (Settings → Appearance). Only the accent family changes;
-   warm neutrals + semantic colours stay shared, and the contrast block
-   below still wins over these (it comes later), so Contrast is untouched.
-   --accent-soft = surface mixed with accent (14% light / 18% dark, desktop
-   rule); --accent-ink-text derived until ≥4.5:1 on bg/surface/alt/soft. */
-html[data-palette='forest'] {
-  --accent: #1b5e43;
-  --accent-ink: #ffffff;
-  --accent-ink-text: #1b5e43;
-  --accent-soft: #dfe8e5;
-}
-html[data-palette='forest'][data-theme='dark'] {
-  --accent: #63c08a;
-  --accent-ink: #000000;
-  --accent-ink-text: #63c08a;
-  --accent-soft: #2d3a2f;
-}
-html[data-palette='plum'] {
-  --accent: #5b2a86;
-  --accent-ink: #ffffff;
-  --accent-ink-text: #5b2a86;
-  --accent-soft: #e8e1ee;
-}
-html[data-palette='plum'][data-theme='dark'] {
-  --accent: #c9a3ec;
-  --accent-ink: #000000;
-  --accent-ink-text: #c9a3ec;
-  --accent-soft: #3f3541;
-}
-html[data-palette='rose'] {
-  --accent: #be3455;
-  --accent-ink: #ffffff;
-  --accent-ink-text: #b53251;
-  --accent-soft: #f6e3e7;
-}
-html[data-palette='rose'][data-theme='dark'] {
-  --accent: #f28ca8;
-  --accent-ink: #000000;
-  --accent-ink-text: #f28ca8;
-  --accent-soft: #473134;
-}
-html[data-theme='contrast'] {
-  --bg: #ffffff;
-  --surface: #ffffff;
-  --surface2: #f0f0f0;
-  --ink: #000000;
-  --muted: #222222;
-  --border: #000000;
-  --accent: #004d25;
-  --accent-ink: #ffffff;
-  --accent-ink-text: #004d25;
-  --danger: #b00020;
-  /* Aliases so light/dark semantic roles don't break the contrast theme;
-     values AA-checked against its white/#f0f0f0 surfaces. */
-  --border-strong: #595959;
-  --accent-soft: #dbe6e0;
-  --success: #067647;
-  --warning: #b54708;
-}
-
 html,
 body,
 #app {
   height: 100%;
 }
 body {
-  background: var(--bg);
-  color: var(--ink);
   font-family: 'Plus Jakarta Sans', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   font-size: 14px;
 }
 
-.card {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  padding: 16px;
+/* Table density setting (Settings -> Appearance) on shadcn table slots;
+   comfortable = family defaults. */
+html[data-density='compact'] [data-slot='table-cell'] {
+  padding-top: 6px;
+  padding-bottom: 6px;
 }
-.btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  border: 1px solid var(--border);
-  background: var(--surface);
-  color: var(--ink);
-  border-radius: 8px;
-  padding: 6px 12px;
-  font-size: 13px;
-  font-weight: 550;
-  cursor: pointer;
-  white-space: nowrap;
+html[data-density='compact'] [data-slot='table-head'] {
+  padding-top: 6px;
+  padding-bottom: 6px;
 }
-.btn:hover {
-  background: var(--surface2);
+html[data-density='large'] [data-slot='table-cell'] {
+  padding-top: 14px;
+  padding-bottom: 14px;
 }
-.btn:disabled {
-  opacity: 0.5;
-  cursor: default;
+html[data-density='large'] [data-slot='table-head'] {
+  padding-top: 10px;
+  padding-bottom: 10px;
 }
-.btn-primary {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: var(--accent-ink);
-}
-.btn-primary:hover {
-  background: var(--accent);
-  filter: brightness(1.08);
-}
-.btn-danger {
-  color: var(--danger);
-  border-color: var(--danger);
-}
-.btn-sm {
-  padding: 3px 8px;
-  font-size: 12px;
-  border-radius: 6px;
-}
-.btn-lg {
-  padding: 9px 16px;
-  font-size: 14px;
-}
-.btn-ghost {
-  background: transparent;
-  border-color: transparent;
-  color: var(--accent-ink-text);
-}
-.btn-ghost:hover {
-  background: var(--accent-soft);
-}
-.input,
-select.input,
-textarea.input {
-  background: var(--surface);
-  color: var(--ink);
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  padding: 7px 10px;
-  font-size: 13px;
-}
-.input:focus {
-  outline: 2px solid var(--accent);
-  outline-offset: 0;
-}
-.input:disabled {
-  opacity: 0.55;
-  cursor: not-allowed;
-}
-/* Lab bench entry cells (touchscreen + keyboard): resting state must read
-   as editable at a glance — tinted fill, strong border, 44px touch height,
-   15px text so caret/tap precision stays comfortable. Scoped to Lab tables
-   and detail forms; the shared .input look elsewhere is unchanged. */
-.input.cell-input {
-  background: var(--surface2);
-  border: 1px solid var(--border-strong);
-  min-height: 44px;
-  padding: 8px 12px;
-  font-size: 15px;
-}
-.input.cell-input:hover {
-  border-color: var(--accent-ink-text);
-}
-.input.cell-input:disabled {
-  background: var(--surface);
-  border-style: dashed;
-}
-/* Width lives in the components layer so width utilities (w-44, w-full, …)
-   win over it; plain .input elements still stretch to their field. */
-@layer components {
-  .input {
-    width: 100%;
-  }
-}
-.label {
-  display: block;
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--muted);
-  margin-bottom: 4px;
-}
-.field {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-table.tbl {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 13px;
-}
-table.tbl th {
-  text-align: left;
-  font-size: 11px;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  color: var(--muted);
-  border-bottom: 1px solid var(--border);
-  padding: 8px 12px;
-}
-table.tbl td {
-  border-bottom: 1px solid var(--border);
-  padding: 9px 12px;
-  vertical-align: top;
-}
-table.tbl tr:last-child td {
-  border-bottom: none;
-}
-/* Table density setting (Settings → Appearance); comfortable = base above. */
-html[data-density='compact'] table.tbl td {
-  padding: 6px 10px;
-}
-html[data-density='compact'] table.tbl th {
-  padding: 6px 10px;
-}
-html[data-density='large'] table.tbl td {
-  padding: 14px 14px;
-}
-html[data-density='large'] table.tbl th {
-  padding: 10px 14px;
-}
-table.tbl tbody tr[data-selected='true'] {
-  background: var(--accent-soft);
-}
-/* Lab entry tables: comfortable floor. Tighter cell padding compensates for
-   the 44px entry inputs so rows stay ~56px (not generous); the Compact
-   density setting is clamped up to this floor here, Large still applies.
-   Placed after the density rules so these win at equal specificity. */
-table.tbl-entry {
-  font-size: 14px;
-}
-table.tbl-entry td {
-  padding: 6px 12px;
-}
-html[data-density='compact'] table.tbl-entry td {
-  padding: 6px 12px;
-}
-table.tbl-entry tbody tr:hover {
-  background: var(--surface2);
-}
-table.tbl-entry tbody tr:focus-within {
-  background: var(--accent-soft);
-}
-/* Internal horizontal scroll for wide tables so the page never scrolls
-   sideways. The sticky variant pins the header in max-height wrappers. */
 .table-wrap {
   max-width: 100%;
   overflow-x: auto;
@@ -385,88 +276,7 @@ table.tbl-entry tbody tr:focus-within {
   position: sticky;
   top: 0;
   z-index: 1;
-  background: var(--surface);
-}
-.badge {
-  display: inline-block;
-  border: 1px solid var(--border);
-  /* surface, not surface2: desktop AA guarantees for success/warning
-     cover bg/surface only — on surface2 light text drops below 4.5:1. */
-  background: var(--surface);
-  border-radius: 999px;
-  padding: 1px 8px;
-  font-size: 11px;
-  font-weight: 600;
-}
-.badge-ok {
-  border-color: var(--success);
-  color: var(--success);
-}
-.badge-warn {
-  border-color: var(--warning);
-  color: var(--warning);
-}
-.badge-bad {
-  border-color: var(--danger);
-  color: var(--danger);
-}
-/* Quiet per-row status dots (unsaved/invalid) for inline-edit tables. */
-.status-dot {
-  display: inline-block;
-  height: 10px;
-  width: 10px;
-  border-radius: 9999px;
-}
-.status-dot-warn {
-  background: var(--warning);
-}
-.status-dot-bad {
-  background: var(--danger);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--danger) 25%, transparent);
-}
-.navitem {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  width: 100%;
-  text-align: left;
-  padding: 8px 10px;
-  border-radius: 8px;
-  border: none;
-  background: transparent;
-  color: var(--ink);
-  font-size: 14px;
-  cursor: pointer;
-}
-.navitem:hover {
-  background: var(--surface2);
-}
-.navitem.active {
-  background: var(--accent-soft);
-  color: var(--accent-ink-text);
-  font-weight: 600;
-  box-shadow: inset 3px 0 0 var(--accent);
-}
-.navgroup {
-  padding: 12px 10px 4px;
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--muted);
-}
-/* Touch devices get 44px targets; mouse-driven desktop keeps dense sizing. */
-@media (pointer: coarse) {
-  .btn,
-  .btn-sm,
-  .bits-tabs-trigger,
-  .input {
-    min-height: 44px;
-  }
-  .btn-sm {
-    padding-top: 10px;
-    padding-bottom: 10px;
-  }
+  background: var(--card);
 }
 @media (prefers-reduced-motion: reduce) {
   *,
@@ -480,7 +290,7 @@ table.tbl-entry tbody tr:focus-within {
 }
 /* Visible keyboard focus everywhere (inputs already have their own ring). */
 :focus-visible {
-  outline: 2px solid var(--accent-ink-text);
+  outline: 2px solid var(--accent-foreground);
   outline-offset: 2px;
 }
 #main-content:focus {
@@ -491,8 +301,8 @@ table.tbl-entry tbody tr:focus-within {
   left: -9999px;
   top: 8px;
   z-index: 70;
-  background: var(--accent);
-  color: var(--accent-ink);
+  background: var(--primary);
+  color: var(--primary-foreground);
   border-radius: 8px;
   padding: 6px 12px;
   font-size: 13px;
@@ -502,128 +312,24 @@ table.tbl-entry tbody tr:focus-within {
 .skip-link:focus-visible {
   left: 8px;
 }
-/* bits-ui dropdown menus (notifications, account) */
-.menu-content {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  box-shadow: 0 12px 32px rgb(0 0 0 / 0.18);
-  padding: 4px;
-  z-index: 50;
+/* Sign-in card: roomier than the standard Card padding; compact on short
+   viewports (small laptop windows, landscape phones, the in-app zoom) so
+   sign-in fits without scrolling wherever possible. */
+.login-card {
+  padding: 28px;
 }
-.menu-item {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 7px 8px;
-  border-radius: 8px;
-  font-size: 13px;
-  color: var(--ink);
-  cursor: pointer;
+@media (max-height: 640px) {
+  .login-card {
+    padding: 18px 20px;
+  }
 }
-.menu-item[data-highlighted] {
-  background: var(--accent-soft);
-}
-.menu-note {
-  display: flex;
-  gap: 8px;
-  align-items: flex-start;
-  padding: 6px 8px;
-  font-size: 13px;
-}
-.menu-separator {
-  height: 1px;
-  background: var(--border);
-  margin: 4px 2px;
-}
-.muted {
-  color: var(--muted);
-}
-
-/* bits-ui primitive states (headless parts get state via data attrs) */
-.bits-select-item[data-highlighted] {
-  background: var(--accent-soft);
-}
-/* bits-ui Command (lab test typeahead): keyboard/hover active item */
-.bits-command-item[data-selected='true'] {
-  background: var(--accent-soft);
-}
-.bits-switch[data-state='checked'] {
-  background: var(--accent) !important;
-  border-color: var(--accent) !important;
-}
-.bits-switch-thumb {
-  transition: transform 0.15s ease;
-}
-.bits-switch[data-state='checked'] .bits-switch-thumb {
-  transform: translateX(20px);
-}
-.bits-tabs-list {
-  display: inline-flex;
-  max-width: 100%;
-  overflow-x: auto;
-  gap: 4px;
-  border: 1px solid var(--border);
-  background: var(--surface);
-  border-radius: 10px;
-  padding: 4px;
-}
-.bits-tabs-trigger {
-  border: none;
-  background: transparent;
-  color: var(--ink);
-  border-radius: 7px;
-  padding: 6px 14px;
-  font-size: 13px;
-  font-weight: 550;
-  cursor: pointer;
-}
-.bits-tabs-trigger[data-state='active'] {
-  background: var(--accent-soft);
-  color: var(--accent-ink-text);
-}
-/* bits-ui Calendar (inside DatePicker popover) */
-.bits-calendar {
-  color: var(--ink);
-  font-size: 13px;
-}
-.bits-calendar table {
-  border-collapse: collapse;
-}
-.bits-calendar td,
-.bits-calendar th {
-  padding: 0;
-  text-align: center;
-}
-/* bits-ui v2 renders days as divs tagged data-bits-day, not <button>s. */
-.bits-calendar [data-bits-day] {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  height: 2.25rem;
-  width: 2.25rem;
-  margin: 0 auto;
-  border-radius: 6px;
-  font-size: 13px;
-  cursor: pointer;
-  color: var(--ink);
-}
-.bits-calendar [data-bits-day]:hover:not([data-disabled]) {
-  background: var(--surface2);
-}
-.bits-calendar [data-bits-day][data-selected] {
-  background: var(--accent);
-  color: var(--accent-ink);
-  font-weight: 600;
-}
-.bits-calendar [data-bits-day][data-today]:not([data-selected]) {
-  outline: 1px solid var(--border-strong);
-}
-.bits-calendar [data-bits-day][data-outside-month] {
-  color: var(--muted);
-  opacity: 0.5;
-}
-.bits-calendar [data-bits-day][data-disabled] {
-  opacity: 0.35;
-  cursor: default;
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

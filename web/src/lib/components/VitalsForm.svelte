@@ -1,10 +1,12 @@
 <script lang="ts">
-  import { Activity, TriangleAlert } from 'lucide-svelte';
-  import Button from './ui/Button.svelte';
+  import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from './ui/table/index.js';
+  import { Activity, TriangleAlert, LoaderCircle } from '@lucide/svelte';
+  import { Button } from './ui/button/index.js';
   import Field from './ui/Field.svelte';
   import { showToast } from '../store.svelte';
   import { DEFAULT_VITALS, loadVitalsDefaults } from '../vitalsDefaults';
   import type { VitalsDefaults } from '../api';
+  import { Input } from './ui/input/index.js';
 
   /**
    * Shared vitals entry: consultation (clinician adds/updates) and
@@ -253,11 +255,11 @@
 </script>
 
 {#if draftKey && coreDirty}
-  <p class="muted mb-2 text-xs">Draft saved locally{draftSavedAt ? ` · ${draftSavedAt}` : ''} — restored if you leave and return.</p>
+  <p class="text-muted-foreground mb-2 text-xs">Draft saved locally{draftSavedAt ? ` · ${draftSavedAt}` : ''} — restored if you leave and return.</p>
 {/if}
 {#if showComplaint}
   <Field label="Chief complaint (optional)" forId="{idPrefix}-complaint">
-    <input id="{idPrefix}-complaint" class="input cell-input" list="{idPrefix}-complaint-list" bind:value={complaint} oninput={() => (skipDraft = false)} placeholder="e.g. fever two days, abdominal pain…" />
+    <Input id="{idPrefix}-complaint" class="min-h-11 text-[15px]" list="{idPrefix}-complaint-list" bind:value={complaint} oninput={() => (skipDraft = false)} placeholder="e.g. fever two days, abdominal pain…" />
     <datalist id="{idPrefix}-complaint-list">
       {#each COMPLAINTS as c (c)}<option value={c}></option>{/each}
     </datalist>
@@ -265,50 +267,41 @@
 {/if}
 <form class="{showComplaint ? 'mt-2' : ''}" onsubmit={submit}>
   <div class="overflow-x-auto">
-    <table class="tbl tbl-entry">
-      <thead>
-        <tr>
-          <th scope="col">Vital</th>
-          <th scope="col">Reference</th>
-          <th scope="col">Value</th>
-          <th scope="col" class="w-10"><span class="sr-only">Flag</span></th>
-        </tr>
-      </thead>
-      <tbody>
+    <Table>
+      <TableHeader>
+        <TableRow>
+          <TableHead scope="col">Vital</TableHead>
+          <TableHead scope="col">Reference</TableHead>
+          <TableHead scope="col">Value</TableHead>
+          <TableHead scope="col" class="w-10"><span class="sr-only">Flag</span></TableHead>
+        </TableRow>
+      </TableHeader>
+      <TableBody>
         {#each ROWS as row, i (row.key)}
           {@const flag = rowFlag(row.key)}
-          <tr>
-            <td><span class="font-medium">{row.label}</span></td>
-            <td class="muted font-mono text-xs">{refFor(row.key)}</td>
-            <td>
-              <input
-                id={`${idPrefix}-${row.suffix}`}
-                class="input cell-input font-mono tabular-nums w-36"
-                type="text"
-                inputmode="decimal"
-                aria-label={row.label}
-                bind:value={fields[row.key]}
-                oninput={() => (skipDraft = false)}
-                onkeydown={(e) => onVitalKeydown(e, i)}
-              />
-            </td>
-            <td class="w-10 text-center">
+          <TableRow>
+            <TableCell><span class="font-medium">{row.label}</span></TableCell>
+            <TableCell class="text-muted-foreground font-mono text-xs">{refFor(row.key)}</TableCell>
+            <TableCell>
+              <Input id={`${idPrefix}-${row.suffix}`} class="min-h-11 text-[15px] font-mono tabular-nums w-36" type="text" inputmode="decimal" aria-label={row.label} bind:value={fields[row.key]} oninput={() => (skipDraft = false)} onkeydown={(e) => onVitalKeydown(e, i)} />
+            </TableCell>
+            <TableCell class="w-10 text-center">
               {#if flag}
-                <span class={`status-dot ${flag.bad ? 'status-dot-bad' : 'status-dot-warn'}`} title={flag.label} aria-hidden="true"></span>
+                <span class={`h-2.5 w-2.5 shrink-0 rounded-full ${flag.bad ? 'bg-destructive shadow-[0_0_0_3px_color-mix(in_srgb,var(--destructive)_25%,transparent)]' : 'bg-warning'}`} title={flag.label} aria-hidden="true"></span>
                 <span class="sr-only">{flag.label}</span>
               {/if}
-            </td>
-          </tr>
+            </TableCell>
+          </TableRow>
         {/each}
-      </tbody>
-    </table>
+      </TableBody>
+    </Table>
   </div>
   <div class="mt-2 flex flex-wrap items-center gap-2 border-t border-border pt-2">
     <span class="text-sm"><strong>{enteredCount} of {ROWS.length} entered</strong></span>
-    <span class="muted ml-auto hidden text-xs sm:inline">Enter moves to the next vital.</span>
-    <Button variant="primary" type="submit" loading={saving}><Activity size={14} aria-hidden="true" /> {saving ? 'Recording…' : submitLabel}</Button>
+    <span class="text-muted-foreground ml-auto hidden text-xs sm:inline">Enter moves to the next vital.</span>
+    <Button variant="default" type="submit" disabled={saving} aria-busy={saving || undefined}>{#if saving}<LoaderCircle class="animate-spin" />{/if}<Activity size={14} aria-hidden="true" /> {saving ? 'Recording…' : submitLabel}</Button>
   </div>
 </form>
 {#if warnings.length}
-  <p class="mt-2 flex items-center gap-1 text-xs font-semibold text-danger"><TriangleAlert size={13} aria-hidden="true" /> Check: {warnings.join(' · ')}</p>
+  <p class="mt-2 flex items-center gap-1 text-xs font-semibold text-destructive"><TriangleAlert size={13} aria-hidden="true" /> Check: {warnings.join(' · ')}</p>
 {/if}

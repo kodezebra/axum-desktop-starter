@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { Card } from '../lib/components/ui/card/index.js';
+  import { Label } from '../lib/components/ui/label/index.js';
   import {
     cancelAppointment,
     cancelQueue,
@@ -24,18 +26,25 @@
     type QueueEntryView,
   } from '../lib/api';
   import PatientPicker from '../lib/components/PatientPicker.svelte';
-  import Button from '../lib/components/ui/Button.svelte';
+  import { Button } from '../lib/components/ui/button/index.js';
   import Field from '../lib/components/ui/Field.svelte';
-  import Tabs from '../lib/components/ui/Tabs.svelte';
+  import * as Tabs from '../lib/components/ui/tabs/index.js';
   import DatePicker from '../lib/components/ui/DatePicker.svelte';
-  import Badge, { badgeVariant } from '../lib/components/ui/Badge.svelte';
-  import SegmentedControl from '../lib/components/ui/SegmentedControl.svelte';
+  import { badgeVariant } from '../lib/statusBadge.js';
+import { Badge } from '../lib/components/ui/badge/index.js';
+  import * as ToggleGroup from '../lib/components/ui/toggle-group/index.js';
   import VitalsForm from '../lib/components/VitalsForm.svelte';
   import { roleCan, selectPatient, showToast, store } from '../lib/store.svelte';
-  import SearchInput from '../lib/components/ui/SearchInput.svelte';
+  import { Input } from '../lib/components/ui/input/index.js';
+  let searchRef = $state<HTMLInputElement | null>(null);
+  let searchRef2 = $state<HTMLInputElement | null>(null);
   import { createQuery, useQueryClient } from '@tanstack/svelte-query';
-  import { ArrowLeft, ChevronRight, MoreHorizontal, Plus, TriangleAlert } from 'lucide-svelte';
-  import Dialog from '../lib/components/ui/Dialog.svelte';
+  import { ArrowLeft, ChevronRight, MoreHorizontal, Plus, TriangleAlert, LoaderCircle, X } from '@lucide/svelte';
+  import * as Dialog from '../lib/components/ui/dialog/index.js';
+  import * as AlertDialog from '../lib/components/ui/alert-dialog/index.js';
+  import { focusFirstField } from '../lib/utils.js';
+  let discardWalkin = $state(false);
+  let discardAppt = $state(false);
   import * as DropdownMenu from '../lib/components/ui/dropdown-menu/index.js';
 
   let tab = $state('queue');
@@ -456,7 +465,7 @@
 {#snippet allergyBadge(q: QueueEntryView)}
   {#if q.allergies}
     <span
-      class="inline-flex items-center gap-1 rounded-full border border-danger px-1.5 py-0.5 text-[11px] font-semibold text-danger"
+      class="inline-flex items-center gap-1 rounded-full border border-destructive px-1.5 py-0.5 text-[11px] font-semibold text-destructive"
       title={q.allergies}
     >
       <TriangleAlert size={11} aria-hidden="true" /> Allergy<span class="sr-only">: {q.allergies}</span>
@@ -471,32 +480,32 @@
 {/snippet}
 
 {#snippet waitBar(w: { mins: number; over: boolean; pct: number })}
-  <span class={`font-mono tabular-nums ${w.over ? 'font-semibold text-danger' : ''}`}>
+  <span class={`font-mono tabular-nums ${w.over ? 'font-semibold text-destructive' : ''}`}>
     {w.mins}m{#if w.over} <span class="text-xs font-semibold">over {WAIT_TARGET_MIN} min</span>{/if}
   </span>
-  <span class="mt-1 block h-1.5 w-16 overflow-hidden rounded bg-surface-2" aria-hidden="true">
-    <span class="block h-full {w.over ? 'bg-danger' : 'bg-accent'}" style="width:{w.pct}%"></span>
+  <span class="mt-1 block h-1.5 w-16 overflow-hidden rounded bg-secondary" aria-hidden="true">
+    <span class="block h-full {w.over ? 'bg-destructive' : 'bg-primary'}" style="width:{w.pct}%"></span>
   </span>
 {/snippet}
 
 
 {#snippet queuePanel()}
   {#if triageEntry}
-    <section class="card scroll-mt-2" bind:this={detailEl}>
-      <div class="sticky top-0 z-10 -mx-4 -mt-4 mb-3 flex flex-wrap items-center gap-2 border-b border-border bg-surface px-4 pt-4 pb-3">
-        <Button class="min-h-11" onclick={closeTriage}><ArrowLeft size={14} aria-hidden="true" /> Queue</Button>
+    <Card class="gap-0 p-4 scroll-mt-2" bind:ref={detailEl}>
+      <div class="sticky top-0 z-10 -mx-4 -mt-4 mb-3 flex flex-wrap items-center gap-2 border-b border-border bg-card px-4 pt-4 pb-3">
+        <Button variant="secondary" class="min-h-11" onclick={closeTriage}><ArrowLeft size={14} aria-hidden="true" /> Queue</Button>
         <h2 id="qu-triage-heading" tabindex="-1" bind:this={triageHeading} class="font-semibold">
-          {triageEntry.patient_name} <span class="muted text-sm font-normal">{triageEntry.patient_number}</span>
+          {triageEntry.patient_name} <span class="text-muted-foreground text-sm font-normal">{triageEntry.patient_number}</span>
         </h2>
         {@render allergyBadge(triageEntry)}
         {@render priorityBadge(triageEntry)}
         <span class="ml-auto text-right">{@render waitBar(waitInfo(triageEntry))}</span>
       </div>
-      <p class="muted text-sm">
+      <p class="text-muted-foreground text-sm">
         {triageEntry.department || 'General'} · {triageEntry.priority} · {triageEntry.status.replaceAll('_', ' ')}
       </p>
       {#if triageEntry.chief_complaint || triageEntry.vitals_summary}
-        <p class="muted mt-1 text-sm">
+        <p class="text-muted-foreground mt-1 text-sm">
           {#if triageEntry.chief_complaint}Complaint: “{triageEntry.chief_complaint}”{/if}
           {#if triageEntry.vitals_summary}
             {#if triageEntry.chief_complaint} · {/if}Latest: {triageEntry.vitals_summary}{#if triageEntry.vitals_recorded_at} · {fmtDate(triageEntry.vitals_recorded_at)}{/if}
@@ -505,38 +514,38 @@
       {/if}
       {#if triageEntry.status === 'IN_PROGRESS'}
         <div class="mt-3 flex flex-wrap items-center gap-2">
-          <p class="text-sm"><strong>In encounter</strong> <span class="muted">· started, not yet closed</span></p>
+          <p class="text-sm"><strong>In encounter</strong> <span class="text-muted-foreground">· started, not yet closed</span></p>
           {#if canOpenConsultation}
-            <Button variant="primary" class="ml-auto min-h-11" onclick={() => { if (triageEntry.encounter_id) { store.encounterId = triageEntry.encounter_id; store.screen = 'consultation'; } }}>Open encounter</Button>
+            <Button variant="default" class="ml-auto min-h-11" onclick={() => { if (triageEntry.encounter_id) { store.encounterId = triageEntry.encounter_id; store.screen = 'consultation'; } }}>Open encounter</Button>
           {/if}
         </div>
-        <p class="muted mt-2 text-sm">
+        <p class="text-muted-foreground mt-2 text-sm">
           {#if triageEntry.vitals_summary}Vitals recorded at triage are shown above and handed to the clinician.{:else}No vitals were recorded for this visit.{/if}
         </p>
       {:else}
         <div class="mt-3 flex flex-wrap items-center gap-2 rounded-lg border border-border px-3 py-2">
           <span class="text-sm">
-            {#if triageEntry.status === 'TRIAGED'}<strong>Triaged ✓</strong> <span class="muted">· {canOpenConsultation ? 'next: start the encounter' : 'ready for the clinician'}</span>
-            {:else if triageEntry.status === 'CALLED'}<strong>Patient called</strong> <span class="muted">· {canOpenConsultation ? 'next: start the encounter' : 'waiting for the clinician'}</span>
-            {:else}<strong>Waiting</strong> <span class="muted">· triage is optional</span>{/if}
+            {#if triageEntry.status === 'TRIAGED'}<strong>Triaged ✓</strong> <span class="text-muted-foreground">· {canOpenConsultation ? 'next: start the encounter' : 'ready for the clinician'}</span>
+            {:else if triageEntry.status === 'CALLED'}<strong>Patient called</strong> <span class="text-muted-foreground">· {canOpenConsultation ? 'next: start the encounter' : 'waiting for the clinician'}</span>
+            {:else}<strong>Waiting</strong> <span class="text-muted-foreground">· triage is optional</span>{/if}
           </span>
           <span class="ml-auto flex gap-2">
             {#if triageEntry.status === 'WAITING'}
-              <Button class="min-h-11" loading={pendingKey === `call:${triageEntry.id}`} disabled={anyPending} label={`Call ${who(triageEntry)}`} onclick={() => run(() => callQueue(triageEntry.id), `Called ${who(triageEntry)}`, `call:${triageEntry.id}`)}>Call</Button>
+              <Button variant="secondary" class="min-h-11" disabled={(pendingKey === `call:${triageEntry.id}`) || (anyPending)} aria-label={`Call ${who(triageEntry)}`} onclick={() => run(() => callQueue(triageEntry.id), `Called ${who(triageEntry)}`, `call:${triageEntry.id}`)} aria-busy={pendingKey === `call:${triageEntry.id}` || undefined}>{#if pendingKey === `call:${triageEntry.id}`}<LoaderCircle class="animate-spin" />{/if}Call</Button>
             {:else if triageEntry.status === 'CALLED'}
-              <Button class="min-h-11" loading={pendingKey === `call:${triageEntry.id}`} disabled={anyPending} label={`Re-call ${who(triageEntry)}`} onclick={() => run(() => callQueue(triageEntry.id), `Called ${who(triageEntry)} again`, `call:${triageEntry.id}`)}>Re-call</Button>
+              <Button variant="secondary" class="min-h-11" disabled={(pendingKey === `call:${triageEntry.id}`) || (anyPending)} aria-label={`Re-call ${who(triageEntry)}`} onclick={() => run(() => callQueue(triageEntry.id), `Called ${who(triageEntry)} again`, `call:${triageEntry.id}`)} aria-busy={pendingKey === `call:${triageEntry.id}` || undefined}>{#if pendingKey === `call:${triageEntry.id}`}<LoaderCircle class="animate-spin" />{/if}Re-call</Button>
             {/if}
             {#if canOpenConsultation}
-              <Button variant="primary" class="min-h-11" loading={pendingKey === `start:${triageEntry.id}`} disabled={anyPending} label={`Start encounter for ${who(triageEntry)}`} onclick={() => start(triageEntry)}>Start encounter</Button>
+              <Button variant="default" class="min-h-11" disabled={(pendingKey === `start:${triageEntry.id}`) || (anyPending)} aria-label={`Start encounter for ${who(triageEntry)}`} onclick={() => start(triageEntry)} aria-busy={pendingKey === `start:${triageEntry.id}` || undefined}>{#if pendingKey === `start:${triageEntry.id}`}<LoaderCircle class="animate-spin" />{/if}Start encounter</Button>
             {/if}
           </span>
         </div>
         <section class="mt-3 rounded-lg border border-border">
           <h3 class="border-b border-border px-3 py-2 text-sm font-semibold">
             {#if triageEntry.vitals_summary || triageEntry.chief_complaint}
-              Triage vitals <span class="muted font-normal">· recorded for this visit</span>
+              Triage vitals <span class="text-muted-foreground font-normal">· recorded for this visit</span>
             {:else}
-              Triage vitals <span class="muted font-normal">(optional)</span>
+              Triage vitals <span class="text-muted-foreground font-normal">(optional)</span>
             {/if}
           </h3>
           <div class="p-3">
@@ -554,27 +563,21 @@
                 />
               {/key}
             {:else}
-              <p class="muted text-sm">Loading recorded vitals…</p>
+              <p class="text-muted-foreground text-sm">Loading recorded vitals…</p>
             {/if}
-            <p class="muted mt-2 text-xs">The clinician receives these vitals when they start the encounter. Leave anything you did not measure blank.</p>
+            <p class="text-muted-foreground mt-2 text-xs">The clinician receives these vitals when they start the encounter. Leave anything you did not measure blank.</p>
           </div>
         </section>
       {/if}
       {#if isActive(triageEntry)}
         {#if confirmQueue?.id === triageEntry.id}
-          <div class="mt-3 rounded-lg border border-danger/50 bg-accent-soft p-2">
+          <div class="mt-3 rounded-lg border border-destructive/50 bg-accent p-2">
             <p class="text-sm font-medium">
               {confirmQueue.action === 'cancel' ? 'Cancel' : 'Mark no-show'} {who(triageEntry)}?
             </p>
             <div class="mt-2 flex gap-2">
-              <Button class="min-h-10 flex-1 justify-center" autofocus onclick={() => (confirmQueue = null)}>Keep</Button>
-              <Button
-                class="min-h-10 flex-1 justify-center"
-                variant="danger"
-                loading={anyPending}
-                label={`${confirmQueue.action === 'cancel' ? 'Yes, cancel visit' : 'Yes, mark no-show'} for ${who(triageEntry)}`}
-                onclick={confirmQueueRun}
-              >
+              <Button variant="secondary" class="min-h-10 flex-1 justify-center" autofocus onclick={() => (confirmQueue = null)}>Keep</Button>
+              <Button class="min-h-10 flex-1 justify-center" variant="destructive" aria-label={`${confirmQueue.action === 'cancel' ? 'Yes, cancel visit' : 'Yes, mark no-show'} for ${who(triageEntry)}`} onclick={confirmQueueRun} disabled={anyPending} aria-busy={anyPending || undefined}>{#if anyPending}<LoaderCircle class="animate-spin" />{/if}
                 Yes, {confirmQueue.action === 'cancel' ? 'cancel' : 'no-show'}
               </Button>
             </div>
@@ -583,57 +586,72 @@
           <div class="mt-3 flex flex-wrap gap-2">
             <Button class="min-h-10" variant="ghost" disabled={anyPending} onclick={() => openQueueEdit(triageEntry)}>Edit priority / department</Button>
             <Button class="min-h-10" variant="ghost" disabled={anyPending} onclick={() => (confirmQueue = { id: triageEntry.id, action: 'noshow' })}>Mark no-show</Button>
-            <Button class="min-h-10" variant="danger" disabled={anyPending} onclick={() => (confirmQueue = { id: triageEntry.id, action: 'cancel' })}>Cancel visit</Button>
+            <Button class="min-h-10" variant="destructive" disabled={anyPending} onclick={() => (confirmQueue = { id: triageEntry.id, action: 'cancel' })}>Cancel visit</Button>
           </div>
         {/if}
       {/if}
-    </section>
+    </Card>
   {:else}
-    <section class="card" bind:this={listEl}>
+    <Card class="gap-0 p-4" bind:ref={listEl}>
       <div class="mb-3 flex flex-wrap items-center gap-2">
         <h2 class="font-semibold">Today's queue</h2>
-        <span class="muted text-sm">{filteredQueue.length} shown</span>
-        <span class="muted hidden text-xs lg:inline">Called first, then EMERGENCY &gt; URGENT &gt; arrival · Auto-updates</span>
-        <SearchInput cell class="ml-auto w-full sm:w-64" placeholder="Search patient…" aria-label="Search queue" clearLabel="Clear queue search" bind:value={queueSearch} />
-        <Button variant="primary" class="min-h-11" onclick={() => (addWalkinOpen = true)}><Plus size={14} aria-hidden="true" /> Add walk-in</Button>
+        <span class="text-muted-foreground text-sm">{filteredQueue.length} shown</span>
+        <span class="text-muted-foreground hidden text-xs lg:inline">Called first, then EMERGENCY &gt; URGENT &gt; arrival · Auto-updates</span>
+        <div class="relative ml-auto flex w-full items-center sm:w-64">
+          <Input bind:ref={searchRef} bind:value={queueSearch} class="min-h-11 pr-8 text-[15px]" placeholder="Search patient…" aria-label="Search queue" />
+          {#if queueSearch}
+            <button type="button" class="absolute right-1 flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground" aria-label="Clear queue search" title="Clear queue search" onclick={() => { queueSearch = ''; searchRef?.focus(); }}>
+              <X size={14} aria-hidden="true" />
+            </button>
+          {/if}
+        </div>
+        <Button variant="default" class="min-h-11" onclick={() => (addWalkinOpen = true)}><Plus size={14} aria-hidden="true" /> Add walk-in</Button>
       </div>
       {#if prepaid}
-        <div class="mb-3 rounded-lg border border-warning bg-accent-soft p-3">
+        <div class="mb-3 rounded-lg border border-warning bg-accent p-3">
           <div class="flex flex-wrap items-center gap-2">
             <p class="font-semibold">Consultation fee — {prepaid.label} · {ugx(Number(prepaid.amount) || 0)}</p>
             {#if !showPrepaidForm}
-              <Button variant="primary" class="ml-auto min-h-10" onclick={() => (showPrepaidForm = true)}>Collect fee</Button>
+              <Button variant="default" class="ml-auto min-h-10" onclick={() => (showPrepaidForm = true)}>Collect fee</Button>
               <Button variant="ghost" class="min-h-10" onclick={() => (prepaid = null)}>Later — collect at billing</Button>
             {/if}
           </div>
           {#if showPrepaidForm}
             <form class="mt-3 space-y-3" onsubmit={collectPrepaid}>
               <div>
-                <span class="label">Method</span>
-                <SegmentedControl
-                  ariaLabel="Prepaid fee method"
-                  bind:value={prepaidMethod}
-                  options={[
+                <Label>Method</Label>
+                <ToggleGroup.Root
+                  type="single"
+                  value={prepaidMethod}
+                  onValueChange={(v) => {
+                    if (v) prepaidMethod = v;
+                  }}
+                  aria-label="Prepaid fee method"
+                  class="flex flex-wrap gap-2"
+                >
+                  {#each [
                     { value: 'CASH', label: 'Cash' },
                     { value: 'MTN_MOMO', label: 'MTN MoMo' },
                     { value: 'AIRTEL_MONEY', label: 'Airtel Money' },
                     { value: 'BANK', label: 'Bank' },
                     { value: 'CARD', label: 'Card' },
-                  ]}
-                />
+                  ] as opt (opt.value)}
+                    <ToggleGroup.Item value={opt.value}>{opt.label}</ToggleGroup.Item>
+                  {/each}
+                </ToggleGroup.Root>
               </div>
               <div class="grid grid-cols-1 gap-2 @md:grid-cols-2">
                 <Field label="Amount UGX" forId="qu-prepaid-amount" required>
-                  <input id="qu-prepaid-amount" class="input cell-input text-right font-mono" type="text" inputmode="numeric" required bind:value={prepaid.amount} onfocus={(e) => e.currentTarget.select()} />
+                  <Input id="qu-prepaid-amount" class="min-h-11 text-[15px] text-right font-mono" type="text" inputmode="numeric" required bind:value={prepaid.amount} onfocus={(e) => e.currentTarget.select()} />
                 </Field>
                 {#if prepaidMethod !== 'CASH'}
                   <Field label="Reference" forId="qu-prepaid-ref" required hint="MoMo / bank transaction reference">
-                    <input id="qu-prepaid-ref" class="input cell-input" required bind:value={prepaidRef} />
+                    <Input id="qu-prepaid-ref" class="min-h-11 text-[15px]" required bind:value={prepaidRef} />
                   </Field>
                 {/if}
               </div>
               <div class="flex flex-wrap gap-2">
-                <Button variant="primary" class="min-h-11" type="submit" loading={payingPrepaid}>Collect fee</Button>
+                <Button variant="default" class="min-h-11" type="submit" disabled={payingPrepaid} aria-busy={payingPrepaid || undefined}>{#if payingPrepaid}<LoaderCircle class="animate-spin" />{/if}Collect fee</Button>
                 <Button variant="ghost" class="min-h-10" type="button" onclick={() => { prepaid = null; showPrepaidForm = false; }}>Later — collect at billing</Button>
               </div>
             </form>
@@ -642,7 +660,7 @@
       {/if}
       <div class="mb-3 flex flex-wrap gap-2" role="group" aria-label="Filter queue by status">
         {#each FILTERS as f (f.value)}
-          <Button class="min-h-11" variant={statusFilter === f.value ? 'primary' : 'secondary'} pressed={statusFilter === f.value} onclick={() => (statusFilter = f.value)}>
+          <Button class="min-h-11" variant={statusFilter === f.value ? 'default' : 'secondary'} aria-pressed={statusFilter === f.value} onclick={() => (statusFilter = f.value)}>
             {f.label} · {counts[f.value as keyof typeof counts]}
           </Button>
         {/each}
@@ -653,35 +671,35 @@
           <div class="flex min-h-[60px] flex-wrap items-center gap-3 rounded-lg border border-border px-4 py-2">
             <button
               type="button"
-              class="min-w-0 flex-1 rounded-md text-left transition-colors hover:bg-accent-soft"
+              class="min-w-0 flex-1 rounded-md text-left transition-colors hover:bg-accent"
               title={detailTip(q)}
               aria-label={`Open triage details for ${q.patient_name}`}
               onclick={(e) => openTriage(q, e)}
             >
               <span class="flex flex-wrap items-center gap-2">
                 <span class="truncate text-[15px] font-semibold underline decoration-dotted underline-offset-4">{q.patient_name}</span>
-                <ChevronRight size={14} class="muted shrink-0" aria-hidden="true" />
+                <ChevronRight size={14} class="text-muted-foreground shrink-0" aria-hidden="true" />
                 {@render allergyBadge(q)}
                 {@render priorityBadge(q)}
               </span>
-              <span class="muted block font-mono text-xs">{q.patient_number}{#if q.department} · {q.department}{/if}</span>
+              <span class="text-muted-foreground block font-mono text-xs">{q.patient_number}{#if q.department} · {q.department}{/if}</span>
               {#if q.chief_complaint}<span class="block truncate text-sm">“{q.chief_complaint}”</span>{/if}
-              {#if q.vitals_summary}<span class="muted block truncate text-xs">Latest: {q.vitals_summary}{#if q.vitals_recorded_at} · {fmtDate(q.vitals_recorded_at)}{/if}</span>{/if}
+              {#if q.vitals_summary}<span class="text-muted-foreground block truncate text-xs">Latest: {q.vitals_summary}{#if q.vitals_recorded_at} · {fmtDate(q.vitals_recorded_at)}{/if}</span>{/if}
               {#if q.pending_lab_count > 0 || q.completed_lab_count > 0 || q.invoice_id}
                 <span class="mt-1 flex flex-wrap items-center gap-1.5">
                   {#if q.pending_lab_count > 0}
-                    <Badge variant="warn">{q.pending_lab_count} lab{q.pending_lab_count === 1 ? '' : 's'} pending</Badge>
+                    <Badge variant="warning">{q.pending_lab_count} lab{q.pending_lab_count === 1 ? '' : 's'} pending</Badge>
                   {/if}
                   {#if q.completed_lab_count > 0}
-                    <Badge variant="ok">{q.completed_lab_count} lab{q.completed_lab_count === 1 ? '' : 's'} ready</Badge>
+                    <Badge variant="success">{q.completed_lab_count} lab{q.completed_lab_count === 1 ? '' : 's'} ready</Badge>
                   {/if}
                   {#if q.invoice_id}
                     {#if q.has_billing_account}
-                      <Badge variant="neutral">Account</Badge>
+                      <Badge variant="outline">Account</Badge>
                     {:else if (q.invoice_balance ?? 0) > 0}
-                      <Badge variant="warn">Unpaid {ugx(q.invoice_balance!)}</Badge>
+                      <Badge variant="warning">Unpaid {ugx(q.invoice_balance!)}</Badge>
                     {:else if q.invoice_status === 'PAID'}
-                      <Badge variant="ok">Paid</Badge>
+                      <Badge variant="success">Paid</Badge>
                     {/if}
                   {/if}
                 </span>
@@ -689,19 +707,13 @@
             </button>
             <span class="shrink-0 text-right">{@render waitBar(w)}</span>
             {#if confirmQueue?.id === q.id}
-              <div class="w-full rounded-lg border border-danger/50 bg-accent-soft p-2 sm:w-auto">
+              <div class="w-full rounded-lg border border-destructive/50 bg-accent p-2 sm:w-auto">
                 <p class="text-sm font-medium">
                   {confirmQueue.action === 'cancel' ? 'Cancel visit' : 'Mark no-show'} for {q.patient_name}?
                 </p>
                 <div class="mt-2 flex gap-2">
-                  <Button class="min-h-10 flex-1 justify-center" autofocus onclick={() => (confirmQueue = null)}>Keep</Button>
-                  <Button
-                    class="min-h-10 flex-1 justify-center"
-                    variant="danger"
-                    loading={anyPending}
-                    label={`Yes, ${confirmQueue.action === 'cancel' ? 'cancel visit' : 'mark no-show'} for ${q.patient_name}`}
-                    onclick={confirmQueueRun}
-                  >
+                  <Button variant="secondary" class="min-h-10 flex-1 justify-center" autofocus onclick={() => (confirmQueue = null)}>Keep</Button>
+                  <Button class="min-h-10 flex-1 justify-center" variant="destructive" aria-label={`Yes, ${confirmQueue.action === 'cancel' ? 'cancel visit' : 'mark no-show'} for ${q.patient_name}`} onclick={confirmQueueRun} disabled={anyPending} aria-busy={anyPending || undefined}>{#if anyPending}<LoaderCircle class="animate-spin" />{/if}
                     Yes, {confirmQueue.action === 'cancel' ? 'cancel' : 'no-show'}
                   </Button>
                 </div>
@@ -709,43 +721,36 @@
             {:else}
               <span class="flex shrink-0 flex-wrap items-center gap-1.5">
                 {#if canCollectPayment && q.invoice_id && (q.invoice_balance ?? 0) > 0 && !q.has_billing_account}
-                  <Button class="min-h-10" onclick={() => openCollectPayment(q)}>Collect payment</Button>
+                  <Button variant="secondary" class="min-h-10" onclick={() => openCollectPayment(q)}>Collect payment</Button>
                 {/if}
                 {#if canOpenConsultation && q.status === 'IN_PROGRESS'}
-                  <Button variant="primary" class="min-h-10" disabled={anyPending || !q.encounter_id} label={`Open encounter for ${who(q)}`} onclick={() => { if (q.encounter_id) { store.encounterId = q.encounter_id; store.screen = 'consultation'; } }}>Open encounter</Button>
+                  <Button variant="default" class="min-h-10" disabled={anyPending || !q.encounter_id} aria-label={`Open encounter for ${who(q)}`} onclick={() => { if (q.encounter_id) { store.encounterId = q.encounter_id; store.screen = 'consultation'; } }}>Open encounter</Button>
                 {:else if canOpenConsultation && isActive(q)}
-                  <Button variant="primary" class="min-h-10" loading={pendingKey === `start:${q.id}`} disabled={anyPending} label={`Start encounter for ${who(q)}`} onclick={() => start(q)}>Start encounter</Button>
+                  <Button variant="default" class="min-h-10" disabled={(pendingKey === `start:${q.id}`) || (anyPending)} aria-label={`Start encounter for ${who(q)}`} onclick={() => start(q)} aria-busy={pendingKey === `start:${q.id}` || undefined}>{#if pendingKey === `start:${q.id}`}<LoaderCircle class="animate-spin" />{/if}Start encounter</Button>
                 {/if}
                 {#if q.status === 'WAITING'}
-                  <Button class="min-h-10" loading={pendingKey === `call:${q.id}`} disabled={anyPending} label={`Call ${who(q)}`} onclick={() => run(() => callQueue(q.id), `Called ${who(q)}`, `call:${q.id}`)}>Call</Button>
+                  <Button variant="secondary" class="min-h-10" disabled={(pendingKey === `call:${q.id}`) || (anyPending)} aria-label={`Call ${who(q)}`} onclick={() => run(() => callQueue(q.id), `Called ${who(q)}`, `call:${q.id}`)} aria-busy={pendingKey === `call:${q.id}` || undefined}>{#if pendingKey === `call:${q.id}`}<LoaderCircle class="animate-spin" />{/if}Call</Button>
                 {:else if q.status === 'CALLED'}
-                  <Button class="min-h-10" loading={pendingKey === `call:${q.id}`} disabled={anyPending} label={`Re-call ${who(q)}`} onclick={() => run(() => callQueue(q.id), `Called ${who(q)} again`, `call:${q.id}`)}>Re-call</Button>
+                  <Button variant="secondary" class="min-h-10" disabled={(pendingKey === `call:${q.id}`) || (anyPending)} aria-label={`Re-call ${who(q)}`} onclick={() => run(() => callQueue(q.id), `Called ${who(q)} again`, `call:${q.id}`)} aria-busy={pendingKey === `call:${q.id}` || undefined}>{#if pendingKey === `call:${q.id}`}<LoaderCircle class="animate-spin" />{/if}Re-call</Button>
                 {/if}
                 {#if isActive(q)}
                   <DropdownMenu.Root>
                     <DropdownMenu.Trigger>
                       {#snippet child({ props })}
-                        <button
-                          type="button"
-                          class="btn min-h-10 px-2"
-                          aria-label={`More actions for ${who(q)}`}
-                          title="More actions"
-                          disabled={anyPending}
-                          {...props}
-                        >
+                        <Button variant="secondary" type="button" class="min-h-10 px-2" aria-label={`More actions for ${who(q)}`} title="More actions" disabled={anyPending} {...props}>
                           <MoreHorizontal size={17} aria-hidden="true" />
-                        </button>
+                        </Button>
                       {/snippet}
                     </DropdownMenu.Trigger>
                     <DropdownMenu.Content class="w-60 rounded-lg" align="end">
-                      <DropdownMenu.Item class="menu-item" onSelect={() => openQueueEdit(q)}>
+                      <DropdownMenu.Item onSelect={() => openQueueEdit(q)}>
                         Edit priority / department
                       </DropdownMenu.Item>
-                      <DropdownMenu.Item class="menu-item" onSelect={() => (confirmQueue = { id: q.id, action: 'noshow' })}>
+                      <DropdownMenu.Item onSelect={() => (confirmQueue = { id: q.id, action: 'noshow' })}>
                         Mark no-show
                       </DropdownMenu.Item>
-                      <DropdownMenu.Separator class="menu-separator" />
-                      <DropdownMenu.Item class="menu-item text-danger" onSelect={() => (confirmQueue = { id: q.id, action: 'cancel' })}>
+                      <DropdownMenu.Separator />
+                      <DropdownMenu.Item class="text-destructive" onSelect={() => (confirmQueue = { id: q.id, action: 'cancel' })}>
                         Cancel visit
                       </DropdownMenu.Item>
                     </DropdownMenu.Content>
@@ -758,32 +763,55 @@
           {#if !loaded}
             {#each [1, 2, 3] as i (i)}
               <div class="animate-pulse rounded-lg border border-border p-3" aria-hidden="true">
-                <div class="bg-surface-2 h-4 w-2/3 rounded"></div>
-                <div class="bg-surface-2 mt-2 h-4 w-1/2 rounded"></div>
+                <div class="bg-secondary h-4 w-2/3 rounded"></div>
+                <div class="bg-secondary mt-2 h-4 w-1/2 rounded"></div>
               </div>
             {/each}
             <span class="sr-only">Loading queue…</span>
           {:else if !queue.length}
-            <p class="muted py-6 text-center text-sm">Queue is empty. Add a walk-in to get started.</p>
+            <p class="text-muted-foreground py-6 text-center text-sm">Queue is empty. Add a walk-in to get started.</p>
           {:else}
-            <p class="muted py-6 text-center text-sm">No patients in this group.</p>
+            <p class="text-muted-foreground py-6 text-center text-sm">No patients in this group.</p>
           {/if}
         {/each}
       </div>
-    </section>
+    </Card>
   {/if}
 {/snippet}
 
 {#snippet appointmentsPanel()}
-  <section class="card">
+  <Card class="gap-0 p-4">
     <div class="mb-3 flex flex-wrap items-center gap-2">
       <h2 class="font-semibold">Appointments</h2>
-      <span class="muted text-sm">{filteredAppointments.length} shown</span>
-      <SearchInput cell class="ml-auto w-full sm:w-64" placeholder="Search patient…" aria-label="Search appointments" clearLabel="Clear appointment search" bind:value={apptSearch} />
-      <Button variant="primary" class="min-h-11" onclick={() => (bookApptOpen = true)}><Plus size={14} aria-hidden="true" /> Book appointment</Button>
+      <span class="text-muted-foreground text-sm">{filteredAppointments.length} shown</span>
+      <div class="relative ml-auto flex w-full items-center sm:w-64">
+          <Input bind:ref={searchRef2} bind:value={apptSearch} class="min-h-11 pr-8 text-[15px]" placeholder="Search patient…" aria-label="Search appointments" />
+          {#if apptSearch}
+            <button type="button" class="absolute right-1 flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground" aria-label="Clear appointment search" title="Clear appointment search" onclick={() => { apptSearch = ''; searchRef2?.focus(); }}>
+              <X size={14} aria-hidden="true" />
+            </button>
+          {/if}
+        </div>
+      <Button variant="default" class="min-h-11" onclick={() => (bookApptOpen = true)}><Plus size={14} aria-hidden="true" /> Book appointment</Button>
     </div>
     <div class="mb-3">
-      <SegmentedControl ariaLabel="Appointment filter" bind:value={apptFilter} options={[{ value: 'upcoming', label: 'Upcoming' }, { value: 'past', label: 'Past' }, { value: 'all', label: 'All' }]} />
+      <ToggleGroup.Root
+        type="single"
+        value={apptFilter}
+        onValueChange={(v) => {
+          if (v) apptFilter = v;
+        }}
+        aria-label="Appointment filter"
+        class="flex flex-wrap gap-2"
+      >
+        {#each [
+          { value: 'upcoming', label: 'Upcoming' },
+          { value: 'past', label: 'Past' },
+          { value: 'all', label: 'All' },
+        ] as opt (opt.value)}
+          <ToggleGroup.Item value={opt.value}>{opt.label}</ToggleGroup.Item>
+        {/each}
+      </ToggleGroup.Root>
     </div>
     <div class="flex flex-col gap-2" aria-label="Appointments">
       {#each filteredAppointments as a (a.id)}
@@ -793,70 +821,100 @@
               <span class="font-mono font-semibold">{a.appointment_date}{a.appointment_time ? ` ${a.appointment_time}` : ''}</span>
               <Badge variant={badgeVariant(a.status)}>{a.status}</Badge>
             </span>
-            <span class="block truncate text-[15px] font-semibold">{a.patient_name} <span class="muted font-mono text-xs">{a.patient_number}</span></span>
-            {#if a.reason}<span class="muted block truncate text-sm">{a.reason}</span>{/if}
+            <span class="block truncate text-[15px] font-semibold">{a.patient_name} <span class="text-muted-foreground font-mono text-xs">{a.patient_number}</span></span>
+            {#if a.reason}<span class="text-muted-foreground block truncate text-sm">{a.reason}</span>{/if}
           </div>
           {#if a.status === 'BOOKED'}
             {#if confirmApptId === a.id}
-              <div class="w-full rounded-lg border border-danger/50 bg-accent-soft p-2 sm:w-auto">
+              <div class="w-full rounded-lg border border-destructive/50 bg-accent p-2 sm:w-auto">
                 <p class="text-sm font-medium">Cancel appointment for {a.patient_name}?</p>
                 <div class="mt-2 flex gap-2">
-                  <Button class="min-h-10 flex-1 justify-center" autofocus onclick={() => (confirmApptId = '')}>Keep</Button>
-                  <Button
-                    class="min-h-10 flex-1 justify-center"
-                    variant="danger"
-                    loading={pendingKey === `appt-cancel:${a.id}`}
-                    label={`Yes, cancel appointment for ${a.patient_name}`}
-                    onclick={() => { confirmApptId = ''; void run(() => cancelAppointment(a.id), `Cancelled for ${a.patient_name}`, `appt-cancel:${a.id}`); }}
-                  >
+                  <Button variant="secondary" class="min-h-10 flex-1 justify-center" autofocus onclick={() => (confirmApptId = '')}>Keep</Button>
+                  <Button class="min-h-10 flex-1 justify-center" variant="destructive" aria-label={`Yes, cancel appointment for ${a.patient_name}`} onclick={() => { confirmApptId = ''; void run(() => cancelAppointment(a.id), `Cancelled for ${a.patient_name}`, `appt-cancel:${a.id}`); }} disabled={pendingKey === `appt-cancel:${a.id}`} aria-busy={pendingKey === `appt-cancel:${a.id}` || undefined}>{#if pendingKey === `appt-cancel:${a.id}`}<LoaderCircle class="animate-spin" />{/if}
                     Yes, cancel
                   </Button>
                 </div>
               </div>
             {:else}
               <span class="flex shrink-0 gap-2">
-                <Button variant="primary" class="min-h-10" loading={pendingKey === `appt-checkin:${a.id}`} disabled={anyPending} label={`Check in ${a.patient_name}`} onclick={() => checkIn(() => checkInAppointment(a.id), `Checked in ${a.patient_name}`, `appt-checkin:${a.id}`, a.patient_name)}>Check in</Button>
-                <Button variant="danger" class="min-h-10" disabled={anyPending} label={`Cancel appointment for ${a.patient_name}`} onclick={() => (confirmApptId = a.id)}>Cancel</Button>
+                <Button variant="default" class="min-h-10" disabled={(pendingKey === `appt-checkin:${a.id}`) || (anyPending)} aria-label={`Check in ${a.patient_name}`} onclick={() => checkIn(() => checkInAppointment(a.id), `Checked in ${a.patient_name}`, `appt-checkin:${a.id}`, a.patient_name)} aria-busy={pendingKey === `appt-checkin:${a.id}` || undefined}>{#if pendingKey === `appt-checkin:${a.id}`}<LoaderCircle class="animate-spin" />{/if}Check in</Button>
+                <Button variant="destructive" class="min-h-10" disabled={anyPending} aria-label={`Cancel appointment for ${a.patient_name}`} onclick={() => (confirmApptId = a.id)}>Cancel</Button>
               </span>
             {/if}
           {/if}
         </div>
       {:else}
         {#if !loaded}
-          <p class="muted py-6 text-center text-sm">Loading appointments…</p>
+          <p class="text-muted-foreground py-6 text-center text-sm">Loading appointments…</p>
         {:else}
-          <p class="muted py-6 text-center text-sm">No appointments match this view.</p>
+          <p class="text-muted-foreground py-6 text-center text-sm">No appointments match this view.</p>
         {/if}
       {/each}
     </div>
-  </section>
+  </Card>
 {/snippet}
 
 {#if store.patient}
-  <div class="card mb-4 flex flex-wrap items-center gap-2">
+  <Card class="gap-0 p-4 mb-4 flex flex-wrap items-center gap-2">
     <p class="text-sm">
-      <span class="font-semibold">{store.patient.first_name} {store.patient.last_name}</span> <span class="muted font-mono text-xs">{store.patient.patient_number}</span>
+      <span class="font-semibold">{store.patient.first_name} {store.patient.last_name}</span> <span class="text-muted-foreground font-mono text-xs">{store.patient.patient_number}</span>
       <span class="font-semibold text-success">— selected for walk-in &amp; booking</span>
     </p>
     <Button variant="ghost" size="sm" class="ml-auto" onclick={() => selectPatient(null)}>Clear</Button>
-  </div>
+  </Card>
 {/if}
 
 {#snippet walkinFooter(requestClose: () => void)}
   <div class="flex justify-end gap-2">
-    <Button type="button" class="min-h-11" onclick={requestClose}>Cancel</Button>
-    <Button variant="primary" class="min-h-11" loading={pendingKey === 'walkin'} disabled={anyPending || !!existingQueueEntry} onclick={() => void walkIn()}><Plus size={14} aria-hidden="true" /> Add to queue</Button>
+    <Button variant="secondary" type="button" class="min-h-11" onclick={requestClose}>Cancel</Button>
+    <Button variant="default" class="min-h-11" disabled={(pendingKey === 'walkin') || (anyPending || !!existingQueueEntry)} onclick={() => void walkIn()} aria-busy={pendingKey === 'walkin' || undefined}>{#if pendingKey === 'walkin'}<LoaderCircle class="animate-spin" />{/if}<Plus size={14} aria-hidden="true" /> Add to queue</Button>
   </div>
 {/snippet}
 
 {#snippet bookApptFooter(requestClose: () => void)}
   <div class="flex justify-end gap-2">
-    <Button type="button" class="min-h-11" onclick={requestClose}>Cancel</Button>
-    <Button variant="primary" class="min-h-11" type="submit" form="qu-book-form" loading={pendingKey === 'book'} disabled={anyPending}>Book appointment</Button>
+    <Button variant="secondary" type="button" class="min-h-11" onclick={requestClose}>Cancel</Button>
+    <Button variant="default" class="min-h-11" type="submit" form="qu-book-form" disabled={(pendingKey === 'book') || (anyPending)} aria-busy={pendingKey === 'book' || undefined}>{#if pendingKey === 'book'}<LoaderCircle class="animate-spin" />{/if}Book appointment</Button>
   </div>
 {/snippet}
 
-<Dialog bind:open={addWalkinOpen} placement="right" title="Add walk-in" footer={walkinFooter} dirty={!!store.patient}>
+<Dialog.Root bind:open={addWalkinOpen}>
+  <Dialog.Portal>
+    <Dialog.Overlay class="bg-black/50" />
+    <Dialog.Content
+      showCloseButton={false}
+      onOpenAutoFocus={focusFirstField}
+      onInteractOutside={(e) => {
+        if (store.patient) {
+          e.preventDefault();
+          discardWalkin = true;
+        }
+      }}
+      onEscapeKeydown={(e) => {
+        if (store.patient) {
+          e.preventDefault();
+          discardWalkin = true;
+        }
+      }}
+      class="bg-card text-card-foreground gap-0 p-0 max-w-none sm:max-w-none top-auto inset-x-0 bottom-0 flex max-h-[88vh] translate-x-0 translate-y-0 flex-col rounded-t-xl border-t border-border shadow-xl sm:top-0 sm:left-auto sm:h-full sm:max-h-none sm:w-[min(92vw,600px)] sm:rounded-none sm:border-t-0 sm:border-l"
+    >
+      <div class="flex shrink-0 items-start gap-3 px-5 pt-5 pb-4">
+        <div class="min-w-0 flex-1">
+          <Dialog.Title class="text-lg font-semibold">Add walk-in</Dialog.Title>
+          <Dialog.Description class="sr-only">Add walk-in</Dialog.Description>
+        </div>
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          class="shrink-0"
+          aria-label="Close"
+          onclick={() => {
+            if (store.patient) discardWalkin = true;
+            else addWalkinOpen = false;
+          }}><X size={16} /></Button
+        >
+      </div>
+      <div class="min-h-0 flex-1 overflow-y-auto px-5 pb-5 @container">
   <div class="space-y-3">
     <PatientPicker
       inputId="qu-walkin-patient"
@@ -868,22 +926,22 @@
       onclear={() => { patientError = ''; selectPatient(null); }}
     />
     {#if patientError}
-      <p class="flex items-center gap-1 text-sm text-danger" role="alert">
+      <p class="flex items-center gap-1 text-sm text-destructive" role="alert">
         <TriangleAlert size={14} aria-hidden="true" />{patientError}
       </p>
     {/if}
     {#if existingQueueEntry}
-      <div class="flex flex-wrap items-center gap-2 rounded-lg border border-warning bg-accent-soft p-2 text-sm" role="alert">
+      <div class="flex flex-wrap items-center gap-2 rounded-lg border border-warning bg-accent p-2 text-sm" role="alert">
         <TriangleAlert size={14} aria-hidden="true" />
         <span>Already in today's queue ({existingQueueEntry.status.replaceAll('_', ' ')}).</span>
-        <Button size="sm" class="ml-auto" onclick={openExistingQueueEntry}>Open existing entry</Button>
+        <Button variant="secondary" size="sm" class="ml-auto" onclick={openExistingQueueEntry}>Open existing entry</Button>
       </div>
     {/if}
     <Field label="Department" forId="qu-department">
-      <input id="qu-department" class="input" list="qu-dept-list" bind:value={department} placeholder="General, Dental…" onkeydown={(e) => { if (e.key === 'Enter') { e.preventDefault(); void walkIn(); } }} />
+      <Input id="qu-department" list="qu-dept-list" bind:value={department} placeholder="General, Dental…" onkeydown={(e) => { if (e.key === 'Enter') { e.preventDefault(); void walkIn(); } }} />
       <span class="mt-1 flex flex-wrap gap-1">
         {#each ['General', 'Dental', 'Outpatient'] as d (d)}
-          <button type="button" aria-pressed={department === d} class="min-h-9 rounded-full border border-border px-3 text-xs {department === d ? 'border-accent bg-accent text-accent-ink' : ''}" onclick={() => (department = d)}>{d}</button>
+          <button type="button" aria-pressed={department === d} class="min-h-9 rounded-full border border-border px-3 text-xs {department === d ? 'border-primary bg-primary text-primary-foreground' : ''}" onclick={() => (department = d)}>{d}</button>
         {/each}
       </span>
     </Field>
@@ -891,16 +949,90 @@
       {#each ['General', 'Dental', 'Outpatient'] as d (d)}<option value={d}></option>{/each}
     </datalist>
     <Field label="Priority">
-      <SegmentedControl ariaLabel="Priority" bind:value={priority} options={[
-        { value: 'NORMAL', label: 'Normal' },
-        { value: 'URGENT', label: 'Urgent' },
-        { value: 'EMERGENCY', label: 'Emergency' },
-      ]} />
+      <ToggleGroup.Root
+        type="single"
+        value={priority}
+        onValueChange={(v) => {
+          if (v) priority = v;
+        }}
+        aria-label="Priority"
+        class="flex flex-wrap gap-2"
+      >
+        {#each [
+          { value: 'NORMAL', label: 'Normal' },
+          { value: 'URGENT', label: 'Urgent' },
+          { value: 'EMERGENCY', label: 'Emergency' },
+        ] as opt (opt.value)}
+          <ToggleGroup.Item value={opt.value}>{opt.label}</ToggleGroup.Item>
+        {/each}
+      </ToggleGroup.Root>
     </Field>
   </div>
-</Dialog>
+      </div>
+      <div class="shrink-0 border-t border-border bg-card px-5 py-3">{@render walkinFooter(() => { if (store.patient) discardWalkin = true; else addWalkinOpen = false; })}</div>
+    </Dialog.Content>
+  </Dialog.Portal>
+</Dialog.Root>
 
-<Dialog bind:open={bookApptOpen} placement="right" title="Book appointment" footer={bookApptFooter} dirty={!!store.patient}>
+<AlertDialog.Root bind:open={discardWalkin}>
+  <AlertDialog.Portal>
+    <AlertDialog.Overlay class="bg-black/50" />
+    <AlertDialog.Content class="w-[min(92vw,440px)] bg-card text-card-foreground p-5 gap-0 data-[size=default]:max-w-[440px] data-[size=default]:sm:max-w-[440px]">
+      <AlertDialog.Header class="text-left place-items-start">
+        <AlertDialog.Title class="text-lg font-semibold">Discard changes?</AlertDialog.Title>
+        <AlertDialog.Description>You have unsaved changes. Discard them and close?</AlertDialog.Description>
+      </AlertDialog.Header>
+      <AlertDialog.Footer class="mx-0 mb-0 mt-5 border-t-0 bg-transparent p-0 rounded-none flex-row justify-end">
+        <AlertDialog.Cancel>Keep editing</AlertDialog.Cancel>
+        <AlertDialog.Action
+          variant="destructive"
+          onclick={() => {
+            discardWalkin = false;
+            addWalkinOpen = false;
+          }}>Discard changes</AlertDialog.Action
+        >
+      </AlertDialog.Footer>
+    </AlertDialog.Content>
+  </AlertDialog.Portal>
+</AlertDialog.Root>
+
+<Dialog.Root bind:open={bookApptOpen}>
+  <Dialog.Portal>
+    <Dialog.Overlay class="bg-black/50" />
+    <Dialog.Content
+      showCloseButton={false}
+      onOpenAutoFocus={focusFirstField}
+      onInteractOutside={(e) => {
+        if (store.patient) {
+          e.preventDefault();
+          discardAppt = true;
+        }
+      }}
+      onEscapeKeydown={(e) => {
+        if (store.patient) {
+          e.preventDefault();
+          discardAppt = true;
+        }
+      }}
+      class="bg-card text-card-foreground gap-0 p-0 max-w-none sm:max-w-none top-auto inset-x-0 bottom-0 flex max-h-[88vh] translate-x-0 translate-y-0 flex-col rounded-t-xl border-t border-border shadow-xl sm:top-0 sm:left-auto sm:h-full sm:max-h-none sm:w-[min(92vw,600px)] sm:rounded-none sm:border-t-0 sm:border-l"
+    >
+      <div class="flex shrink-0 items-start gap-3 px-5 pt-5 pb-4">
+        <div class="min-w-0 flex-1">
+          <Dialog.Title class="text-lg font-semibold">Book appointment</Dialog.Title>
+          <Dialog.Description class="sr-only">Book appointment</Dialog.Description>
+        </div>
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          class="shrink-0"
+          aria-label="Close"
+          onclick={() => {
+            if (store.patient) discardAppt = true;
+            else bookApptOpen = false;
+          }}><X size={16} /></Button
+        >
+      </div>
+      <div class="min-h-0 flex-1 overflow-y-auto px-5 pb-5 @container">
   <form id="qu-book-form" class="space-y-3" onsubmit={bookAppointment}>
     <PatientPicker
       inputId="qu-appt-patient"
@@ -912,26 +1044,26 @@
       onclear={() => { patientError = ''; selectPatient(null); }}
     />
     {#if patientError}
-      <p class="flex items-center gap-1 text-sm text-danger" role="alert">
+      <p class="flex items-center gap-1 text-sm text-destructive" role="alert">
         <TriangleAlert size={14} aria-hidden="true" />{patientError}
       </p>
     {/if}
     <div class="grid grid-cols-1 gap-2 @sm:grid-cols-2">
       <Field label="Date"><DatePicker bind:value={apptDate} label="Appointment date" /></Field>
       <Field label="Time">
-        <input id="qu-appt-time" class="input" type="time" step="900" aria-label="Appointment time" bind:value={apptTime} />
+        <Input id="qu-appt-time" type="time" step="900" aria-label="Appointment time" bind:value={apptTime} />
         <span class="mt-1 flex flex-wrap gap-1">
           {#each ['09:00', '14:00'] as t (t)}
-            <button type="button" aria-pressed={apptTime === t} class="min-h-9 rounded-full border border-border px-3 text-xs {apptTime === t ? 'border-accent bg-accent text-accent-ink' : ''}" onclick={() => (apptTime = t)}>{t}</button>
+            <button type="button" aria-pressed={apptTime === t} class="min-h-9 rounded-full border border-border px-3 text-xs {apptTime === t ? 'border-primary bg-primary text-primary-foreground' : ''}" onclick={() => (apptTime = t)}>{t}</button>
           {/each}
         </span>
       </Field>
     </div>
     <Field label="Reason" forId="qu-reason">
-      <input id="qu-reason" class="input" list="qu-appt-reason-list" bind:value={apptReason} />
+      <Input id="qu-reason" list="qu-appt-reason-list" bind:value={apptReason} />
       <span class="mt-1 flex flex-wrap gap-1">
         {#each ['Follow-up', 'Review results', 'Medication refill', 'Consultation', 'Vaccination', 'Antenatal visit'] as r (r)}
-          <button type="button" aria-pressed={apptReason === r} class="min-h-9 rounded-full border border-border px-3 text-xs {apptReason === r ? 'border-accent bg-accent text-accent-ink' : ''}" onclick={() => (apptReason = r)}>{r}</button>
+          <button type="button" aria-pressed={apptReason === r} class="min-h-9 rounded-full border border-border px-3 text-xs {apptReason === r ? 'border-primary bg-primary text-primary-foreground' : ''}" onclick={() => (apptReason = r)}>{r}</button>
         {/each}
       </span>
     </Field>
@@ -939,65 +1071,151 @@
       {#each ['Follow-up', 'Review results', 'Medication refill', 'Consultation', 'Vaccination', 'Antenatal visit'] as r (r)}<option value={r}></option>{/each}
     </datalist>
   </form>
-</Dialog>
+      </div>
+      <div class="shrink-0 border-t border-border bg-card px-5 py-3">{@render bookApptFooter(() => { if (store.patient) discardAppt = true; else bookApptOpen = false; })}</div>
+    </Dialog.Content>
+  </Dialog.Portal>
+</Dialog.Root>
 
-<Dialog bind:open={collectOpen} title={collectTarget ? `Collect payment — ${collectTarget.label}` : 'Collect payment'}>
+<AlertDialog.Root bind:open={discardAppt}>
+  <AlertDialog.Portal>
+    <AlertDialog.Overlay class="bg-black/50" />
+    <AlertDialog.Content class="w-[min(92vw,440px)] bg-card text-card-foreground p-5 gap-0 data-[size=default]:max-w-[440px] data-[size=default]:sm:max-w-[440px]">
+      <AlertDialog.Header class="text-left place-items-start">
+        <AlertDialog.Title class="text-lg font-semibold">Discard changes?</AlertDialog.Title>
+        <AlertDialog.Description>You have unsaved changes. Discard them and close?</AlertDialog.Description>
+      </AlertDialog.Header>
+      <AlertDialog.Footer class="mx-0 mb-0 mt-5 border-t-0 bg-transparent p-0 rounded-none flex-row justify-end">
+        <AlertDialog.Cancel>Keep editing</AlertDialog.Cancel>
+        <AlertDialog.Action
+          variant="destructive"
+          onclick={() => {
+            discardAppt = false;
+            bookApptOpen = false;
+          }}>Discard changes</AlertDialog.Action
+        >
+      </AlertDialog.Footer>
+    </AlertDialog.Content>
+  </AlertDialog.Portal>
+</AlertDialog.Root>
+
+<Dialog.Root bind:open={collectOpen}>
+  <Dialog.Portal>
+    <Dialog.Overlay class="bg-black/50" />
+    <Dialog.Content
+      showCloseButton={false}
+      onOpenAutoFocus={focusFirstField}
+      class="bg-card text-card-foreground gap-0 p-0 max-w-none sm:max-w-none flex max-h-[88vh] w-[min(92vw,580px)] flex-col overflow-hidden rounded-xl border border-border shadow-xl"
+    >
+      <div class="flex shrink-0 items-start gap-3 px-5 pt-5 pb-4">
+        <div class="min-w-0 flex-1">
+          <Dialog.Title class="text-lg font-semibold">{collectTarget ? `Collect payment — ${collectTarget.label}` : 'Collect payment'}</Dialog.Title>
+          <Dialog.Description class="sr-only">{collectTarget ? `Collect payment — ${collectTarget.label}` : 'Collect payment'}</Dialog.Description>
+        </div>
+        <Button variant="ghost" size="icon-sm" class="shrink-0" aria-label="Close" onclick={() => (collectOpen = false)}><X size={16} /></Button>
+      </div>
+      <div class="min-h-0 flex-1 overflow-y-auto px-5 pb-5 @container">
   {#if collectTarget}
     <form class="space-y-3" onsubmit={collectQueuePayment}>
       <div>
-        <span class="label">Method</span>
-        <SegmentedControl
-          ariaLabel="Payment method"
-          bind:value={prepaidMethod}
-          options={[
+        <Label>Method</Label>
+        <ToggleGroup.Root
+          type="single"
+          value={prepaidMethod}
+          onValueChange={(v) => {
+            if (v) prepaidMethod = v;
+          }}
+          aria-label="Payment method"
+          class="flex flex-wrap gap-2"
+        >
+          {#each [
             { value: 'CASH', label: 'Cash' },
             { value: 'MOBILE_MONEY', label: 'MoMo' },
             { value: 'CARD', label: 'Card' },
             { value: 'BANK_TRANSFER', label: 'Bank' },
-          ]}
-        />
+          ] as opt (opt.value)}
+            <ToggleGroup.Item value={opt.value}>{opt.label}</ToggleGroup.Item>
+          {/each}
+        </ToggleGroup.Root>
       </div>
       <Field label="Amount UGX" forId="qu-collect-amount" required>
-        <input id="qu-collect-amount" class="input cell-input text-right font-mono" type="text" inputmode="numeric" required bind:value={collectTarget.amount} onfocus={(e) => e.currentTarget.select()} />
+        <Input id="qu-collect-amount" class="min-h-11 text-[15px] text-right font-mono" type="text" inputmode="numeric" required bind:value={collectTarget.amount} onfocus={(e) => e.currentTarget.select()} />
       </Field>
       {#if prepaidMethod !== 'CASH'}
         <Field label="Reference" forId="qu-collect-ref" required hint="MoMo / bank transaction reference">
-          <input id="qu-collect-ref" class="input cell-input" required bind:value={prepaidRef} />
+          <Input id="qu-collect-ref" class="min-h-11 text-[15px]" required bind:value={prepaidRef} />
         </Field>
       {/if}
       <div class="flex gap-2">
-        <Button variant="primary" class="min-h-11" type="submit" loading={payingPrepaid}>Collect payment</Button>
+        <Button variant="default" class="min-h-11" type="submit" disabled={payingPrepaid} aria-busy={payingPrepaid || undefined}>{#if payingPrepaid}<LoaderCircle class="animate-spin" />{/if}Collect payment</Button>
         <Button variant="ghost" class="min-h-10" type="button" onclick={() => { collectOpen = false; collectTarget = null; }}>Cancel</Button>
       </div>
     </form>
   {/if}
-</Dialog>
+      </div>
+    </Dialog.Content>
+  </Dialog.Portal>
+</Dialog.Root>
 
 {#snippet queueEditFooter(requestClose: () => void)}
   <div class="flex justify-end gap-2">
-    <Button onclick={requestClose}>Cancel</Button>
-    <Button variant="primary" loading={savingQueueEdit} onclick={() => void submitQueueEdit()}>Save changes</Button>
+    <Button variant="secondary" onclick={requestClose}>Cancel</Button>
+    <Button variant="default" onclick={() => void submitQueueEdit()} disabled={savingQueueEdit} aria-busy={savingQueueEdit || undefined}>{#if savingQueueEdit}<LoaderCircle class="animate-spin" />{/if}Save changes</Button>
   </div>
 {/snippet}
 
-<Dialog bind:open={editQueueOpen} title={editQueueFor ? `Edit queue entry — ${who(editQueueFor)}` : 'Edit queue entry'} footer={queueEditFooter}>
+<Dialog.Root bind:open={editQueueOpen}>
+  <Dialog.Portal>
+    <Dialog.Overlay class="bg-black/50" />
+    <Dialog.Content
+      showCloseButton={false}
+      onOpenAutoFocus={focusFirstField}
+      class="bg-card text-card-foreground gap-0 p-0 max-w-none sm:max-w-none flex max-h-[88vh] w-[min(92vw,580px)] flex-col overflow-hidden rounded-xl border border-border shadow-xl"
+    >
+      <div class="flex shrink-0 items-start gap-3 px-5 pt-5 pb-4">
+        <div class="min-w-0 flex-1">
+          <Dialog.Title class="text-lg font-semibold">{editQueueFor ? `Edit queue entry — ${who(editQueueFor)}` : 'Edit queue entry'}</Dialog.Title>
+          <Dialog.Description class="sr-only">{editQueueFor ? `Edit queue entry — ${who(editQueueFor)}` : 'Edit queue entry'}</Dialog.Description>
+        </div>
+        <Button variant="ghost" size="icon-sm" class="shrink-0" aria-label="Close" onclick={() => (editQueueOpen = false)}><X size={16} /></Button>
+      </div>
+      <div class="min-h-0 flex-1 overflow-y-auto px-5 pb-5 @container">
   <div class="space-y-3">
     <div>
-      <span class="label">Priority</span>
-      <SegmentedControl
-        ariaLabel="Queue priority"
-        bind:value={editPriority}
-        options={[
+      <Label>Priority</Label>
+      <ToggleGroup.Root
+        type="single"
+        value={editPriority}
+        onValueChange={(v) => {
+          if (v) editPriority = v;
+        }}
+        aria-label="Queue priority"
+        class="flex flex-wrap gap-2"
+      >
+        {#each [
           { value: 'NORMAL', label: 'Normal' },
           { value: 'URGENT', label: 'Urgent' },
           { value: 'EMERGENCY', label: 'Emergency' },
-        ]}
-      />
+        ] as opt (opt.value)}
+          <ToggleGroup.Item value={opt.value}>{opt.label}</ToggleGroup.Item>
+        {/each}
+      </ToggleGroup.Root>
     </div>
     <Field label="Department" forId="qu-edit-department">
-      <input id="qu-edit-department" class="input cell-input" list="qu-dept-list" maxlength="80" bind:value={editDepartment} placeholder="General, Dental…" />
+      <Input id="qu-edit-department" class="min-h-11 text-[15px]" list="qu-dept-list" maxlength={80} bind:value={editDepartment} placeholder="General, Dental…" />
     </Field>
   </div>
-</Dialog>
+      </div>
+      <div class="shrink-0 border-t border-border bg-card px-5 py-3">{@render queueEditFooter(() => (editQueueOpen = false))}</div>
+    </Dialog.Content>
+  </Dialog.Portal>
+</Dialog.Root>
 
-<Tabs bind:value={tab} tabs={[{ value: 'queue', label: 'Queue' }, { value: 'appointments', label: 'Appointments' }]} panels={{ queue: queuePanel, appointments: appointmentsPanel }} />
+<Tabs.Root bind:value={tab}>
+  <Tabs.List class="mb-4">
+    <Tabs.Trigger value="queue">Queue</Tabs.Trigger>
+    <Tabs.Trigger value="appointments">Appointments</Tabs.Trigger>
+  </Tabs.List>
+  <Tabs.Content value="queue">{@render queuePanel()}</Tabs.Content>
+  <Tabs.Content value="appointments">{@render appointmentsPanel()}</Tabs.Content>
+</Tabs.Root>

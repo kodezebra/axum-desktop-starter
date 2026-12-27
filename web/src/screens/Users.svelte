@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { Card } from '../lib/components/ui/card/index.js';
+  import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '../lib/components/ui/table/index.js';
   import {
     createAppUser,
     listAppUsers,
@@ -9,14 +11,18 @@
     type StaffMember,
   } from '../lib/api';
   import { roleLabel, showToast } from '../lib/store.svelte';
-  import Button from '../lib/components/ui/Button.svelte';
+  import { Button } from '../lib/components/ui/button/index.js';
   import Field from '../lib/components/ui/Field.svelte';
-  import Switch from '../lib/components/ui/Switch.svelte';
-  import Select from '../lib/components/ui/Select.svelte';
+  import { Switch } from '../lib/components/ui/switch/index.js';
+  import * as Select from '../lib/components/ui/select/index.js';
   import CommandPicker, { type CommandOption } from '../lib/components/CommandPicker.svelte';
-  import Dialog from '../lib/components/ui/Dialog.svelte';
-  import { Plus } from 'lucide-svelte';
+  import * as Dialog from '../lib/components/ui/dialog/index.js';
+  import * as AlertDialog from '../lib/components/ui/alert-dialog/index.js';
+  import { focusFirstField } from '../lib/utils.js';
+  import { Plus, X } from '@lucide/svelte';
+  let discardOpen = $state(false);
   import { createQuery, useQueryClient } from '@tanstack/svelte-query';
+  import { Input } from '../lib/components/ui/input/index.js';
 
   const ROLES = ['ADMIN', 'RECEPTION', 'CLINICIAN', 'NURSE', 'PHARMACY', 'BILLING', 'LABORATORY', 'NONE'];
   const HINTS: Record<string, string> = {
@@ -166,67 +172,125 @@
 </script>
 
 <div>
-  <section class="card">
+  <Card class="gap-0 p-4">
     <div class="mb-3 flex items-center gap-2">
       <h3 class="font-semibold">App users</h3>
-      <Button class="ml-auto" onclick={openCreate}><Plus size={14} aria-hidden="true" /> New user</Button>
+      <Button variant="secondary" class="ml-auto" onclick={openCreate}><Plus size={14} aria-hidden="true" /> New user</Button>
     </div>
     <div class="table-wrap">
-    <table class="tbl">
-      <thead><tr><th>Username</th><th>Role</th><th>Credential</th><th>Active</th><th>Must change</th><th></th></tr></thead>
-      <tbody>
+    <Table>
+      <TableHeader><TableRow><TableHead>Username</TableHead><TableHead>Role</TableHead><TableHead>Credential</TableHead><TableHead>Active</TableHead><TableHead>Must change</TableHead><TableHead></TableHead></TableRow></TableHeader>
+      <TableBody>
         {#each users as u (u.id)}
-          <tr>
-            <td class="font-semibold">{u.username}</td>
-            <td>{roleLabel(u.role)}</td>
-            <td>{u.credential_kind}</td>
-            <td><Switch checked={u.active} label={`Activate ${u.username}`} onchange={(v) => toggle(u, v)} /></td>
-            <td>{u.must_change ? 'Yes' : '—'}</td>
-            <td class="whitespace-nowrap">
-              <Button onclick={() => { resetFor = u; resetValue = ''; resetGeneratedPin = ''; }}>Reset credential</Button>
-            </td>
-          </tr>
+          <TableRow>
+            <TableCell class="font-semibold">{u.username}</TableCell>
+            <TableCell>{roleLabel(u.role)}</TableCell>
+            <TableCell>{u.credential_kind}</TableCell>
+            <TableCell><Switch checked={u.active} aria-label={`Activate ${u.username}`} onCheckedChange={(v) => toggle(u, v)} /></TableCell>
+            <TableCell>{u.must_change ? 'Yes' : '—'}</TableCell>
+            <TableCell class="whitespace-nowrap">
+              <Button variant="secondary" onclick={() => { resetFor = u; resetValue = ''; resetGeneratedPin = ''; }}>Reset credential</Button>
+            </TableCell>
+          </TableRow>
         {/each}
-        {#if !users.length}<tr><td colspan="6" class="muted">No users.</td></tr>{/if}
-      </tbody>
-    </table>
+        {#if !users.length}<TableRow><TableCell colspan={6} class="text-muted-foreground">No users.</TableCell></TableRow>{/if}
+      </TableBody>
+    </Table>
     </div>
 
     {#if resetFor}
       <form class="mt-4 border-t pt-3 border-border" onsubmit={doReset}>
-        <p class="label">Reset credential for {resetFor.username} ({resetFor.credential_kind})</p>
+        <p class="mb-1 block text-[11px] font-semibold uppercase tracking-[0.04em] text-muted-foreground">Reset credential for {resetFor.username} ({resetFor.credential_kind})</p>
         <div class="flex flex-wrap gap-2">
-          <input class="input min-w-48 flex-1" type="password" autocomplete="new-password" inputmode={resetFor.credential_kind === 'PIN' ? 'numeric' : undefined} aria-label={`New credential for ${resetFor.username}`} required bind:value={resetValue} oninput={() => { if (resetGeneratedPin && resetValue !== resetGeneratedPin) resetGeneratedPin = ''; }} placeholder={resetFor.credential_kind === 'PIN' ? 'New PIN (4–8 digits)' : 'New password (8+ chars)'} />
+          <Input class="min-w-48 flex-1" type="password" autocomplete="new-password" inputmode={resetFor.credential_kind === 'PIN' ? 'numeric' : undefined} aria-label={`New credential for ${resetFor.username}`} required bind:value={resetValue} oninput={() => { if (resetGeneratedPin && resetValue !== resetGeneratedPin) resetGeneratedPin = ''; }} placeholder={resetFor.credential_kind === 'PIN' ? 'New PIN (4–8 digits)' : 'New password (8+ chars)'} />
           {#if resetFor.credential_kind === 'PIN'}
-            <Button type="button" onclick={generateForReset}>Generate PIN</Button>
+            <Button variant="secondary" type="button" onclick={generateForReset}>Generate PIN</Button>
           {/if}
-          <Button variant="primary" type="submit">Reset</Button>
-          <Button type="button" onclick={() => { resetFor = null; resetGeneratedPin = ''; }}>Cancel</Button>
+          <Button variant="default" type="submit">Reset</Button>
+          <Button variant="secondary" type="button" onclick={() => { resetFor = null; resetGeneratedPin = ''; }}>Cancel</Button>
         </div>
         {#if resetGeneratedPin}
-          <p class="muted mt-2 text-xs" role="status">
+          <p class="text-muted-foreground mt-2 text-xs" role="status">
             Temporary PIN <span class="font-mono font-semibold">{resetGeneratedPin}</span> — give it to the user; they must change it at next login.
-            <Button size="sm" type="button" onclick={() => void copyPin(resetGeneratedPin)}>Copy</Button>
+            <Button variant="secondary" size="sm" type="button" onclick={() => void copyPin(resetGeneratedPin)}>Copy</Button>
           </p>
         {/if}
       </form>
     {/if}
-  </section>
+  </Card>
 
   {#snippet userFooter(requestClose: () => void)}
     <div class="flex justify-end gap-2">
-      <Button type="button" onclick={() => requestClose()}>Cancel</Button>
-      <Button type="submit" form="user-form" variant="primary">Create user</Button>
+      <Button variant="secondary" type="button" onclick={() => requestClose()}>Cancel</Button>
+      <Button type="submit" form="user-form" variant="default">Create user</Button>
     </div>
   {/snippet}
 
-  <Dialog bind:open={dialogOpen} placement="right" dirty={isDirty} title="Create user" footer={userFooter}>
+  <Dialog.Root bind:open={dialogOpen}>
+    <Dialog.Portal>
+      <Dialog.Overlay class="bg-black/50" />
+      <Dialog.Content
+        showCloseButton={false}
+        onOpenAutoFocus={focusFirstField}
+        onInteractOutside={(e) => {
+          if (isDirty) {
+            e.preventDefault();
+            discardOpen = true;
+          }
+        }}
+        onEscapeKeydown={(e) => {
+          if (isDirty) {
+            e.preventDefault();
+            discardOpen = true;
+          }
+        }}
+        class="bg-card text-card-foreground gap-0 p-0 max-w-none sm:max-w-none top-auto inset-x-0 bottom-0 flex max-h-[88vh] translate-x-0 translate-y-0 flex-col rounded-t-xl border-t border-border shadow-xl sm:top-0 sm:left-auto sm:h-full sm:max-h-none sm:w-[min(92vw,600px)] sm:rounded-none sm:border-t-0 sm:border-l"
+      >
+        <div class="flex shrink-0 items-start gap-3 px-5 pt-5 pb-4">
+          <div class="min-w-0 flex-1">
+            <Dialog.Title class="text-lg font-semibold">Create user</Dialog.Title>
+            <Dialog.Description class="sr-only">Create user</Dialog.Description>
+          </div>
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            class="shrink-0"
+            aria-label="Close"
+            onclick={() => {
+              if (isDirty) discardOpen = true;
+              else dialogOpen = false;
+            }}><X size={16} /></Button
+          >
+        </div>
+        <div class="min-h-0 flex-1 overflow-y-auto px-5 pb-5 @container">
     <form id="user-form" onsubmit={submit}>
       <div class="space-y-2">
-        <Field label="Username" forId="us-username" required><input id="us-username" class="input" required bind:value={form.username} /></Field>
+        <Field label="Username" forId="us-username" required><Input id="us-username" required bind:value={form.username} /></Field>
         <Field label="Role">
-          <Select ariaLabel="Role" options={ROLES.map((r) => ({ value: r, label: roleLabel(r) }))} bind:value={form.role} onchange={onRoleChange} />
-          <span class="muted text-xs">{HINTS[form.role]}</span>
+          <Select.Root
+            type="single"
+            value={form.role}
+            onValueChange={(v) => {
+              if (v) {
+                form.role = v;
+                onRoleChange(v);
+              }
+            }}
+          >
+            <Select.Trigger aria-label="Role" class="w-full">
+              <Select.Value placeholder="— select —" />
+            </Select.Trigger>
+            <Select.Portal>
+              <Select.Content>
+                <Select.Group>
+                  {#each ROLES.map((r) => ({ value: r, label: roleLabel(r) })) as opt (opt.value)}
+                    <Select.Item value={opt.value} label={opt.label}>{opt.label}</Select.Item>
+                  {/each}
+                </Select.Group>
+              </Select.Content>
+            </Select.Portal>
+          </Select.Root>
+          <span class="text-muted-foreground text-xs">{HINTS[form.role]}</span>
         </Field>
         <Field label="Linked staff member (optional)">
           <CommandPicker
@@ -241,19 +305,45 @@
         </Field>
         <Field label={credentialKind} forId="us-field" required>
           <div class="flex flex-wrap gap-2">
-            <input id="us-field" class="input min-w-48 flex-1" type="password" autocomplete="new-password" inputmode={credentialKind === 'PIN' ? 'numeric' : undefined} required bind:value={form.credential} oninput={() => { if (createGeneratedPin && form.credential !== createGeneratedPin) createGeneratedPin = ''; }} placeholder={credentialKind === 'PIN' ? '4–8 digits, or generate' : 'At least 8 characters'} />
+            <Input id="us-field" class="min-w-48 flex-1" type="password" autocomplete="new-password" inputmode={credentialKind === 'PIN' ? 'numeric' : undefined} required bind:value={form.credential} oninput={() => { if (createGeneratedPin && form.credential !== createGeneratedPin) createGeneratedPin = ''; }} placeholder={credentialKind === 'PIN' ? '4–8 digits, or generate' : 'At least 8 characters'} />
             {#if credentialKind === 'PIN'}
-              <Button type="button" onclick={generateForCreate}>Generate PIN</Button>
+              <Button variant="secondary" type="button" onclick={generateForCreate}>Generate PIN</Button>
             {/if}
           </div>
           {#if createGeneratedPin}
-            <p class="muted mt-2 text-xs" role="status">
+            <p class="text-muted-foreground mt-2 text-xs" role="status">
               Temporary PIN <span class="font-mono font-semibold">{createGeneratedPin}</span> — give it to the user; they must change it at first login.
-              <Button size="sm" type="button" onclick={() => void copyPin(createGeneratedPin)}>Copy</Button>
+              <Button variant="secondary" size="sm" type="button" onclick={() => void copyPin(createGeneratedPin)}>Copy</Button>
             </p>
           {/if}
         </Field>
       </div>
     </form>
-  </Dialog>
+        </div>
+        <div class="shrink-0 border-t border-border bg-card px-5 py-3">{@render userFooter(() => { if (isDirty) discardOpen = true; else dialogOpen = false; })}</div>
+      </Dialog.Content>
+    </Dialog.Portal>
+  </Dialog.Root>
+
+  <AlertDialog.Root bind:open={discardOpen}>
+    <AlertDialog.Portal>
+      <AlertDialog.Overlay class="bg-black/50" />
+      <AlertDialog.Content class="w-[min(92vw,440px)] bg-card text-card-foreground p-5 gap-0 data-[size=default]:max-w-[440px] data-[size=default]:sm:max-w-[440px]">
+        <AlertDialog.Header class="text-left place-items-start">
+          <AlertDialog.Title class="text-lg font-semibold">Discard changes?</AlertDialog.Title>
+          <AlertDialog.Description>You have unsaved changes. Discard them and close?</AlertDialog.Description>
+        </AlertDialog.Header>
+        <AlertDialog.Footer class="mx-0 mb-0 mt-5 border-t-0 bg-transparent p-0 rounded-none flex-row justify-end">
+          <AlertDialog.Cancel>Keep editing</AlertDialog.Cancel>
+          <AlertDialog.Action
+            variant="destructive"
+            onclick={() => {
+              discardOpen = false;
+              dialogOpen = false;
+            }}>Discard changes</AlertDialog.Action
+          >
+        </AlertDialog.Footer>
+      </AlertDialog.Content>
+    </AlertDialog.Portal>
+  </AlertDialog.Root>
 </div>

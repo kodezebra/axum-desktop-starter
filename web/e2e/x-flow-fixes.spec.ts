@@ -137,7 +137,7 @@ test('lab order cancel and queue priority/department edit', async ({ page }) => 
   // Triage detail has the Edit priority / department action.
   await page.getByRole('button', { name: 'Edit priority / department' }).click();
   const editDialog = page.getByRole('dialog');
-  await editDialog.getByRole('button', { name: 'Urgent', exact: true }).click();
+  await editDialog.getByRole('radio', { name: 'Urgent', exact: true }).click();
   await page.locator('#qu-edit-department').fill('Dental');
   await page.getByRole('button', { name: 'Save changes' }).click();
   await expect(page.getByText('URGENT').first()).toBeVisible();

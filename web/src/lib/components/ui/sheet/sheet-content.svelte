@@ -3,7 +3,7 @@
 </script>
 
 <script lang="ts">
-  import { X } from 'lucide-svelte';
+  import { X } from '@lucide/svelte';
 	import { Dialog as SheetPrimitive } from "bits-ui";
 	import { Button } from "$lib/components/ui/button/index.js";
 	import { cn, type WithoutChildrenOrChild } from "$lib/utils.js";

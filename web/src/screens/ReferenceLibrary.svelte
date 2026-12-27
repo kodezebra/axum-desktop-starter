@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { Card } from '../lib/components/ui/card/index.js';
+  import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '../lib/components/ui/table/index.js';
   import {
     getReferenceDatasets,
     importReferenceDataset,
@@ -12,10 +14,17 @@
   } from '../lib/api';
   import { showToast, store } from '../lib/store.svelte';
   import { createQuery, keepPreviousData, useQueryClient } from '@tanstack/svelte-query';
-  import Button from '../lib/components/ui/Button.svelte';
-  import Badge from '../lib/components/ui/Badge.svelte';
+  import { Button, buttonVariants } from '../lib/components/ui/button/index.js';
+import { LoaderCircle, X } from '@lucide/svelte';
+  import { Badge } from '../lib/components/ui/badge/index.js';
   import Field from '../lib/components/ui/Field.svelte';
-  import Dialog from '../lib/components/ui/Dialog.svelte';
+  import * as Dialog from '../lib/components/ui/dialog/index.js';
+  import * as AlertDialog from '../lib/components/ui/alert-dialog/index.js';
+  import { cn, focusFirstField } from '../lib/utils.js';
+  import { Input } from '../lib/components/ui/input/index.js';
+  import { Textarea } from '../lib/components/ui/textarea/index.js';
+  import { Checkbox } from '../lib/components/ui/checkbox/index.js';
+  let discardOpen = $state(false);
 
   type Tab = { key: string; label: string; kind: string };
   const TABS: Tab[] = [
@@ -170,83 +179,75 @@
 </script>
 
 <div class="space-y-3">
-  <section class="card">
+  <Card class="gap-0 p-4">
     <div class="mb-3 flex flex-wrap items-center gap-1">
       {#each TABS as t (t.key)}
-        <Button size="sm" variant={tab.key === t.key ? 'primary' : 'ghost'} onclick={() => (tab = t)}>
+        <Button size="sm" variant={tab.key === t.key ? 'default' : 'ghost'} onclick={() => (tab = t)}>
           {t.label}
         </Button>
       {/each}
     </div>
     <div class="mb-3 flex flex-wrap items-center gap-2">
-      <input
-        class="input max-w-md"
-        placeholder="Search by name, code or synonym…"
-        bind:value={query}
-        aria-label="Search references"
-      />
+      <Input class="max-w-md" placeholder="Search by name, code or synonym…" bind:value={query} aria-label="Search references" />
       {#each [['active', 'Active'], ['standard', 'All standard'], ['custom', 'Custom']] as [key, label] (key)}
-        <Button
-          size="sm"
-          variant={mode === key ? 'primary' : 'ghost'}
-          onclick={() => (mode = key as 'active' | 'standard' | 'custom')}>{label}</Button
+        <Button size="sm" variant={mode === key ? 'default' : 'ghost'} onclick={() => (mode = key as 'active' | 'standard' | 'custom')}>{label}</Button
         >
       {/each}
     </div>
     <div class="table-wrap">
-      <table class="tbl">
-        <thead>
-          <tr><th>Name</th><th>Code</th><th>Source</th><th>Status</th><th></th></tr>
-        </thead>
-        <tbody>
+      <Table>
+        <TableHeader>
+          <TableRow><TableHead>Name</TableHead><TableHead>Code</TableHead><TableHead>Source</TableHead><TableHead>Status</TableHead><TableHead></TableHead></TableRow>
+        </TableHeader>
+        <TableBody>
           {#each visibleHits as hit (hit.kind + ':' + hit.id)}
-            <tr>
-              <td>
+            <TableRow>
+              <TableCell>
                 {hit.title}
-                {#if hit.subtitle}<br /><span class="muted text-xs">{hit.subtitle}</span>{/if}
-              </td>
-              <td class="muted">{hit.code ?? '—'}</td>
-              <td>
+                {#if hit.subtitle}<br /><span class="text-muted-foreground text-xs">{hit.subtitle}</span>{/if}
+              </TableCell>
+              <TableCell class="text-muted-foreground">{hit.code ?? '—'}</TableCell>
+              <TableCell>
                 {#if hit.origin === 'custom'}
-                  <Badge variant="neutral">Custom</Badge>
+                  <Badge variant="outline">Custom</Badge>
                 {:else if hit.overridden}
-                  <Badge variant="warn">Customised</Badge>
+                  <Badge variant="warning">Customised</Badge>
                 {:else}
-                  <Badge variant="ok">Standard</Badge>
+                  <Badge variant="success">Standard</Badge>
                 {/if}
-              </td>
-              <td>
-                <Badge variant={hit.enabled ? 'ok' : 'bad'}>{hit.enabled ? 'Enabled' : 'Disabled'}</Badge>
-              </td>
-              <td>
+              </TableCell>
+              <TableCell>
+                <Badge variant={hit.enabled ? 'success' : 'destructive'}>{hit.enabled ? 'Enabled' : 'Disabled'}</Badge>
+              </TableCell>
+              <TableCell>
                 {#if canWrite && hit.origin === 'standard'}
                   <div class="flex justify-end gap-1">
-                    <Button size="sm" onclick={() => openEntry(hit)}>Configure</Button>
+                    <Button variant="secondary" size="sm" onclick={() => openEntry(hit)}>Configure</Button>
                     <Button size="sm" variant="ghost" onclick={() => toggle(hit)}>
                       {hit.enabled ? 'Disable' : 'Enable'}
                     </Button>
                   </div>
                 {:else if hit.origin === 'custom'}
-                  <span class="muted text-xs">Managed in its workspace</span>
+                  <span class="text-muted-foreground text-xs">Managed in its workspace</span>
                 {/if}
-              </td>
-            </tr>
+              </TableCell>
+            </TableRow>
           {/each}
           {#if !visibleHits.length}
-            <tr><td colspan="5" class="muted">
+            <TableRow><TableCell colspan={5} class="text-muted-foreground">
               {searchQuery.isLoading ? 'Loading…' : 'No references match this view.'}
-            </td></tr>
+            </TableCell></TableRow>
           {/if}
-        </tbody>
-      </table>
+        </TableBody>
+      </Table>
     </div>
-  </section>
+  </Card>
 
-  <section class="card">
+  <Card class="gap-0 p-4">
     <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
       <h3 class="font-semibold">Reference datasets</h3>
       {#if isAdmin}
-        <label class="btn inline-flex cursor-pointer items-center gap-2">
+        <label class={cn(buttonVariants({ variant: 'secondary' }), 'inline-flex cursor-pointer items-center gap-2')}>
           <input
             type="file"
             accept=".json,application/json"
@@ -259,68 +260,97 @@
       {/if}
     </div>
     <div class="table-wrap">
-      <table class="tbl">
-        <thead><tr><th>Dataset</th><th>Version</th><th>Records</th><th>Imported</th></tr></thead>
-        <tbody>
+      <Table>
+        <TableHeader><TableRow><TableHead>Dataset</TableHead><TableHead>Version</TableHead><TableHead>Records</TableHead><TableHead>Imported</TableHead></TableRow></TableHeader>
+        <TableBody>
           {#each datasetsQuery.data?.datasets ?? [] as d (d.dataset)}
-            <tr>
-              <td>{d.dataset}<br /><span class="muted text-xs">{d.source}</span></td>
-              <td>{d.version}</td>
-              <td>{d.recordCount}</td>
-              <td class="muted">{when(d.importedAt)}</td>
-            </tr>
+            <TableRow>
+              <TableCell>{d.dataset}<br /><span class="text-muted-foreground text-xs">{d.source}</span></TableCell>
+              <TableCell>{d.version}</TableCell>
+              <TableCell>{d.recordCount}</TableCell>
+              <TableCell class="text-muted-foreground">{when(d.importedAt)}</TableCell>
+            </TableRow>
           {/each}
           {#if !(datasetsQuery.data?.datasets ?? []).length}
-            <tr><td colspan="4" class="muted">No datasets imported.</td></tr>
+            <TableRow><TableCell colspan={4} class="text-muted-foreground">No datasets imported.</TableCell></TableRow>
           {/if}
-        </tbody>
-      </table>
+        </TableBody>
+      </Table>
     </div>
     {#if (datasetsQuery.data?.imports ?? []).length}
       <h4 class="mb-1 mt-3 text-sm font-semibold">Recent imports</h4>
       <ul class="space-y-1 text-xs">
         {#each (datasetsQuery.data?.imports ?? []).slice(0, 8) as row (row.id)}
           <li class="flex flex-wrap items-center gap-2 border-b border-border pb-1">
-            <Badge variant={row.status === 'COMPLETED' ? 'ok' : 'bad'}>{row.status}</Badge>
+            <Badge variant={row.status === 'COMPLETED' ? 'success' : 'destructive'}>{row.status}</Badge>
             <span>{row.dataset} {row.version}</span>
-            <span class="muted">{when(row.finishedAt ?? row.startedAt)}</span>
+            <span class="text-muted-foreground">{when(row.finishedAt ?? row.startedAt)}</span>
             {#if row.error}<span class="text-bad">{row.error}</span>{/if}
           </li>
         {/each}
       </ul>
     {/if}
-  </section>
+  </Card>
 
   {#snippet referenceFooter(requestClose: () => void)}
     <div class="flex flex-wrap justify-end gap-2">
       {#if selected && facility.has(`${selected.kind}:${selected.id}`)}
         <Button type="button" variant="ghost" onclick={restore}>Restore standard</Button>
       {/if}
-      <Button type="button" onclick={() => requestClose()}>Cancel</Button>
-      <Button type="button" variant="primary" loading={saving} onclick={save}>Save</Button>
+      <Button variant="secondary" type="button" onclick={() => requestClose()}>Cancel</Button>
+      <Button type="button" variant="default" onclick={save} disabled={saving} aria-busy={saving || undefined}>{#if saving}<LoaderCircle class="animate-spin" />{/if}Save</Button>
     </div>
   {/snippet}
 
-  <Dialog
-    bind:open={dialogOpen}
-    placement="right"
-    dirty={isDirty}
-    title={selected ? `Configure ${selected.title}` : 'Configure reference'}
-    footer={referenceFooter}
-  >
+  <Dialog.Root bind:open={dialogOpen}>
+    <Dialog.Portal>
+      <Dialog.Overlay class="bg-black/50" />
+      <Dialog.Content
+        showCloseButton={false}
+        onOpenAutoFocus={focusFirstField}
+        onInteractOutside={(e) => {
+          if (isDirty) {
+            e.preventDefault();
+            discardOpen = true;
+          }
+        }}
+        onEscapeKeydown={(e) => {
+          if (isDirty) {
+            e.preventDefault();
+            discardOpen = true;
+          }
+        }}
+        class="bg-card text-card-foreground gap-0 p-0 max-w-none sm:max-w-none top-auto inset-x-0 bottom-0 flex max-h-[88vh] translate-x-0 translate-y-0 flex-col rounded-t-xl border-t border-border shadow-xl sm:top-0 sm:left-auto sm:h-full sm:max-h-none sm:w-[min(92vw,600px)] sm:rounded-none sm:border-t-0 sm:border-l"
+      >
+        <div class="flex shrink-0 items-start gap-3 px-5 pt-5 pb-4">
+          <div class="min-w-0 flex-1">
+            <Dialog.Title class="text-lg font-semibold">{selected ? `Configure ${selected.title}` : 'Configure reference'}</Dialog.Title>
+            <Dialog.Description class="sr-only">{selected ? `Configure ${selected.title}` : 'Configure reference'}</Dialog.Description>
+          </div>
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            class="shrink-0"
+            aria-label="Close"
+            onclick={() => {
+              if (isDirty) discardOpen = true;
+              else dialogOpen = false;
+            }}><X size={16} /></Button
+          >
+        </div>
+        <div class="min-h-0 flex-1 overflow-y-auto px-5 pb-5 @container">
     <div class="space-y-2">
-      <p class="muted text-sm">
+      <p class="text-muted-foreground text-sm">
         These settings apply to this facility only. The standard library is never modified.
       </p>
       <Field label="Display name" forId="rl-name" hint="Leave empty to use the standard name">
-        <input id="rl-name" class="input" bind:value={form.displayNameOverride} />
+        <Input id="rl-name" bind:value={form.displayNameOverride} />
       </Field>
       <Field label="Description" forId="rl-description">
-        <textarea id="rl-description" class="input" rows="2" bind:value={form.descriptionOverride}
-        ></textarea>
+        <Textarea id="rl-description" rows={2} bind:value={form.descriptionOverride} />
       </Field>
       <label class="flex items-center gap-2">
-        <input type="checkbox" bind:checked={form.enabled} />
+        <Checkbox bind:checked={form.enabled} />
         Enabled for this facility
       </label>
       {#if history.length}
@@ -329,11 +359,37 @@
           {#each history as row (row.id)}
             <li class="flex flex-wrap justify-between gap-2 border-b border-border pb-1">
               <span>{row.action}</span>
-              <span class="muted">{row.actor_device_id.slice(0, 8)} · {when(row.created_at)}</span>
+              <span class="text-muted-foreground">{row.actor_device_id.slice(0, 8)} · {when(row.created_at)}</span>
             </li>
           {/each}
         </ul>
       {/if}
     </div>
-  </Dialog>
+        </div>
+        <div class="shrink-0 border-t border-border bg-card px-5 py-3">{@render referenceFooter(() => { if (isDirty) discardOpen = true; else dialogOpen = false; })}</div>
+      </Dialog.Content>
+    </Dialog.Portal>
+  </Dialog.Root>
+
+  <AlertDialog.Root bind:open={discardOpen}>
+    <AlertDialog.Portal>
+      <AlertDialog.Overlay class="bg-black/50" />
+      <AlertDialog.Content class="w-[min(92vw,440px)] bg-card text-card-foreground p-5 gap-0 data-[size=default]:max-w-[440px] data-[size=default]:sm:max-w-[440px]">
+        <AlertDialog.Header class="text-left place-items-start">
+          <AlertDialog.Title class="text-lg font-semibold">Discard changes?</AlertDialog.Title>
+          <AlertDialog.Description>You have unsaved changes. Discard them and close?</AlertDialog.Description>
+        </AlertDialog.Header>
+        <AlertDialog.Footer class="mx-0 mb-0 mt-5 border-t-0 bg-transparent p-0 rounded-none flex-row justify-end">
+          <AlertDialog.Cancel>Keep editing</AlertDialog.Cancel>
+          <AlertDialog.Action
+            variant="destructive"
+            onclick={() => {
+              discardOpen = false;
+              dialogOpen = false;
+            }}>Discard changes</AlertDialog.Action
+          >
+        </AlertDialog.Footer>
+      </AlertDialog.Content>
+    </AlertDialog.Portal>
+  </AlertDialog.Root>
 </div>

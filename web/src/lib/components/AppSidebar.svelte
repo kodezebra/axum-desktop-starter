@@ -1,13 +1,15 @@
 <script lang="ts">
+  import { Button } from './ui/button/index.js';
   import {
     BookOpen, ChevronDown, LayoutGrid, LogOut, Receipt,
-    Settings as SettingsIcon, Stethoscope, TriangleAlert, Users,
-  } from 'lucide-svelte';
+    Settings as SettingsIcon, Stethoscope, TriangleAlert, Users, X,
+  } from '@lucide/svelte';
   import * as Sidebar from '$lib/components/ui/sidebar/index.js';
   import { useSidebar } from '$lib/components/ui/sidebar/context.svelte.js';
   import * as DropdownMenu from '$lib/components/ui/dropdown-menu/index.js';
   import { Switch } from '$lib/components/ui/switch/index.js';
-  import SearchInput from './ui/SearchInput.svelte';
+  import { Input } from '$lib/components/ui/input/index.js';
+  let searchRef = $state<HTMLInputElement | null>(null);
   import { NAV, NAV_GROUPS, type NavItem } from '$lib/nav';
   import { go, roleCan, roleLabel, store, type Screen } from '$lib/store.svelte';
   import type { CurrentUser, DashboardSummary } from '$lib/api';
@@ -134,18 +136,19 @@
         <p class="truncate text-sm font-semibold">
           {activeGroup === 'help' ? 'Help & manual' : activeGroup || 'Workspaces'}
         </p>
-        <label class="flex shrink-0 items-center gap-1.5 text-[11px] text-muted" title="Show workspaces for other roles (greyed out)">
+        <label class="flex shrink-0 items-center gap-1.5 text-[11px] text-muted-foreground" title="Show workspaces for other roles (greyed out)">
           <Switch bind:checked={onlyMyRole} aria-label="Show only my workspaces" class="shadow-none" />
           <span>My role</span>
         </label>
       </div>
-      <SearchInput
-        class="h-9 text-xs"
-        placeholder="Search workspaces…"
-        aria-label="Search workspaces"
-        clearLabel="Clear workspace search"
-        bind:value={search}
-      />
+      <div class="relative flex items-center">
+        <Input bind:ref={searchRef} bind:value={search} class="h-9 pr-8 text-xs" placeholder="Search workspaces…" aria-label="Search workspaces" />
+        {#if search}
+          <button type="button" class="absolute right-1 flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground" aria-label="Clear workspace search" title="Clear workspace search" onclick={() => { search = ''; searchRef?.focus(); }}>
+            <X size={14} aria-hidden="true" />
+          </button>
+        {/if}
+      </div>
     </Sidebar.Header>
 
     <Sidebar.Content class="gap-2 px-2 py-2">
@@ -169,11 +172,11 @@
         >
           <span class="flex items-center gap-1.5">
             <span class="min-w-0 flex-1 truncate text-sm font-semibold">{store.patient.first_name} {store.patient.last_name}</span>
-            {#if store.patient.allergies}<TriangleAlert size={13} class="shrink-0 text-danger" aria-hidden="true" />{/if}
+            {#if store.patient.allergies}<TriangleAlert size={13} class="shrink-0 text-destructive" aria-hidden="true" />{/if}
           </span>
-          <span class="muted block truncate font-mono text-[11px]">{store.patient.patient_number}</span>
-          {#if store.patient.allergies}<span class="mt-0.5 block text-[11px] font-semibold leading-snug text-danger">Allergy: {store.patient.allergies}</span>{/if}
-          {#if nextAction}<span class="mt-1 block text-[11px] font-semibold text-accent-ink-text">{nextAction.label}</span>{/if}
+          <span class="text-muted-foreground block truncate font-mono text-[11px]">{store.patient.patient_number}</span>
+          {#if store.patient.allergies}<span class="mt-0.5 block text-[11px] font-semibold leading-snug text-destructive">Allergy: {store.patient.allergies}</span>{/if}
+          {#if nextAction}<span class="mt-1 block text-[11px] font-semibold text-accent-foreground">{nextAction.label}</span>{/if}
         </button>
       {/if}
 
@@ -211,7 +214,7 @@
                       <item.icon size={16} aria-hidden="true" />
                       <span class="min-w-0 flex-1 truncate">{item.label}</span>
                       {#if locked}
-                        <span class="muted text-[10px]" aria-hidden="true">Locked</span>
+                        <span class="text-muted-foreground text-[10px]" aria-hidden="true">Locked</span>
                       {:else if badge != null && badge > 0}
                         <Sidebar.MenuBadge aria-hidden="true">{badge}</Sidebar.MenuBadge>
                       {/if}
@@ -223,24 +226,24 @@
           {/if}
         {/each}
         {#if search.trim() && visibleGroups.every((g) => g.items.every((i) => !i.label.toLowerCase().includes(search.trim().toLowerCase())))}
-          <p class="muted px-1.5 text-xs">No workspace matches “{search}”.</p>
+          <p class="text-muted-foreground px-1.5 text-xs">No workspace matches “{search}”.</p>
         {/if}
       {/if}
     </Sidebar.Content>
 
     <Sidebar.Footer class="border-t px-2.5 py-2 border-sidebar-border">
       <div class="flex items-center gap-2">
-        <span class="flex size-7 shrink-0 items-center justify-center rounded-full text-[11px] font-bold bg-accent text-accent-ink" aria-hidden="true">{initials(user.username)}</span>
+        <span class="flex size-7 shrink-0 items-center justify-center rounded-full text-[11px] font-bold bg-primary text-primary-foreground" aria-hidden="true">{initials(user.username)}</span>
         <div class="min-w-0 flex-1">
           <p class="truncate text-xs font-semibold">{user.username}</p>
-          <p class="muted truncate text-[11px]">{roleLabel(user.role)}</p>
+          <p class="text-muted-foreground truncate text-[11px]">{roleLabel(user.role)}</p>
         </div>
-        <button type="button" class="btn shrink-0 px-1.5 py-1" title="Settings" aria-label="Settings" onclick={() => pickScreen('settings')}>
+        <Button variant="secondary" type="button" class="shrink-0 px-1.5 py-1" title="Settings" aria-label="Settings" onclick={() => pickScreen('settings')}>
           <SettingsIcon size={14} aria-hidden="true" />
-        </button>
-        <button type="button" class="btn shrink-0 px-1.5 py-1" title="Log out" aria-label="Log out" onclick={logoutAndClose}>
+        </Button>
+        <Button variant="secondary" type="button" class="shrink-0 px-1.5 py-1" title="Log out" aria-label="Log out" onclick={logoutAndClose}>
           <LogOut size={14} aria-hidden="true" />
-        </button>
+        </Button>
       </div>
     </Sidebar.Footer>
   </div>
@@ -250,7 +253,7 @@
   <Sidebar.Root collapsible="offcanvas" class="[&>[data-sidebar=sidebar]]:flex-row">
     <div class="flex h-full w-full">
       <div class="flex w-14 shrink-0 flex-col border-e border-sidebar-border bg-sidebar p-1.5">
-        <div class="mb-2 flex size-9 items-center justify-center rounded-lg bg-accent text-accent-ink" aria-hidden="true">
+        <div class="mb-2 flex size-9 items-center justify-center rounded-lg bg-primary text-primary-foreground" aria-hidden="true">
           <LayoutGrid size={18} />
         </div>
         {@render railButtons()}
@@ -263,7 +266,7 @@
   <Sidebar.Root collapsible="icon" class="overflow-hidden [&>[data-sidebar=sidebar]]:flex-row">
     <Sidebar.Root collapsible="none" class="!w-(--sidebar-width-icon) border-e border-sidebar-border">
       <Sidebar.Header class="items-center justify-center px-1.5">
-        <div class="flex size-9 items-center justify-center rounded-lg bg-accent text-accent-ink" title={roleLabel(user.role)} aria-hidden="true">
+        <div class="flex size-9 items-center justify-center rounded-lg bg-primary text-primary-foreground" title={roleLabel(user.role)} aria-hidden="true">
           <LayoutGrid size={18} />
         </div>
       </Sidebar.Header>
@@ -277,14 +280,14 @@
               <DropdownMenu.Trigger>
                 {#snippet child({ props })}
                   <Sidebar.MenuButton {...props} size="lg" class="justify-center md:h-10 md:p-0" aria-label="Signed-in user menu" tooltipContent={`${user.username} · ${roleLabel(user.role)}`} tooltipContentProps={{ hidden: sidebar.isMobile }}>
-                    <span class="flex size-9 items-center justify-center rounded-lg text-xs font-bold bg-accent text-accent-ink" aria-hidden="true">{initials(user.username)}</span>
+                    <span class="flex size-9 items-center justify-center rounded-lg text-xs font-bold bg-primary text-primary-foreground" aria-hidden="true">{initials(user.username)}</span>
                   </Sidebar.MenuButton>
                 {/snippet}
               </DropdownMenu.Trigger>
               <DropdownMenu.Content class="min-w-52 rounded-lg" side="right" align="end" sideOffset={4}>
                 <DropdownMenu.Label class="px-2 py-1.5 text-xs">
                   <p class="font-semibold">{user.username}</p>
-                  <p class="text-muted">{roleLabel(user.role)}</p>
+                  <p class="text-muted-foreground">{roleLabel(user.role)}</p>
                 </DropdownMenu.Label>
                 <DropdownMenu.Separator />
                 <DropdownMenu.Item onSelect={() => pickScreen('settings')}>

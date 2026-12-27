@@ -1,8 +1,10 @@
 <script lang="ts">
+  import { Card } from '../lib/components/ui/card/index.js';
+  import { Label } from '../lib/components/ui/label/index.js';
   import { dashboard, ugx } from '../lib/api';
   import { createQuery } from '@tanstack/svelte-query';
   import { go, roleCan, store } from '../lib/store.svelte';
-  import { Activity, Clock, FlaskConical, Package, Receipt, TriangleAlert } from 'lucide-svelte';
+  import { Activity, Clock, FlaskConical, Package, Receipt, TriangleAlert } from '@lucide/svelte';
 
   const summaryQuery = createQuery(() => ({
     queryKey: ['dashboard'],
@@ -42,7 +44,7 @@
 </script>
 
 {#if error}
-  <div class="card mb-4 text-danger">{error} — check connection, then refresh.</div>
+  <Card class="gap-0 p-4 mb-4 text-destructive">{error} — check connection, then refresh.</Card>
 {/if}
 
 {#if summary}
@@ -50,8 +52,8 @@
     {#each cards as c (c.label)}
       <button class="card text-left hover:opacity-90" onclick={() => go(c.screen)}>
         <div class="flex items-center justify-between">
-          <span class="label">{c.label}</span>
-          <c.icon size={18} class="muted" />
+          <Label>{c.label}</Label>
+          <c.icon size={18} class="text-muted-foreground" />
         </div>
         <div class="text-3xl font-semibold">{c.value}</div>
       </button>
@@ -59,7 +61,7 @@
   </div>
 
   {#if exceptions.length}
-    <div class="card mt-4">
+    <Card class="gap-0 p-4 mt-4">
       <h3 class="mb-2 flex items-center gap-2 font-semibold">
         <TriangleAlert size={16} /> Exceptions
       </h3>
@@ -68,8 +70,8 @@
           <li>{e.label}: <strong>{e.value}</strong></li>
         {/each}
       </ul>
-    </div>
+    </Card>
   {/if}
 {:else if !error}
-  <p class="muted">Loading…</p>
+  <p class="text-muted-foreground">Loading…</p>
 {/if}

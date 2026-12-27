@@ -1,4 +1,7 @@
 <script lang="ts">
+  import { Card } from '../lib/components/ui/card/index.js';
+  import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '../lib/components/ui/table/index.js';
+  import { cn } from '../lib/utils.js';
   import {
     finalizePayroll,
     getPayrollRun,
@@ -11,10 +14,10 @@
     type PayrollRunDetail,
   } from '../lib/api';
   import { showToast } from '../lib/store.svelte';
-  import Button from '../lib/components/ui/Button.svelte';
+  import { Button } from '../lib/components/ui/button/index.js';
   import Field from '../lib/components/ui/Field.svelte';
-  import AlertDialog from '../lib/components/ui/AlertDialog.svelte';
-  import NativeSelect from '../lib/components/ui/NativeSelect.svelte';
+  import * as AlertDialog from '../lib/components/ui/alert-dialog/index.js';
+  import * as Select from '../lib/components/ui/select/index.js';
   import { createQuery, useQueryClient } from '@tanstack/svelte-query';
 
   const MONTH_OPTS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'].map(
@@ -80,71 +83,91 @@
 </script>
 
 <div class="grid gap-4 @4xl:grid-cols-2">
-  <section class="card h-fit">
+  <Card class="gap-0 p-4 h-fit">
     <h3 class="mb-3 font-semibold">Preview & finalize</h3>
     <div class="flex items-end gap-2">
-      <Field label="Month"><NativeSelect ariaLabel="Payroll month" options={MONTH_OPTS} value={periodMonth} onchange={(v) => (periodMonth = v)} /></Field>
-      <Field label="Year"><NativeSelect ariaLabel="Payroll year" options={YEAR_OPTS} value={periodYear} onchange={(v) => (periodYear = v)} /></Field>
-      <Button onclick={doPreview}>Preview</Button>
-      <Button variant="primary" disabled={!preview || previewPeriod !== period} title={!preview || previewPeriod !== period ? `Preview ${period} first` : ''} onclick={() => (finalizeOpen = true)}>Finalize</Button>
+      <Field label="Month"><Select.Root type="single" bind:value={periodMonth}><Select.Trigger aria-label="Payroll month" class="w-full"><Select.Value /></Select.Trigger><Select.Portal><Select.Content><Select.Group>{#each MONTH_OPTS as opt (opt.value)}<Select.Item value={opt.value} label={opt.label}>{opt.label}</Select.Item>{/each}</Select.Group></Select.Content></Select.Portal></Select.Root></Field>
+      <Field label="Year"><Select.Root type="single" bind:value={periodYear}><Select.Trigger aria-label="Payroll year" class="w-full"><Select.Value /></Select.Trigger><Select.Portal><Select.Content><Select.Group>{#each YEAR_OPTS as opt (opt.value)}<Select.Item value={opt.value} label={opt.label}>{opt.label}</Select.Item>{/each}</Select.Group></Select.Content></Select.Portal></Select.Root></Field>
+      <Button variant="secondary" onclick={doPreview}>Preview</Button>
+      <Button variant="default" disabled={!preview || previewPeriod !== period} title={!preview || previewPeriod !== period ? `Preview ${period} first` : ''} onclick={() => (finalizeOpen = true)}>Finalize</Button>
     </div>
 
     {#if preview}
       <div class="table-wrap">
-      <table class="tbl mt-3">
-        <thead><tr><th>Staff</th><th>Gross</th><th>PAYE</th><th>NSSF emp</th><th>Net</th></tr></thead>
-        <tbody>
+      <Table class="mt-3">
+        <TableHeader><TableRow><TableHead>Staff</TableHead><TableHead>Gross</TableHead><TableHead>PAYE</TableHead><TableHead>NSSF emp</TableHead><TableHead>Net</TableHead></TableRow></TableHeader>
+        <TableBody>
           {#each preview.items as it (it.staff_id)}
-            <tr class:muted={!it.payable}>
-              <td>{it.staff_name}<br /><span class="text-xs">{it.job_title} · {it.status}{it.payable ? '' : ' · not payable'}</span></td>
-              <td>{ugx(it.gross_ugx)}</td><td>{ugx(it.paye_ugx)}</td><td>{ugx(it.nssf_employee_ugx)}</td>
-              <td><strong>{ugx(it.net_ugx)}</strong></td>
-            </tr>
+            <TableRow class={cn(!it.payable && 'muted')}>
+              <TableCell>{it.staff_name}<br /><span class="text-xs">{it.job_title} · {it.status}{it.payable ? '' : ' · not payable'}</span></TableCell>
+              <TableCell>{ugx(it.gross_ugx)}</TableCell><TableCell>{ugx(it.paye_ugx)}</TableCell><TableCell>{ugx(it.nssf_employee_ugx)}</TableCell>
+              <TableCell><strong>{ugx(it.net_ugx)}</strong></TableCell>
+            </TableRow>
           {/each}
-        </tbody>
+        </TableBody>
         <tfoot>
-          <tr>
-            <td><strong>Totals</strong></td><td>{ugx(preview.total_gross_ugx)}</td><td>{ugx(preview.total_paye_ugx)}</td>
-            <td>{ugx(preview.total_nssf_employee_ugx)}</td><td><strong>{ugx(preview.total_net_ugx)}</strong></td>
-          </tr>
+          <TableRow>
+            <TableCell><strong>Totals</strong></TableCell><TableCell>{ugx(preview.total_gross_ugx)}</TableCell><TableCell>{ugx(preview.total_paye_ugx)}</TableCell>
+            <TableCell>{ugx(preview.total_nssf_employee_ugx)}</TableCell><TableCell><strong>{ugx(preview.total_net_ugx)}</strong></TableCell>
+          </TableRow>
         </tfoot>
-      </table>
+      </Table>
       </div>
-      <p class="muted mt-2 text-sm">Employer NSSF: {ugx(preview.total_nssf_employer_ugx)}</p>
+      <p class="text-muted-foreground mt-2 text-sm">Employer NSSF: {ugx(preview.total_nssf_employer_ugx)}</p>
     {:else}
-      <p class="muted mt-3 text-sm">Choose a period and preview before finalizing.</p>
+      <p class="text-muted-foreground mt-3 text-sm">Choose a period and preview before finalizing.</p>
     {/if}
-  </section>
+  </Card>
 
-  <section class="card h-fit">
+  <Card class="gap-0 p-4 h-fit">
     <h3 class="mb-3 font-semibold">Finalized runs</h3>
     <div class="table-wrap">
-    <table class="tbl">
-      <thead><tr><th>Period</th><th>Gross</th><th>Net</th><th></th></tr></thead>
-      <tbody>
+    <Table>
+      <TableHeader><TableRow><TableHead>Period</TableHead><TableHead>Gross</TableHead><TableHead>Net</TableHead><TableHead></TableHead></TableRow></TableHeader>
+      <TableBody>
         {#each runs as r (r.id)}
-          <tr><td class="font-semibold">{r.period}</td><td>{ugx(r.total_gross_ugx)}</td><td>{ugx(r.total_net_ugx)}</td>
-          <td><Button onclick={() => openRun(r.id)}>View</Button></td></tr>
+          <TableRow><TableCell class="font-semibold">{r.period}</TableCell><TableCell>{ugx(r.total_gross_ugx)}</TableCell><TableCell>{ugx(r.total_net_ugx)}</TableCell>
+          <TableCell><Button variant="secondary" onclick={() => openRun(r.id)}>View</Button></TableCell></TableRow>
         {/each}
-        {#if !runs.length}<tr><td colspan="4" class="muted">No runs yet.</td></tr>{/if}
-      </tbody>
-    </table>
+        {#if !runs.length}<TableRow><TableCell colspan={4} class="text-muted-foreground">No runs yet.</TableCell></TableRow>{/if}
+      </TableBody>
+    </Table>
     </div>
 
     {#if detail}
-      <p class="label mt-4">Run {detail.run.period}</p>
+      <p class="mb-1 block text-[11px] font-semibold uppercase tracking-[0.04em] text-muted-foreground mt-4">Run {detail.run.period}</p>
       <div class="table-wrap">
-      <table class="tbl">
-        <thead><tr><th>Staff</th><th>Gross</th><th>PAYE</th><th>NSSF</th><th>Net</th></tr></thead>
-        <tbody>
+      <Table>
+        <TableHeader><TableRow><TableHead>Staff</TableHead><TableHead>Gross</TableHead><TableHead>PAYE</TableHead><TableHead>NSSF</TableHead><TableHead>Net</TableHead></TableRow></TableHeader>
+        <TableBody>
           {#each detail.items as it (it.id)}
-            <tr><td>{it.staff_name}</td><td>{ugx(it.gross_ugx)}</td><td>{ugx(it.paye_ugx)}</td><td>{ugx(it.nssf_employee_ugx)}</td><td>{ugx(it.net_ugx)}</td></tr>
+            <TableRow><TableCell>{it.staff_name}</TableCell><TableCell>{ugx(it.gross_ugx)}</TableCell><TableCell>{ugx(it.paye_ugx)}</TableCell><TableCell>{ugx(it.nssf_employee_ugx)}</TableCell><TableCell>{ugx(it.net_ugx)}</TableCell></TableRow>
           {/each}
-        </tbody>
-      </table>
+        </TableBody>
+      </Table>
       </div>
     {/if}
-  </section>
+  </Card>
 
-  <AlertDialog bind:open={finalizeOpen} title="Finalize payroll?" description={`Finalize payroll for ${period}? This cannot be undone.`} confirmLabel="Finalize payroll" danger onConfirm={doFinalize} />
+  <AlertDialog.Root bind:open={finalizeOpen}>
+    <AlertDialog.Portal>
+      <AlertDialog.Overlay class="bg-black/50" />
+      <AlertDialog.Content class="w-[min(92vw,440px)] bg-card text-card-foreground p-5 gap-0 data-[size=default]:max-w-[440px] data-[size=default]:sm:max-w-[440px]">
+        <AlertDialog.Header class="text-left place-items-start">
+          <AlertDialog.Title class="text-lg font-semibold">Finalize payroll?</AlertDialog.Title>
+          <AlertDialog.Description>Finalize payroll for {period}? This cannot be undone.</AlertDialog.Description>
+        </AlertDialog.Header>
+        <AlertDialog.Footer class="mx-0 mb-0 mt-5 border-t-0 bg-transparent p-0 rounded-none flex-row justify-end">
+          <AlertDialog.Cancel>Cancel</AlertDialog.Cancel>
+          <AlertDialog.Action
+            variant="destructive"
+            onclick={() => {
+              doFinalize();
+              finalizeOpen = false;
+            }}>Finalize payroll</AlertDialog.Action
+          >
+        </AlertDialog.Footer>
+      </AlertDialog.Content>
+    </AlertDialog.Portal>
+  </AlertDialog.Root>
 </div>

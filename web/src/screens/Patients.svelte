@@ -1,4 +1,7 @@
 <script lang="ts">
+  import { Card } from '../lib/components/ui/card/index.js';
+  import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '../lib/components/ui/table/index.js';
+  import { Label } from '../lib/components/ui/label/index.js';
   import {
     archivePatient,
     createPatient,
@@ -12,18 +15,22 @@
     type Patient,
   } from '../lib/api';
   import { go, roleCan, selectPatient, showToast, store } from '../lib/store.svelte';
-import SearchInput from '../lib/components/ui/SearchInput.svelte';
+import { Input } from '../lib/components/ui/input/index.js';
+let searchRef = $state<HTMLInputElement | null>(null);
   import { createQuery, keepPreviousData, useQueryClient } from '@tanstack/svelte-query';
-  import Dialog from '../lib/components/ui/Dialog.svelte';
-  import { Plus, Settings as SettingsIcon, TriangleAlert } from 'lucide-svelte';
+  import * as Dialog from '../lib/components/ui/dialog/index.js';
+  import { cn, focusFirstField } from '../lib/utils.js';
+  let discardOpen = $state(false);
+  import { Plus, Settings as SettingsIcon, TriangleAlert, LoaderCircle, X } from '@lucide/svelte';
   import DatePicker from '../lib/components/ui/DatePicker.svelte';
-  import Select from '../lib/components/ui/Select.svelte';
-  import SegmentedControl from '../lib/components/ui/SegmentedControl.svelte';
-  import AlertDialog from '../lib/components/ui/AlertDialog.svelte';
+  import * as Select from '../lib/components/ui/select/index.js';
+  import * as ToggleGroup from '../lib/components/ui/toggle-group/index.js';
+  import * as AlertDialog from '../lib/components/ui/alert-dialog/index.js';
   import CommandPicker, { type CommandOption } from '../lib/components/CommandPicker.svelte';
-  import Button from '../lib/components/ui/Button.svelte';
+  import { Button } from '../lib/components/ui/button/index.js';
   import Field from '../lib/components/ui/Field.svelte';
   import NameId from '../lib/components/NameId.svelte';
+  import { Checkbox } from '../lib/components/ui/checkbox/index.js';
 
   // Common allergens for the allergies typeahead (free text still allowed;
   // comma-separate multiples, e.g. "Penicillin, Septrin").
@@ -322,19 +329,26 @@ import SearchInput from '../lib/components/ui/SearchInput.svelte';
 </script>
 
 <div>
-  <div class="card">
+  <Card class="gap-0 p-4">
     <div class="mb-3 flex items-center gap-2">
-      <SearchInput class="w-full sm:w-80" placeholder="Search name or patient number (e.g. PT-000124)…" aria-label="Search patients" clearLabel="Clear patient search" bind:value={query} />
-      <label class="flex shrink-0 items-center gap-1.5 text-sm"><input type="checkbox" bind:checked={showArchived} /> Show archived</label>
-      <Button onclick={startNew}><Plus size={14} aria-hidden="true" /> New patient</Button>
+      <div class="relative flex w-full items-center sm:w-80">
+        <Input bind:ref={searchRef} bind:value={query} class="pr-8" placeholder="Search name or patient number (e.g. PT-000124)…" aria-label="Search patients" />
+        {#if query}
+          <button type="button" class="absolute right-1 flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground" aria-label="Clear patient search" title="Clear patient search" onclick={() => { query = ''; searchRef?.focus(); }}>
+            <X size={14} aria-hidden="true" />
+          </button>
+        {/if}
+      </div>
+      <label class="flex shrink-0 items-center gap-1.5 text-sm"><Checkbox bind:checked={showArchived} /> Show archived</label>
+      <Button variant="secondary" onclick={startNew}><Plus size={14} aria-hidden="true" /> New patient</Button>
     </div>
     <div class="table-wrap table-wrap-sticky max-h-[60vh] overflow-auto">
-      <table class="tbl">
-        <thead><tr><th>Name</th><th>Sex</th><th>DOB</th><th>Phone</th><th>Blood</th><th></th></tr></thead>
-        <tbody>
+      <Table>
+        <TableHeader><TableRow><TableHead>Name</TableHead><TableHead>Sex</TableHead><TableHead>DOB</TableHead><TableHead>Phone</TableHead><TableHead>Blood</TableHead><TableHead></TableHead></TableRow></TableHeader>
+        <TableBody>
           {#each patients as p (p.id)}
-            <tr class:font-semibold={store.patient?.id === p.id} class:opacity-60={Boolean(p.archived_at)}>
-              <td>
+            <TableRow class={cn(store.patient?.id === p.id && 'font-semibold', Boolean(p.archived_at) && 'opacity-60')}>
+              <TableCell>
                 <span class="flex flex-wrap items-center gap-1.5">
                   <NameId
                     name={`${p.first_name} ${p.middle_name ?? ''} ${p.last_name}`}
@@ -348,35 +362,35 @@ import SearchInput from '../lib/components/ui/SearchInput.svelte';
                     ]}
                   />
                   {#if p.allergies}
-                    <span class="inline-flex items-center gap-1 rounded-full border border-danger px-1.5 py-0.5 text-[11px] font-semibold text-danger" title={`Allergy: ${p.allergies}`}>
+                    <span class="inline-flex items-center gap-1 rounded-full border border-destructive px-1.5 py-0.5 text-[11px] font-semibold text-destructive" title={`Allergy: ${p.allergies}`}>
                       <TriangleAlert size={11} aria-hidden="true" /> Allergy<span class="sr-only">: {p.allergies}</span>
                     </span>
                   {/if}
                 </span>
-              </td>
-              <td>{sexLabel(p.sex)}</td>
-              <td>{p.date_of_birth ? `${p.dob_estimated ? 'approx. ' : ''}${p.date_of_birth}` : '—'}</td>
-              <td>{p.phone ?? '—'}</td>
-              <td>{p.blood_group ?? '—'}</td>
-              <td class="whitespace-nowrap">
+              </TableCell>
+              <TableCell>{sexLabel(p.sex)}</TableCell>
+              <TableCell>{p.date_of_birth ? `${p.dob_estimated ? 'approx. ' : ''}${p.date_of_birth}` : '—'}</TableCell>
+              <TableCell>{p.phone ?? '—'}</TableCell>
+              <TableCell>{p.blood_group ?? '—'}</TableCell>
+              <TableCell class="whitespace-nowrap">
                 {#if p.archived_at}
-                  <span class="muted mr-1 text-xs font-semibold">Archived</span>
-                  <Button size="sm" onclick={() => void submitRestore(p)}>Restore</Button>
+                  <span class="text-muted-foreground mr-1 text-xs font-semibold">Archived</span>
+                  <Button variant="secondary" size="sm" onclick={() => void submitRestore(p)}>Restore</Button>
                 {:else}
                   {#if !canConsult && canQueue}
-                    <Button onclick={() => queuePatient(p)}>Add to queue</Button>
+                    <Button variant="secondary" onclick={() => queuePatient(p)}>Add to queue</Button>
                   {:else}
-                    <Button onclick={() => selectForWork(p)}>{canConsult ? 'Open' : 'Select'}</Button>
+                    <Button variant="secondary" onclick={() => selectForWork(p)}>{canConsult ? 'Open' : 'Select'}</Button>
                   {/if}
-                  <Button size="sm" onclick={() => startEdit(p)}><SettingsIcon size={13} aria-hidden="true" /> Edit</Button>
+                  <Button variant="secondary" size="sm" onclick={() => startEdit(p)}><SettingsIcon size={13} aria-hidden="true" /> Edit</Button>
                   <Button size="sm" variant="ghost" onclick={() => { archiveFor = p; archiveOpen = true; }}>Archive</Button>
                 {/if}
-              </td>
-            </tr>
+              </TableCell>
+            </TableRow>
           {/each}
-          {#if !patients.length}<tr><td colspan="6" class="muted">No patients found.</td></tr>{/if}
-        </tbody>
-      </table>
+          {#if !patients.length}<TableRow><TableCell colspan={6} class="text-muted-foreground">No patients found.</TableCell></TableRow>{/if}
+        </TableBody>
+      </Table>
     </div>
 
     {#if store.patient}
@@ -394,53 +408,89 @@ import SearchInput from '../lib/components/ui/SearchInput.svelte';
             />
           </h4>
           {#if !canConsult && canQueue}
-            <Button class="ml-auto" onclick={() => queuePatient(store.patient!)}>Add to queue</Button>
+            <Button variant="secondary" class="ml-auto" onclick={() => queuePatient(store.patient!)}>Add to queue</Button>
           {/if}
         </div>
         {#if canConsult}
-          <p class="label mt-2">Past encounters</p>
+          <p class="mb-1 block text-[11px] font-semibold uppercase tracking-[0.04em] text-muted-foreground mt-2">Past encounters</p>
           {#if encounters.length}
             <ul class="space-y-1 text-sm">
               {#each encounters as e (e.id)}
                 <li>
-                  <Button onclick={() => { store.encounterId = e.id; go('consultation'); }}>
+                  <Button variant="secondary" onclick={() => { store.encounterId = e.id; go('consultation'); }}>
                     {fmtDate(e.started_at)} · {e.status}
                   </Button>
                 </li>
               {/each}
             </ul>
           {:else}
-            <p class="muted text-sm">No encounters yet. Add the patient to the queue to start one.</p>
+            <p class="text-muted-foreground text-sm">No encounters yet. Add the patient to the queue to start one.</p>
           {/if}
         {/if}
       </div>
     {/if}
-  </div>
+  </Card>
 
   {#snippet patientFooter(requestClose: () => void)}
     <div class="flex justify-end gap-2">
-      <Button type="button" onclick={() => requestClose()}>Cancel</Button>
-      <Button type="submit" form="patient-form" variant="primary" loading={saving}>{saving ? 'Saving…' : editing ? 'Save changes' : 'Register'}</Button>
+      <Button variant="secondary" type="button" onclick={() => requestClose()}>Cancel</Button>
+      <Button type="submit" form="patient-form" variant="default" disabled={saving} aria-busy={saving || undefined}>{#if saving}<LoaderCircle class="animate-spin" />{/if}{saving ? 'Saving…' : editing ? 'Save changes' : 'Register'}</Button>
     </div>
   {/snippet}
 
-  <Dialog bind:open={dialogOpen} placement="right" dirty={isDirty} title={editing ? `Edit ${editing.first_name} ${editing.last_name}` : 'Register patient'} footer={patientFooter}>
+  <Dialog.Root bind:open={dialogOpen}>
+    <Dialog.Portal>
+      <Dialog.Overlay class="bg-black/50" />
+      <Dialog.Content
+        showCloseButton={false}
+        onOpenAutoFocus={focusFirstField}
+        onInteractOutside={(e) => {
+          if (isDirty) {
+            e.preventDefault();
+            discardOpen = true;
+          }
+        }}
+        onEscapeKeydown={(e) => {
+          if (isDirty) {
+            e.preventDefault();
+            discardOpen = true;
+          }
+        }}
+        class="bg-card text-card-foreground gap-0 p-0 max-w-none sm:max-w-none top-auto inset-x-0 bottom-0 flex max-h-[88vh] translate-x-0 translate-y-0 flex-col rounded-t-xl border-t border-border shadow-xl sm:top-0 sm:left-auto sm:h-full sm:max-h-none sm:w-[min(92vw,600px)] sm:rounded-none sm:border-t-0 sm:border-l"
+      >
+        <div class="flex shrink-0 items-start gap-3 px-5 pt-5 pb-4">
+          <div class="min-w-0 flex-1">
+            <Dialog.Title class="text-lg font-semibold">{editing ? `Edit ${editing.first_name} ${editing.last_name}` : 'Register patient'}</Dialog.Title>
+            <Dialog.Description class="sr-only">{editing ? `Edit ${editing.first_name} ${editing.last_name}` : 'Register patient'}</Dialog.Description>
+          </div>
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            class="shrink-0"
+            aria-label="Close"
+            onclick={() => {
+              if (isDirty) discardOpen = true;
+              else dialogOpen = false;
+            }}><X size={16} /></Button
+          >
+        </div>
+        <div class="min-h-0 flex-1 overflow-y-auto px-5 pb-5 @container">
   <form id="patient-form" onsubmit={submit}>
     <div class="space-y-4">
       <section class="space-y-2">
         <h4 class="font-semibold">Essentials</h4>
         <div class="grid grid-cols-1 @sm:grid-cols-2 gap-2">
-          <Field label="First name" forId="pf-first-name" required><input id="pf-first-name" class="input" required bind:value={form.first_name} /></Field>
-          <Field label="Last name" forId="pf-last-name" required><input id="pf-last-name" class="input" required bind:value={form.last_name} /></Field>
+          <Field label="First name" forId="pf-first-name" required><Input id="pf-first-name" required bind:value={form.first_name} /></Field>
+          <Field label="Last name" forId="pf-last-name" required><Input id="pf-last-name" required bind:value={form.last_name} /></Field>
         </div>
         {#if !editing && possibleDuplicates.length}
-          <div class="rounded-lg border border-warning bg-accent-soft p-2 text-xs">
+          <div class="rounded-lg border border-warning bg-accent p-2 text-xs">
             <p class="mb-1 flex items-center gap-1 font-semibold"><TriangleAlert size={13} aria-hidden="true" /> Possible existing records — check before registering a duplicate:</p>
             <ul class="space-y-1">
               {#each possibleDuplicates as d (d.id)}
                 <li class="flex flex-wrap items-center gap-2">
                   <span class="font-medium">{d.first_name} {d.last_name}</span>
-                  <span class="muted font-mono">{d.patient_number}</span>
+                  <span class="text-muted-foreground font-mono">{d.patient_number}</span>
                   <Button size="sm" variant="ghost" class="ml-auto" onclick={() => { selectPatient(d); dialogOpen = false; showToast(`Selected existing patient ${d.first_name} ${d.last_name}`); }}>Use this patient</Button>
                 </li>
               {/each}
@@ -449,29 +499,62 @@ import SearchInput from '../lib/components/ui/SearchInput.svelte';
         {/if}
         <div class="grid grid-cols-1 @sm:grid-cols-2 gap-2">
           <Field label="Sex" required>
-            <Select required allowEmpty placeholder="Select sex" ariaLabel="Sex" bind:value={form.sex} options={[
-              { value: 'F', label: 'Female' },
-              { value: 'M', label: 'Male' },
-              { value: 'U', label: 'Unknown' },
-            ]} />
+            <Select.Root
+              type="single"
+              required
+              value={form.sex === '' ? '__empty__' : form.sex}
+              onValueChange={(v) => {
+                form.sex = v === '__empty__' ? '' : v;
+              }}
+            >
+              <Select.Trigger aria-label="Sex" class="w-full">
+                <Select.Value placeholder="Select sex" />
+              </Select.Trigger>
+              <Select.Portal>
+                <Select.Content>
+                  <Select.Group>
+                    {#each [
+                      { value: 'F', label: 'Female' },
+                      { value: 'M', label: 'Male' },
+                      { value: 'U', label: 'Unknown' },
+                    ] as opt (opt.value)}
+                      <Select.Item value={opt.value} label={opt.label}>{opt.label}</Select.Item>
+                    {/each}
+                  </Select.Group>
+                </Select.Content>
+              </Select.Portal>
+            </Select.Root>
           </Field>
-          <Field label="Phone" forId="pf-phone"><input id="pf-phone" class="input" bind:value={form.phone} /></Field>
+          <Field label="Phone" forId="pf-phone"><Input id="pf-phone" bind:value={form.phone} /></Field>
         </div>
         <div>
-          <span class="label">Date of birth</span>
+          <Label>Date of birth</Label>
           <div class="mt-1">
-            <SegmentedControl size="sm" ariaLabel="Date of birth or age" value={useAge ? 'age' : 'dob'} onchange={(v) => setDobMode(v === 'age')} options={[
-              { value: 'dob', label: 'Date of birth' },
-              { value: 'age', label: 'Age only' },
-            ]} />
+            <ToggleGroup.Root
+              type="single"
+              size="sm"
+              value={useAge ? 'age' : 'dob'}
+              onValueChange={(v) => {
+                if (v) setDobMode(v === 'age');
+              }}
+              aria-label="Date of birth or age"
+              class="flex flex-wrap gap-2"
+            >
+              {#each [
+                { value: 'dob', label: 'Date of birth' },
+                { value: 'age', label: 'Age only' },
+              ] as opt (opt.value)}
+                <ToggleGroup.Item value={opt.value}>{opt.label}</ToggleGroup.Item>
+              {/each}
+            </ToggleGroup.Root>
           </div>
         </div>
         {#if useAge}
           <div class="flex gap-2">
-            <input class="input" inputmode="numeric" placeholder="Years" aria-label="Age in years" bind:value={ageYears} />
-            <input class="input" inputmode="numeric" placeholder="Months" aria-label="Age in months" bind:value={ageMonths} />
+            <Input inputmode="numeric" placeholder="Years" aria-label="Age in years" bind:value={ageYears} />
+            <Input inputmode="numeric" placeholder="Months" aria-label="Age in months" bind:value={ageMonths} />
           </div>
-          <p class="muted text-xs">An approximate date of birth will be recorded from this age.</p>
+          <p class="text-muted-foreground text-xs">An approximate date of birth will be recorded from this age.</p>
         {:else}
           <Field label="Birth date" hint={ageFromDob ? `Age: ${ageFromDob}` : undefined}>
             <DatePicker bind:value={form.date_of_birth} label="Date of birth" maxValue={todayLocal} />
@@ -479,7 +562,7 @@ import SearchInput from '../lib/components/ui/SearchInput.svelte';
         {/if}
       </section>
       <details class="rounded-lg border border-border" bind:open={moreOpen}>
-        <summary class="cursor-pointer px-3 py-2 text-sm font-semibold">More details <span class="muted font-normal">(optional — safety, contact, next of kin)</span></summary>
+        <summary class="cursor-pointer px-3 py-2 text-sm font-semibold">More details <span class="text-muted-foreground font-normal">(optional — safety, contact, next of kin)</span></summary>
         <div class="space-y-4 border-t border-border p-3">
           <section class="space-y-2">
             <h4 class="font-semibold">Clinical safety</h4>
@@ -497,7 +580,29 @@ import SearchInput from '../lib/components/ui/SearchInput.svelte';
               />
             </Field>
             <div class="grid grid-cols-1 @sm:grid-cols-2 gap-2">
-              <Field label="Blood group"><Select allowEmpty ariaLabel="Blood group" bind:value={form.blood_group} options={[{ value: '', label: '—' }, ...['O+', 'O-', 'A+', 'A-', 'B+', 'B-', 'AB+', 'AB-'].map((v) => ({ value: v, label: v }))]} /></Field>
+              <Field label="Blood group">
+                <Select.Root
+                  type="single"
+                  value={form.blood_group === '' ? '__empty__' : form.blood_group}
+                  onValueChange={(v) => {
+                    form.blood_group = v === '__empty__' ? '' : v;
+                  }}
+                >
+                  <Select.Trigger aria-label="Blood group" class="w-full">
+                    <Select.Value placeholder="— select —" />
+                  </Select.Trigger>
+                  <Select.Portal>
+                    <Select.Content>
+                      <Select.Group>
+                        {@const selectOptions = [{ value: '', label: '—' }, ...['O+', 'O-', 'A+', 'A-', 'B+', 'B-', 'AB+', 'AB-'].map((v) => ({ value: v, label: v }))]}}
+                        {#each selectOptions as opt (opt.value)}
+                          <Select.Item value={opt.value === '' ? '__empty__' : opt.value} label={opt.label}>{opt.label}</Select.Item>
+                        {/each}
+                      </Select.Group>
+                    </Select.Content>
+                  </Select.Portal>
+                </Select.Root>
+              </Field>
               <Field label="Chronic conditions" forId="pf-chronic">
                 <CommandPicker
                   mode="multi"
@@ -515,27 +620,67 @@ import SearchInput from '../lib/components/ui/SearchInput.svelte';
           </section>
           <section class="space-y-2">
             <h4 class="font-semibold">Contact & next of kin</h4>
-            <Field label="Middle name" forId="pf-middle-name"><input id="pf-middle-name" class="input" bind:value={form.middle_name} /></Field>
-            <Field label="Address" forId="pf-address"><input id="pf-address" class="input" bind:value={form.address} /></Field>
+            <Field label="Middle name" forId="pf-middle-name"><Input id="pf-middle-name" bind:value={form.middle_name} /></Field>
+            <Field label="Address" forId="pf-address"><Input id="pf-address" bind:value={form.address} /></Field>
             <div class="grid grid-cols-1 @sm:grid-cols-2 gap-2">
-              <Field label="Next of kin" forId="pf-next-of-kin"><input id="pf-next-of-kin" class="input" bind:value={form.next_of_kin} /></Field>
-              <Field label="Kin phone" forId="pf-next-of-kin-phone"><input id="pf-next-of-kin-phone" class="input" bind:value={form.next_of_kin_phone} /></Field>
+              <Field label="Next of kin" forId="pf-next-of-kin"><Input id="pf-next-of-kin" bind:value={form.next_of_kin} /></Field>
+              <Field label="Kin phone" forId="pf-next-of-kin-phone"><Input id="pf-next-of-kin-phone" bind:value={form.next_of_kin_phone} /></Field>
             </div>
           </section>
         </div>
       </details>
     </div>
   </form>
-  </Dialog>
+        </div>
+        <div class="shrink-0 border-t border-border bg-card px-5 py-3">{@render patientFooter(() => { if (isDirty) discardOpen = true; else dialogOpen = false; })}</div>
+      </Dialog.Content>
+    </Dialog.Portal>
+  </Dialog.Root>
+
+  <AlertDialog.Root bind:open={discardOpen}>
+    <AlertDialog.Portal>
+      <AlertDialog.Overlay class="bg-black/50" />
+      <AlertDialog.Content class="w-[min(92vw,440px)] bg-card text-card-foreground p-5 gap-0 data-[size=default]:max-w-[440px] data-[size=default]:sm:max-w-[440px]">
+        <AlertDialog.Header class="text-left place-items-start">
+          <AlertDialog.Title class="text-lg font-semibold">Discard changes?</AlertDialog.Title>
+          <AlertDialog.Description>You have unsaved changes. Discard them and close?</AlertDialog.Description>
+        </AlertDialog.Header>
+        <AlertDialog.Footer class="mx-0 mb-0 mt-5 border-t-0 bg-transparent p-0 rounded-none flex-row justify-end">
+          <AlertDialog.Cancel>Keep editing</AlertDialog.Cancel>
+          <AlertDialog.Action
+            variant="destructive"
+            onclick={() => {
+              discardOpen = false;
+              dialogOpen = false;
+            }}>Discard changes</AlertDialog.Action
+          >
+        </AlertDialog.Footer>
+      </AlertDialog.Content>
+    </AlertDialog.Portal>
+  </AlertDialog.Root>
 
   {#if archiveFor}
-    <AlertDialog
-      bind:open={archiveOpen}
-      title="Archive this patient?"
-      description={`${archiveFor.first_name} ${archiveFor.last_name} (${archiveFor.patient_number}) will be hidden from patient lists and pickers and cannot be queued for visits. The record and its history are kept intact and the patient can be restored later — records are never deleted.`}
-      confirmLabel={archiving ? 'Archiving…' : 'Archive patient'}
-      danger
-      onConfirm={() => void submitArchive()}
-    />
+    <AlertDialog.Root bind:open={archiveOpen}>
+      <AlertDialog.Portal>
+        <AlertDialog.Overlay class="bg-black/50" />
+        <AlertDialog.Content class="w-[min(92vw,440px)] bg-card text-card-foreground p-5 gap-0 data-[size=default]:max-w-[440px] data-[size=default]:sm:max-w-[440px]">
+          <AlertDialog.Header class="text-left place-items-start">
+            <AlertDialog.Title class="text-lg font-semibold">Archive this patient?</AlertDialog.Title>
+            <AlertDialog.Description>{archiveFor.first_name} {archiveFor.last_name} ({archiveFor.patient_number}) will be hidden from patient lists and pickers and cannot be queued for visits. The record and its history are kept intact and the patient can be restored later — records are never deleted.</AlertDialog.Description>
+          </AlertDialog.Header>
+          <AlertDialog.Footer class="mx-0 mb-0 mt-5 border-t-0 bg-transparent p-0 rounded-none flex-row justify-end">
+            <AlertDialog.Cancel>Cancel</AlertDialog.Cancel>
+            <AlertDialog.Action
+              variant="destructive"
+              disabled={archiving}
+              onclick={() => {
+                void submitArchive();
+                archiveOpen = false;
+              }}>{archiving ? 'Archiving…' : 'Archive patient'}</AlertDialog.Action
+            >
+          </AlertDialog.Footer>
+        </AlertDialog.Content>
+      </AlertDialog.Portal>
+    </AlertDialog.Root>
   {/if}
 </div>

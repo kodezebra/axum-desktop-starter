@@ -1,6 +1,8 @@
 <script lang="ts">
-  import { Combobox, Command, Popover } from 'bits-ui';
-  import { Check, ChevronDown, Loader2, Search, X } from 'lucide-svelte';
+  import { Button } from './ui/button/index.js';
+  import * as Command from './ui/command/index.js';
+  import * as Popover from './ui/popover/index.js';
+  import { Check, ChevronDown, Loader2, Search, X } from '@lucide/svelte';
   import { tick } from 'svelte';
   import { ugx } from '../api';
   import { highlightSegments, optionMatches, preferredSide } from '../pickerUtils';
@@ -23,8 +25,8 @@
    * tests, accounts…).
    *
    * - `single` (default): inline combobox — the field itself is the search
-   *   input (bits-ui Combobox, APG pattern; DOM focus stays on the input,
-   *   `Esc`/blur discards the typed fragment, nothing auto-commits).
+   *   input (shadcn Popover + Command, APG pattern; DOM focus stays on the
+   *   input, `Esc`/blur discards the typed fragment, nothing auto-commits).
    * - `multi`: popover command list that stays open across picks, with
    *   removable chips and a price total below — batch picking where the
    *   open-once cost is paid once, not per item.
@@ -87,6 +89,7 @@
   let open = $state(false);
   let inputEl = $state<HTMLInputElement | null>(null);
   let triggerEl = $state<HTMLButtonElement | null>(null);
+  let anchorEl = $state<HTMLElement | null>(null);
   let popSide = $state<'bottom' | 'top'>('bottom');
   // Remember picked options so chips/totals survive async result changes
   // replacing `options` (a picked item may leave the current result page).
@@ -134,7 +137,8 @@
 
   function focusTrigger() {
     tick().then(() => {
-      triggerEl?.focus() ?? (inputId ? document.getElementById(inputId)?.focus() : undefined);
+      if (mode === 'single') inputEl?.focus();
+      else triggerEl?.focus() ?? (inputId ? document.getElementById(inputId)?.focus() : undefined);
     });
   }
 
@@ -152,9 +156,10 @@
       requestAnimationFrame(() => inputEl?.focus());
       return;
     }
+    const isNew = value !== option.id;
     value = option.id;
     open = false;
-    onSelectOption?.(option);
+    if (isNew) onSelectOption?.(option);
     focusTrigger();
   }
 
@@ -176,7 +181,6 @@
   }
 
   // --- inline combobox (single) mode ----------------------------------------
-  let lastEmitted = value ?? '';
   let reverting = false;
 
   /** Restore the input text to the committed label without notifying the parent's search. */
@@ -198,17 +202,6 @@
     const lbl = selectedOption?.label ?? '';
     if (inputEl.value !== lbl) syncInputText(lbl);
   });
-
-  function handleComboValueChange(v: string) {
-    value = v;
-    const opt = v ? findOption(v) : undefined;
-    if (opt) pickedOptions = { ...pickedOptions, [opt.id]: opt };
-    query = '';
-    if (v !== lastEmitted) {
-      lastEmitted = v;
-      if (opt) onSelectOption?.(opt);
-    }
-  }
 
   function handleComboFocus(e: Event) {
     const el = e.currentTarget as HTMLInputElement;
@@ -245,7 +238,6 @@
       pickedOptions = next;
     }
     value = '';
-    lastEmitted = '';
     query = '';
     syncInputText('');
     onSelectOption?.({ id: '', label: '' });
@@ -255,7 +247,7 @@
 
 {#snippet highlighted(text: string)}
   {#each highlightSegments(text, query) as seg (seg.text + String(seg.match))}
-    {#if seg.match}<strong class="font-semibold text-ink">{seg.text}</strong>{:else}{seg.text}{/if}
+    {#if seg.match}<strong class="font-semibold text-foreground">{seg.text}</strong>{:else}{seg.text}{/if}
   {/each}
 {/snippet}
 
@@ -263,85 +255,75 @@
   <span class="w-4 shrink-0">{#if isChecked(option.id)}<Check size={14} />{/if}</span>
   <span class="min-w-0 truncate">
     <span>{@render highlighted(option.label)}</span>
-    {#if option.detail}<span class="muted"> · {@render highlighted(option.detail)}</span>{/if}
+    {#if option.detail}<span class="text-muted-foreground"> · {@render highlighted(option.detail)}</span>{/if}
   </span>
   {@render itemExtra?.({ option })}
   {#if option.price != null}
-    <span class="muted ml-auto shrink-0 text-xs">{ugx(option.price)}</span>
+    <span class="text-muted-foreground ml-auto shrink-0 text-xs">{ugx(option.price)}</span>
   {/if}
 {/snippet}
 
 {#snippet statusRows()}
   {#if error}
     <div class="flex items-center justify-center gap-2 px-3 py-2 text-sm" role="alert">
-      <span class="text-danger">{error}</span>
-      {#if onRetry}<button type="button" class="btn shrink-0 px-2 py-0.5 text-xs" onclick={() => onRetry?.()}>Retry</button>{/if}
+      <span class="text-destructive">{error}</span>
+      {#if onRetry}<Button variant="secondary" type="button" class="shrink-0 px-2 py-0.5 text-xs" onclick={() => onRetry?.()}>Retry</Button>{/if}
     </div>
   {:else if loading}
     <div class="flex items-center justify-center gap-2 py-6 text-sm" role="status">
       <Loader2 size={16} class="animate-spin" aria-hidden="true" />
-      <span class="muted">Searching…</span>
+      <span class="text-muted-foreground">Searching…</span>
     </div>
   {/if}
 {/snippet}
 
 {#if mode === 'single'}
-  <Combobox.Root
-    type="single"
-    value={value ?? ''}
-    bind:open
-    items={visibleOptions.map((o) => ({ value: o.id, label: o.label }))}
-    loop
-    allowDeselect={false}
-    onValueChange={handleComboValueChange}
-    onOpenChangeComplete={(o) => {
-      if (!o) {
-        query = '';
-        syncInputText(selectedOption?.label ?? '');
-        // Focus stays in the field after a pick: select the committed label
-        // so retyping starts a fresh search instead of appending to it.
-        if (value) inputEl?.select();
-      }
-    }}
-  >
-    <div class="input flex min-w-0 items-center gap-1 pr-1">
-      <Combobox.Input
+  <Command.Root shouldFilter={false} loop disableInitialScroll class="w-full overflow-visible rounded-none! bg-transparent p-0 text-inherit">
+    <div bind:this={anchorEl} class="flex min-w-0 items-center gap-1 rounded-lg border border-input bg-transparent px-2.5 py-1 dark:bg-input/30 focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/50">
+      <Command.Input
         bind:ref={inputEl}
         id={inputId}
         defaultValue={selectedOption?.label ?? ''}
-        class="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-[var(--muted)]"
+        class="h-auto min-w-0 flex-1 bg-transparent py-0 text-sm outline-none placeholder:text-muted-foreground"
         {placeholder}
         aria-label={ariaLabel}
         autocomplete="off"
         onfocus={handleComboFocus}
         oninput={handleComboInput}
       />
-      {#if loading}<Loader2 size={14} class="muted shrink-0 animate-spin" aria-hidden="true" />{/if}
+      {#if loading}<Loader2 size={14} class="text-muted-foreground shrink-0 animate-spin" aria-hidden="true" />{/if}
       {#if value && selectedOption}
-        <button type="button" class="btn shrink-0 px-1.5" aria-label={`Clear ${ariaLabel.toLowerCase()}`} onclick={clearCombo}>
+        <Button variant="secondary" type="button" class="shrink-0 px-1.5" aria-label={`Clear ${ariaLabel.toLowerCase()}`} onclick={clearCombo}>
           <X size={14} />
-        </button>
+        </Button>
       {/if}
-      <button
-        type="button"
-        tabindex="-1"
-        class="btn shrink-0 px-1.5"
-        aria-label="Show suggestions"
-        onclick={toggleCombo}
-      >
-        <ChevronDown size={15} class="muted" aria-hidden="true" />
-      </button>
+      <Button variant="secondary" type="button" tabindex={-1} class="shrink-0 px-1.5" aria-label="Show suggestions" onclick={toggleCombo}>
+        <ChevronDown size={15} class="text-muted-foreground" aria-hidden="true" />
+      </Button>
     </div>
-    <Combobox.Portal>
-      <Combobox.Content
-        side={popSide}
-        align="start"
-        sideOffset={6}
-        avoidCollisions={false}
-        collisionPadding={{ top: 12, bottom: 12, left: 12, right: 12 }}
-        class="z-50 w-(--bits-combobox-anchor-width) min-w-56 max-w-[92vw] overflow-hidden rounded-xl border border-border bg-surface text-ink shadow-xl outline-none"
-      >
-        <div class="flex max-h-[min(20rem,var(--bits-combobox-content-available-height,20rem))] flex-col">
+    <Popover.Root
+      bind:open
+      onOpenChange={(o) => {
+        if (!o) {
+          query = '';
+          syncInputText(selectedOption?.label ?? '');
+          // Focus stays in the field after a pick: select the committed label
+          // so retyping starts a fresh search instead of appending to it.
+          if (value) inputEl?.select();
+        }
+      }}
+    >
+      <Popover.Portal>
+        <Popover.Content
+          customAnchor={anchorEl}
+          side={popSide}
+          align="start"
+          sideOffset={6}
+          avoidCollisions={false}
+          collisionPadding={{ top: 12, bottom: 12, left: 12, right: 12 }}
+          class="z-[60] w-(--bits-floating-anchor-width) min-w-56 max-w-[92vw] overflow-hidden rounded-xl border border-border bg-card text-foreground shadow-xl outline-none"
+        >
+          <div class="flex max-h-[min(20rem,var(--bits-floating-available-height,20rem))] flex-col">
           {#if loading && !visibleOptions.length}
             {@render statusRows()}
           {:else if error && !visibleOptions.length}
@@ -349,41 +331,42 @@
           {:else}
             {#if loading || error}
               <div class="flex items-center gap-2 border-b border-border px-3 py-1.5 text-xs" role="status">
-                {#if loading}<Loader2 size={12} class="animate-spin" aria-hidden="true" /><span class="muted">Searching…</span>{/if}
+                {#if loading}<Loader2 size={12} class="animate-spin" aria-hidden="true" /><span class="text-muted-foreground">Searching…</span>{/if}
                 {#if error}
-                  <span class="text-danger">{error}</span>
-                  {#if onRetry}<button type="button" class="btn ml-auto shrink-0 px-2 py-0.5 text-xs" onclick={() => onRetry?.()}>Retry</button>{/if}
+                  <span class="text-destructive">{error}</span>
+                  {#if onRetry}<Button variant="secondary" type="button" class="ml-auto shrink-0 px-2 py-0.5 text-xs" onclick={() => onRetry?.()}>Retry</Button>{/if}
                 {/if}
               </div>
             {/if}
-            <Combobox.Viewport class="overflow-y-auto p-1 outline-none">
+            <Command.List class="overflow-y-auto p-1 outline-none">
               {#if !visibleOptions.length}
-                <div class="muted py-6 text-center text-sm" role="status">{emptyText}</div>
+                <div class="text-muted-foreground py-6 text-center text-sm" role="status">{emptyText}</div>
               {:else}
                 {#each visibleGroups as group, gi (group.label ?? gi)}
-                  {#if group.label}
-                    <div class="muted px-2 pt-2 pb-1 text-xs font-semibold">{group.label}</div>
-                  {/if}
-                  {#each group.items as option (option.id)}
-                    <Combobox.Item
-                      value={option.id}
-                      label={option.label}
-                      class="bits-select-item flex w-full cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm outline-none"
-                    >
-                      {@render itemInner(option)}
-                    </Combobox.Item>
-                  {/each}
+                  <Command.Group value={group.label ?? `group-${gi}`} heading={group.label}>
+                    {#each group.items as option (option.id)}
+                      <Command.Item
+                        value={option.id}
+                        keywords={option.keywords ?? []}
+                        onSelect={() => pick(option)}
+                        class="flex w-full cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm outline-none"
+                      >
+                        {@render itemInner(option)}
+                      </Command.Item>
+                    {/each}
+                  </Command.Group>
                 {/each}
               {/if}
-            </Combobox.Viewport>
+            </Command.List>
           {/if}
-        </div>
-      </Combobox.Content>
-    </Combobox.Portal>
-  </Combobox.Root>
+          </div>
+        </Popover.Content>
+      </Popover.Portal>
+    </Popover.Root>
+  </Command.Root>
 {:else}
   <Popover.Root bind:open>
-    <div class="input flex min-w-0 items-center gap-1 pr-1">
+    <div class="flex min-w-0 items-center gap-1 rounded-lg border border-input bg-transparent px-2.5 py-1 dark:bg-input/30">
       <Popover.Trigger
         bind:ref={triggerEl}
         id={inputId}
@@ -395,12 +378,12 @@
           {#if picked.length}
             <span class="truncate">{picked.length} selected</span>
           {:else}
-            <span class="muted truncate">{placeholder}</span>
+            <span class="text-muted-foreground truncate">{placeholder}</span>
           {/if}
         </span>
-        <ChevronDown size={15} class="muted shrink-0" aria-hidden="true" />
+        <ChevronDown size={15} class="text-muted-foreground shrink-0" aria-hidden="true" />
       </Popover.Trigger>
-      {#if loading}<Loader2 size={14} class="muted shrink-0 animate-spin" aria-hidden="true" />{/if}
+      {#if loading}<Loader2 size={14} class="text-muted-foreground shrink-0 animate-spin" aria-hidden="true" />{/if}
     </div>
     <Popover.Portal>
       <Popover.Content
@@ -409,56 +392,51 @@
         sideOffset={6}
         avoidCollisions={false}
         collisionPadding={{ top: 12, bottom: 12, left: 12, right: 12 }}
-        class="z-50 w-(--bits-floating-anchor-width) min-w-56 max-w-[92vw] overflow-hidden rounded-xl border border-border bg-surface text-ink shadow-xl outline-none"
+        class="z-[60] w-(--bits-floating-anchor-width) min-w-56 max-w-[92vw] overflow-hidden rounded-xl border border-border bg-card text-foreground shadow-xl outline-none"
       >
         <Command.Root shouldFilter={!asyncSearch} loop disableInitialScroll class="flex flex-col">
           <div class="flex h-10 items-center gap-2 border-b border-border px-3">
-            <Search size={16} class="muted shrink-0" aria-hidden="true" />
+            <Search size={16} class="text-muted-foreground shrink-0" aria-hidden="true" />
             <Command.Input
               bind:value={query}
               ref={inputEl}
-              class="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-[var(--muted)]"
+              class="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-[var(--muted-foreground)]"
               {placeholder}
               aria-label={ariaLabel}
               autocomplete="off"
               oninput={(e) => handleInput((e.currentTarget as HTMLInputElement).value)}
             />
-            {#if loading}<Loader2 size={14} class="muted shrink-0 animate-spin" aria-hidden="true" />{/if}
+            {#if loading}<Loader2 size={14} class="text-muted-foreground shrink-0 animate-spin" aria-hidden="true" />{/if}
           </div>
           <Command.List class="max-h-[min(20rem,var(--bits-floating-available-height,20rem))] overflow-y-auto p-1 outline-none">
             {#if loading && !options.length}
               <div class="flex items-center justify-center gap-2 py-6 text-sm" role="status">
                 <Loader2 size={16} class="animate-spin" aria-hidden="true" />
-                <span class="muted">Searching…</span>
+                <span class="text-muted-foreground">Searching…</span>
               </div>
             {:else if error && !options.length}
               {@render statusRows()}
             {:else}
               {#if error}
                 <div class="flex items-center justify-center gap-2 px-3 py-2 text-sm" role="alert">
-                  <span class="text-danger">{error}</span>
-                  {#if onRetry}<button type="button" class="btn shrink-0 px-2 py-0.5 text-xs" onclick={() => onRetry?.()}>Retry</button>{/if}
+                  <span class="text-destructive">{error}</span>
+                  {#if onRetry}<Button variant="secondary" type="button" class="shrink-0 px-2 py-0.5 text-xs" onclick={() => onRetry?.()}>Retry</Button>{/if}
                 </div>
               {/if}
-              <Command.Empty class="muted py-6 text-center text-sm">{emptyText}</Command.Empty>
+              <Command.Empty class="text-muted-foreground py-6 text-center text-sm">{emptyText}</Command.Empty>
               {#each popoverGroups as group, gi (group.label ?? gi)}
-                <Command.Group value={group.label ?? `group-${gi}`}>
-                  {#if group.label}
-                    <Command.GroupHeading class="muted px-2 pt-2 pb-1 text-xs font-semibold">{group.label}</Command.GroupHeading>
-                  {/if}
-                  <Command.GroupItems>
+                <Command.Group value={group.label ?? `group-${gi}`} heading={group.label}>
                     {#each group.items as option (option.id)}
                       <Command.Item
                         value={`${option.id} ${option.label} ${option.detail ?? ''}`}
                         keywords={option.keywords ?? []}
                         data-checked={isChecked(option.id) || undefined}
                         onSelect={() => pick(option)}
-                        class="bits-command-item flex w-full cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm"
+                        class="flex w-full cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm"
                       >
                         {@render itemInner(option)}
                       </Command.Item>
                     {/each}
-                  </Command.GroupItems>
                 </Command.Group>
               {/each}
             {/if}
@@ -470,13 +448,13 @@
 
   {#if picked.length}
     <div class="mt-2 flex flex-wrap items-center gap-1">
-      <span class="muted text-xs">Selected:</span>
+      <span class="text-muted-foreground text-xs">Selected:</span>
       {#each picked as id (id)}
         {@const option = findOption(id)}
         {#if option}
           <button
             type="button"
-            class="flex items-center gap-1 rounded-full border border-border px-2 py-0.5 text-xs hover:bg-surface2"
+            class="flex items-center gap-1 rounded-full border border-border px-2 py-0.5 text-xs hover:bg-secondary"
             aria-label={`Remove ${option.label}`}
             onclick={() => (picked = picked.filter((x) => x !== id))}
           >

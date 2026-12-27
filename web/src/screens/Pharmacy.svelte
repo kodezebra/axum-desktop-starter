@@ -5,7 +5,7 @@
     listPendingPrescriptions,
   } from '../lib/api';
   import { store } from '../lib/store.svelte';
-  import Tabs from '../lib/components/ui/Tabs.svelte';
+  import * as Tabs from '../lib/components/ui/tabs/index.js';
   import { createQuery, useQueryClient } from '@tanstack/svelte-query';
   import PharmacyDispense from './pharmacy/PharmacyDispense.svelte';
   import PharmacyCatalogue from './pharmacy/PharmacyCatalogue.svelte';
@@ -83,12 +83,13 @@
   <PharmacyReceive {medicines} onReload={reloadAll} />
 {/snippet}
 
-<Tabs
-  bind:value={rxTab}
-  tabs={[
-    { value: 'dispense', label: 'Dispense queue' },
-    { value: 'catalogue', label: 'Medicines & stock' },
-    { value: 'receive', label: 'Receive stock' },
-  ]}
-  panels={{ dispense: dispensePanel, catalogue: cataloguePanel, receive: receivePanel }}
-/>
+<Tabs.Root bind:value={rxTab}>
+  <Tabs.List class="mb-4">
+    <Tabs.Trigger value="dispense">Dispense queue</Tabs.Trigger>
+    <Tabs.Trigger value="catalogue">Medicines &amp; stock</Tabs.Trigger>
+    <Tabs.Trigger value="receive">Receive stock</Tabs.Trigger>
+  </Tabs.List>
+  <Tabs.Content value="dispense">{@render dispensePanel()}</Tabs.Content>
+  <Tabs.Content value="catalogue">{@render cataloguePanel()}</Tabs.Content>
+  <Tabs.Content value="receive">{@render receivePanel()}</Tabs.Content>
+</Tabs.Root>

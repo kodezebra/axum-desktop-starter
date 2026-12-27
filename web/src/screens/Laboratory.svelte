@@ -1,10 +1,10 @@
 <script lang="ts">
   import { createQuery, useQueryClient } from '@tanstack/svelte-query';
   import { getLabOrder, listLabOrders, listLabTests, type LabTest } from '../lib/api';
-  import Button from '../lib/components/ui/Button.svelte';
-  import Tabs from '../lib/components/ui/Tabs.svelte';
+  import { Button } from '../lib/components/ui/button/index.js';
+  import * as Tabs from '../lib/components/ui/tabs/index.js';
   import { showToast, store } from '../lib/store.svelte';
-  import { Plus } from 'lucide-svelte';
+  import { Plus } from '@lucide/svelte';
   import LabCatalogue from './lab/LabCatalogue.svelte';
   import LabNewOrderDialog from './lab/LabNewOrderDialog.svelte';
   import LabOrderDetail from './lab/LabOrderDetail.svelte';
@@ -80,9 +80,9 @@
   <div class="mb-4 flex flex-wrap items-center gap-3">
     <div>
       <h3 class="font-semibold">Orders worklist</h3>
-      <p class="muted text-sm">Pick an order to confirm sample, enter results, and release.</p>
+      <p class="text-muted-foreground text-sm">Pick an order to confirm sample, enter results, and release.</p>
     </div>
-    <Button variant="primary" class="ml-auto min-h-11" onclick={() => (newOrderOpen = true)}>
+    <Button variant="default" class="ml-auto min-h-11" onclick={() => (newOrderOpen = true)}>
       <Plus size={14} aria-hidden="true" /> New order
     </Button>
   </div>
@@ -116,15 +116,16 @@
   />
 {/snippet}
 
-<Tabs
-  bind:value={labTab}
-  tabs={[
-    { value: 'worklist', label: 'Worklist' },
-    { value: 'results', label: 'Patient results' },
-    { value: 'catalogue', label: 'Catalogue & prices' },
-  ]}
-  panels={{ worklist: worklistPanel, results: patientResultsPanel, catalogue: cataloguePanel }}
-/>
+<Tabs.Root bind:value={labTab}>
+  <Tabs.List class="mb-4">
+    <Tabs.Trigger value="worklist">Worklist</Tabs.Trigger>
+    <Tabs.Trigger value="results">Patient results</Tabs.Trigger>
+    <Tabs.Trigger value="catalogue">Catalogue &amp; prices</Tabs.Trigger>
+  </Tabs.List>
+  <Tabs.Content value="worklist">{@render worklistPanel()}</Tabs.Content>
+  <Tabs.Content value="results">{@render patientResultsPanel()}</Tabs.Content>
+  <Tabs.Content value="catalogue">{@render cataloguePanel()}</Tabs.Content>
+</Tabs.Root>
 
 <LabNewOrderDialog
   bind:open={newOrderOpen}

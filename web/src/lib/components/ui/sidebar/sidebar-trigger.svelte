@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { PanelLeft } from 'lucide-svelte';
+  import { PanelLeft } from '@lucide/svelte';
 	import { Button } from "$lib/components/ui/button/index.js";
 	import { cn } from "$lib/utils.js";
 	import { useSidebar } from "./context.svelte.js";

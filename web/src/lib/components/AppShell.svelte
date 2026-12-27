@@ -1,18 +1,15 @@
 <script lang="ts">
   import {
-    BookOpen, ChevronDown, CircleCheck, LogOut, RotateCcw, Settings as SettingsIcon,
-    TriangleAlert, WifiOff, X,
-  } from 'lucide-svelte';
-  import Button from '$lib/components/ui/Button.svelte';
+    BookOpen, ChevronDown, LogOut, Settings as SettingsIcon, WifiOff,
+  } from '@lucide/svelte';
+  import { Button } from '$lib/components/ui/button/index.js';
   import * as Breadcrumb from '$lib/components/ui/breadcrumb/index.js';
   import { Separator } from '$lib/components/ui/separator/index.js';
   import * as Sidebar from '$lib/components/ui/sidebar/index.js';
   import * as DropdownMenu from '$lib/components/ui/dropdown-menu/index.js';
   import AppSidebar from './AppSidebar.svelte';
   import { NAV, TITLES } from '$lib/nav';
-  import {
-    dismissToast, go, roleLabel, type Screen, type ToastMsg,
-  } from '$lib/store.svelte';
+  import { go, roleLabel, type Screen } from '$lib/store.svelte';
   import type { CurrentUser, DashboardSummary } from '$lib/api';
   import type { Snippet } from 'svelte';
 
@@ -21,22 +18,18 @@
     screen,
     summary = null,
     online,
-    toasts,
     onNavigate,
     onHelp,
     onLogout,
-    onUndo,
     children,
   }: {
     user: CurrentUser;
     screen: Screen;
     summary?: DashboardSummary | null;
     online: boolean;
-    toasts: ToastMsg[];
     onNavigate: (screen: Screen) => void;
     onHelp: (slug?: string) => void;
     onLogout: () => void;
-    onUndo?: (fn: () => void) => void;
     children: Snippet;
   } = $props();
 
@@ -73,7 +66,7 @@
   />
   <Sidebar.Inset class="min-w-0">
     <a href="#main-content" class="skip-link">Skip to main content</a>
-    <header class="flex h-14 shrink-0 items-center gap-2 border-b px-3 lg:px-4 bg-surface border-border">
+    <header class="flex h-14 shrink-0 items-center gap-2 border-b px-3 lg:px-4 bg-card border-border">
       <div class="flex items-center gap-2 px-1">
         <Sidebar.Trigger class="-ms-1" aria-label="Toggle navigation" title="Toggle navigation" />
         <Separator orientation="vertical" class="h-5" />
@@ -96,37 +89,37 @@
       <div class="ml-auto flex items-center gap-2">
         <span
           class="hidden items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold sm:flex"
-          style="border-color:{online ? 'var(--success)' : 'var(--danger)'};color:{online ? 'var(--success)' : 'var(--danger)'}"
+          style="border-color:{online ? 'var(--success)' : 'var(--destructive)'};color:{online ? 'var(--success)' : 'var(--destructive)'}"
           role="status"
         >
           <span class="h-2 w-2 rounded-full bg-current" aria-hidden="true"></span>
           {online ? 'Online' : 'Offline'}
         </span>
-        <button type="button" class="btn px-2 sm:px-3" aria-label="Help and user manual" title="Help &amp; user manual (Ctrl+/)" onclick={() => onHelp()}>
+        <Button variant="secondary" type="button" class="px-2 sm:px-3" aria-label="Help and user manual" title="Help &amp; user manual (Ctrl+/)" onclick={() => onHelp()}>
           <BookOpen size={17} aria-hidden="true" /> <span class="hidden sm:inline">Help</span>
-        </button>
+        </Button>
         <DropdownMenu.Root>
           <DropdownMenu.Trigger>
             {#snippet child({ props })}
-              <button type="button" class="btn px-2" aria-label="Account menu for {user.username}" title={user.username} {...props}>
-                <span class="flex h-7 w-7 items-center justify-center rounded-full text-xs font-bold bg-accent text-accent-ink" aria-hidden="true">{initials(user.username)}</span>
+              <Button variant="secondary" type="button" class="px-2" aria-label="Account menu for {user.username}" title={user.username} {...props}>
+                <span class="flex h-7 w-7 items-center justify-center rounded-full text-xs font-bold bg-primary text-primary-foreground" aria-hidden="true">{initials(user.username)}</span>
                 <span class="hidden text-sm font-medium md:inline">{user.username}</span>
-                <ChevronDown size={14} class="muted" aria-hidden="true" />
-              </button>
+                <ChevronDown size={14} class="text-muted-foreground" aria-hidden="true" />
+              </Button>
             {/snippet}
           </DropdownMenu.Trigger>
           <DropdownMenu.Content class="w-56 rounded-lg" align="end">
             <div class="border-b border-border px-3 py-2">
               <p class="truncate text-sm font-semibold">{user.username}</p>
-              <p class="muted text-xs">{roleLabel(user.role)}</p>
+              <p class="text-muted-foreground text-xs">{roleLabel(user.role)}</p>
             </div>
-            <DropdownMenu.Item class="menu-item" onSelect={() => onHelp()}>
+            <DropdownMenu.Item onSelect={() => onHelp()}>
               <BookOpen size={15} aria-hidden="true" /> Help &amp; manual
             </DropdownMenu.Item>
-            <DropdownMenu.Item class="menu-item" onSelect={() => onNavigate('settings')}>
+            <DropdownMenu.Item onSelect={() => onNavigate('settings')}>
               <SettingsIcon size={15} aria-hidden="true" /> Settings
             </DropdownMenu.Item>
-            <DropdownMenu.Item class="menu-item" onSelect={onLogout}>
+            <DropdownMenu.Item onSelect={onLogout}>
               <LogOut size={15} aria-hidden="true" /> Log out
             </DropdownMenu.Item>
           </DropdownMenu.Content>
@@ -135,40 +128,15 @@
     </header>
 
     {#if !online}
-      <div class="flex items-center gap-2 px-4 py-2 text-sm bg-surface-2 text-danger" role="status">
+      <div class="flex items-center gap-2 px-4 py-2 text-sm bg-secondary text-destructive" role="status">
         <WifiOff size={15} aria-hidden="true" /> Disconnected from the host — showing last loaded data. Changes will fail until it reconnects.
       </div>
     {/if}
 
-    <div class="pointer-events-none fixed right-4 bottom-4 z-[60] w-[min(92vw,380px)] space-y-2" aria-live="polite">
-      {#each toasts as t (t.id)}
-        <div
-          class="card pointer-events-auto flex items-start gap-2 border-l-4 shadow-xl"
-          class:border-l-success={t.kind === 'ok'}
-          class:border-l-danger={t.kind === 'err'}
-          role={t.kind === 'err' ? 'alert' : 'status'}
-        >
-          <span class="mt-0.5 shrink-0" class:text-success={t.kind === 'ok'} class:text-danger={t.kind === 'err'} aria-hidden="true">
-            {#if t.kind === 'err'}<TriangleAlert size={16} />{:else}<CircleCheck size={16} />{/if}
-          </span>
-          <span class="min-w-0 flex-1 text-sm">{t.message}</span>
-          {#if t.undo}
-            <Button variant="ghost" size="sm" onclick={() => { onUndo?.(t.undo!); dismissToast(t.id); }}><RotateCcw size={13} aria-hidden="true" /> Undo</Button>
-          {/if}
-          <Button variant="ghost" size="sm" label="Dismiss notification" onclick={() => dismissToast(t.id)} class="px-1"><X size={14} aria-hidden="true" /></Button>
-        </div>
-      {/each}
-    </div>
-
     {#if showTop}
-      <button
-        type="button"
-        class="btn fixed bottom-4 left-4 z-50 min-h-11 shadow-lg md:hidden"
-        aria-label="Back to top"
-        onclick={() => mainEl?.scrollTo({ top: 0, behavior: 'smooth' })}
-      >
+      <Button variant="secondary" type="button" class="fixed bottom-4 left-4 z-50 min-h-11 shadow-lg md:hidden" aria-label="Back to top" onclick={() => mainEl?.scrollTo({ top: 0, behavior: 'smooth' })}>
         ↑ Top
-      </button>
+      </Button>
     {/if}
     <div
       bind:this={mainEl}

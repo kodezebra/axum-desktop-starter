@@ -1,9 +1,10 @@
 <script lang="ts">
+  import { Card } from '../lib/components/ui/card/index.js';
   import { getDiagnostics, getHealth, quitServer, restartServer } from '../lib/api';
-  import Button from '../lib/components/ui/Button.svelte';
+  import { Button } from '../lib/components/ui/button/index.js';
   import { showToast } from '../lib/store.svelte';
-  import { Power, RotateCcw } from 'lucide-svelte';
-  import AlertDialog from '../lib/components/ui/AlertDialog.svelte';
+  import { Power, RotateCcw } from '@lucide/svelte';
+  import * as AlertDialog from '../lib/components/ui/alert-dialog/index.js';
   import { onMount } from 'svelte';
   import { createQuery } from '@tanstack/svelte-query';
 
@@ -60,7 +61,7 @@
 </script>
 
 <div class="grid gap-4 @4xl:grid-cols-2">
-  <section class="card">
+  <Card class="gap-0 p-4">
     <h3 class="mb-2 font-semibold">This computer's server</h3>
     {#if health}
       <ul class="space-y-1 text-sm">
@@ -73,9 +74,9 @@
         {/if}
       </ul>
     {:else}
-      <p class="text-danger">Server not reachable.</p>
+      <p class="text-destructive">Server not reachable.</p>
     {/if}
-    <p class="muted mt-3 text-sm">
+    <p class="text-muted-foreground mt-3 text-sm">
       On other computers on the same private network, type the address above
       into a browser and sign in with their own user account. Nothing needs
       to be installed there.
@@ -83,36 +84,49 @@
       server enforces each role's workspaces.
     </p>
     <div class="mt-3 flex gap-2">
-      <Button onclick={() => { pending = 'restart'; confirmOpen = true; }}><RotateCcw size={14} aria-hidden="true" /> Restart server</Button>
-      <Button variant="danger" onclick={() => { pending = 'quit'; confirmOpen = true; }}><Power size={14} aria-hidden="true" /> Shut down server</Button>
+      <Button variant="secondary" onclick={() => { pending = 'restart'; confirmOpen = true; }}><RotateCcw size={14} aria-hidden="true" /> Restart server</Button>
+      <Button variant="destructive" onclick={() => { pending = 'quit'; confirmOpen = true; }}><Power size={14} aria-hidden="true" /> Shut down server</Button>
     </div>
-    <p class="muted mt-1 text-xs">Restart/shutdown only work from this computer (loopback) as an administrator.</p>
-  </section>
+    <p class="text-muted-foreground mt-1 text-xs">Restart/shutdown only work from this computer (loopback) as an administrator.</p>
+  </Card>
 
-  <section class="card">
+  <Card class="gap-0 p-4">
     <div class="mb-2 flex items-center gap-2">
       <h3 class="font-semibold">Diagnostics</h3>
-      <Button onclick={load} class="ml-auto">Refresh</Button>
+      <Button variant="secondary" onclick={load} class="ml-auto">Refresh</Button>
     </div>
     {#if diag}
       <dl class="grid grid-cols-[130px_1fr] gap-y-1 text-sm">
-        <dt class="muted">Data folder</dt><dd class="break-all">{diag.dataDir}</dd>
-        <dt class="muted">Database</dt><dd class="break-all">{diag.dbPath} ({diag.dbSizeBytes.toLocaleString()} bytes)</dd>
-        <dt class="muted">Patients</dt><dd>{diag.patientCount}</dd>
-        <dt class="muted">Integrity</dt><dd>{diag.integrity}</dd>
-        <dt class="muted">Uptime</dt><dd>{Math.floor(diag.uptimeSecs / 60)} min</dd>
+        <dt class="text-muted-foreground">Data folder</dt><dd class="break-all">{diag.dataDir}</dd>
+        <dt class="text-muted-foreground">Database</dt><dd class="break-all">{diag.dbPath} ({diag.dbSizeBytes.toLocaleString()} bytes)</dd>
+        <dt class="text-muted-foreground">Patients</dt><dd>{diag.patientCount}</dd>
+        <dt class="text-muted-foreground">Integrity</dt><dd>{diag.integrity}</dd>
+        <dt class="text-muted-foreground">Uptime</dt><dd>{Math.floor(diag.uptimeSecs / 60)} min</dd>
       </dl>
     {:else}
-      <p class="muted text-sm">{error || 'Diagnostics need an administrator sign-in.'}</p>
+      <p class="text-muted-foreground text-sm">{error || 'Diagnostics need an administrator sign-in.'}</p>
     {/if}
-  </section>
+  </Card>
 
-  <AlertDialog
-    bind:open={confirmOpen}
-    title={pending === 'quit' ? 'Shut down the server?' : 'Restart the server?'}
-    description={pending === 'quit' ? 'The server process will stop. Reopen the app to start it again.' : 'Clients will reconnect in a few seconds.'}
-    confirmLabel={pending === 'quit' ? 'Shut down' : 'Restart'}
-    danger={pending === 'quit'}
-    onConfirm={confirmPending}
-  />
+  <AlertDialog.Root bind:open={confirmOpen}>
+    <AlertDialog.Portal>
+      <AlertDialog.Overlay class="bg-black/50" />
+      <AlertDialog.Content class="w-[min(92vw,440px)] bg-card text-card-foreground p-5 gap-0 data-[size=default]:max-w-[440px] data-[size=default]:sm:max-w-[440px]">
+        <AlertDialog.Header class="text-left place-items-start">
+          <AlertDialog.Title class="text-lg font-semibold">{pending === 'quit' ? 'Shut down the server?' : 'Restart the server?'}</AlertDialog.Title>
+          <AlertDialog.Description>{pending === 'quit' ? 'The server process will stop. Reopen the app to start it again.' : 'Clients will reconnect in a few seconds.'}</AlertDialog.Description>
+        </AlertDialog.Header>
+        <AlertDialog.Footer class="mx-0 mb-0 mt-5 border-t-0 bg-transparent p-0 rounded-none flex-row justify-end">
+          <AlertDialog.Cancel>Cancel</AlertDialog.Cancel>
+          <AlertDialog.Action
+            variant={pending === 'quit' ? 'destructive' : 'default'}
+            onclick={() => {
+              confirmPending();
+              confirmOpen = false;
+            }}>{pending === 'quit' ? 'Shut down' : 'Restart'}</AlertDialog.Action
+          >
+        </AlertDialog.Footer>
+      </AlertDialog.Content>
+    </AlertDialog.Portal>
+  </AlertDialog.Root>
 </div>
