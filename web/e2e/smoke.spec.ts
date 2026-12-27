@@ -25,6 +25,9 @@ test('sign in and open Patients', async ({ page }) => {
   await page.getByRole('button', { name: 'Sign in' }).click();
   await expect(page.getByRole('heading', { name: 'Overview' })).toBeVisible({ timeout: 60_000 });
 
+  // Overview shows only its own link; group links live under their rail group.
+  await expect(page.getByRole('button', { name: 'Patients' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Front desk', exact: true }).click();
   await page.getByRole('button', { name: 'Patients' }).first().click();
   await expect(
     page.getByPlaceholder('Search name or patient number (e.g. PT-000124)…'),
@@ -42,6 +45,7 @@ test('reception: register patient and add walk-in to queue', async ({ page }) =>
   await expect(page.getByRole('heading', { name: 'Overview' })).toBeVisible({ timeout: 60_000 });
 
   // Admin creates the reception user (PIN login, must change at once).
+  await page.getByRole('button', { name: 'Administration', exact: true }).click();
   await page.getByRole('button', { name: 'Users' }).click();
   await page.getByRole('button', { name: 'New user' }).click();
   await page.locator('#us-username').fill('reception1');
@@ -66,6 +70,8 @@ test('reception: register patient and add walk-in to queue', async ({ page }) =>
 
   // Role gating: reception sees front desk + billing, no clinical
   // workspaces (matrix: RECEPTION = patients, queue, billing).
+  await expect(page.getByRole('button', { name: 'Clinical', exact: true })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Front desk', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Patients' }).first()).toBeVisible();
   await expect(page.getByRole('button', { name: 'Consultation', exact: true })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Pharmacy', exact: true })).toHaveCount(0);

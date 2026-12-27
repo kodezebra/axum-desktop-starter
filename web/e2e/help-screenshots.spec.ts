@@ -69,6 +69,7 @@ test('capture help screenshots with demo data', async ({ page }) => {
   });
 
   // Patients list (search narrows to the demo patient).
+  await page.getByRole('button', { name: 'Front desk', exact: true }).click();
   await page.getByRole('button', { name: 'Patients' }).first().click();
   await page.getByPlaceholder('Search name or patient number (e.g. PT-000124)…').fill('Demo');
   await expect(page.locator('table').getByText('Demo').first()).toBeVisible();
@@ -175,7 +176,15 @@ test('capture help screenshots with demo data', async ({ page }) => {
     reference_number: null,
   });
 
+  const railGroupFor: Record<string, string> = {
+    Patients: 'Front desk', Queue: 'Front desk',
+    Pharmacy: 'Clinical', 'Laboratory & Imaging': 'Clinical', 'Reference Library': 'Clinical',
+    'Billing & Finance': 'Finance', Accounts: 'Finance', Payroll: 'Finance',
+    Staff: 'Administration', Users: 'Administration', Network: 'Administration', Settings: 'Administration',
+  };
   const nav = async (sidebarLabel: string, heading: string) => {
+    const group = railGroupFor[sidebarLabel];
+    if (group) await page.getByRole('button', { name: group, exact: true }).click();
     await page.getByRole('button', { name: sidebarLabel, exact: true }).first().click();
     await expect(page.getByRole('heading', { level: 1, name: heading })).toBeVisible();
   };
