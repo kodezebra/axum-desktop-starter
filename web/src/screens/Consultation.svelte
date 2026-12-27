@@ -43,6 +43,7 @@
   import EncounterPicker from '../lib/components/EncounterPicker.svelte';
   import * as Select from '../lib/components/ui/select/index.js';
   import * as ToggleGroup from '../lib/components/ui/toggle-group/index.js';
+  import * as Tabs from '../lib/components/ui/tabs/index.js';
   import { go, roleCan, selectPatient, showToast, store } from '../lib/store.svelte';
   import { FlaskConical, Pill, Plus, Settings as SettingsIcon, X, TriangleAlert, LoaderCircle } from '@lucide/svelte';
   import * as AlertDialog from '../lib/components/ui/alert-dialog/index.js';
@@ -1208,45 +1209,38 @@ import { Badge } from '../lib/components/ui/badge/index.js';
       </span>
     </Card>
   {/if}
-  <div class="sticky top-0 z-20 mb-4 flex flex-wrap gap-1 rounded-lg border border-border bg-card p-1" role="tablist" aria-label="Consultation sections">
-    {#each SECTIONS as s, i (s.id)}
-      {@const done =
-        s.id === 'note'
-          ? detail.notes.some((n) => n.status === 'SIGNED')
-          : s.id === 'diagnoses'
-            ? detail.diagnoses.length > 0
-            : s.id === 'lab'
-              ? detail.lab_orders.length > 0
-              : s.id === 'rx'
-                ? detail.prescriptions.length > 0
-                : false}
-      <Button
-        type="button"
-        role="tab"
-        aria-selected={section === s.id}
-        variant={section === s.id ? 'default' : 'secondary'}
-        class="min-h-8 shrink-0 px-4"
-        onclick={() => { section = s.id; sectionManual = true; }}
-      >
-        {#if s.id !== 'review'}
-          <span class="h-2 w-2 shrink-0 rounded-full {done ? 'bg-success' : s.id === 'note' || s.id === 'diagnoses' ? 'bg-warning' : 'bg-secondary'}" aria-hidden="true"></span>
-        {/if}
-        {#if done}<span aria-hidden="true">✓</span>{/if}{i + 1}. {s.label}
-        {#if s.id === 'diagnoses' && detail.diagnoses.length}
-          <span class="text-xs opacity-75">{detail.diagnoses.length}</span>
-        {/if}
-        {#if s.id === 'lab' && detail.lab_orders.length > 0}
-          <span class="text-xs opacity-75">{detail.lab_orders.length}</span>
-        {/if}
-        {#if s.id === 'rx' && detail.prescriptions.length > 0}
-          <span class="text-xs opacity-75">{detail.prescriptions.length}</span>
-        {/if}
-      </Button>
-    {/each}
-  </div>
-
+  <Tabs.Root value={section} onValueChange={(v) => { section = v as SectionId; sectionManual = true; }} class="gap-0">
+    <Tabs.List variant="line" class="sticky top-0 z-20 mb-5 overflow-x-auto bg-background" aria-label="Consultation sections">
+      {#each SECTIONS as s, i (s.id)}
+        {@const done =
+          s.id === 'note'
+            ? detail.notes.some((n) => n.status === 'SIGNED')
+            : s.id === 'diagnoses'
+              ? detail.diagnoses.length > 0
+              : s.id === 'lab'
+                ? detail.lab_orders.length > 0
+                : s.id === 'rx'
+                  ? detail.prescriptions.length > 0
+                  : false}
+        <Tabs.Trigger value={s.id} class="shrink-0">
+          {#if s.id !== 'review'}
+            <span class="h-2 w-2 shrink-0 rounded-full {done ? 'bg-success' : s.id === 'note' || s.id === 'diagnoses' ? 'bg-warning' : 'bg-secondary'}" aria-hidden="true"></span>
+          {/if}
+          {#if done}<span aria-hidden="true">✓</span>{/if}{i + 1}. {s.label}
+          {#if s.id === 'diagnoses' && detail.diagnoses.length}
+            <span class="text-xs opacity-75">{detail.diagnoses.length}</span>
+          {/if}
+          {#if s.id === 'lab' && detail.lab_orders.length > 0}
+            <span class="text-xs opacity-75">{detail.lab_orders.length}</span>
+          {/if}
+          {#if s.id === 'rx' && detail.prescriptions.length > 0}
+            <span class="text-xs opacity-75">{detail.prescriptions.length}</span>
+          {/if}
+        </Tabs.Trigger>
+      {/each}
+    </Tabs.List>
   <div class="pb-16">
-    <div class:hidden={section !== 'diagnoses'}>
+    <Tabs.Content value="diagnoses">
       <Card class="gap-0 p-4">
         <h4 class="mb-2 font-semibold">Diagnoses</h4>
         {#if detail.diagnoses.length}
@@ -1308,9 +1302,9 @@ import { Badge } from '../lib/components/ui/badge/index.js';
           <p class="text-muted-foreground text-sm" role="status">Encounter closed — diagnoses are read-only.</p>
         {/if}
       </Card>
-    </div>
+    </Tabs.Content>
 
-    <div class:hidden={section !== 'note'}>
+    <Tabs.Content value="note">
       <Card class="gap-0 p-4">
         <h4 class="mb-2 font-semibold">SOAP note {editingNoteId ? '(editing)' : ''}</h4>
         <div class="mb-2 rounded-lg border border-border bg-secondary px-3 py-2 text-xs">
@@ -1408,9 +1402,9 @@ import { Badge } from '../lib/components/ui/badge/index.js';
           </button>
         {/if}
       </Card>
-    </div>
+    </Tabs.Content>
 
-    <div class:hidden={section !== 'lab'}>
+    <Tabs.Content value="lab">
       <div class="space-y-4">
       {#if activeRules.some((a) => !dismissedRules.includes(a.rule.label))}
         <Card class="gap-0 p-4" aria-label="Suggested orders">
@@ -1501,8 +1495,8 @@ import { Badge } from '../lib/components/ui/badge/index.js';
         {/if}
       </Card>
       </div>
-    </div>
-    <div class:hidden={section !== 'rx'}>
+    </Tabs.Content>
+    <Tabs.Content value="rx">
       <Card class="gap-0 p-4">
         <h4 class="mb-2 font-semibold">Prescriptions</h4>
         {#if rxDirty}
@@ -1725,10 +1719,10 @@ import { Badge } from '../lib/components/ui/badge/index.js';
           <p class="text-muted-foreground text-sm" role="status">Encounter closed — prescriptions are read-only.</p>
         {/if}
       </Card>
-    </div>
+    </Tabs.Content>
   </div>
 
-    <div class:hidden={section !== 'review'}>
+    <Tabs.Content value="review">
       <Card class="gap-0 p-4">
         <h4 class="mb-3 font-semibold">Review & close</h4>
         <div class="space-y-2.5 text-sm">
@@ -1797,7 +1791,8 @@ import { Badge } from '../lib/components/ui/badge/index.js';
 
         </div>
       </Card>
-    </div>
+    </Tabs.Content>
+  </Tabs.Root>
 
   {#if detail.encounter.status === 'IN_PROGRESS'}
     <div class="sticky bottom-0 z-10 mt-3 flex items-center gap-2 rounded-lg border border-border bg-card px-3 py-2 shadow-[0_-2px_8px_rgba(0,0,0,0.06)]" role="region" aria-label="Next step">
