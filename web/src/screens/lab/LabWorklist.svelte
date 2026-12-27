@@ -3,8 +3,9 @@
   import { badgeVariant } from '../../lib/statusBadge.js';
 import { Badge } from '../../lib/components/ui/badge/index.js';
   import { Button } from '../../lib/components/ui/button/index.js';
-  import SearchInput from '../../lib/components/ui/SearchInput.svelte';
-  import { FlaskConical, Plus } from '@lucide/svelte';
+  import { Input } from '../../lib/components/ui/input/index.js';
+  let searchRef = $state<HTMLInputElement | null>(null);
+  import { FlaskConical, Plus, X } from '@lucide/svelte';
 
   let {
     orders,
@@ -55,14 +56,14 @@ import { Badge } from '../../lib/components/ui/badge/index.js';
   <div class="mb-3 flex flex-wrap items-center gap-2">
     <h3 class="font-semibold">Orders</h3>
     <span class="muted text-sm">{filteredOrders.length} shown</span>
-    <SearchInput
-      cell
-      class="ml-auto w-full sm:w-64"
-      placeholder="Search patient or order no…"
-      aria-label="Search orders"
-      clearLabel="Clear order search"
-      bind:value={orderSearch}
-    />
+    <div class="relative ml-auto flex w-full items-center sm:w-64">
+      <Input bind:ref={searchRef} bind:value={orderSearch} class="min-h-11 pr-8 text-[15px]" placeholder="Search patient or order no…" aria-label="Search orders" />
+      {#if orderSearch}
+        <button type="button" class="absolute right-1 flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground" aria-label="Clear order search" title="Clear order search" onclick={() => { orderSearch = ''; searchRef?.focus(); }}>
+          <X size={14} aria-hidden="true" />
+        </button>
+      {/if}
+    </div>
   </div>
   <div class="mb-3 flex flex-wrap gap-2" role="group" aria-label="Filter orders by status">
     {#each STATUS_FILTERS as f (f.value)}

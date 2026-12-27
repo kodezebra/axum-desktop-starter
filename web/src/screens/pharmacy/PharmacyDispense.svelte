@@ -10,9 +10,10 @@
     type PrescriptionView,
   } from '../../lib/api';
   import { showToast } from '../../lib/store.svelte';
-  import SearchInput from '../../lib/components/ui/SearchInput.svelte';
+  import { Input } from '../../lib/components/ui/input/index.js';
+  let searchRef = $state<HTMLInputElement | null>(null);
   import { Button } from '../../lib/components/ui/button/index.js';
-  import { ArrowLeft, TriangleAlert, LoaderCircle } from '@lucide/svelte';
+  import { ArrowLeft, TriangleAlert, LoaderCircle, X } from '@lucide/svelte';
   import AlertDialog from '../../lib/components/ui/AlertDialog.svelte';
   import PrintPreview from '../../lib/components/PrintPreview.svelte';
   import { loadFacility, prescriptionBody } from '../../lib/printReport';
@@ -312,7 +313,14 @@ import { Badge } from '../../lib/components/ui/badge/index.js';
     <div class="mb-3 flex flex-wrap items-center gap-2">
       <h3 class="font-semibold">Pending prescriptions</h3>
       <span class="muted text-sm">{filteredPending.length} shown{#if allergyPendingCount} · <span class="font-semibold text-danger">{allergyPendingCount} allergy flagged</span>{/if}</span>
-      <SearchInput cell class="ml-auto w-full sm:w-64" placeholder="Search patient or prescription no…" aria-label="Search pending prescriptions" clearLabel="Clear prescription search" bind:value={pendingSearch} />
+      <div class="relative ml-auto flex w-full items-center sm:w-64">
+        <Input bind:ref={searchRef} bind:value={pendingSearch} class="min-h-11 pr-8 text-[15px]" placeholder="Search patient or prescription no…" aria-label="Search pending prescriptions" />
+        {#if pendingSearch}
+          <button type="button" class="absolute right-1 flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground" aria-label="Clear prescription search" title="Clear prescription search" onclick={() => { pendingSearch = ''; searchRef?.focus(); }}>
+            <X size={14} aria-hidden="true" />
+          </button>
+        {/if}
+      </div>
     </div>
     <div class="flex flex-col gap-2" aria-label="Pending prescriptions">
       {#each filteredPending as v (v.prescription.id)}

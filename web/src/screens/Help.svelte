@@ -1,10 +1,11 @@
 <script lang="ts">
   import {
     ArrowLeft, BookOpen, ChevronRight, Clock, Lightbulb, Printer, TriangleAlert,
-    WifiOff, KeyRound,
+    WifiOff, KeyRound, X,
   } from '@lucide/svelte';
   import { Button } from '../lib/components/ui/button/index.js';
-  import SearchInput from '../lib/components/ui/SearchInput.svelte';
+  import { Input } from '../lib/components/ui/input/index.js';
+  let searchRef = $state<HTMLInputElement | null>(null);
   import {
     ARTICLES, CATEGORIES, articleSearchText, findArticle, type HelpArticle,
   } from '../lib/helpContent';
@@ -142,15 +143,14 @@
       <div class="space-y-4 {tocOpen ? '' : 'hidden'} lg:block">
         <div>
           <label class="label" for="help-search">Search help</label>
-          <SearchInput
-            id="help-search"
-            type="search"
-            class="w-full"
-            placeholder="e.g. payment, queue, printer…"
-            aria-label="Search help"
-            clearLabel="Clear help search"
-            bind:value={query}
-          />
+          <div class="relative flex items-center">
+            <Input bind:ref={searchRef} id="help-search" type="search" bind:value={query} class="w-full pr-8" placeholder="e.g. payment, queue, printer…" aria-label="Search help" />
+            {#if query}
+              <button type="button" class="absolute right-1 flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground" aria-label="Clear help search" title="Clear help search" onclick={() => { query = ''; searchRef?.focus(); }}>
+                <X size={14} aria-hidden="true" />
+              </button>
+            {/if}
+          </div>
           {#if store.user}
             <label class="mt-2 flex items-center gap-2 text-sm">
               <input type="checkbox" bind:checked={mineOnly} /> Only show guides for my role

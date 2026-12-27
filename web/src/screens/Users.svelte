@@ -11,7 +11,7 @@
   import { roleLabel, showToast } from '../lib/store.svelte';
   import { Button } from '../lib/components/ui/button/index.js';
   import Field from '../lib/components/ui/Field.svelte';
-  import Switch from '../lib/components/ui/Switch.svelte';
+  import { Switch } from '../lib/components/ui/switch/index.js';
   import Select from '../lib/components/ui/Select.svelte';
   import CommandPicker, { type CommandOption } from '../lib/components/CommandPicker.svelte';
   import Dialog from '../lib/components/ui/Dialog.svelte';
@@ -180,7 +180,7 @@
             <td class="font-semibold">{u.username}</td>
             <td>{roleLabel(u.role)}</td>
             <td>{u.credential_kind}</td>
-            <td><Switch checked={u.active} label={`Activate ${u.username}`} onchange={(v) => toggle(u, v)} /></td>
+            <td><Switch checked={u.active} aria-label={`Activate ${u.username}`} onCheckedChange={(v) => toggle(u, v)} /></td>
             <td>{u.must_change ? 'Yes' : '—'}</td>
             <td class="whitespace-nowrap">
               <Button variant="secondary" onclick={() => { resetFor = u; resetValue = ''; resetGeneratedPin = ''; }}>Reset credential</Button>

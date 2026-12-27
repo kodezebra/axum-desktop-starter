@@ -1,13 +1,14 @@
 <script lang="ts">
   import {
     BookOpen, ChevronDown, LayoutGrid, LogOut, Receipt,
-    Settings as SettingsIcon, Stethoscope, TriangleAlert, Users,
+    Settings as SettingsIcon, Stethoscope, TriangleAlert, Users, X,
   } from '@lucide/svelte';
   import * as Sidebar from '$lib/components/ui/sidebar/index.js';
   import { useSidebar } from '$lib/components/ui/sidebar/context.svelte.js';
   import * as DropdownMenu from '$lib/components/ui/dropdown-menu/index.js';
   import { Switch } from '$lib/components/ui/switch/index.js';
-  import SearchInput from './ui/SearchInput.svelte';
+  import { Input } from '$lib/components/ui/input/index.js';
+  let searchRef = $state<HTMLInputElement | null>(null);
   import { NAV, NAV_GROUPS, type NavItem } from '$lib/nav';
   import { go, roleCan, roleLabel, store, type Screen } from '$lib/store.svelte';
   import type { CurrentUser, DashboardSummary } from '$lib/api';
@@ -139,13 +140,14 @@
           <span>My role</span>
         </label>
       </div>
-      <SearchInput
-        class="h-9 text-xs"
-        placeholder="Search workspaces…"
-        aria-label="Search workspaces"
-        clearLabel="Clear workspace search"
-        bind:value={search}
-      />
+      <div class="relative flex items-center">
+        <Input bind:ref={searchRef} bind:value={search} class="h-9 pr-8 text-xs" placeholder="Search workspaces…" aria-label="Search workspaces" />
+        {#if search}
+          <button type="button" class="absolute right-1 flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground" aria-label="Clear workspace search" title="Clear workspace search" onclick={() => { search = ''; searchRef?.focus(); }}>
+            <X size={14} aria-hidden="true" />
+          </button>
+        {/if}
+      </div>
     </Sidebar.Header>
 
     <Sidebar.Content class="gap-2 px-2 py-2">

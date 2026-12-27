@@ -14,7 +14,8 @@
     type MedicineStock,
   } from '../../lib/api';
   import { showToast } from '../../lib/store.svelte';
-  import SearchInput from '../../lib/components/ui/SearchInput.svelte';
+  import { Input } from '../../lib/components/ui/input/index.js';
+  let searchRef = $state<HTMLInputElement | null>(null);
   import { Button } from '../../lib/components/ui/button/index.js';
   import Field from '../../lib/components/ui/Field.svelte';
   import { Plus, TriangleAlert, X, LoaderCircle } from '@lucide/svelte';
@@ -612,7 +613,14 @@
     {/if}
     <p class="muted mb-2 text-xs">Archive hides a medicine from the catalogue and prescribing — its stock batches and prescription history stay intact, and archived medicines can be restored. A medicine with stock on the shelf cannot be archived until the stock is written off. Medicines priced UGX 0 are hidden from prescribing — find them under “Needs price”.</p>
     <div class="mb-2 flex flex-wrap items-center gap-2">
-      <SearchInput cell class="min-w-52 flex-1" placeholder="Search name, code or generic…" aria-label="Search medicines" clearLabel="Clear medicine search" bind:value={catalogueSearch} />
+      <div class="relative flex min-w-52 flex-1 items-center">
+        <Input bind:ref={searchRef} bind:value={catalogueSearch} class="min-h-11 pr-8 text-[15px]" placeholder="Search name, code or generic…" aria-label="Search medicines" />
+        {#if catalogueSearch}
+          <button type="button" class="absolute right-1 flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground" aria-label="Clear medicine search" title="Clear medicine search" onclick={() => { catalogueSearch = ''; searchRef?.focus(); }}>
+            <X size={14} aria-hidden="true" />
+          </button>
+        {/if}
+      </div>
       <SegmentedControl ariaLabel="Catalogue segment" bind:value={catalogueFilter} options={[{ value: 'active', label: 'Active' }, { value: 'needs-price', label: `Needs price${needsPriceCount ? ` (${needsPriceCount})` : ''}` }, { value: 'archived', label: 'Archived' }]} />
     </div>
     <div class="table-wrap">

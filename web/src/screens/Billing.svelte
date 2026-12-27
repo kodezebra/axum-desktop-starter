@@ -27,10 +27,11 @@
   } from '../lib/api';
   import CommandPicker, { type CommandOption } from '../lib/components/CommandPicker.svelte';
   import { Button } from '../lib/components/ui/button/index.js';
-import SearchInput from '../lib/components/ui/SearchInput.svelte';
+import { Input } from '../lib/components/ui/input/index.js';
+let searchRef = $state<HTMLInputElement | null>(null);
   import Field from '../lib/components/ui/Field.svelte';
   import { showToast, store } from '../lib/store.svelte';
-  import { ArrowLeft, Printer, TriangleAlert, Wallet, LoaderCircle } from '@lucide/svelte';
+  import { ArrowLeft, Printer, TriangleAlert, Wallet, LoaderCircle, X } from '@lucide/svelte';
   import { escapeHtml, letterhead, loadFacility, metaStrip, paperDate, patientAge } from '../lib/printReport';
   import PrintPreview from '../lib/components/PrintPreview.svelte';
   import DatePicker from '../lib/components/ui/DatePicker.svelte';
@@ -496,7 +497,14 @@ import { Badge } from '../lib/components/ui/badge/index.js';
     <div class="mb-3 flex flex-wrap items-center gap-2">
       <h3 class="font-semibold">Invoices</h3>
       <span class="muted text-sm">{filteredInvoices.length} shown</span>
-      <SearchInput cell class="ml-auto w-full sm:w-64" placeholder="Search patient or invoice no…" aria-label="Search invoices" clearLabel="Clear invoice search" bind:value={invoiceSearch} />
+      <div class="relative ml-auto flex w-full items-center sm:w-64">
+        <Input bind:ref={searchRef} bind:value={invoiceSearch} class="min-h-11 pr-8 text-[15px]" placeholder="Search patient or invoice no…" aria-label="Search invoices" />
+        {#if invoiceSearch}
+          <button type="button" class="absolute right-1 flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground" aria-label="Clear invoice search" title="Clear invoice search" onclick={() => { invoiceSearch = ''; searchRef?.focus(); }}>
+            <X size={14} aria-hidden="true" />
+          </button>
+        {/if}
+      </div>
     </div>
     <div class="mb-3">
       <SegmentedControl ariaLabel="Invoice status filter" bind:value={statusFilter} options={[{ value: 'OPEN', label: 'To collect' }, { value: 'PAID', label: 'Paid' }, { value: '', label: 'All' }]} />

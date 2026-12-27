@@ -33,9 +33,11 @@ import { Badge } from '../lib/components/ui/badge/index.js';
   import SegmentedControl from '../lib/components/ui/SegmentedControl.svelte';
   import VitalsForm from '../lib/components/VitalsForm.svelte';
   import { roleCan, selectPatient, showToast, store } from '../lib/store.svelte';
-  import SearchInput from '../lib/components/ui/SearchInput.svelte';
+  import { Input } from '../lib/components/ui/input/index.js';
+  let searchRef = $state<HTMLInputElement | null>(null);
+  let searchRef2 = $state<HTMLInputElement | null>(null);
   import { createQuery, useQueryClient } from '@tanstack/svelte-query';
-  import { ArrowLeft, ChevronRight, MoreHorizontal, Plus, TriangleAlert, LoaderCircle } from '@lucide/svelte';
+  import { ArrowLeft, ChevronRight, MoreHorizontal, Plus, TriangleAlert, LoaderCircle, X } from '@lucide/svelte';
   import Dialog from '../lib/components/ui/Dialog.svelte';
   import * as DropdownMenu from '../lib/components/ui/dropdown-menu/index.js';
 
@@ -589,7 +591,14 @@ import { Badge } from '../lib/components/ui/badge/index.js';
         <h2 class="font-semibold">Today's queue</h2>
         <span class="muted text-sm">{filteredQueue.length} shown</span>
         <span class="muted hidden text-xs lg:inline">Called first, then EMERGENCY &gt; URGENT &gt; arrival · Auto-updates</span>
-        <SearchInput cell class="ml-auto w-full sm:w-64" placeholder="Search patient…" aria-label="Search queue" clearLabel="Clear queue search" bind:value={queueSearch} />
+        <div class="relative ml-auto flex w-full items-center sm:w-64">
+          <Input bind:ref={searchRef} bind:value={queueSearch} class="min-h-11 pr-8 text-[15px]" placeholder="Search patient…" aria-label="Search queue" />
+          {#if queueSearch}
+            <button type="button" class="absolute right-1 flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground" aria-label="Clear queue search" title="Clear queue search" onclick={() => { queueSearch = ''; searchRef?.focus(); }}>
+              <X size={14} aria-hidden="true" />
+            </button>
+          {/if}
+        </div>
         <Button variant="default" class="min-h-11" onclick={() => (addWalkinOpen = true)}><Plus size={14} aria-hidden="true" /> Add walk-in</Button>
       </div>
       {#if prepaid}
@@ -768,7 +777,14 @@ import { Badge } from '../lib/components/ui/badge/index.js';
     <div class="mb-3 flex flex-wrap items-center gap-2">
       <h2 class="font-semibold">Appointments</h2>
       <span class="muted text-sm">{filteredAppointments.length} shown</span>
-      <SearchInput cell class="ml-auto w-full sm:w-64" placeholder="Search patient…" aria-label="Search appointments" clearLabel="Clear appointment search" bind:value={apptSearch} />
+      <div class="relative ml-auto flex w-full items-center sm:w-64">
+          <Input bind:ref={searchRef2} bind:value={apptSearch} class="min-h-11 pr-8 text-[15px]" placeholder="Search patient…" aria-label="Search appointments" />
+          {#if apptSearch}
+            <button type="button" class="absolute right-1 flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground" aria-label="Clear appointment search" title="Clear appointment search" onclick={() => { apptSearch = ''; searchRef2?.focus(); }}>
+              <X size={14} aria-hidden="true" />
+            </button>
+          {/if}
+        </div>
       <Button variant="default" class="min-h-11" onclick={() => (bookApptOpen = true)}><Plus size={14} aria-hidden="true" /> Book appointment</Button>
     </div>
     <div class="mb-3">

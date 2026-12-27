@@ -12,10 +12,11 @@
     type Patient,
   } from '../lib/api';
   import { go, roleCan, selectPatient, showToast, store } from '../lib/store.svelte';
-import SearchInput from '../lib/components/ui/SearchInput.svelte';
+import { Input } from '../lib/components/ui/input/index.js';
+let searchRef = $state<HTMLInputElement | null>(null);
   import { createQuery, keepPreviousData, useQueryClient } from '@tanstack/svelte-query';
   import Dialog from '../lib/components/ui/Dialog.svelte';
-  import { Plus, Settings as SettingsIcon, TriangleAlert, LoaderCircle } from '@lucide/svelte';
+  import { Plus, Settings as SettingsIcon, TriangleAlert, LoaderCircle, X } from '@lucide/svelte';
   import DatePicker from '../lib/components/ui/DatePicker.svelte';
   import Select from '../lib/components/ui/Select.svelte';
   import SegmentedControl from '../lib/components/ui/SegmentedControl.svelte';
@@ -324,7 +325,14 @@ import SearchInput from '../lib/components/ui/SearchInput.svelte';
 <div>
   <div class="card">
     <div class="mb-3 flex items-center gap-2">
-      <SearchInput class="w-full sm:w-80" placeholder="Search name or patient number (e.g. PT-000124)…" aria-label="Search patients" clearLabel="Clear patient search" bind:value={query} />
+      <div class="relative flex w-full items-center sm:w-80">
+        <Input bind:ref={searchRef} bind:value={query} class="pr-8" placeholder="Search name or patient number (e.g. PT-000124)…" aria-label="Search patients" />
+        {#if query}
+          <button type="button" class="absolute right-1 flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground" aria-label="Clear patient search" title="Clear patient search" onclick={() => { query = ''; searchRef?.focus(); }}>
+            <X size={14} aria-hidden="true" />
+          </button>
+        {/if}
+      </div>
       <label class="flex shrink-0 items-center gap-1.5 text-sm"><input type="checkbox" bind:checked={showArchived} /> Show archived</label>
       <Button variant="secondary" onclick={startNew}><Plus size={14} aria-hidden="true" /> New patient</Button>
     </div>
