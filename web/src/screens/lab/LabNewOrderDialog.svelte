@@ -4,12 +4,12 @@
   import EncounterPicker from '../../lib/components/EncounterPicker.svelte';
   import LabTestPicker from '../../lib/components/LabTestPicker.svelte';
   import PatientPicker from '../../lib/components/PatientPicker.svelte';
-  import Button from '../../lib/components/ui/Button.svelte';
+  import { Button } from '../../lib/components/ui/button/index.js';
   import Dialog from '../../lib/components/ui/Dialog.svelte';
   import Field from '../../lib/components/ui/Field.svelte';
   import SegmentedControl from '../../lib/components/ui/SegmentedControl.svelte';
   import { selectPatient, showToast, store } from '../../lib/store.svelte';
-  import { Plus } from '@lucide/svelte';
+  import { Plus, LoaderCircle } from '@lucide/svelte';
 
   let {
     open = $bindable(false),
@@ -60,8 +60,8 @@
 
 {#snippet orderFooter(requestClose: () => void)}
   <div class="flex justify-end gap-2">
-    <Button type="button" class="min-h-11" onclick={requestClose}>Cancel</Button>
-    <Button variant="primary" class="min-h-11" type="submit" form="lab-order-form" loading={saving}>
+    <Button variant="secondary" type="button" class="min-h-11" onclick={requestClose}>Cancel</Button>
+    <Button variant="default" class="min-h-11" type="submit" form="lab-order-form" disabled={saving} aria-busy={saving || undefined}>{#if saving}<LoaderCircle class="animate-spin" />{/if}
       {saving ? 'Creating…' : 'Create order'}
     </Button>
   </div>

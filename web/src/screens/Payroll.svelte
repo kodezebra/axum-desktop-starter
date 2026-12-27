@@ -11,7 +11,7 @@
     type PayrollRunDetail,
   } from '../lib/api';
   import { showToast } from '../lib/store.svelte';
-  import Button from '../lib/components/ui/Button.svelte';
+  import { Button } from '../lib/components/ui/button/index.js';
   import Field from '../lib/components/ui/Field.svelte';
   import AlertDialog from '../lib/components/ui/AlertDialog.svelte';
   import NativeSelect from '../lib/components/ui/NativeSelect.svelte';
@@ -85,8 +85,8 @@
     <div class="flex items-end gap-2">
       <Field label="Month"><NativeSelect ariaLabel="Payroll month" options={MONTH_OPTS} value={periodMonth} onchange={(v) => (periodMonth = v)} /></Field>
       <Field label="Year"><NativeSelect ariaLabel="Payroll year" options={YEAR_OPTS} value={periodYear} onchange={(v) => (periodYear = v)} /></Field>
-      <Button onclick={doPreview}>Preview</Button>
-      <Button variant="primary" disabled={!preview || previewPeriod !== period} title={!preview || previewPeriod !== period ? `Preview ${period} first` : ''} onclick={() => (finalizeOpen = true)}>Finalize</Button>
+      <Button variant="secondary" onclick={doPreview}>Preview</Button>
+      <Button variant="default" disabled={!preview || previewPeriod !== period} title={!preview || previewPeriod !== period ? `Preview ${period} first` : ''} onclick={() => (finalizeOpen = true)}>Finalize</Button>
     </div>
 
     {#if preview}
@@ -124,7 +124,7 @@
       <tbody>
         {#each runs as r (r.id)}
           <tr><td class="font-semibold">{r.period}</td><td>{ugx(r.total_gross_ugx)}</td><td>{ugx(r.total_net_ugx)}</td>
-          <td><Button onclick={() => openRun(r.id)}>View</Button></td></tr>
+          <td><Button variant="secondary" onclick={() => openRun(r.id)}>View</Button></td></tr>
         {/each}
         {#if !runs.length}<tr><td colspan="4" class="muted">No runs yet.</td></tr>{/if}
       </tbody>

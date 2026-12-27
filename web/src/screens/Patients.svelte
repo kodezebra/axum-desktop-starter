@@ -15,13 +15,13 @@
 import SearchInput from '../lib/components/ui/SearchInput.svelte';
   import { createQuery, keepPreviousData, useQueryClient } from '@tanstack/svelte-query';
   import Dialog from '../lib/components/ui/Dialog.svelte';
-  import { Plus, Settings as SettingsIcon, TriangleAlert } from '@lucide/svelte';
+  import { Plus, Settings as SettingsIcon, TriangleAlert, LoaderCircle } from '@lucide/svelte';
   import DatePicker from '../lib/components/ui/DatePicker.svelte';
   import Select from '../lib/components/ui/Select.svelte';
   import SegmentedControl from '../lib/components/ui/SegmentedControl.svelte';
   import AlertDialog from '../lib/components/ui/AlertDialog.svelte';
   import CommandPicker, { type CommandOption } from '../lib/components/CommandPicker.svelte';
-  import Button from '../lib/components/ui/Button.svelte';
+  import { Button } from '../lib/components/ui/button/index.js';
   import Field from '../lib/components/ui/Field.svelte';
   import NameId from '../lib/components/NameId.svelte';
 
@@ -326,7 +326,7 @@ import SearchInput from '../lib/components/ui/SearchInput.svelte';
     <div class="mb-3 flex items-center gap-2">
       <SearchInput class="w-full sm:w-80" placeholder="Search name or patient number (e.g. PT-000124)…" aria-label="Search patients" clearLabel="Clear patient search" bind:value={query} />
       <label class="flex shrink-0 items-center gap-1.5 text-sm"><input type="checkbox" bind:checked={showArchived} /> Show archived</label>
-      <Button onclick={startNew}><Plus size={14} aria-hidden="true" /> New patient</Button>
+      <Button variant="secondary" onclick={startNew}><Plus size={14} aria-hidden="true" /> New patient</Button>
     </div>
     <div class="table-wrap table-wrap-sticky max-h-[60vh] overflow-auto">
       <table class="tbl">
@@ -361,14 +361,14 @@ import SearchInput from '../lib/components/ui/SearchInput.svelte';
               <td class="whitespace-nowrap">
                 {#if p.archived_at}
                   <span class="muted mr-1 text-xs font-semibold">Archived</span>
-                  <Button size="sm" onclick={() => void submitRestore(p)}>Restore</Button>
+                  <Button variant="secondary" size="sm" onclick={() => void submitRestore(p)}>Restore</Button>
                 {:else}
                   {#if !canConsult && canQueue}
-                    <Button onclick={() => queuePatient(p)}>Add to queue</Button>
+                    <Button variant="secondary" onclick={() => queuePatient(p)}>Add to queue</Button>
                   {:else}
-                    <Button onclick={() => selectForWork(p)}>{canConsult ? 'Open' : 'Select'}</Button>
+                    <Button variant="secondary" onclick={() => selectForWork(p)}>{canConsult ? 'Open' : 'Select'}</Button>
                   {/if}
-                  <Button size="sm" onclick={() => startEdit(p)}><SettingsIcon size={13} aria-hidden="true" /> Edit</Button>
+                  <Button variant="secondary" size="sm" onclick={() => startEdit(p)}><SettingsIcon size={13} aria-hidden="true" /> Edit</Button>
                   <Button size="sm" variant="ghost" onclick={() => { archiveFor = p; archiveOpen = true; }}>Archive</Button>
                 {/if}
               </td>
@@ -394,7 +394,7 @@ import SearchInput from '../lib/components/ui/SearchInput.svelte';
             />
           </h4>
           {#if !canConsult && canQueue}
-            <Button class="ml-auto" onclick={() => queuePatient(store.patient!)}>Add to queue</Button>
+            <Button variant="secondary" class="ml-auto" onclick={() => queuePatient(store.patient!)}>Add to queue</Button>
           {/if}
         </div>
         {#if canConsult}
@@ -403,7 +403,7 @@ import SearchInput from '../lib/components/ui/SearchInput.svelte';
             <ul class="space-y-1 text-sm">
               {#each encounters as e (e.id)}
                 <li>
-                  <Button onclick={() => { store.encounterId = e.id; go('consultation'); }}>
+                  <Button variant="secondary" onclick={() => { store.encounterId = e.id; go('consultation'); }}>
                     {fmtDate(e.started_at)} · {e.status}
                   </Button>
                 </li>
@@ -419,8 +419,8 @@ import SearchInput from '../lib/components/ui/SearchInput.svelte';
 
   {#snippet patientFooter(requestClose: () => void)}
     <div class="flex justify-end gap-2">
-      <Button type="button" onclick={() => requestClose()}>Cancel</Button>
-      <Button type="submit" form="patient-form" variant="primary" loading={saving}>{saving ? 'Saving…' : editing ? 'Save changes' : 'Register'}</Button>
+      <Button variant="secondary" type="button" onclick={() => requestClose()}>Cancel</Button>
+      <Button type="submit" form="patient-form" variant="default" disabled={saving} aria-busy={saving || undefined}>{#if saving}<LoaderCircle class="animate-spin" />{/if}{saving ? 'Saving…' : editing ? 'Save changes' : 'Register'}</Button>
     </div>
   {/snippet}
 

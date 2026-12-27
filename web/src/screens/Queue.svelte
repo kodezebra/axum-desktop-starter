@@ -24,7 +24,7 @@
     type QueueEntryView,
   } from '../lib/api';
   import PatientPicker from '../lib/components/PatientPicker.svelte';
-  import Button from '../lib/components/ui/Button.svelte';
+  import { Button } from '../lib/components/ui/button/index.js';
   import Field from '../lib/components/ui/Field.svelte';
   import Tabs from '../lib/components/ui/Tabs.svelte';
   import DatePicker from '../lib/components/ui/DatePicker.svelte';
@@ -34,7 +34,7 @@
   import { roleCan, selectPatient, showToast, store } from '../lib/store.svelte';
   import SearchInput from '../lib/components/ui/SearchInput.svelte';
   import { createQuery, useQueryClient } from '@tanstack/svelte-query';
-  import { ArrowLeft, ChevronRight, MoreHorizontal, Plus, TriangleAlert } from '@lucide/svelte';
+  import { ArrowLeft, ChevronRight, MoreHorizontal, Plus, TriangleAlert, LoaderCircle } from '@lucide/svelte';
   import Dialog from '../lib/components/ui/Dialog.svelte';
   import * as DropdownMenu from '../lib/components/ui/dropdown-menu/index.js';
 
@@ -484,7 +484,7 @@
   {#if triageEntry}
     <section class="card scroll-mt-2" bind:this={detailEl}>
       <div class="sticky top-0 z-10 -mx-4 -mt-4 mb-3 flex flex-wrap items-center gap-2 border-b border-border bg-surface px-4 pt-4 pb-3">
-        <Button class="min-h-11" onclick={closeTriage}><ArrowLeft size={14} aria-hidden="true" /> Queue</Button>
+        <Button variant="secondary" class="min-h-11" onclick={closeTriage}><ArrowLeft size={14} aria-hidden="true" /> Queue</Button>
         <h2 id="qu-triage-heading" tabindex="-1" bind:this={triageHeading} class="font-semibold">
           {triageEntry.patient_name} <span class="muted text-sm font-normal">{triageEntry.patient_number}</span>
         </h2>
@@ -507,7 +507,7 @@
         <div class="mt-3 flex flex-wrap items-center gap-2">
           <p class="text-sm"><strong>In encounter</strong> <span class="muted">· started, not yet closed</span></p>
           {#if canOpenConsultation}
-            <Button variant="primary" class="ml-auto min-h-11" onclick={() => { if (triageEntry.encounter_id) { store.encounterId = triageEntry.encounter_id; store.screen = 'consultation'; } }}>Open encounter</Button>
+            <Button variant="default" class="ml-auto min-h-11" onclick={() => { if (triageEntry.encounter_id) { store.encounterId = triageEntry.encounter_id; store.screen = 'consultation'; } }}>Open encounter</Button>
           {/if}
         </div>
         <p class="muted mt-2 text-sm">
@@ -522,12 +522,12 @@
           </span>
           <span class="ml-auto flex gap-2">
             {#if triageEntry.status === 'WAITING'}
-              <Button class="min-h-11" loading={pendingKey === `call:${triageEntry.id}`} disabled={anyPending} label={`Call ${who(triageEntry)}`} onclick={() => run(() => callQueue(triageEntry.id), `Called ${who(triageEntry)}`, `call:${triageEntry.id}`)}>Call</Button>
+              <Button variant="secondary" class="min-h-11" disabled={(pendingKey === `call:${triageEntry.id}`) || (anyPending)} aria-label={`Call ${who(triageEntry)}`} onclick={() => run(() => callQueue(triageEntry.id), `Called ${who(triageEntry)}`, `call:${triageEntry.id}`)} aria-busy={pendingKey === `call:${triageEntry.id}` || undefined}>{#if pendingKey === `call:${triageEntry.id}`}<LoaderCircle class="animate-spin" />{/if}Call</Button>
             {:else if triageEntry.status === 'CALLED'}
-              <Button class="min-h-11" loading={pendingKey === `call:${triageEntry.id}`} disabled={anyPending} label={`Re-call ${who(triageEntry)}`} onclick={() => run(() => callQueue(triageEntry.id), `Called ${who(triageEntry)} again`, `call:${triageEntry.id}`)}>Re-call</Button>
+              <Button variant="secondary" class="min-h-11" disabled={(pendingKey === `call:${triageEntry.id}`) || (anyPending)} aria-label={`Re-call ${who(triageEntry)}`} onclick={() => run(() => callQueue(triageEntry.id), `Called ${who(triageEntry)} again`, `call:${triageEntry.id}`)} aria-busy={pendingKey === `call:${triageEntry.id}` || undefined}>{#if pendingKey === `call:${triageEntry.id}`}<LoaderCircle class="animate-spin" />{/if}Re-call</Button>
             {/if}
             {#if canOpenConsultation}
-              <Button variant="primary" class="min-h-11" loading={pendingKey === `start:${triageEntry.id}`} disabled={anyPending} label={`Start encounter for ${who(triageEntry)}`} onclick={() => start(triageEntry)}>Start encounter</Button>
+              <Button variant="default" class="min-h-11" disabled={(pendingKey === `start:${triageEntry.id}`) || (anyPending)} aria-label={`Start encounter for ${who(triageEntry)}`} onclick={() => start(triageEntry)} aria-busy={pendingKey === `start:${triageEntry.id}` || undefined}>{#if pendingKey === `start:${triageEntry.id}`}<LoaderCircle class="animate-spin" />{/if}Start encounter</Button>
             {/if}
           </span>
         </div>
@@ -567,14 +567,8 @@
               {confirmQueue.action === 'cancel' ? 'Cancel' : 'Mark no-show'} {who(triageEntry)}?
             </p>
             <div class="mt-2 flex gap-2">
-              <Button class="min-h-10 flex-1 justify-center" autofocus onclick={() => (confirmQueue = null)}>Keep</Button>
-              <Button
-                class="min-h-10 flex-1 justify-center"
-                variant="danger"
-                loading={anyPending}
-                label={`${confirmQueue.action === 'cancel' ? 'Yes, cancel visit' : 'Yes, mark no-show'} for ${who(triageEntry)}`}
-                onclick={confirmQueueRun}
-              >
+              <Button variant="secondary" class="min-h-10 flex-1 justify-center" autofocus onclick={() => (confirmQueue = null)}>Keep</Button>
+              <Button class="min-h-10 flex-1 justify-center" variant="destructive" aria-label={`${confirmQueue.action === 'cancel' ? 'Yes, cancel visit' : 'Yes, mark no-show'} for ${who(triageEntry)}`} onclick={confirmQueueRun} disabled={anyPending} aria-busy={anyPending || undefined}>{#if anyPending}<LoaderCircle class="animate-spin" />{/if}
                 Yes, {confirmQueue.action === 'cancel' ? 'cancel' : 'no-show'}
               </Button>
             </div>
@@ -583,7 +577,7 @@
           <div class="mt-3 flex flex-wrap gap-2">
             <Button class="min-h-10" variant="ghost" disabled={anyPending} onclick={() => openQueueEdit(triageEntry)}>Edit priority / department</Button>
             <Button class="min-h-10" variant="ghost" disabled={anyPending} onclick={() => (confirmQueue = { id: triageEntry.id, action: 'noshow' })}>Mark no-show</Button>
-            <Button class="min-h-10" variant="danger" disabled={anyPending} onclick={() => (confirmQueue = { id: triageEntry.id, action: 'cancel' })}>Cancel visit</Button>
+            <Button class="min-h-10" variant="destructive" disabled={anyPending} onclick={() => (confirmQueue = { id: triageEntry.id, action: 'cancel' })}>Cancel visit</Button>
           </div>
         {/if}
       {/if}
@@ -595,14 +589,14 @@
         <span class="muted text-sm">{filteredQueue.length} shown</span>
         <span class="muted hidden text-xs lg:inline">Called first, then EMERGENCY &gt; URGENT &gt; arrival · Auto-updates</span>
         <SearchInput cell class="ml-auto w-full sm:w-64" placeholder="Search patient…" aria-label="Search queue" clearLabel="Clear queue search" bind:value={queueSearch} />
-        <Button variant="primary" class="min-h-11" onclick={() => (addWalkinOpen = true)}><Plus size={14} aria-hidden="true" /> Add walk-in</Button>
+        <Button variant="default" class="min-h-11" onclick={() => (addWalkinOpen = true)}><Plus size={14} aria-hidden="true" /> Add walk-in</Button>
       </div>
       {#if prepaid}
         <div class="mb-3 rounded-lg border border-warning bg-accent-soft p-3">
           <div class="flex flex-wrap items-center gap-2">
             <p class="font-semibold">Consultation fee — {prepaid.label} · {ugx(Number(prepaid.amount) || 0)}</p>
             {#if !showPrepaidForm}
-              <Button variant="primary" class="ml-auto min-h-10" onclick={() => (showPrepaidForm = true)}>Collect fee</Button>
+              <Button variant="default" class="ml-auto min-h-10" onclick={() => (showPrepaidForm = true)}>Collect fee</Button>
               <Button variant="ghost" class="min-h-10" onclick={() => (prepaid = null)}>Later — collect at billing</Button>
             {/if}
           </div>
@@ -633,7 +627,7 @@
                 {/if}
               </div>
               <div class="flex flex-wrap gap-2">
-                <Button variant="primary" class="min-h-11" type="submit" loading={payingPrepaid}>Collect fee</Button>
+                <Button variant="default" class="min-h-11" type="submit" disabled={payingPrepaid} aria-busy={payingPrepaid || undefined}>{#if payingPrepaid}<LoaderCircle class="animate-spin" />{/if}Collect fee</Button>
                 <Button variant="ghost" class="min-h-10" type="button" onclick={() => { prepaid = null; showPrepaidForm = false; }}>Later — collect at billing</Button>
               </div>
             </form>
@@ -642,7 +636,7 @@
       {/if}
       <div class="mb-3 flex flex-wrap gap-2" role="group" aria-label="Filter queue by status">
         {#each FILTERS as f (f.value)}
-          <Button class="min-h-11" variant={statusFilter === f.value ? 'primary' : 'secondary'} pressed={statusFilter === f.value} onclick={() => (statusFilter = f.value)}>
+          <Button class="min-h-11" variant={statusFilter === f.value ? 'default' : 'secondary'} aria-pressed={statusFilter === f.value} onclick={() => (statusFilter = f.value)}>
             {f.label} · {counts[f.value as keyof typeof counts]}
           </Button>
         {/each}
@@ -694,14 +688,8 @@
                   {confirmQueue.action === 'cancel' ? 'Cancel visit' : 'Mark no-show'} for {q.patient_name}?
                 </p>
                 <div class="mt-2 flex gap-2">
-                  <Button class="min-h-10 flex-1 justify-center" autofocus onclick={() => (confirmQueue = null)}>Keep</Button>
-                  <Button
-                    class="min-h-10 flex-1 justify-center"
-                    variant="danger"
-                    loading={anyPending}
-                    label={`Yes, ${confirmQueue.action === 'cancel' ? 'cancel visit' : 'mark no-show'} for ${q.patient_name}`}
-                    onclick={confirmQueueRun}
-                  >
+                  <Button variant="secondary" class="min-h-10 flex-1 justify-center" autofocus onclick={() => (confirmQueue = null)}>Keep</Button>
+                  <Button class="min-h-10 flex-1 justify-center" variant="destructive" aria-label={`Yes, ${confirmQueue.action === 'cancel' ? 'cancel visit' : 'mark no-show'} for ${q.patient_name}`} onclick={confirmQueueRun} disabled={anyPending} aria-busy={anyPending || undefined}>{#if anyPending}<LoaderCircle class="animate-spin" />{/if}
                     Yes, {confirmQueue.action === 'cancel' ? 'cancel' : 'no-show'}
                   </Button>
                 </div>
@@ -709,17 +697,17 @@
             {:else}
               <span class="flex shrink-0 flex-wrap items-center gap-1.5">
                 {#if canCollectPayment && q.invoice_id && (q.invoice_balance ?? 0) > 0 && !q.has_billing_account}
-                  <Button class="min-h-10" onclick={() => openCollectPayment(q)}>Collect payment</Button>
+                  <Button variant="secondary" class="min-h-10" onclick={() => openCollectPayment(q)}>Collect payment</Button>
                 {/if}
                 {#if canOpenConsultation && q.status === 'IN_PROGRESS'}
-                  <Button variant="primary" class="min-h-10" disabled={anyPending || !q.encounter_id} label={`Open encounter for ${who(q)}`} onclick={() => { if (q.encounter_id) { store.encounterId = q.encounter_id; store.screen = 'consultation'; } }}>Open encounter</Button>
+                  <Button variant="default" class="min-h-10" disabled={anyPending || !q.encounter_id} aria-label={`Open encounter for ${who(q)}`} onclick={() => { if (q.encounter_id) { store.encounterId = q.encounter_id; store.screen = 'consultation'; } }}>Open encounter</Button>
                 {:else if canOpenConsultation && isActive(q)}
-                  <Button variant="primary" class="min-h-10" loading={pendingKey === `start:${q.id}`} disabled={anyPending} label={`Start encounter for ${who(q)}`} onclick={() => start(q)}>Start encounter</Button>
+                  <Button variant="default" class="min-h-10" disabled={(pendingKey === `start:${q.id}`) || (anyPending)} aria-label={`Start encounter for ${who(q)}`} onclick={() => start(q)} aria-busy={pendingKey === `start:${q.id}` || undefined}>{#if pendingKey === `start:${q.id}`}<LoaderCircle class="animate-spin" />{/if}Start encounter</Button>
                 {/if}
                 {#if q.status === 'WAITING'}
-                  <Button class="min-h-10" loading={pendingKey === `call:${q.id}`} disabled={anyPending} label={`Call ${who(q)}`} onclick={() => run(() => callQueue(q.id), `Called ${who(q)}`, `call:${q.id}`)}>Call</Button>
+                  <Button variant="secondary" class="min-h-10" disabled={(pendingKey === `call:${q.id}`) || (anyPending)} aria-label={`Call ${who(q)}`} onclick={() => run(() => callQueue(q.id), `Called ${who(q)}`, `call:${q.id}`)} aria-busy={pendingKey === `call:${q.id}` || undefined}>{#if pendingKey === `call:${q.id}`}<LoaderCircle class="animate-spin" />{/if}Call</Button>
                 {:else if q.status === 'CALLED'}
-                  <Button class="min-h-10" loading={pendingKey === `call:${q.id}`} disabled={anyPending} label={`Re-call ${who(q)}`} onclick={() => run(() => callQueue(q.id), `Called ${who(q)} again`, `call:${q.id}`)}>Re-call</Button>
+                  <Button variant="secondary" class="min-h-10" disabled={(pendingKey === `call:${q.id}`) || (anyPending)} aria-label={`Re-call ${who(q)}`} onclick={() => run(() => callQueue(q.id), `Called ${who(q)} again`, `call:${q.id}`)} aria-busy={pendingKey === `call:${q.id}` || undefined}>{#if pendingKey === `call:${q.id}`}<LoaderCircle class="animate-spin" />{/if}Re-call</Button>
                 {/if}
                 {#if isActive(q)}
                   <DropdownMenu.Root>
@@ -780,7 +768,7 @@
       <h2 class="font-semibold">Appointments</h2>
       <span class="muted text-sm">{filteredAppointments.length} shown</span>
       <SearchInput cell class="ml-auto w-full sm:w-64" placeholder="Search patient…" aria-label="Search appointments" clearLabel="Clear appointment search" bind:value={apptSearch} />
-      <Button variant="primary" class="min-h-11" onclick={() => (bookApptOpen = true)}><Plus size={14} aria-hidden="true" /> Book appointment</Button>
+      <Button variant="default" class="min-h-11" onclick={() => (bookApptOpen = true)}><Plus size={14} aria-hidden="true" /> Book appointment</Button>
     </div>
     <div class="mb-3">
       <SegmentedControl ariaLabel="Appointment filter" bind:value={apptFilter} options={[{ value: 'upcoming', label: 'Upcoming' }, { value: 'past', label: 'Past' }, { value: 'all', label: 'All' }]} />
@@ -801,22 +789,16 @@
               <div class="w-full rounded-lg border border-danger/50 bg-accent-soft p-2 sm:w-auto">
                 <p class="text-sm font-medium">Cancel appointment for {a.patient_name}?</p>
                 <div class="mt-2 flex gap-2">
-                  <Button class="min-h-10 flex-1 justify-center" autofocus onclick={() => (confirmApptId = '')}>Keep</Button>
-                  <Button
-                    class="min-h-10 flex-1 justify-center"
-                    variant="danger"
-                    loading={pendingKey === `appt-cancel:${a.id}`}
-                    label={`Yes, cancel appointment for ${a.patient_name}`}
-                    onclick={() => { confirmApptId = ''; void run(() => cancelAppointment(a.id), `Cancelled for ${a.patient_name}`, `appt-cancel:${a.id}`); }}
-                  >
+                  <Button variant="secondary" class="min-h-10 flex-1 justify-center" autofocus onclick={() => (confirmApptId = '')}>Keep</Button>
+                  <Button class="min-h-10 flex-1 justify-center" variant="destructive" aria-label={`Yes, cancel appointment for ${a.patient_name}`} onclick={() => { confirmApptId = ''; void run(() => cancelAppointment(a.id), `Cancelled for ${a.patient_name}`, `appt-cancel:${a.id}`); }} disabled={pendingKey === `appt-cancel:${a.id}`} aria-busy={pendingKey === `appt-cancel:${a.id}` || undefined}>{#if pendingKey === `appt-cancel:${a.id}`}<LoaderCircle class="animate-spin" />{/if}
                     Yes, cancel
                   </Button>
                 </div>
               </div>
             {:else}
               <span class="flex shrink-0 gap-2">
-                <Button variant="primary" class="min-h-10" loading={pendingKey === `appt-checkin:${a.id}`} disabled={anyPending} label={`Check in ${a.patient_name}`} onclick={() => checkIn(() => checkInAppointment(a.id), `Checked in ${a.patient_name}`, `appt-checkin:${a.id}`, a.patient_name)}>Check in</Button>
-                <Button variant="danger" class="min-h-10" disabled={anyPending} label={`Cancel appointment for ${a.patient_name}`} onclick={() => (confirmApptId = a.id)}>Cancel</Button>
+                <Button variant="default" class="min-h-10" disabled={(pendingKey === `appt-checkin:${a.id}`) || (anyPending)} aria-label={`Check in ${a.patient_name}`} onclick={() => checkIn(() => checkInAppointment(a.id), `Checked in ${a.patient_name}`, `appt-checkin:${a.id}`, a.patient_name)} aria-busy={pendingKey === `appt-checkin:${a.id}` || undefined}>{#if pendingKey === `appt-checkin:${a.id}`}<LoaderCircle class="animate-spin" />{/if}Check in</Button>
+                <Button variant="destructive" class="min-h-10" disabled={anyPending} aria-label={`Cancel appointment for ${a.patient_name}`} onclick={() => (confirmApptId = a.id)}>Cancel</Button>
               </span>
             {/if}
           {/if}
@@ -844,15 +826,15 @@
 
 {#snippet walkinFooter(requestClose: () => void)}
   <div class="flex justify-end gap-2">
-    <Button type="button" class="min-h-11" onclick={requestClose}>Cancel</Button>
-    <Button variant="primary" class="min-h-11" loading={pendingKey === 'walkin'} disabled={anyPending || !!existingQueueEntry} onclick={() => void walkIn()}><Plus size={14} aria-hidden="true" /> Add to queue</Button>
+    <Button variant="secondary" type="button" class="min-h-11" onclick={requestClose}>Cancel</Button>
+    <Button variant="default" class="min-h-11" disabled={(pendingKey === 'walkin') || (anyPending || !!existingQueueEntry)} onclick={() => void walkIn()} aria-busy={pendingKey === 'walkin' || undefined}>{#if pendingKey === 'walkin'}<LoaderCircle class="animate-spin" />{/if}<Plus size={14} aria-hidden="true" /> Add to queue</Button>
   </div>
 {/snippet}
 
 {#snippet bookApptFooter(requestClose: () => void)}
   <div class="flex justify-end gap-2">
-    <Button type="button" class="min-h-11" onclick={requestClose}>Cancel</Button>
-    <Button variant="primary" class="min-h-11" type="submit" form="qu-book-form" loading={pendingKey === 'book'} disabled={anyPending}>Book appointment</Button>
+    <Button variant="secondary" type="button" class="min-h-11" onclick={requestClose}>Cancel</Button>
+    <Button variant="default" class="min-h-11" type="submit" form="qu-book-form" disabled={(pendingKey === 'book') || (anyPending)} aria-busy={pendingKey === 'book' || undefined}>{#if pendingKey === 'book'}<LoaderCircle class="animate-spin" />{/if}Book appointment</Button>
   </div>
 {/snippet}
 
@@ -876,7 +858,7 @@
       <div class="flex flex-wrap items-center gap-2 rounded-lg border border-warning bg-accent-soft p-2 text-sm" role="alert">
         <TriangleAlert size={14} aria-hidden="true" />
         <span>Already in today's queue ({existingQueueEntry.status.replaceAll('_', ' ')}).</span>
-        <Button size="sm" class="ml-auto" onclick={openExistingQueueEntry}>Open existing entry</Button>
+        <Button variant="secondary" size="sm" class="ml-auto" onclick={openExistingQueueEntry}>Open existing entry</Button>
       </div>
     {/if}
     <Field label="Department" forId="qu-department">
@@ -966,7 +948,7 @@
         </Field>
       {/if}
       <div class="flex gap-2">
-        <Button variant="primary" class="min-h-11" type="submit" loading={payingPrepaid}>Collect payment</Button>
+        <Button variant="default" class="min-h-11" type="submit" disabled={payingPrepaid} aria-busy={payingPrepaid || undefined}>{#if payingPrepaid}<LoaderCircle class="animate-spin" />{/if}Collect payment</Button>
         <Button variant="ghost" class="min-h-10" type="button" onclick={() => { collectOpen = false; collectTarget = null; }}>Cancel</Button>
       </div>
     </form>
@@ -975,8 +957,8 @@
 
 {#snippet queueEditFooter(requestClose: () => void)}
   <div class="flex justify-end gap-2">
-    <Button onclick={requestClose}>Cancel</Button>
-    <Button variant="primary" loading={savingQueueEdit} onclick={() => void submitQueueEdit()}>Save changes</Button>
+    <Button variant="secondary" onclick={requestClose}>Cancel</Button>
+    <Button variant="default" onclick={() => void submitQueueEdit()} disabled={savingQueueEdit} aria-busy={savingQueueEdit || undefined}>{#if savingQueueEdit}<LoaderCircle class="animate-spin" />{/if}Save changes</Button>
   </div>
 {/snippet}
 

@@ -2,7 +2,7 @@
   import { createMutation } from '@tanstack/svelte-query';
   import { archiveLabTest, restoreLabTest, setLabTestPrice, ugx, type LabTest } from '../../lib/api';
   import AlertDialog from '../../lib/components/ui/AlertDialog.svelte';
-  import Button from '../../lib/components/ui/Button.svelte';
+  import { Button } from '../../lib/components/ui/button/index.js';
   import SegmentedControl from '../../lib/components/ui/SegmentedControl.svelte';
   import { showToast } from '../../lib/store.svelte';
   import { Plus } from '@lucide/svelte';
@@ -145,7 +145,7 @@
         Tests priced UGX 0 are hidden from ordering. Set prices below to enable them; changes apply to future orders.
       </p>
     </div>
-    <Button variant="primary" class="min-h-11" onclick={onAdd}><Plus size={14} aria-hidden="true" /> Add test</Button>
+    <Button variant="default" class="min-h-11" onclick={onAdd}><Plus size={14} aria-hidden="true" /> Add test</Button>
   </div>
   <div class="mb-2 flex flex-wrap items-center gap-2">
     <input class="input cell-input min-w-52 flex-1" type="text" placeholder="Search tests…" aria-label="Search tests to price" bind:value={priceQuery} />
@@ -218,7 +218,7 @@
                 <Button class="min-h-10" variant="ghost" onclick={() => onEdit(t)}>Edit</Button>
                 <Button class="min-h-10" variant="ghost" onclick={() => promptArchive(t)}>Archive</Button>
               {:else}
-                <Button class="min-h-10" onclick={() => void submitRestoreTest(t)}>Restore</Button>
+                <Button variant="secondary" class="min-h-10" onclick={() => void submitRestoreTest(t)}>Restore</Button>
               {/if}
             </td>
           </tr>
@@ -233,7 +233,7 @@
       {#if anyPriceInvalid}<span class="font-semibold text-danger"> · some values invalid</span>{/if}
     </span>
     <span class="muted ml-auto hidden text-xs sm:inline">Enter in a price saves it and moves to the next test.</span>
-    <Button variant="primary" class="min-h-11" disabled={!changedPriceCount || anyPriceInvalid} onclick={() => void saveAllPrices()}>
+    <Button variant="default" class="min-h-11" disabled={!changedPriceCount || anyPriceInvalid} onclick={() => void saveAllPrices()}>
       Save all prices
     </Button>
   </div>

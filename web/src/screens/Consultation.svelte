@@ -36,13 +36,13 @@
   import { createPickerSearch } from '../lib/pickerSearch.svelte';
   import { buildPhraseMap, expandPhraseToken } from '../lib/phrases';
   import NameId from '../lib/components/NameId.svelte';
-  import Button from '../lib/components/ui/Button.svelte';
+  import { Button } from '../lib/components/ui/button/index.js';
   import Field from '../lib/components/ui/Field.svelte';
   import EncounterPicker from '../lib/components/EncounterPicker.svelte';
   import Select from '../lib/components/ui/Select.svelte';
   import SegmentedControl from '../lib/components/ui/SegmentedControl.svelte';
   import { go, roleCan, selectPatient, showToast, store } from '../lib/store.svelte';
-  import { FlaskConical, Pill, Plus, Settings as SettingsIcon, X, TriangleAlert } from '@lucide/svelte';
+  import { FlaskConical, Pill, Plus, Settings as SettingsIcon, X, TriangleAlert, LoaderCircle } from '@lucide/svelte';
   import AlertDialog from '../lib/components/ui/AlertDialog.svelte';
   import Badge, { badgeVariant } from '../lib/components/ui/Badge.svelte';
   import PrintPreview from '../lib/components/PrintPreview.svelte';
@@ -1124,7 +1124,7 @@
     <h3 class="mb-3 font-semibold">Consultation</h3>
     <p class="muted mb-3">Pick a patient, or start from today's queue.</p>
     <PatientPicker onselect={(p) => selectPatient(p)} onclear={() => selectPatient(null)} />
-    <Button class="mt-3" onclick={() => go('queue')}>Open today's queue</Button>
+    <Button variant="secondary" class="mt-3" onclick={() => go('queue')}>Open today's queue</Button>
   </div>
 {:else}
   <div class="card mb-4 flex flex-wrap items-center gap-3">
@@ -1158,7 +1158,7 @@
       <p class="mt-1 flex items-center gap-1.5 text-xs font-semibold text-danger"><TriangleAlert size={14} aria-hidden="true" /> Allergy: {store.patient.allergies} — check before prescribing</p>
     {/if}
     {#if detail?.encounter.status === 'IN_PROGRESS' && canBilling}
-      <Button size="sm" onclick={viewBill}>Visit bill</Button>
+      <Button variant="secondary" size="sm" onclick={viewBill}>Visit bill</Button>
     {/if}
   </div>
   <details class="mb-3">
@@ -1178,7 +1178,7 @@
   <div class="card">
     <p class="text-danger">{error}</p>
     <div class="mt-2 flex flex-wrap gap-2">
-      <Button onclick={() => void detailQuery.refetch()}>Retry</Button>
+      <Button variant="secondary" onclick={() => void detailQuery.refetch()}>Retry</Button>
       <Button variant="ghost" onclick={() => go('queue')}>Go to queue</Button>
     </div>
   </div>
@@ -1197,9 +1197,9 @@
       <span class="text-sm"><strong>Encounter closed — read-only.</strong> <span class="muted">Start a new visit from the Queue for further changes.</span></span>
       <span class="ml-auto flex gap-2">
         {#if pendingLabOrders > 0 && canOrderLab}
-          <Button size="sm" onclick={() => go('laboratory')}>Pending labs ({pendingLabOrders})</Button>
+          <Button variant="secondary" size="sm" onclick={() => go('laboratory')}>Pending labs ({pendingLabOrders})</Button>
         {/if}
-        <Button size="sm" onclick={() => go('queue')}>Today's queue</Button>
+        <Button variant="secondary" size="sm" onclick={() => go('queue')}>Today's queue</Button>
       </span>
     </div>
   {/if}
@@ -1283,7 +1283,7 @@
               <Select ariaLabel="Type" bind:value={diagnosis.diagnosis_type} options={['PROVISIONAL', 'CONFIRMED', 'DIFFERENTIAL'].map((v) => ({ value: v, label: v }))} />
             </Field>
           </div>
-          <Button type="submit"><Plus size={14} aria-hidden="true" /> Add diagnosis</Button>
+          <Button variant="secondary" type="submit"><Plus size={14} aria-hidden="true" /> Add diagnosis</Button>
         </form>
         {:else}
           <p class="muted text-sm" role="status">Encounter closed — diagnoses are read-only.</p>
@@ -1357,9 +1357,9 @@
           </Field>
           <div class="flex flex-wrap items-center gap-2">
             
-            <Button type="submit" value="sign" variant="primary" loading={savingNote}>Sign note</Button>
+            <Button type="submit" value="sign" variant="default" disabled={savingNote} aria-busy={savingNote || undefined}>{#if savingNote}<LoaderCircle class="animate-spin" />{/if}Sign note</Button>
             <span class="muted text-xs">Ctrl+Enter signs</span>
-            {#if editingNoteId}<Button type="button" onclick={cancelEditNote}>Cancel edit</Button>{/if}
+            {#if editingNoteId}<Button variant="secondary" type="button" onclick={cancelEditNote}>Cancel edit</Button>{/if}
           </div>
         </form>
         {:else}
@@ -1377,8 +1377,8 @@
             {#if n.plan}<p class="text-sm"><strong>P:</strong> {n.plan}</p>{/if}
             {#if n.status !== 'SIGNED' && !readOnly}
               <div class="mt-1 flex gap-2">
-                <Button class="min-h-10" onclick={() => startEditNote(n)}><SettingsIcon size={13} aria-hidden="true" /> Edit</Button>
-                <Button variant="primary" class="min-h-10" onclick={async () => { try { await signClinicalNote(n.id); showToast('Note signed'); await loadDetail(store.encounterId); } catch (e) { showToast(e instanceof Error ? e.message : 'Sign failed', 'err'); } }}>Sign</Button>
+                <Button variant="secondary" class="min-h-10" onclick={() => startEditNote(n)}><SettingsIcon size={13} aria-hidden="true" /> Edit</Button>
+                <Button variant="default" class="min-h-10" onclick={async () => { try { await signClinicalNote(n.id); showToast('Note signed'); await loadDetail(store.encounterId); } catch (e) { showToast(e instanceof Error ? e.message : 'Sign failed', 'err'); } }}>Sign</Button>
               </div>
             {/if}
           </div>
@@ -1460,7 +1460,7 @@
               ]} />
             </div>
             <Field label="Reason (optional)" forId="co-lab-reason"><input id="co-lab-reason" class="input cell-input" bind:value={labReason} placeholder="e.g. fever workup" /></Field>
-            <Button variant="primary" type="submit" loading={savingLabOrder}><FlaskConical size={14} aria-hidden="true" /> {savingLabOrder ? 'Ordering…' : 'Order lab tests'}</Button>
+            <Button variant="default" type="submit" disabled={savingLabOrder} aria-busy={savingLabOrder || undefined}>{#if savingLabOrder}<LoaderCircle class="animate-spin" />{/if}<FlaskConical size={14} aria-hidden="true" /> {savingLabOrder ? 'Ordering…' : 'Order lab tests'}</Button>
           </form>
         {:else if detail.encounter.status !== 'IN_PROGRESS'}
           <p class="muted text-sm">Encounter closed — lab orders can only be added while it is open.</p>
@@ -1500,12 +1500,12 @@
                     {#if line.instructions}<span class="muted block text-xs">{line.instructions}</span>{/if}
                   </span>
                   {#if i === editingRxIndex}<Badge variant="neutral">Editing</Badge>{/if}
-                  <Button class="min-h-10" disabled={editingRxIndex !== null || readOnly} onclick={() => editRxLine(i)}>Edit</Button>
+                  <Button variant="secondary" class="min-h-10" disabled={editingRxIndex !== null || readOnly} onclick={() => editRxLine(i)}>Edit</Button>
                   <button type="button" class="btn min-h-10 min-w-10 px-2" aria-label={`Remove ${line.medicine_name}`} disabled={editingRxIndex !== null || readOnly} onclick={() => removeRxLine(i)}><X size={16} aria-hidden="true" /></button>
                 </li>
               {/each}
             </ul>
-            <Button variant="primary" class="mt-2 min-h-11 w-full justify-center" loading={savingRx} disabled={readOnly} onclick={() => void sendPrescription()}>
+            <Button variant="default" class="mt-2 min-h-11 w-full justify-center" disabled={(savingRx) || (readOnly)} onclick={() => void sendPrescription()} aria-busy={savingRx || undefined}>{#if savingRx}<LoaderCircle class="animate-spin" />{/if}
               <Pill size={14} aria-hidden="true" /> Send to pharmacy ({stagedRxLines.length} medicine{stagedRxLines.length === 1 ? '' : 's'})
             </Button>
           </div>
@@ -1676,9 +1676,9 @@
             </div>
           </details>
           <div class="flex flex-wrap gap-2">
-            <Button type="submit" value="add" variant="primary" class="min-h-11"><Pill size={14} aria-hidden="true" /> {editingRxIndex !== null ? 'Save line changes' : 'Add to prescription'}</Button>
-            {#if editingRxIndex === null}<Button type="submit" value="send" class="min-h-11">Add &amp; send</Button>{/if}
-            {#if editingRxIndex !== null}<Button type="button" class="min-h-11" onclick={cancelEditRxLine}>Cancel editing</Button>{/if}
+            <Button type="submit" value="add" variant="default" class="min-h-11"><Pill size={14} aria-hidden="true" /> {editingRxIndex !== null ? 'Save line changes' : 'Add to prescription'}</Button>
+            {#if editingRxIndex === null}<Button variant="secondary" type="submit" value="send" class="min-h-11">Add &amp; send</Button>{/if}
+            {#if editingRxIndex !== null}<Button variant="secondary" type="button" class="min-h-11" onclick={cancelEditRxLine}>Cancel editing</Button>{/if}
           </div>
         </form>
         {:else}
@@ -1770,25 +1770,25 @@
       </span>
       {#if section === 'note'}
         {#if unsignedNote && !signedNote}
-          <Button variant="primary" class="min-h-10 shrink-0" loading={signingNote} onclick={() => void signUnsignedNote()}>Sign note</Button>
+          <Button variant="default" class="min-h-10 shrink-0" onclick={() => void signUnsignedNote()} disabled={signingNote} aria-busy={signingNote || undefined}>{#if signingNote}<LoaderCircle class="animate-spin" />{/if}Sign note</Button>
         {:else}
-          <Button variant="primary" class="min-h-10 shrink-0" onclick={() => goSection('diagnoses')}>Next: Diagnoses</Button>
+          <Button variant="default" class="min-h-10 shrink-0" onclick={() => goSection('diagnoses')}>Next: Diagnoses</Button>
         {/if}
       {:else if section === 'diagnoses'}
-        <Button class="min-h-10 shrink-0" onclick={() => goSection('lab')}>Next: Lab orders</Button>
+        <Button variant="secondary" class="min-h-10 shrink-0" onclick={() => goSection('lab')}>Next: Lab orders</Button>
       {:else if section === 'lab'}
-        <Button class="min-h-10 shrink-0" onclick={() => goSection('rx')}>Next: Prescriptions</Button>
+        <Button variant="secondary" class="min-h-10 shrink-0" onclick={() => goSection('rx')}>Next: Prescriptions</Button>
       {:else if section === 'rx'}
-        <Button class="min-h-10 shrink-0" onclick={() => goSection('review')}>Next: Review &amp; close</Button>
+        <Button variant="secondary" class="min-h-10 shrink-0" onclick={() => goSection('review')}>Next: Review &amp; close</Button>
       {:else}
-        <Button variant="danger" class="min-h-10 shrink-0" loading={closingEncounter} disabled={!signedNote} onclick={() => (closeConfirmOpen = true)}>Close encounter</Button>
+        <Button variant="destructive" class="min-h-10 shrink-0" disabled={(closingEncounter) || (!signedNote)} onclick={() => (closeConfirmOpen = true)} aria-busy={closingEncounter || undefined}>{#if closingEncounter}<LoaderCircle class="animate-spin" />{/if}Close encounter</Button>
       {/if}
     </div>
   {/if}
 {:else if store.patient}
   <div class="card">
     <p class="mb-3 text-sm">No open encounter for <strong>{store.patient.first_name} {store.patient.last_name}</strong>. Start a visit from the queue.</p>
-    <Button onclick={() => go('queue')}>Go to today's queue</Button>
+    <Button variant="secondary" onclick={() => go('queue')}>Go to today's queue</Button>
   </div>
 {/if}
 

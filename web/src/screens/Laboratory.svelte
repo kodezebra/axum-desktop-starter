@@ -1,7 +1,7 @@
 <script lang="ts">
   import { createQuery, useQueryClient } from '@tanstack/svelte-query';
   import { getLabOrder, listLabOrders, listLabTests, type LabTest } from '../lib/api';
-  import Button from '../lib/components/ui/Button.svelte';
+  import { Button } from '../lib/components/ui/button/index.js';
   import Tabs from '../lib/components/ui/Tabs.svelte';
   import { showToast, store } from '../lib/store.svelte';
   import { Plus } from '@lucide/svelte';
@@ -82,7 +82,7 @@
       <h3 class="font-semibold">Orders worklist</h3>
       <p class="muted text-sm">Pick an order to confirm sample, enter results, and release.</p>
     </div>
-    <Button variant="primary" class="ml-auto min-h-11" onclick={() => (newOrderOpen = true)}>
+    <Button variant="default" class="ml-auto min-h-11" onclick={() => (newOrderOpen = true)}>
       <Plus size={14} aria-hidden="true" /> New order
     </Button>
   </div>

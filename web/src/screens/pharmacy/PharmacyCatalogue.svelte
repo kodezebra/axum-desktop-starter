@@ -15,9 +15,9 @@
   } from '../../lib/api';
   import { showToast } from '../../lib/store.svelte';
   import SearchInput from '../../lib/components/ui/SearchInput.svelte';
-  import Button from '../../lib/components/ui/Button.svelte';
+  import { Button } from '../../lib/components/ui/button/index.js';
   import Field from '../../lib/components/ui/Field.svelte';
-  import { Plus, TriangleAlert, X } from '@lucide/svelte';
+  import { Plus, TriangleAlert, X, LoaderCircle } from '@lucide/svelte';
   import AlertDialog from '../../lib/components/ui/AlertDialog.svelte';
   import Dialog from '../../lib/components/ui/Dialog.svelte';
   import SegmentedControl from '../../lib/components/ui/SegmentedControl.svelte';
@@ -600,13 +600,13 @@
   <section class="card">
     <div class="mb-3 flex flex-wrap items-center gap-2">
       <h3 class="font-semibold">Medicines & stock</h3>
-      <Button class="ml-auto min-h-11" onclick={() => (importOpen = true)}>Import</Button>
-      <Button variant="primary" class="min-h-11" onclick={() => (addMedOpen = true)}><Plus size={14} aria-hidden="true" /> Add medicine</Button>
+      <Button variant="secondary" class="ml-auto min-h-11" onclick={() => (importOpen = true)}>Import</Button>
+      <Button variant="default" class="min-h-11" onclick={() => (addMedOpen = true)}><Plus size={14} aria-hidden="true" /> Add medicine</Button>
     </div>
     {#if justCreated}
       <div class="mb-3 flex flex-wrap items-center gap-2 rounded-lg border border-border bg-accent-soft px-3 py-2 text-sm" role="status">
         <span><strong>{justCreated.name}</strong> added.</span>
-        <Button class="min-h-10" variant="primary" onclick={() => justCreated && openQuickRestock(justCreated)}>Receive stock now</Button>
+        <Button class="min-h-10" variant="default" onclick={() => justCreated && openQuickRestock(justCreated)}>Receive stock now</Button>
         <button type="button" class="btn ml-auto min-h-10 min-w-10 shrink-0 px-2" aria-label="Dismiss" onclick={() => (justCreated = null)}><X size={16} aria-hidden="true" /></button>
       </div>
     {/if}
@@ -668,7 +668,7 @@
                 <Button class="min-h-10" variant="ghost" onclick={() => openQuickRestock(m)}>Restock</Button>
                 <Button class="min-h-10" variant="ghost" onclick={() => { removeMedFor = m; removeMedOpen = true; }}>Archive</Button>
               {:else}
-                <Button class="min-h-10" onclick={() => void submitRestoreMedicine(m)}>Restore</Button>
+                <Button variant="secondary" class="min-h-10" onclick={() => void submitRestoreMedicine(m)}>Restore</Button>
               {/if}
             </td>
           </tr>
@@ -686,7 +686,7 @@
       {#if changedMedCount}
         <Button variant="ghost" class="min-h-11" onclick={() => (priceDrafts = {})}>Discard changes</Button>
       {/if}
-      <Button variant="primary" class="min-h-11" disabled={!changedMedCount || anyMedPriceInvalid} onclick={() => saveAllMedPrices()}>
+      <Button variant="default" class="min-h-11" disabled={!changedMedCount || anyMedPriceInvalid} onclick={() => saveAllMedPrices()}>
         Save all prices
       </Button>
     </div>
@@ -695,8 +695,8 @@
 
 {#snippet restockFooter(requestClose: () => void)}
   <div class="flex justify-end gap-2">
-    <Button type="button" class="min-h-11" onclick={requestClose}>Cancel</Button>
-    <Button variant="primary" class="min-h-11" type="submit" form="ph-quick-restock-form" loading={restocking}>{restocking ? 'Restocking…' : 'Restock'}</Button>
+    <Button variant="secondary" type="button" class="min-h-11" onclick={requestClose}>Cancel</Button>
+    <Button variant="default" class="min-h-11" type="submit" form="ph-quick-restock-form" disabled={restocking} aria-busy={restocking || undefined}>{#if restocking}<LoaderCircle class="animate-spin" />{/if}{restocking ? 'Restocking…' : 'Restock'}</Button>
   </div>
 {/snippet}
 
@@ -738,17 +738,17 @@
 
 {#snippet addMedFooter(requestClose: () => void)}
   <div class="flex justify-end gap-2">
-    <Button type="button" class="min-h-11" onclick={requestClose}>Cancel</Button>
-    <Button variant="primary" class="min-h-11" type="submit" form="ph-add-med-form"><Plus size={14} aria-hidden="true" /> Add medicine</Button>
+    <Button variant="secondary" type="button" class="min-h-11" onclick={requestClose}>Cancel</Button>
+    <Button variant="default" class="min-h-11" type="submit" form="ph-add-med-form"><Plus size={14} aria-hidden="true" /> Add medicine</Button>
   </div>
 {/snippet}
 
 {#snippet editMedFooter(requestClose: () => void)}
   <div class="flex flex-wrap items-center gap-2">
-    <Button variant="danger" class="min-h-11" onclick={() => { if (editMedFor) { removeMedFor = editMedFor; editMedOpen = false; removeMedOpen = true; } }}>Archive medicine</Button>
+    <Button variant="destructive" class="min-h-11" onclick={() => { if (editMedFor) { removeMedFor = editMedFor; editMedOpen = false; removeMedOpen = true; } }}>Archive medicine</Button>
     <span class="ml-auto flex gap-2">
-      <Button type="button" class="min-h-11" onclick={requestClose}>Cancel</Button>
-      <Button variant="primary" class="min-h-11" type="submit" form="ph-edit-med-form" loading={editMedSaving}>{editMedSaving ? 'Saving…' : 'Save changes'}</Button>
+      <Button variant="secondary" type="button" class="min-h-11" onclick={requestClose}>Cancel</Button>
+      <Button variant="default" class="min-h-11" type="submit" form="ph-edit-med-form" disabled={editMedSaving} aria-busy={editMedSaving || undefined}>{#if editMedSaving}<LoaderCircle class="animate-spin" />{/if}{editMedSaving ? 'Saving…' : 'Save changes'}</Button>
     </span>
   </div>
 {/snippet}
@@ -776,7 +776,7 @@
       <div class="flex flex-wrap items-center gap-2 rounded-lg border border-border bg-accent-soft px-3 py-2 text-sm @sm:col-span-2" role="alert">
         <TriangleAlert size={15} aria-hidden="true" />
         <span><strong>{duplicateMed.name}</strong> ({duplicateMed.code}) already exists — stock {duplicateMed.quantity_remaining}. Adding it again would split the stock.</span>
-        <Button class="min-h-10" variant="primary" onclick={() => { const m = duplicateMed; addMedOpen = false; if (m) openQuickRestock(m); }}>Receive stock instead</Button>
+        <Button class="min-h-10" variant="default" onclick={() => { const m = duplicateMed; addMedOpen = false; if (m) openQuickRestock(m); }}>Receive stock instead</Button>
         <button type="button" class="btn min-h-10 min-w-10 shrink-0 px-2" aria-label="Dismiss duplicate warning" onclick={() => (duplicateMed = null)}><X size={16} aria-hidden="true" /></button>
       </div>
     {:else if nameDuplicate}
@@ -871,8 +871,8 @@
 
 {#snippet importFooter(requestClose: () => void)}
   <div class="flex justify-end gap-2">
-    <Button type="button" class="min-h-11" onclick={requestClose}>Cancel</Button>
-    <Button variant="primary" class="min-h-11" loading={importing} disabled={importIncludedCount === 0} onclick={() => void runImport()}>
+    <Button variant="secondary" type="button" class="min-h-11" onclick={requestClose}>Cancel</Button>
+    <Button variant="default" class="min-h-11" disabled={(importing) || (importIncludedCount === 0)} onclick={() => void runImport()} aria-busy={importing || undefined}>{#if importing}<LoaderCircle class="animate-spin" />{/if}
       {importing ? `Importing ${importDoneCount}/${importTotalCount}…` : `Import ${importIncludedCount} medicine${importIncludedCount === 1 ? '' : 's'}`}
     </Button>
   </div>
@@ -899,7 +899,7 @@
       </div>
     {/if}
     <div class="flex flex-wrap items-center gap-2">
-      <Button class="min-h-11" onclick={checkImportRows}>Check rows</Button>
+      <Button variant="secondary" class="min-h-11" onclick={checkImportRows}>Check rows</Button>
       <span class="muted text-sm">Nothing is added until you press Import.</span>
     </div>
     {#if importRows.length}

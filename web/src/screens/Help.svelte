@@ -3,7 +3,7 @@
     ArrowLeft, BookOpen, ChevronRight, Clock, Lightbulb, Printer, TriangleAlert,
     WifiOff, KeyRound,
   } from '@lucide/svelte';
-  import Button from '../lib/components/ui/Button.svelte';
+  import { Button } from '../lib/components/ui/button/index.js';
   import SearchInput from '../lib/components/ui/SearchInput.svelte';
   import {
     ARTICLES, CATEGORIES, articleSearchText, findArticle, type HelpArticle,
@@ -124,7 +124,7 @@
         You are reading help before signing in — for example "Signing in" below. Patient information
         only appears after you sign in with your own account.
       </p>
-      <Button onclick={() => go('dashboard')}>Back to sign in</Button>
+      <Button variant="secondary" onclick={() => go('dashboard')}>Back to sign in</Button>
     </div>
   {/if}
 
@@ -194,7 +194,7 @@
             </p>
             <div class="mt-1 flex flex-wrap items-start gap-3">
               <h2 class="min-w-0 flex-1 text-2xl font-bold" tabindex="-1">{article.title}</h2>
-              <Button size="sm" onclick={() => printGuide([article], article.title)}>
+              <Button variant="secondary" size="sm" onclick={() => printGuide([article], article.title)}>
                 <Printer size={14} aria-hidden="true" /> Print this guide
               </Button>
             </div>
@@ -260,7 +260,7 @@
 
           {#if article.screen && store.user}
             <div>
-              <Button variant="primary" onclick={() => go(article.screen!)} class="w-full justify-center sm:w-auto">
+              <Button variant="default" onclick={() => go(article.screen!)} class="w-full justify-center sm:w-auto">
                 Open {SCREEN_LABELS[article.screen]} <ChevronRight size={15} aria-hidden="true" />
               </Button>
             </div>
@@ -311,7 +311,7 @@
                   <span class="font-semibold text-success">For you</span> match your role.
                 </p>
               </div>
-              <Button onclick={() => printGuide(ARTICLES, 'Dr Oryx — help & user manual')}>
+              <Button variant="secondary" onclick={() => printGuide(ARTICLES, 'Dr Oryx — help & user manual')}>
                 <Printer size={15} aria-hidden="true" /> Print full manual
               </Button>
             </div>

@@ -1,6 +1,6 @@
 <script lang="ts">
-  import { Activity, TriangleAlert } from '@lucide/svelte';
-  import Button from './ui/Button.svelte';
+  import { Activity, TriangleAlert, LoaderCircle } from '@lucide/svelte';
+  import { Button } from './ui/button/index.js';
   import Field from './ui/Field.svelte';
   import { showToast } from '../store.svelte';
   import { DEFAULT_VITALS, loadVitalsDefaults } from '../vitalsDefaults';
@@ -306,7 +306,7 @@
   <div class="mt-2 flex flex-wrap items-center gap-2 border-t border-border pt-2">
     <span class="text-sm"><strong>{enteredCount} of {ROWS.length} entered</strong></span>
     <span class="muted ml-auto hidden text-xs sm:inline">Enter moves to the next vital.</span>
-    <Button variant="primary" type="submit" loading={saving}><Activity size={14} aria-hidden="true" /> {saving ? 'Recording…' : submitLabel}</Button>
+    <Button variant="default" type="submit" disabled={saving} aria-busy={saving || undefined}>{#if saving}<LoaderCircle class="animate-spin" />{/if}<Activity size={14} aria-hidden="true" /> {saving ? 'Recording…' : submitLabel}</Button>
   </div>
 </form>
 {#if warnings.length}

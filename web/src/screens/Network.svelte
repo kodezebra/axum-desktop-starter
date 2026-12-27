@@ -1,6 +1,6 @@
 <script lang="ts">
   import { getDiagnostics, getHealth, quitServer, restartServer } from '../lib/api';
-  import Button from '../lib/components/ui/Button.svelte';
+  import { Button } from '../lib/components/ui/button/index.js';
   import { showToast } from '../lib/store.svelte';
   import { Power, RotateCcw } from '@lucide/svelte';
   import AlertDialog from '../lib/components/ui/AlertDialog.svelte';
@@ -83,8 +83,8 @@
       server enforces each role's workspaces.
     </p>
     <div class="mt-3 flex gap-2">
-      <Button onclick={() => { pending = 'restart'; confirmOpen = true; }}><RotateCcw size={14} aria-hidden="true" /> Restart server</Button>
-      <Button variant="danger" onclick={() => { pending = 'quit'; confirmOpen = true; }}><Power size={14} aria-hidden="true" /> Shut down server</Button>
+      <Button variant="secondary" onclick={() => { pending = 'restart'; confirmOpen = true; }}><RotateCcw size={14} aria-hidden="true" /> Restart server</Button>
+      <Button variant="destructive" onclick={() => { pending = 'quit'; confirmOpen = true; }}><Power size={14} aria-hidden="true" /> Shut down server</Button>
     </div>
     <p class="muted mt-1 text-xs">Restart/shutdown only work from this computer (loopback) as an administrator.</p>
   </section>
@@ -92,7 +92,7 @@
   <section class="card">
     <div class="mb-2 flex items-center gap-2">
       <h3 class="font-semibold">Diagnostics</h3>
-      <Button onclick={load} class="ml-auto">Refresh</Button>
+      <Button variant="secondary" onclick={load} class="ml-auto">Refresh</Button>
     </div>
     {#if diag}
       <dl class="grid grid-cols-[130px_1fr] gap-y-1 text-sm">

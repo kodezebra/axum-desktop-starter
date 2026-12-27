@@ -9,7 +9,7 @@
     logout as apiLogout,
     me,
   } from './lib/api';
-  import Button from './lib/components/ui/Button.svelte';
+  import { Button } from './lib/components/ui/button/index.js';
   import Field from './lib/components/ui/Field.svelte';
   import { onChange } from './lib/realtime';
   import { createQuery, setQueryClientContext } from '@tanstack/svelte-query';
@@ -363,7 +363,7 @@
               <Field label="Administrator username" forId="ap-administrator-username" required><input id="ap-administrator-username" class="input" required bind:value={bootstrapName} autocomplete="username" /></Field>
               <Field label="Password (8+ characters)" forId="ap-password-8-characters" required><input id="ap-password-8-characters" class="input" type="password" required minlength="8" bind:value={bootstrapCred} autocomplete="new-password" /></Field>
               {#if loginError}<p class="text-danger">{loginError}</p>{/if}
-              <Button variant="primary" disabled={busy} type="submit" class="w-full justify-center">Create administrator</Button>
+              <Button variant="default" disabled={busy} type="submit" class="w-full justify-center">Create administrator</Button>
             </form>
           {:else}
             <p class="muted mb-4 text-sm">Sign in with your username and password or PIN.</p>
@@ -379,7 +379,7 @@
                 />
               </Field>
               {#if loginError}<p class="text-danger">{loginError}</p>{/if}
-              <Button variant="primary" disabled={busy || !loginName.trim()} type="submit" class="w-full justify-center"><LogIn size={15} aria-hidden="true" /> Sign in</Button>
+              <Button variant="default" disabled={busy || !loginName.trim()} type="submit" class="w-full justify-center"><LogIn size={15} aria-hidden="true" /> Sign in</Button>
             </form>
           {/if}
         </div>
@@ -402,8 +402,8 @@
         <Field label="Current credential" forId="ap-current-credential" required><input id="ap-current-credential" class="input" type="password" required bind:value={curCred} autocomplete="current-password" /></Field>
         <Field label="New credential" forId="ap-new-credential" required><input id="ap-new-credential" class="input" type="password" required bind:value={newCred} autocomplete="new-password" /></Field>
         {#if loginError}<p class="text-danger">{loginError}</p>{/if}
-        <Button variant="primary" disabled={busy} type="submit" class="w-full justify-center">Update credential</Button>
-        <Button type="button" onclick={doLogout} class="w-full justify-center">Sign out</Button>
+        <Button variant="default" disabled={busy} type="submit" class="w-full justify-center">Update credential</Button>
+        <Button variant="secondary" type="button" onclick={doLogout} class="w-full justify-center">Sign out</Button>
       </form>
     </div>
   </div>
@@ -422,7 +422,7 @@
       {#if screenError}
         <div class="card text-danger">
           <p>Couldn’t load this screen — the app may have been updated.</p>
-          <Button class="mt-2" onclick={() => window.location.reload()}>Reload app</Button>
+          <Button variant="secondary" class="mt-2" onclick={() => window.location.reload()}>Reload app</Button>
         </div>
       {:else if activeScreen?.screen === store.screen}
         {@const ScreenComponent = activeScreen.component}

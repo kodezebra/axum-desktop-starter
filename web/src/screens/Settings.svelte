@@ -23,9 +23,9 @@
     ugx,
   } from '../lib/api';
   import { applyTheme, showToast, store } from '../lib/store.svelte';
-  import Button from '../lib/components/ui/Button.svelte';
+  import { Button } from '../lib/components/ui/button/index.js';
   import Field from '../lib/components/ui/Field.svelte';
-  import { Download, Moon, Sun } from '@lucide/svelte';
+  import { Download, Moon, Sun, LoaderCircle } from '@lucide/svelte';
   import SegmentedControl from '../lib/components/ui/SegmentedControl.svelte';
   import AlertDialog from '../lib/components/ui/AlertDialog.svelte';
   import { escapeHtml, facilityAddressLine, invalidateFacilityCache, letterhead, loadFacility } from '../lib/printReport';
@@ -468,10 +468,10 @@
       </div>
       <div class="mt-3 flex items-center gap-2">
         <span class="label">Display zoom</span>
-        <Button onclick={() => stepZoom(-10)}>−</Button>
+        <Button variant="secondary" onclick={() => stepZoom(-10)}>−</Button>
         <span>{store.zoom}%</span>
-        <Button onclick={() => stepZoom(10)}>+</Button>
-        <Button onclick={() => { store.zoom = 100; applyTheme(); }}>Reset</Button>
+        <Button variant="secondary" onclick={() => stepZoom(10)}>+</Button>
+        <Button variant="secondary" onclick={() => { store.zoom = 100; applyTheme(); }}>Reset</Button>
       </div>
     </section>
 
@@ -487,7 +487,7 @@
           <Field label="Consultation fee (UGX)" forId="se-consultation-fee" class="flex-1">
             <input id="se-consultation-fee" class="input" type="text" inputmode="numeric" required bind:value={feeInput} placeholder="0" />
           </Field>
-          <Button variant="primary" type="submit" loading={savingFee}>Save fee</Button>
+          <Button variant="default" type="submit" disabled={savingFee} aria-busy={savingFee || undefined}>{#if savingFee}<LoaderCircle class="animate-spin" />{/if}Save fee</Button>
         </form>
         <form class="mt-4" onsubmit={submitMode}>
           <span class="label">How patients pay</span>
@@ -505,7 +505,7 @@
             ordered, medicine fee when prepared — doctors, lab and pharmacy never handle money.
             Checkout: one payment at the end of the visit. The bill itself is automatic in both modes.
           </p>
-          <Button variant="primary" type="submit" class="mt-2" loading={savingMode}>Save billing mode</Button>
+          <Button variant="default" type="submit" class="mt-2" disabled={savingMode} aria-busy={savingMode || undefined}>{#if savingMode}<LoaderCircle class="animate-spin" />{/if}Save billing mode</Button>
         </form>
       </section>
     {/if}
@@ -569,7 +569,7 @@
             <input type="checkbox" class="h-5 w-5 shrink-0" bind:checked={facility.show_icd_refs} />
             <span>Show ICD-10 references <span class="muted text-xs">(in consultation diagnoses and printed documents; codes are still stored and used for suggestions)</span></span>
           </label>
-          <Button variant="primary" type="submit" class="mt-3" loading={savingFacility}>Save facility details</Button>
+          <Button variant="default" type="submit" class="mt-3" disabled={savingFacility} aria-busy={savingFacility || undefined}>{#if savingFacility}<LoaderCircle class="animate-spin" />{/if}Save facility details</Button>
         </form>
       </section>
     {/if}
@@ -599,7 +599,7 @@
               <input class="input font-mono" type="text" inputmode="decimal" aria-label="Pain flag threshold" bind:value={vitalsForm.pain_high} />
             </Field>
           </div>
-          <Button variant="primary" type="submit" class="mt-3" loading={savingVitalsDefaults}>Save ranges</Button>
+          <Button variant="default" type="submit" class="mt-3" disabled={savingVitalsDefaults} aria-busy={savingVitalsDefaults || undefined}>{#if savingVitalsDefaults}<LoaderCircle class="animate-spin" />{/if}Save ranges</Button>
         </form>
       </section>
     {/if}
@@ -629,7 +629,7 @@
       <form class="grid gap-2 sm:grid-cols-[180px_1fr_auto] sm:items-end" onsubmit={submitPhrase}>
         <Field label="Abbreviation" forId="se-phrase-abbr"><input id="se-phrase-abbr" class="input font-mono" required maxlength="24" bind:value={phraseForm.abbreviation} placeholder="malaria-plan" /></Field>
         <Field label="Expansion" forId="se-phrase-expansion"><input id="se-phrase-expansion" class="input" required maxlength="1000" bind:value={phraseForm.expansion} placeholder="Text inserted into the note…" /></Field>
-        <Button variant="primary" type="submit" loading={savingPhrase}>Save phrase</Button>
+        <Button variant="default" type="submit" disabled={savingPhrase} aria-busy={savingPhrase || undefined}>{#if savingPhrase}<LoaderCircle class="animate-spin" />{/if}Save phrase</Button>
       </form>
       <p class="muted mt-3 text-xs">
         System phrases:
@@ -646,12 +646,12 @@
         fresh numbers. Backups/restores are whole-database snapshots (administrator only).
       </p>
       <div class="flex flex-wrap gap-2">
-        <Button disabled={busy} onclick={exportPatients}><Download size={14} aria-hidden="true" /> Export patients JSON</Button>
+        <Button variant="secondary" disabled={busy} onclick={exportPatients}><Download size={14} aria-hidden="true" /> Export patients JSON</Button>
         <label class="btn" class:btn-primary={false}>
           Import patients…
           <input type="file" accept=".json,application/json" class="hidden" onchange={importPatients} />
         </label>
-        <Button disabled={busy} onclick={doBackup}>Download backup</Button>
+        <Button variant="secondary" disabled={busy} onclick={doBackup}>Download backup</Button>
         <label class="btn btn-danger">
           Restore database…
           <input type="file" accept=".db,application/octet-stream" class="hidden" onchange={doRestore} />
@@ -669,7 +669,7 @@
   <section class="card">
     <div class="mb-2 flex items-center gap-2">
       <h3 class="font-semibold">Recent log</h3>
-      <Button onclick={loadDiag} class="ml-auto">Refresh</Button>
+      <Button variant="secondary" onclick={loadDiag} class="ml-auto">Refresh</Button>
     </div>
     <pre class="max-h-[480px] overflow-auto rounded-lg border p-3 text-xs border-border bg-surface-2">{logs || 'Select Refresh to load diagnostics and logs (administrator sign-in required).'}</pre>
   </section>

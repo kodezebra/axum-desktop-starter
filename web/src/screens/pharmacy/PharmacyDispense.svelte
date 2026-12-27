@@ -11,8 +11,8 @@
   } from '../../lib/api';
   import { showToast } from '../../lib/store.svelte';
   import SearchInput from '../../lib/components/ui/SearchInput.svelte';
-  import Button from '../../lib/components/ui/Button.svelte';
-  import { ArrowLeft, TriangleAlert } from '@lucide/svelte';
+  import { Button } from '../../lib/components/ui/button/index.js';
+  import { ArrowLeft, TriangleAlert, LoaderCircle } from '@lucide/svelte';
   import AlertDialog from '../../lib/components/ui/AlertDialog.svelte';
   import PrintPreview from '../../lib/components/PrintPreview.svelte';
   import { loadFacility, prescriptionBody } from '../../lib/printReport';
@@ -232,11 +232,11 @@
   {@const bill = billBadge(selected)}
   <section class="card scroll-mt-2" bind:this={detailEl}>
     <div class="sticky top-0 z-10 -mx-4 -mt-4 mb-3 flex flex-wrap items-center gap-2 border-b border-border bg-surface px-4 pt-4 pb-3">
-      <Button class="min-h-11" onclick={onBack}><ArrowLeft size={14} aria-hidden="true" /> Pending prescriptions</Button>
+      <Button variant="secondary" class="min-h-11" onclick={onBack}><ArrowLeft size={14} aria-hidden="true" /> Pending prescriptions</Button>
       <h3 class="font-semibold">
         {selected.patient_name} <span class="muted text-sm font-normal">{selected.prescription.prescription_number} · {selected.patient_number}</span>
       </h3>
-      <Button class="min-h-10" onclick={() => void printPrescriptionFor(selected)}>Print prescription</Button>
+      <Button variant="secondary" class="min-h-10" onclick={() => void printPrescriptionFor(selected)}>Print prescription</Button>
       <span class="ml-auto flex items-center gap-2">
         {#if bill}<Badge variant={bill.variant} class="shrink-0">{bill.label}</Badge>{/if}
         <Badge variant={badgeVariant(selected.prescription.status)}>{selected.prescription.status}</Badge>
@@ -301,7 +301,7 @@
         <strong>{dispenseTotalQty} to dispense</strong>
         {#if anyDispenseInvalid}<span class="font-semibold text-danger"> · fix the highlighted quantities first</span>{/if}
       </span>
-      <Button variant="primary" class="ml-auto min-h-11" loading={dispensing} disabled={anyDispenseInvalid || !dispenseTotalQty} onclick={onDispenseClick}>
+      <Button variant="default" class="ml-auto min-h-11" disabled={(dispensing) || (anyDispenseInvalid || !dispenseTotalQty)} onclick={onDispenseClick} aria-busy={dispensing || undefined}>{#if dispensing}<LoaderCircle class="animate-spin" />{/if}
         Dispense — oldest expiry first
       </Button>
     </div>

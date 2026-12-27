@@ -7,10 +7,10 @@
     type StaffMember,
   } from '../lib/api';
   import { showToast } from '../lib/store.svelte';
-  import { Plus, Settings as SettingsIcon } from '@lucide/svelte';
+  import { Plus, Settings as SettingsIcon, LoaderCircle } from '@lucide/svelte';
   import DatePicker from '../lib/components/ui/DatePicker.svelte';
   import Select from '../lib/components/ui/Select.svelte';
-  import Button from '../lib/components/ui/Button.svelte';
+  import { Button } from '../lib/components/ui/button/index.js';
   import Field from '../lib/components/ui/Field.svelte';
   import Badge, { badgeVariant } from '../lib/components/ui/Badge.svelte';
   import Dialog from '../lib/components/ui/Dialog.svelte';
@@ -91,7 +91,7 @@
   <section class="card">
     <div class="mb-3 flex gap-2">
       <input class="input" placeholder="Search staff…" bind:value={query} />
-      <Button onclick={startNew}><Plus size={14} aria-hidden="true" /> New</Button>
+      <Button variant="secondary" onclick={startNew}><Plus size={14} aria-hidden="true" /> New</Button>
     </div>
     <div class="table-wrap">
     <table class="tbl">
@@ -103,7 +103,7 @@
             <td>{s.job_title}</td>
             <td><Badge variant={badgeVariant(s.status)}>{s.status}</Badge></td>
             <td>{ugx(s.monthly_gross_ugx)}</td>
-            <td><Button size="sm" onclick={() => startEdit(s)}><SettingsIcon size={13} aria-hidden="true" /> Edit</Button></td>
+            <td><Button variant="secondary" size="sm" onclick={() => startEdit(s)}><SettingsIcon size={13} aria-hidden="true" /> Edit</Button></td>
           </tr>
         {/each}
         {#if !staff.length}<tr><td colspan="5" class="muted">No staff found.</td></tr>{/if}
@@ -114,8 +114,8 @@
 
   {#snippet staffFooter(requestClose: () => void)}
     <div class="flex justify-end gap-2">
-      <Button type="button" onclick={() => requestClose()}>Cancel</Button>
-      <Button type="submit" form="staff-form" variant="primary" loading={saving}>{saving ? 'Saving…' : editing ? 'Save changes' : 'Add staff'}</Button>
+      <Button variant="secondary" type="button" onclick={() => requestClose()}>Cancel</Button>
+      <Button type="submit" form="staff-form" variant="default" disabled={saving} aria-busy={saving || undefined}>{#if saving}<LoaderCircle class="animate-spin" />{/if}{saving ? 'Saving…' : editing ? 'Save changes' : 'Add staff'}</Button>
     </div>
   {/snippet}
 

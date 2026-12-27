@@ -26,11 +26,11 @@
     type UnchargedCharge,
   } from '../lib/api';
   import CommandPicker, { type CommandOption } from '../lib/components/CommandPicker.svelte';
-  import Button from '../lib/components/ui/Button.svelte';
+  import { Button } from '../lib/components/ui/button/index.js';
 import SearchInput from '../lib/components/ui/SearchInput.svelte';
   import Field from '../lib/components/ui/Field.svelte';
   import { showToast, store } from '../lib/store.svelte';
-  import { ArrowLeft, Printer, TriangleAlert, Wallet } from '@lucide/svelte';
+  import { ArrowLeft, Printer, TriangleAlert, Wallet, LoaderCircle } from '@lucide/svelte';
   import { escapeHtml, letterhead, loadFacility, metaStrip, paperDate, patientAge } from '../lib/printReport';
   import PrintPreview from '../lib/components/PrintPreview.svelte';
   import DatePicker from '../lib/components/ui/DatePicker.svelte';
@@ -484,7 +484,7 @@ import SearchInput from '../lib/components/ui/SearchInput.svelte';
               <span class="font-medium">{u.kind === 'lab_order' ? 'Lab order' : 'Dispensing'} {u.ref_number}</span>
               <span class="muted">{u.patient_name}</span>
               <span class="font-mono">{ugx(u.amount)}</span>
-              <Button class="ml-auto min-h-10" loading={postingRef === `${u.kind}:${u.ref_id}`} disabled={!!postingRef} onclick={() => postUnchargedCharge(u)}>
+              <Button variant="secondary" class="ml-auto min-h-10" disabled={(postingRef === `${u.kind}:${u.ref_id}`) || (!!postingRef)} onclick={() => postUnchargedCharge(u)} aria-busy={postingRef === `${u.kind}:${u.ref_id}` || undefined}>{#if postingRef === `${u.kind}:${u.ref_id}`}<LoaderCircle class="animate-spin" />{/if}
                 Post charge
               </Button>
             </li>
@@ -526,7 +526,7 @@ import SearchInput from '../lib/components/ui/SearchInput.svelte';
   {#if detail}
     <section class="card scroll-mt-2" bind:this={detailEl}>
       <div class="sticky top-0 z-10 -mx-4 -mt-4 mb-3 flex flex-wrap items-center gap-2 border-b border-border bg-surface px-4 pt-4 pb-3">
-        <Button class="min-h-11" onclick={backToInvoices}><ArrowLeft size={14} aria-hidden="true" /> To collect</Button>
+        <Button variant="secondary" class="min-h-11" onclick={backToInvoices}><ArrowLeft size={14} aria-hidden="true" /> To collect</Button>
         <div class="min-w-0 flex-1">
           <h3 class="font-semibold">
             {detailPatient ? `${detailPatient.first_name} ${detailPatient.last_name} ` : ''}
@@ -537,7 +537,7 @@ import SearchInput from '../lib/components/ui/SearchInput.svelte';
             <strong>Balance {ugx(detail.balance)}</strong>
           </p>
         </div>
-        <Button class="min-h-10" onclick={() => void printInvoice()}><Printer size={14} aria-hidden="true" /> Print</Button>
+        <Button variant="secondary" class="min-h-10" onclick={() => void printInvoice()}><Printer size={14} aria-hidden="true" /> Print</Button>
       </div>
 
       {#if detail.invoice.status !== 'PAID'}
@@ -588,7 +588,7 @@ import SearchInput from '../lib/components/ui/SearchInput.svelte';
         </form>
         <div class="sticky bottom-0 z-10 -mx-4 mt-3 flex flex-wrap items-center gap-2 border-t border-border bg-surface px-4 py-3">
           <span class="text-sm"><strong>Balance {ugx(balanceDue)}</strong>{#if nextDueStep}<span class="muted"> · next: {nextDueStep.label}</span>{/if}{#if billingMode === 'per_service'}<span class="muted"> · collecting step by step</span>{/if}</span>
-          <Button variant="primary" class="ml-auto min-h-11" type="submit" form="bi-payment-form" loading={savingPayment} disabled={overpaidElectronic}><Wallet size={14} aria-hidden="true" /> {savingPayment ? 'Recording…' : billingMode === 'per_service' ? 'Collect payment' : 'Complete checkout'}</Button>
+          <Button variant="default" class="ml-auto min-h-11" type="submit" form="bi-payment-form" disabled={(savingPayment) || (overpaidElectronic)} aria-busy={savingPayment || undefined}>{#if savingPayment}<LoaderCircle class="animate-spin" />{/if}<Wallet size={14} aria-hidden="true" /> {savingPayment ? 'Recording…' : billingMode === 'per_service' ? 'Collect payment' : 'Complete checkout'}</Button>
         </div>
 
         <details class="mt-3 rounded-lg border border-border">
@@ -598,7 +598,7 @@ import SearchInput from '../lib/components/ui/SearchInput.svelte';
               <Field label="Discount UGX" forId="bi-discount-ugx" required><input id="bi-discount-ugx" class="input" type="text" inputmode="numeric" required bind:value={discount.amount} /></Field>
               <Field label="Reason" forId="bi-reason" required hint="Required for audit — e.g. staff waiver, billing correction"><input id="bi-reason" class="input" required bind:value={discount.reason} /></Field>
               <div class="flex flex-wrap items-center gap-2">
-                <Button type="submit" loading={savingDiscount}>Apply discount</Button>
+                <Button variant="secondary" type="submit" disabled={savingDiscount} aria-busy={savingDiscount || undefined}>{#if savingDiscount}<LoaderCircle class="animate-spin" />{/if}Apply discount</Button>
                 <Button type="button" variant="ghost" disabled={detail.balance <= 0} onclick={() => (discount = { amount: String(detail.invoice.discount + detail.balance), reason: 'Free clinic camp waiver' })}>Waive full bill (Free camp)</Button>
               </div>
             </form>
@@ -614,16 +614,16 @@ import SearchInput from '../lib/components/ui/SearchInput.svelte';
                   emptyText="No accounts match your search."
                 />
               </Field>
-              <div class="flex items-end"><Button class="min-h-10" onclick={() => void applyAssign()}>Save assignment</Button></div>
+              <div class="flex items-end"><Button variant="secondary" class="min-h-10" onclick={() => void applyAssign()}>Save assignment</Button></div>
               <Field label="Due date"><DatePicker bind:value={dueDate} label="Due date" /></Field>
-              <div class="flex items-end"><Button class="min-h-10" onclick={() => void applyDueDate()}>Set due date</Button></div>
+              <div class="flex items-end"><Button variant="secondary" class="min-h-10" onclick={() => void applyDueDate()}>Set due date</Button></div>
             </div>
           </div>
         </details>
       {:else}
         <div class="sticky bottom-0 z-10 -mx-4 mt-3 flex flex-wrap items-center gap-2 border-t border-border bg-surface px-4 py-3">
           <span class="text-sm"><strong>Paid in full ✓</strong></span>
-          <Button variant="primary" class="ml-auto min-h-11" onclick={() => void printInvoice()}><Printer size={14} aria-hidden="true" /> Print receipt</Button>
+          <Button variant="default" class="ml-auto min-h-11" onclick={() => void printInvoice()}><Printer size={14} aria-hidden="true" /> Print receipt</Button>
         </div>
       {/if}
 
@@ -659,7 +659,7 @@ import SearchInput from '../lib/components/ui/SearchInput.svelte';
           {#if cancelLabRef}
             <div class="mt-2 flex flex-wrap items-center gap-2 rounded-lg border border-danger/50 bg-accent-soft p-2 text-sm">
               <span>Cancel this pending lab charge? Only before the sample is received; if already collected, void the payment first.</span>
-              <Button size="sm" variant="danger" loading={cancellingLab} onclick={() => void confirmCancelLabCharge()}>Confirm cancel</Button>
+              <Button size="sm" variant="destructive" onclick={() => void confirmCancelLabCharge()} disabled={cancellingLab} aria-busy={cancellingLab || undefined}>{#if cancellingLab}<LoaderCircle class="animate-spin" />{/if}Confirm cancel</Button>
               <Button size="sm" variant="ghost" onclick={() => (cancelLabRef = '')}>Keep charge</Button>
             </div>
           {/if}
@@ -681,7 +681,7 @@ import SearchInput from '../lib/components/ui/SearchInput.svelte';
                 {#if voidingId === p.id}
                   <li class="flex flex-wrap items-center gap-2 rounded-lg border border-danger/50 bg-accent-soft p-2">
                     <input class="input min-w-48 flex-1" placeholder="Reason for voiding (required)" aria-label="Void reason" bind:value={voidReason} />
-                    <Button size="sm" variant="danger" disabled={!voidReason.trim()} onclick={() => confirmVoidPayment()}>Confirm void</Button>
+                    <Button size="sm" variant="destructive" disabled={!voidReason.trim()} onclick={() => confirmVoidPayment()}>Confirm void</Button>
                     <Button size="sm" variant="ghost" onclick={() => (voidingId = '')}>Cancel</Button>
                   </li>
                 {/if}

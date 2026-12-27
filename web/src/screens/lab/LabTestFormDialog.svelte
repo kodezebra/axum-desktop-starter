@@ -1,12 +1,12 @@
 <script lang="ts">
   import { createLabTest, getLabTest, ugx, updateLabTest, uuid, type LabTest, type LabTestDetail } from '../../lib/api';
   import Badge from '../../lib/components/ui/Badge.svelte';
-  import Button from '../../lib/components/ui/Button.svelte';
+  import { Button } from '../../lib/components/ui/button/index.js';
   import Dialog from '../../lib/components/ui/Dialog.svelte';
   import Field from '../../lib/components/ui/Field.svelte';
   import Select from '../../lib/components/ui/Select.svelte';
   import { showToast } from '../../lib/store.svelte';
-  import { FlaskConical, Layers, Plus, X } from '@lucide/svelte';
+  import { FlaskConical, Layers, Plus, X, LoaderCircle } from '@lucide/svelte';
   import {
     GROUP_TEMPLATES,
     QUICK_PRESETS,
@@ -307,11 +307,11 @@
 {#snippet testFooter(requestClose: () => void)}
   <div class="flex flex-wrap items-center gap-2">
     {#if isEdit && editFor && onArchive}
-      <Button variant="danger" class="min-h-11" onclick={() => { const t = editFor!; open = false; onArchive!(t); }}>Archive test</Button>
+      <Button variant="destructive" class="min-h-11" onclick={() => { const t = editFor!; open = false; onArchive!(t); }}>Archive test</Button>
     {/if}
     <span class="ml-auto flex gap-2">
-      <Button type="button" class="min-h-11" onclick={requestClose}>Cancel</Button>
-      <Button variant="primary" class="min-h-11" type="submit" form="lab-test-form" loading={saving}>
+      <Button variant="secondary" type="button" class="min-h-11" onclick={requestClose}>Cancel</Button>
+      <Button variant="default" class="min-h-11" type="submit" form="lab-test-form" disabled={saving} aria-busy={saving || undefined}>{#if saving}<LoaderCircle class="animate-spin" />{/if}
         {#if !isEdit}<Plus size={14} aria-hidden="true" />{/if}
         {saving ? 'Saving…' : isEdit ? 'Save changes' : 'Add test'}
       </Button>
@@ -361,7 +361,7 @@
           <p class="label">Start fast (optional)</p>
           <div class="flex flex-wrap gap-2">
             {#each GROUP_TEMPLATES as tpl (tpl.name)}
-              <Button class="min-h-11" onclick={() => applyTemplate(tpl)}>{tpl.name}</Button>
+              <Button variant="secondary" class="min-h-11" onclick={() => applyTemplate(tpl)}>{tpl.name}</Button>
             {/each}
           </div>
         </div>
@@ -383,7 +383,7 @@
                     <button type="button" aria-pressed={part.valueType === 'CODED'} class="min-h-10 min-w-12 rounded border px-2 text-sm {part.valueType === 'CODED' ? 'border-accent bg-primary text-accent-ink' : 'border-border'}" onclick={() => (parts = parts.map((p) => (p.key === part.key ? { ...p, valueType: 'CODED' } : p)))}>Pick</button>
                   </span>
                 {/if}
-                <Button variant="ghost" class="min-h-10 shrink-0" label={`Remove ${part.name}`} onclick={() => (parts = parts.filter((p) => p.key !== part.key))}><X size={16} aria-hidden="true" /></Button>
+                <Button variant="ghost" class="min-h-10 shrink-0" aria-label={`Remove ${part.name}`} onclick={() => (parts = parts.filter((p) => p.key !== part.key))}><X size={16} aria-hidden="true" /></Button>
               </div>
               {#if !part.existingId && part.valueType === 'NUMERIC'}
                 <div class="flex flex-wrap items-center gap-1">
@@ -411,7 +411,7 @@
         {#if partSuggestions.length}
           <div class="mb-2 flex flex-wrap gap-2">
             {#each partSuggestions as t (t.id)}
-              <Button class="min-h-10" onclick={() => addPartFromTest(t)}>{t.display_name} · {typeLabel(t.value_type)}</Button>
+              <Button variant="secondary" class="min-h-10" onclick={() => addPartFromTest(t)}>{t.display_name} · {typeLabel(t.value_type)}</Button>
             {/each}
           </div>
         {/if}
@@ -423,7 +423,7 @@
             placeholder="Search existing or type a new part…"
             onkeydown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addTypedPart(); } }}
           />
-          <Button class="min-h-11 shrink-0" disabled={partNameInput.trim() === ''} onclick={addTypedPart}>Add part</Button>
+          <Button variant="secondary" class="min-h-11 shrink-0" disabled={partNameInput.trim() === ''} onclick={addTypedPart}>Add part</Button>
         </div>
       </div>
       <div class="@sm:col-span-2">
@@ -494,9 +494,9 @@
         <div class="@sm:col-span-2">
           <p class="label">Choices lab can pick</p>
           <div class="mb-2 flex flex-wrap gap-2">
-            <Button class="min-h-10" onclick={() => (codedText = [...new Set([...parseLineList(codedText), 'Positive', 'Negative'])].join('\n'))}>Positive / Negative</Button>
-            <Button class="min-h-10" onclick={() => (codedText = [...new Set([...parseLineList(codedText), 'Present', 'Absent'])].join('\n'))}>Present / Absent</Button>
-            <Button class="min-h-10" onclick={() => (codedText = [...new Set([...parseLineList(codedText), 'Reactive', 'Non-reactive'])].join('\n'))}>Reactive / Non-reactive</Button>
+            <Button variant="secondary" class="min-h-10" onclick={() => (codedText = [...new Set([...parseLineList(codedText), 'Positive', 'Negative'])].join('\n'))}>Positive / Negative</Button>
+            <Button variant="secondary" class="min-h-10" onclick={() => (codedText = [...new Set([...parseLineList(codedText), 'Present', 'Absent'])].join('\n'))}>Present / Absent</Button>
+            <Button variant="secondary" class="min-h-10" onclick={() => (codedText = [...new Set([...parseLineList(codedText), 'Reactive', 'Non-reactive'])].join('\n'))}>Reactive / Non-reactive</Button>
           </div>
           <textarea id="la-coded-values" class="input" rows="3" aria-label="Choices, one per line" bind:value={codedText} placeholder={"One choice per line\nPositive\nNegative"}></textarea>
           {#if parseLineList(codedText).length}

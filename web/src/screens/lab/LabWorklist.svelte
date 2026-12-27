@@ -1,7 +1,7 @@
 <script lang="ts">
   import { ugx, type LabOrderSummary } from '../../lib/api';
   import Badge, { badgeVariant } from '../../lib/components/ui/Badge.svelte';
-  import Button from '../../lib/components/ui/Button.svelte';
+  import { Button } from '../../lib/components/ui/button/index.js';
   import SearchInput from '../../lib/components/ui/SearchInput.svelte';
   import { FlaskConical, Plus } from '@lucide/svelte';
 
@@ -65,12 +65,7 @@
   </div>
   <div class="mb-3 flex flex-wrap gap-2" role="group" aria-label="Filter orders by status">
     {#each STATUS_FILTERS as f (f.value)}
-      <Button
-        class="min-h-11"
-        variant={statusFilter === f.value ? 'primary' : 'secondary'}
-        pressed={statusFilter === f.value}
-        onclick={() => (statusFilter = f.value)}
-      >
+      <Button class="min-h-11" variant={statusFilter === f.value ? 'default' : 'secondary'} aria-pressed={statusFilter === f.value} onclick={() => (statusFilter = f.value)}>
         {f.label} · {statusCounts[f.value as keyof typeof statusCounts]}
       </Button>
     {/each}
@@ -110,7 +105,7 @@
         <FlaskConical size={28} class="muted" aria-hidden="true" />
         <p class="muted text-sm">No orders match.</p>
         {#if !orders.length}
-          <Button variant="primary" class="min-h-11" onclick={onneworder}>
+          <Button variant="default" class="min-h-11" onclick={onneworder}>
             <Plus size={14} aria-hidden="true" /> New order
           </Button>
         {/if}

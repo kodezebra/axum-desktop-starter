@@ -3,7 +3,7 @@
     BookOpen, ChevronDown, CircleCheck, LogOut, RotateCcw, Settings as SettingsIcon,
     TriangleAlert, WifiOff, X,
   } from '@lucide/svelte';
-  import Button from '$lib/components/ui/Button.svelte';
+  import { Button } from '$lib/components/ui/button/index.js';
   import * as Breadcrumb from '$lib/components/ui/breadcrumb/index.js';
   import { Separator } from '$lib/components/ui/separator/index.js';
   import * as Sidebar from '$lib/components/ui/sidebar/index.js';
@@ -155,7 +155,7 @@
           {#if t.undo}
             <Button variant="ghost" size="sm" onclick={() => { onUndo?.(t.undo!); dismissToast(t.id); }}><RotateCcw size={13} aria-hidden="true" /> Undo</Button>
           {/if}
-          <Button variant="ghost" size="sm" label="Dismiss notification" onclick={() => dismissToast(t.id)} class="px-1"><X size={14} aria-hidden="true" /></Button>
+          <Button variant="ghost" size="sm" aria-label="Dismiss notification" onclick={() => dismissToast(t.id)} class="px-1"><X size={14} aria-hidden="true" /></Button>
         </div>
       {/each}
     </div>

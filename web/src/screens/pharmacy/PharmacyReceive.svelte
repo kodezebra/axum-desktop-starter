@@ -8,9 +8,9 @@
     type MedicineStock,
   } from '../../lib/api';
   import { showToast } from '../../lib/store.svelte';
-  import Button from '../../lib/components/ui/Button.svelte';
+  import { Button } from '../../lib/components/ui/button/index.js';
   import Field from '../../lib/components/ui/Field.svelte';
-  import { Plus, X } from '@lucide/svelte';
+  import { Plus, X, LoaderCircle } from '@lucide/svelte';
   import AlertDialog from '../../lib/components/ui/AlertDialog.svelte';
   import DatePicker from '../../lib/components/ui/DatePicker.svelte';
   import Select from '../../lib/components/ui/Select.svelte';
@@ -355,7 +355,7 @@
         {/if}
       </details>
       <div class="flex flex-wrap items-center gap-2 @sm:col-span-2">
-        <Button type="submit" variant="primary" class="min-h-11"><Plus size={14} aria-hidden="true" /> {editingIndex !== null ? 'Save changes' : 'Add line'}</Button>
+        <Button type="submit" variant="default" class="min-h-11"><Plus size={14} aria-hidden="true" /> {editingIndex !== null ? 'Save changes' : 'Add line'}</Button>
         {#if editingIndex !== null}<Button type="button" variant="ghost" class="min-h-11" onclick={cancelEditLine}>Cancel editing</Button>{/if}
         <span class="muted text-xs">Enter in a field stages the line and moves to the next batch.</span>
       </div>
@@ -375,7 +375,7 @@
                 <td>{ugx(l.selling_price)}</td>
                 <td>{ugx(l.quantity * l.purchase_price)}</td>
                 <td class="whitespace-nowrap">
-                  <Button type="button" class="min-h-10" disabled={editingIndex !== null} onclick={() => editLine(i)}>Edit</Button>
+                  <Button variant="secondary" type="button" class="min-h-10" disabled={editingIndex !== null} onclick={() => editLine(i)}>Edit</Button>
                   <button type="button" class="btn min-h-10 min-w-10 px-2" aria-label={`Remove line ${i + 1}`} disabled={editingIndex !== null} onclick={() => removeLine(i)}><X size={16} aria-hidden="true" /></button>
                 </td>
               </tr>
@@ -393,7 +393,7 @@
       </span>
       <span class="ml-auto flex gap-2">
         {#if receiptLines.length}<Button variant="ghost" class="min-h-11" onclick={() => (clearLinesOpen = true)}>Clear lines</Button>{/if}
-        <Button variant="primary" class="min-h-11" loading={savingStock} disabled={!receiptLines.length || editingIndex !== null} onclick={() => (postConfirmOpen = true)}>{savingStock ? 'Posting…' : 'Post receipt'}</Button>
+        <Button variant="default" class="min-h-11" disabled={(savingStock) || (!receiptLines.length || editingIndex !== null)} onclick={() => (postConfirmOpen = true)} aria-busy={savingStock || undefined}>{#if savingStock}<LoaderCircle class="animate-spin" />{/if}{savingStock ? 'Posting…' : 'Post receipt'}</Button>
       </span>
     </div>
   </section>

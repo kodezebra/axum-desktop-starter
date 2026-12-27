@@ -10,9 +10,9 @@
     type AccountSummary,
   } from '../lib/api';
   import { showToast } from '../lib/store.svelte';
-  import Button from '../lib/components/ui/Button.svelte';
+  import { Button } from '../lib/components/ui/button/index.js';
   import Field from '../lib/components/ui/Field.svelte';
-  import { Plus, Wallet } from '@lucide/svelte';
+  import { Plus, Wallet, LoaderCircle } from '@lucide/svelte';
   import Badge, { badgeVariant } from '../lib/components/ui/Badge.svelte';
   import Select from '../lib/components/ui/Select.svelte';
   import Dialog from '../lib/components/ui/Dialog.svelte';
@@ -146,7 +146,7 @@
   <section class="card">
     <div class="mb-3 flex items-center gap-2">
       <h3 class="font-semibold">Company accounts</h3>
-      <Button class="ml-auto" onclick={openCreate}><Plus size={14} aria-hidden="true" /> New account</Button>
+      <Button variant="secondary" class="ml-auto" onclick={openCreate}><Plus size={14} aria-hidden="true" /> New account</Button>
     </div>
     <div class="table-wrap">
     <table class="tbl">
@@ -200,7 +200,7 @@
             { value: 'CHEQUE', label: 'Cheque' },
           ]} />
         </div>
-        <div class="@md:col-span-3"><Button variant="primary" type="submit" loading={savingPayment}><Wallet size={14} aria-hidden="true" /> {savingPayment ? 'Recording…' : 'Record account payment'}</Button></div>
+        <div class="@md:col-span-3"><Button variant="default" type="submit" disabled={savingPayment} aria-busy={savingPayment || undefined}>{#if savingPayment}<LoaderCircle class="animate-spin" />{/if}<Wallet size={14} aria-hidden="true" /> {savingPayment ? 'Recording…' : 'Record account payment'}</Button></div>
       </form>
     {:else}
       <p class="muted">Select an account to see its statement.</p>
@@ -210,8 +210,8 @@
 
 {#snippet accountFooter(requestClose: () => void)}
   <div class="flex justify-end gap-2">
-    <Button type="button" onclick={() => requestClose()}>Cancel</Button>
-    <Button type="submit" form="account-form" variant="primary">Create account</Button>
+    <Button variant="secondary" type="button" onclick={() => requestClose()}>Cancel</Button>
+    <Button type="submit" form="account-form" variant="default">Create account</Button>
   </div>
 {/snippet}
 

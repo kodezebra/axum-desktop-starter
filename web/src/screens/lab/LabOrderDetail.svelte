@@ -19,13 +19,13 @@
   import PrintPreview from '../../lib/components/PrintPreview.svelte';
   import AlertDialog from '../../lib/components/ui/AlertDialog.svelte';
   import Badge, { badgeVariant, type BadgeVariant } from '../../lib/components/ui/Badge.svelte';
-  import Button from '../../lib/components/ui/Button.svelte';
+  import { Button } from '../../lib/components/ui/button/index.js';
   import Dialog from '../../lib/components/ui/Dialog.svelte';
   import Field from '../../lib/components/ui/Field.svelte';
   import Select from '../../lib/components/ui/Select.svelte';
   import { escapeHtml, letterhead, loadFacility, metaStrip, paperDate, patientAge } from '../../lib/printReport';
   import { showToast } from '../../lib/store.svelte';
-  import { ArrowLeft, Check, FlaskConical, Printer, TestTubeDiagonal, TriangleAlert } from '@lucide/svelte';
+  import { ArrowLeft, Check, FlaskConical, Printer, TestTubeDiagonal, TriangleAlert, LoaderCircle } from '@lucide/svelte';
   import { STANDARD_SPECIMENS, TUBE_TYPES, enteredRaw, formatResult, resolveTube, tubeSelection } from './labHelpers';
 
   let {
@@ -555,15 +555,15 @@
 
 <section class="card scroll-mt-2" bind:this={detailEl}>
   <div class="sticky top-0 z-10 -mx-4 -mt-4 mb-3 flex flex-wrap items-center gap-2 border-b border-border bg-surface px-4 pt-4 pb-3">
-    <Button class="min-h-11" onclick={onBack}><ArrowLeft size={14} aria-hidden="true" /> Orders</Button>
+    <Button variant="secondary" class="min-h-11" onclick={onBack}><ArrowLeft size={14} aria-hidden="true" /> Orders</Button>
     <h3 class="font-semibold">
       {view.patient_name} <span class="muted text-sm font-normal">{view.order.order_number} · {view.patient_number}</span>
     </h3>
     <span class="ml-auto flex items-center gap-2">
       {#if view.order.status === 'ORDERED' && !view.samples.length}
-        <Button class="min-h-10" variant="danger" onclick={() => { cancelReason = ''; cancelOrderOpen = true; }}>Cancel order</Button>
+        <Button class="min-h-10" variant="destructive" onclick={() => { cancelReason = ''; cancelOrderOpen = true; }}>Cancel order</Button>
       {/if}
-      <Button class="min-h-10" onclick={() => void printLabResult()}><Printer size={14} aria-hidden="true" /> Print</Button>
+      <Button variant="secondary" class="min-h-10" onclick={() => void printLabResult()}><Printer size={14} aria-hidden="true" /> Print</Button>
       <Badge variant={badgeVariant(view.order.status)}>{view.order.status}</Badge>
       <span class="muted hidden text-sm sm:inline">{view.order.priority}</span>
     </span>
@@ -617,7 +617,7 @@
     {#if view.order.status !== 'COMPLETED' && view.order.status !== 'CANCELLED'}
       <div class="mt-2 flex flex-wrap items-center gap-2">
         {#if !activeSample}
-          <Button variant="primary" class="min-h-11" loading={savingSample} onclick={() => void quickReceiveSample()}>
+          <Button variant="default" class="min-h-11" onclick={() => void quickReceiveSample()} disabled={savingSample} aria-busy={savingSample || undefined}>{#if savingSample}<LoaderCircle class="animate-spin" />{/if}
             <TestTubeDiagonal size={14} aria-hidden="true" />
             {savingSample ? 'Recording…' : isImaging ? 'Study performed (OK)' : `Sample received (${sample.specimen_type || 'Blood'})`}
           </Button>
@@ -644,7 +644,7 @@
             <Select ariaLabel="Condition" class="cell-input" bind:value={sample.condition} options={['ACCEPTABLE', 'REJECTED'].map((v) => ({ value: v, label: v }))} />
           </Field>
           <div>
-            <Button type="submit" class="min-h-11" loading={savingSample}>
+            <Button variant="secondary" type="submit" class="min-h-11" disabled={savingSample} aria-busy={savingSample || undefined}>{#if savingSample}<LoaderCircle class="animate-spin" />{/if}
               <TestTubeDiagonal size={14} aria-hidden="true" /> {savingSample ? 'Recording…' : 'Save sample'}
             </Button>
           </div>
@@ -793,14 +793,10 @@
               </td>
               <td class="whitespace-nowrap">
                 {#if entered?.status === 'VERIFIED'}
-                  <Button
-                    class="min-h-10"
-                    variant="ghost"
-                    onclick={() => {
+                  <Button class="min-h-10" variant="ghost" onclick={() => {
                       amend = { result_id: entered.id, reason: '', value_numeric: '', value_text: entered.value_text ?? '', value_code: entered.value_code ?? '' };
                       amendOpenFor = amendOpenFor === entered.id ? null : entered.id;
-                    }}
-                  >
+                    }}>
                     Amend
                   </Button>
                 {/if}
@@ -826,8 +822,8 @@
                       {/if}
                     </div>
                     <div class="flex gap-2">
-                      <Button type="submit"><Check size={14} aria-hidden="true" /> Save amendment</Button>
-                      <Button type="button" onclick={() => (amendOpenFor = null)}>Cancel</Button>
+                      <Button variant="secondary" type="submit"><Check size={14} aria-hidden="true" /> Save amendment</Button>
+                      <Button variant="secondary" type="button" onclick={() => (amendOpenFor = null)}>Cancel</Button>
                     </div>
                   </form>
                 </td>
@@ -852,7 +848,7 @@
           </Field>
         {/if}
         <div class="@sm:col-span-2">
-          <Button variant="primary" class="min-h-11" type="submit" loading={savingVerify}>Complete &amp; release results</Button>
+          <Button variant="default" class="min-h-11" type="submit" disabled={savingVerify} aria-busy={savingVerify || undefined}>{#if savingVerify}<LoaderCircle class="animate-spin" />{/if}Complete &amp; release results</Button>
         </div>
       </form>
     {:else if view.order.status === 'COMPLETED'}
@@ -865,27 +861,27 @@
   <div class="sticky bottom-0 z-10 -mx-4 mt-4 flex flex-wrap items-center gap-2 border-t border-border bg-surface px-4 py-3">
     {#if view.order.status === 'COMPLETED'}
       <span class="text-sm"><strong>Results released ✓</strong> <span class="muted">· {orderTotal > 0 ? ugx(orderTotal) : 'UGX 0'}</span></span>
-      <Button variant="primary" class="ml-auto min-h-11" onclick={() => void printLabResult()}><Printer size={14} aria-hidden="true" /> Print result</Button>
+      <Button variant="default" class="ml-auto min-h-11" onclick={() => void printLabResult()}><Printer size={14} aria-hidden="true" /> Print result</Button>
     {:else if view.order.status === 'CANCELLED'}
       <span class="text-sm font-semibold text-danger">This order was cancelled.</span>
     {:else if !activeSample}
       <span class="text-sm"><strong>Step 1:</strong> <span class="muted">confirm the {isImaging ? 'study' : 'sample'} to unlock results.</span></span>
-      <Button variant="primary" class="ml-auto min-h-11" loading={savingSample} onclick={() => void quickReceiveSample()}>
+      <Button variant="default" class="ml-auto min-h-11" onclick={() => void quickReceiveSample()} disabled={savingSample} aria-busy={savingSample || undefined}>{#if savingSample}<LoaderCircle class="animate-spin" />{/if}
         <TestTubeDiagonal size={14} aria-hidden="true" /> {isImaging ? 'Study performed (OK)' : 'Sample received (OK)'}
       </Button>
     {:else if typedCount > 0}
       <span class="text-sm"><strong>{enteredCount} of {view.tests.length} saved</strong> <span class="muted">· {typedCount} unsaved</span></span>
-      <Button variant="primary" class="ml-auto min-h-11" loading={savingResults} onclick={() => void saveAllEntered()}>
+      <Button variant="default" class="ml-auto min-h-11" onclick={() => void saveAllEntered()} disabled={savingResults} aria-busy={savingResults || undefined}>{#if savingResults}<LoaderCircle class="animate-spin" />{/if}
         <FlaskConical size={14} aria-hidden="true" /> Save entered values
       </Button>
     {:else if enteredCount < view.tests.length}
       <span class="text-sm"><strong>{enteredCount} of {view.tests.length} saved</strong> <span class="muted">· Enter/Tab saves and moves on.</span></span>
-      <Button variant="primary" class="ml-auto min-h-11" onclick={() => { scrollToStep('results'); focusNextUnentered(); }}>
+      <Button variant="default" class="ml-auto min-h-11" onclick={() => { scrollToStep('results'); focusNextUnentered(); }}>
         <FlaskConical size={14} aria-hidden="true" /> Continue entering results
       </Button>
     {:else}
       <span class="text-sm"><strong>All {view.tests.length} results saved ✓</strong> <span class="muted">· ready to release.</span></span>
-      <Button variant="primary" class="ml-auto min-h-11" loading={savingVerify} onclick={() => requestVerify()}>
+      <Button variant="default" class="ml-auto min-h-11" onclick={() => requestVerify()} disabled={savingVerify} aria-busy={savingVerify || undefined}>{#if savingVerify}<LoaderCircle class="animate-spin" />{/if}
         Complete &amp; release results
       </Button>
     {/if}
@@ -909,8 +905,8 @@
 >
   {#snippet footer(requestClose)}
     <div class="flex justify-end gap-2">
-      <Button onclick={requestClose}>Keep order</Button>
-      <Button variant="danger" disabled={!cancelReason.trim()} loading={cancellingOrder} onclick={() => void submitCancelOrder()}>Yes, cancel order</Button>
+      <Button variant="secondary" onclick={requestClose}>Keep order</Button>
+      <Button variant="destructive" disabled={(cancellingOrder) || (!cancelReason.trim())} onclick={() => void submitCancelOrder()} aria-busy={cancellingOrder || undefined}>{#if cancellingOrder}<LoaderCircle class="animate-spin" />{/if}Yes, cancel order</Button>
     </div>
   {/snippet}
   <Field label="Reason for cancelling" forId="la-cancel-reason" required>

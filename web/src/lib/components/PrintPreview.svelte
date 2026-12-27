@@ -1,6 +1,7 @@
 <script lang="ts">
   import Dialog from './ui/Dialog.svelte';
-  import Button from './ui/Button.svelte';
+  import { Button } from './ui/button/index.js';
+import { LoaderCircle } from '@lucide/svelte';
   import SegmentedControl from './ui/SegmentedControl.svelte';
   import { buildPrintDocument, normalizePaper, PRINT_PAPERS, printDocumentWindow, type PrintPaper } from '../printReport';
   import type { FacilityProfile } from '../api';
@@ -83,8 +84,8 @@
     <div class="flex items-center gap-2">
       <span class="muted hidden text-xs sm:inline">Check the preview, then print — or save as PDF in the print dialog.</span>
       <span class="ml-auto flex gap-2">
-        <Button onclick={requestClose}>Cancel</Button>
-        <Button variant="primary" loading={printing} onclick={printNow}>Print</Button>
+        <Button variant="secondary" onclick={requestClose}>Cancel</Button>
+        <Button variant="default" onclick={printNow} disabled={printing} aria-busy={printing || undefined}>{#if printing}<LoaderCircle class="animate-spin" />{/if}Print</Button>
       </span>
     </div>
   {/snippet}

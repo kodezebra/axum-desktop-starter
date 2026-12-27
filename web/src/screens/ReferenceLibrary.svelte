@@ -12,7 +12,8 @@
   } from '../lib/api';
   import { showToast, store } from '../lib/store.svelte';
   import { createQuery, keepPreviousData, useQueryClient } from '@tanstack/svelte-query';
-  import Button from '../lib/components/ui/Button.svelte';
+  import { Button } from '../lib/components/ui/button/index.js';
+import { LoaderCircle } from '@lucide/svelte';
   import Badge from '../lib/components/ui/Badge.svelte';
   import Field from '../lib/components/ui/Field.svelte';
   import Dialog from '../lib/components/ui/Dialog.svelte';
@@ -173,7 +174,7 @@
   <section class="card">
     <div class="mb-3 flex flex-wrap items-center gap-1">
       {#each TABS as t (t.key)}
-        <Button size="sm" variant={tab.key === t.key ? 'primary' : 'ghost'} onclick={() => (tab = t)}>
+        <Button size="sm" variant={tab.key === t.key ? 'default' : 'ghost'} onclick={() => (tab = t)}>
           {t.label}
         </Button>
       {/each}
@@ -186,10 +187,7 @@
         aria-label="Search references"
       />
       {#each [['active', 'Active'], ['standard', 'All standard'], ['custom', 'Custom']] as [key, label] (key)}
-        <Button
-          size="sm"
-          variant={mode === key ? 'primary' : 'ghost'}
-          onclick={() => (mode = key as 'active' | 'standard' | 'custom')}>{label}</Button
+        <Button size="sm" variant={mode === key ? 'default' : 'ghost'} onclick={() => (mode = key as 'active' | 'standard' | 'custom')}>{label}</Button
         >
       {/each}
     </div>
@@ -221,7 +219,7 @@
               <td>
                 {#if canWrite && hit.origin === 'standard'}
                   <div class="flex justify-end gap-1">
-                    <Button size="sm" onclick={() => openEntry(hit)}>Configure</Button>
+                    <Button variant="secondary" size="sm" onclick={() => openEntry(hit)}>Configure</Button>
                     <Button size="sm" variant="ghost" onclick={() => toggle(hit)}>
                       {hit.enabled ? 'Disable' : 'Enable'}
                     </Button>
@@ -296,8 +294,8 @@
       {#if selected && facility.has(`${selected.kind}:${selected.id}`)}
         <Button type="button" variant="ghost" onclick={restore}>Restore standard</Button>
       {/if}
-      <Button type="button" onclick={() => requestClose()}>Cancel</Button>
-      <Button type="button" variant="primary" loading={saving} onclick={save}>Save</Button>
+      <Button variant="secondary" type="button" onclick={() => requestClose()}>Cancel</Button>
+      <Button type="button" variant="default" onclick={save} disabled={saving} aria-busy={saving || undefined}>{#if saving}<LoaderCircle class="animate-spin" />{/if}Save</Button>
     </div>
   {/snippet}
 
