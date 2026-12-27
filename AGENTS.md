@@ -62,8 +62,8 @@
   multi-select is a popover `Command` list that stays open across picks
   and renders removable chips. Both prefer opening below the field
   (`pickerUtils.preferredSide`, flip only when <160px remains below).
-  Fixed short option sets (≤10) keep `ui/Select`;
-  2–4-way exclusive choices use `SegmentedControl`; status filters use
+  Fixed short option sets (≤10) use the shadcn `Select`;
+  2–4-way exclusive choices use the shadcn `ToggleGroup`; status filters use
   chips. Never hand-roll a listbox or put a growing catalogue in `Select`.
   People/records lead with human names (`NameId` popover); long business
   numbers stay secondary/muted except on printed documents and
@@ -78,8 +78,11 @@
   `crates/app-core/src/domain/`, `db/`, `services/`, migrations in
   `crates/app-core/src/db/migrations/`, REST handlers in
   `crates/app/src/api/` (`/api/v1/*`), and Svelte screens in
-  `web/src/screens/` with the client in `web/src/lib/api.ts` and reusable
-  primitives in `web/src/lib/components/` (bits-ui wrappers).
+  `web/src/screens/` with the client in `web/src/lib/api.ts` and shadcn-svelte
+  components in `web/src/lib/components/ui/` (copy-in via the shadcn-svelte
+  CLI; light/dark themes only, `.dark` class on `<html>`, theme tokens in
+  `web/src/app.css`). Domain composites (`CommandPicker`, `DatePicker`,
+  `Field`) sit on those primitives and keep their clinic behaviours.
 
 ## Git workflow
 
