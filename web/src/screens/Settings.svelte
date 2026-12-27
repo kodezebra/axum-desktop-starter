@@ -22,10 +22,10 @@
     type VitalsDefaults,
     ugx,
   } from '../lib/api';
-  import { applyTheme, showToast, store, type Palette } from '../lib/store.svelte';
+  import { applyTheme, showToast, store } from '../lib/store.svelte';
   import Button from '../lib/components/ui/Button.svelte';
   import Field from '../lib/components/ui/Field.svelte';
-  import { Contrast, Download, Moon, Sun } from 'lucide-svelte';
+  import { Download, Moon, Sun } from 'lucide-svelte';
   import SegmentedControl from '../lib/components/ui/SegmentedControl.svelte';
   import AlertDialog from '../lib/components/ui/AlertDialog.svelte';
   import { escapeHtml, facilityAddressLine, invalidateFacilityCache, letterhead, loadFacility } from '../lib/printReport';
@@ -309,12 +309,6 @@
   }
 
 
-  const PALETTES: { id: Palette; label: string; swatch: string }[] = [
-    { id: 'ember', label: 'Ember', swatch: '#c75109' },
-    { id: 'forest', label: 'Forest', swatch: '#1b5e43' },
-    { id: 'plum', label: 'Plum', swatch: '#5b2a86' },
-    { id: 'rose', label: 'Rose', swatch: '#be3455' },
-  ];
   function stepZoom(delta: number) {
     store.zoom = Math.min(150, Math.max(75, store.zoom + delta));
     applyTheme();
@@ -456,19 +450,8 @@
         options={[
           { value: 'light', label: 'Light', icon: Sun },
           { value: 'dark', label: 'Dark', icon: Moon },
-          { value: 'contrast', label: 'Contrast', icon: Contrast },
         ]}
       />
-      <div class="mt-4">
-        <span class="label">Colour palette</span>
-        <SegmentedControl
-          ariaLabel="Colour palette"
-          bind:value={store.palette}
-          onchange={() => applyTheme()}
-          options={PALETTES.map((p) => ({ value: p.id, label: p.label, swatch: p.swatch }))}
-        />
-        <p class="muted mt-1 text-xs">Palette applies to Light and Dark. Contrast stays as-is.</p>
-      </div>
       <div class="mt-4">
         <span class="label">Table density</span>
         <SegmentedControl

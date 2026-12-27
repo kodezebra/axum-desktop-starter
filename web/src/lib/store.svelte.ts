@@ -53,9 +53,6 @@ export function roleLabel(role: string): string {
   return labels[role] ?? role;
 }
 
-/** Accent palette families; ember is the default (:root/dark tokens). */
-export type Palette = 'ember' | 'forest' | 'plum' | 'rose';
-
 /** Table row density; comfortable is the base .tbl spacing. */
 export type Density = 'compact' | 'comfortable' | 'large';
 
@@ -78,8 +75,7 @@ export const store = $state({
   selectedLabOrderId: '',
   online: true,
   toasts: [] as ToastMsg[],
-  theme: (localStorage.getItem('droryx-theme') as 'light' | 'dark' | 'contrast') || 'light',
-  palette: (['ember', 'forest', 'plum', 'rose'] as const).find((p) => p === localStorage.getItem('droryx-palette')) ?? 'ember',
+  theme: (['light', 'dark'] as const).find((t) => t === localStorage.getItem('droryx-theme')) ?? 'light',
   density: (['compact', 'comfortable', 'large'] as const).find((d) => d === localStorage.getItem('droryx-density')) ?? 'comfortable',
   zoom: Number(localStorage.getItem('droryx-zoom') || '100'),
 });
@@ -134,11 +130,10 @@ export function selectPatient(patient: Patient | null) {
 
 export function applyTheme() {
   document.documentElement.dataset.theme = store.theme;
-  document.documentElement.dataset.palette = store.palette;
   document.documentElement.dataset.density = store.density;
   document.documentElement.style.fontSize = `${store.zoom}%`;
   localStorage.setItem('droryx-theme', store.theme);
-  localStorage.setItem('droryx-palette', store.palette);
+  localStorage.removeItem('droryx-palette');
   localStorage.setItem('droryx-density', store.density);
   localStorage.setItem('droryx-zoom', String(store.zoom));
 }

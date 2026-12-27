@@ -96,9 +96,9 @@
 }
 
 /* Palette borrowed from Desktop DrOryx (crates/app-egui/src/theme.rs
-   LIGHT/DARK, AA-checked there). Contrast theme intentionally untouched
-   for now. --accent-ink-text is the derived accent-as-text colour
-   (desktop accent_ink()); --accent-ink is text drawn on --accent. */
+   LIGHT/DARK, AA-checked there). --accent-ink-text is the derived
+   accent-as-text colour (desktop accent_ink()); --accent-ink is text
+   drawn on --accent. */
 :root {
   --radius: 0.5rem;
   --bg: #f6f6f4;
@@ -131,65 +131,6 @@ html[data-theme='dark'] {
   --danger: #f97066;
   --success: #32d583;
   --warning: #fdb022;
-}
-/* Accent palettes (Settings → Appearance). Only the accent family changes;
-   warm neutrals + semantic colours stay shared, and the contrast block
-   below still wins over these (it comes later), so Contrast is untouched.
-   --accent-soft = surface mixed with accent (14% light / 18% dark, desktop
-   rule); --accent-ink-text derived until ≥4.5:1 on bg/surface/alt/soft. */
-html[data-palette='forest'] {
-  --accent: #1b5e43;
-  --accent-ink: #ffffff;
-  --accent-ink-text: #1b5e43;
-  --accent-soft: #dfe8e5;
-}
-html[data-palette='forest'][data-theme='dark'] {
-  --accent: #63c08a;
-  --accent-ink: #000000;
-  --accent-ink-text: #63c08a;
-  --accent-soft: #2d3a2f;
-}
-html[data-palette='plum'] {
-  --accent: #5b2a86;
-  --accent-ink: #ffffff;
-  --accent-ink-text: #5b2a86;
-  --accent-soft: #e8e1ee;
-}
-html[data-palette='plum'][data-theme='dark'] {
-  --accent: #c9a3ec;
-  --accent-ink: #000000;
-  --accent-ink-text: #c9a3ec;
-  --accent-soft: #3f3541;
-}
-html[data-palette='rose'] {
-  --accent: #be3455;
-  --accent-ink: #ffffff;
-  --accent-ink-text: #b53251;
-  --accent-soft: #f6e3e7;
-}
-html[data-palette='rose'][data-theme='dark'] {
-  --accent: #f28ca8;
-  --accent-ink: #000000;
-  --accent-ink-text: #f28ca8;
-  --accent-soft: #473134;
-}
-html[data-theme='contrast'] {
-  --bg: #ffffff;
-  --surface: #ffffff;
-  --surface2: #f0f0f0;
-  --ink: #000000;
-  --muted: #222222;
-  --border: #000000;
-  --accent: #004d25;
-  --accent-ink: #ffffff;
-  --accent-ink-text: #004d25;
-  --danger: #b00020;
-  /* Aliases so light/dark semantic roles don't break the contrast theme;
-     values AA-checked against its white/#f0f0f0 surfaces. */
-  --border-strong: #595959;
-  --accent-soft: #dbe6e0;
-  --success: #067647;
-  --warning: #b54708;
 }
 
 html,
