@@ -590,6 +590,42 @@ impl ClinicalService {
         Ok(diagnosis)
     }
 
+    pub fn remove_diagnosis(
+        &self,
+        encounter_id: Uuid,
+        diagnosis_id: Uuid,
+        actor: &str,
+    ) -> Result<Diagnosis> {
+        let mut db = self.db.lock().expect("db lock poisoned");
+        let tx = db.transaction()?;
+        Self::require_open_encounter(&tx, encounter_id)?;
+        let diagnosis = visits_repo::find_diagnosis_by_id(&tx, diagnosis_id)?
+            .ok_or_else(|| AppError::not_found("diagnosis not found"))?;
+        if diagnosis.encounter_id != encounter_id {
+            return Err(AppError::validation(
+                "diagnosis does not belong to this encounter",
+            ));
+        }
+        if diagnosis.catalogue_id.is_some() || diagnosis.diagnosis_type != "PROVISIONAL" {
+            return Err(AppError::validation(
+                "only provisional diagnoses without a catalogue entry can be removed",
+            ));
+        }
+        if !visits_repo::delete_diagnosis(&tx, diagnosis_id)? {
+            return Err(AppError::not_found("diagnosis not found"));
+        }
+        support::audit(
+            &tx,
+            actor,
+            "DIAGNOSIS_REMOVED",
+            "diagnosis",
+            &diagnosis.id.to_string(),
+            Some(diagnosis.description.clone()),
+        )?;
+        tx.commit()?;
+        Ok(diagnosis)
+    }
+
     /// Closing completes the queue entry (and linked appointment).
     pub fn close_encounter(&self, encounter_id: Uuid, actor: &str) -> Result<Encounter> {
         let db = self.db.lock().expect("db lock poisoned");

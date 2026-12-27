@@ -70,6 +70,8 @@ export const store = $state({
   patient: null as Patient | null,
   encounterId: '',
   billingInvoiceId: '',
+  /** Open the Add walk-in dialog when arriving in Queue from Patients. */
+  walkinOpen: false,
   /** Selected item from the shell's live worklist panes. */
   selectedQueueId: '',
   selectedPrescriptionId: '',

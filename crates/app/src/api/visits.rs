@@ -41,8 +41,9 @@ pub fn routes() -> Router<AppState> {
         .route("/api/v1/queue", get(list_queue).post(create_queue))
         .route(
             "/api/v1/queue/{id}/triage-vitals",
-            axum::routing::post(record_triage_vitals),
+            get(get_triage_vitals).post(record_triage_vitals),
         )
+        .route("/api/v1/queue/{id}", axum::routing::patch(update_queue))
         .route("/api/v1/queue/{id}/call", axum::routing::post(call_queue))
         .route("/api/v1/queue/{id}/start", axum::routing::post(start_queue))
         .route(
@@ -70,6 +71,10 @@ pub fn routes() -> Router<AppState> {
         .route(
             "/api/v1/encounters/{id}/diagnoses",
             axum::routing::post(add_diagnosis),
+        )
+        .route(
+            "/api/v1/encounters/{id}/diagnoses/{diagnosis_id}",
+            axum::routing::delete(remove_diagnosis),
         )
         .route(
             "/api/v1/diagnoses/catalogue",
@@ -166,6 +171,16 @@ async fn list_queue(
     Ok(Json(crate::api::blocking(state.clinic.clone(), move |c| c.visits.list_queue(q.date.as_deref())).await?))
 }
 
+/// Latest triage vitals recorded for the queue entry (read-only).
+async fn get_triage_vitals(
+    State(state): State<AppState>,
+    Path(id): Path<Uuid>,
+) -> ApiResult<Json<Option<TriageVitals>>> {
+    Ok(Json(
+        crate::api::blocking(state.clinic.clone(), move |c| c.visits.latest_triage_vitals(id)).await?,
+    ))
+}
+
 /// Triage vitals against the queue entry (reception/nurse station).
 /// Gated by the queue area, so Reception and Nurse can record them;
 /// the clinician adopts them when starting the encounter.
@@ -180,6 +195,33 @@ async fn record_triage_vitals(
         Json(
             crate::api::blocking(state.clinic.clone(), move |c| c.visits.record_triage_vitals(id, input, &user.user_id.to_string())).await?,
         ),
+    ))
+}
+
+#[derive(serde::Deserialize)]
+struct UpdateQueueInput {
+    #[serde(default)]
+    priority: Option<String>,
+    #[serde(default)]
+    department: Option<String>,
+}
+
+async fn update_queue(
+    State(state): State<AppState>,
+    Extension(user): Extension<CurrentUser>,
+    Path(id): Path<Uuid>,
+    Json(input): Json<UpdateQueueInput>,
+) -> ApiResult<Json<QueueEntry>> {
+    Ok(Json(
+        crate::api::blocking(state.clinic.clone(), move |c| {
+            c.visits.update_queue_entry(
+                id,
+                input.priority,
+                input.department,
+                &user.user_id.to_string(),
+            )
+        })
+        .await?,
     ))
 }
 
@@ -329,6 +371,20 @@ async fn delete_note_phrase(
 ) -> ApiResult<Json<serde_json::Value>> {
     let uid = user.user_id.to_string();
     crate::api::blocking(state.clinic.clone(), move |c| c.clinical.delete_note_phrase(&uid, id)).await?;
+    Ok(Json(serde_json::json!({ "deleted": true })))
+}
+
+async fn remove_diagnosis(
+    State(state): State<AppState>,
+    Extension(user): Extension<CurrentUser>,
+    Path(id): Path<Uuid>,
+    Path(diagnosis_id): Path<Uuid>,
+) -> ApiResult<Json<serde_json::Value>> {
+    let uid = user.user_id.to_string();
+    crate::api::blocking(state.clinic.clone(), move |c| {
+        c.clinical.remove_diagnosis(id, diagnosis_id, &uid)
+    })
+    .await?;
     Ok(Json(serde_json::json!({ "deleted": true })))
 }
 

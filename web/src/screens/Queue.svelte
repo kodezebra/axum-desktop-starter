@@ -9,12 +9,14 @@
     fmtDate,
     getBillingMode,
     getEncounterBill,
+    getTriageVitals,
     listAppointments,
     listQueue,
     noShowQueue,
     recordInvoicePayment,
     recordTriageVitals,
     startQueue,
+    updateQueueEntry,
     ugx,
     uuid,
     type AppointmentView,
@@ -28,12 +30,13 @@
   import DatePicker from '../lib/components/ui/DatePicker.svelte';
   import Badge, { badgeVariant } from '../lib/components/ui/Badge.svelte';
   import SegmentedControl from '../lib/components/ui/SegmentedControl.svelte';
-  import NativeSelect from '../lib/components/ui/NativeSelect.svelte';
   import VitalsForm from '../lib/components/VitalsForm.svelte';
-  import { selectPatient, showToast, store } from '../lib/store.svelte';
+  import { roleCan, selectPatient, showToast, store } from '../lib/store.svelte';
+  import SearchInput from '../lib/components/ui/SearchInput.svelte';
   import { createQuery, useQueryClient } from '@tanstack/svelte-query';
-  import { ArrowLeft, Plus, TriangleAlert } from 'lucide-svelte';
+  import { ArrowLeft, ChevronRight, MoreHorizontal, Plus, TriangleAlert } from 'lucide-svelte';
   import Dialog from '../lib/components/ui/Dialog.svelte';
+  import * as DropdownMenu from '../lib/components/ui/dropdown-menu/index.js';
 
   let tab = $state('queue');
   const qc = useQueryClient();
@@ -48,21 +51,29 @@
   }));
   const queue = $derived(queueQuery.data ?? []);
   const loaded = $derived(!queueQuery.isPending && !appointmentsQuery.isPending);
-  let pickedPatientId = $state('');
-  // Bumped to remount pickers when the banner above changes the patient.
-  let pickerEpoch = $state(0);
+  const ACTIVE_QUEUE_STATUSES = ['WAITING', 'TRIAGED', 'CALLED', 'IN_PROGRESS'];
+  // The shell's selected patient is the single source of truth for the
+  // walk-in and booking dialogs — no second "pickedPatientId" to fall out of sync.
+  const pickedPatientId = $derived(store.patient?.id ?? '');
+  const existingQueueEntry = $derived(
+    pickedPatientId
+      ? (queue.find((q) => q.patient_id === pickedPatientId && ACTIVE_QUEUE_STATUSES.includes(q.status)) ?? null)
+      : null,
+  );
+  const canOpenConsultation = $derived(roleCan(store.user?.role, 'consultation'));
+  const canCollectPayment = $derived(roleCan(store.user?.role, 'billing'));
   let patientError = $state('');
-  let apptDate = $state(new Date().toISOString().slice(0, 10));
-  let apptTime = $state('');
-  const HOURS = Array.from({ length: 24 }, (_, i) => ({ value: String(i).padStart(2, '0'), label: String(i).padStart(2, '0') }));
-  const MINUTES = ['00', '15', '30', '45'].map((m) => ({ value: m, label: m }));
-  const apptHour = $derived(apptTime ? apptTime.slice(0, 2) : '');
-  const apptMinute = $derived(apptTime ? apptTime.slice(3, 5) : '');
-  function setApptTime(hour: string, minute: string) {
-    apptTime = `${hour || '09'}:${minute || '00'}`;
-  }
+  const localISO = (d: Date) =>
+    `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const nextQuarter = (() => {
+    const d = new Date();
+    d.setMinutes(Math.ceil((d.getMinutes() + 1) / 15) * 15, 0, 0);
+    return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+  })();
+  let apptDate = $state(localISO(new Date()));
+  let apptTime = $state(nextQuarter);
   let apptReason = $state('');
-  let department = $state('');
+  let department = $state('General');
   let priority = $state('NORMAL');
 
   // Pending action key (e.g. "call:<id>", "walkin"); guards double-submit
@@ -127,11 +138,25 @@
     if (id && id !== triageId) triageId = id;
   });
   const triageEntry = $derived(queue.find((q) => q.id === triageId) ?? null);
+  // Saved vitals for this visit: populate the form so readings stay visible
+  // and can be corrected instead of looking empty after each save.
+  const triageVitalsQuery = createQuery(() => ({
+    queryKey: ['triage-vitals', triageId],
+    queryFn: () => getTriageVitals(triageId),
+    enabled: !!triageId && triageEntry?.status !== 'IN_PROGRESS',
+  }));
   let triageHeading = $state<HTMLHeadingElement | null>(null);
   let listEl = $state<HTMLElement | null>(null);
   let detailEl = $state<HTMLElement | null>(null);
   let addWalkinOpen = $state(false);
   let bookApptOpen = $state(false);
+  // Patients / sidebar can hand a selected patient straight to Add walk-in.
+  $effect(() => {
+    if (store.walkinOpen) {
+      addWalkinOpen = true;
+      store.walkinOpen = false;
+    }
+  });
   let apptFilter = $state('upcoming');
   let apptSearch = $state('');
   const filteredAppointments = $derived.by(() => {
@@ -164,6 +189,7 @@
     queryFn: () => getBillingMode(),
   }));
   let prepaid = $state<{ invoiceId: string; amount: string; label: string } | null>(null);
+  let showPrepaidForm = $state(false);
   let prepaidMethod = $state('CASH');
   let prepaidRef = $state('');
   let prepaidKey = $state('');
@@ -177,10 +203,12 @@
       showToast(ok);
       await load();
       prepaid = null;
+      showPrepaidForm = false;
       if (entry.encounter_id && modeQuery.data?.billing_mode !== 'checkout') {
         const bill = await getEncounterBill(entry.encounter_id).catch(() => null);
         if (bill && bill.balance > 0 && !bill.invoice.billing_account_id) {
           prepaid = { invoiceId: bill.invoice.id, amount: String(bill.balance), label };
+          showPrepaidForm = false;
           prepaidRef = '';
           prepaidKey = uuid();
         }
@@ -192,26 +220,51 @@
     }
   }
 
-  async function collectPrepaid(ev: SubmitEvent) {
-    ev.preventDefault();
-    if (!prepaid || payingPrepaid) return;
+  let collectOpen = $state(false);
+  let collectTarget = $state<{ invoiceId: string; amount: string; label: string } | null>(null);
+
+  function openCollectPayment(q: QueueEntryView) {
+    if (!q.invoice_id || (q.invoice_balance ?? 0) <= 0) return;
+    collectTarget = {
+      invoiceId: q.invoice_id,
+      amount: String(q.invoice_balance),
+      label: q.patient_name,
+    };
+    prepaidMethod = 'CASH';
+    prepaidRef = '';
+    prepaidKey = uuid();
+    collectOpen = true;
+  }
+
+  async function submitPaymentFor(target: { invoiceId: string; amount: string; label: string } | null, onDone: () => void, toastPrefix: string) {
+    if (!target || payingPrepaid) return;
     payingPrepaid = true;
     try {
       const p = await recordInvoicePayment(
-        prepaid.invoiceId,
-        { amount: Number(prepaid.amount), payment_method: prepaidMethod, reference_number: prepaidRef.trim() || null },
+        target.invoiceId,
+        { amount: Number(target.amount), payment_method: prepaidMethod, reference_number: prepaidRef.trim() || null },
         prepaidKey,
       );
-      showToast(`Consultation fee collected — ${p.receipt_number}`);
-      prepaid = null;
+      showToast(`${toastPrefix} — ${p.receipt_number}`);
       prepaidRef = '';
+      onDone();
       await qc.invalidateQueries({ queryKey: ['invoices'] });
       await load();
     } catch (e) {
-      showToast(e instanceof Error ? e.message : 'Could not collect fee', 'err');
+      showToast(e instanceof Error ? e.message : 'Could not collect payment', 'err');
     } finally {
       payingPrepaid = false;
     }
+  }
+
+  function collectPrepaid(ev: SubmitEvent) {
+    ev.preventDefault();
+    void submitPaymentFor(prepaid, () => { prepaid = null; }, 'Consultation fee collected');
+  }
+
+  function collectQueuePayment(ev: SubmitEvent) {
+    ev.preventDefault();
+    void submitPaymentFor(collectTarget, () => { collectOpen = false; collectTarget = null; }, 'Payment collected');
   }
 
   async function run(fn: () => Promise<unknown>, ok: string, key = '') {
@@ -229,7 +282,7 @@
   }
 
   function requirePatient(inputId: string): boolean {
-    if (pickedPatientId) {
+    if (store.patient) {
       patientError = '';
       return true;
     }
@@ -255,8 +308,21 @@
     bookApptOpen = false;
   }
 
+  function openExistingQueueEntry() {
+    if (!existingQueueEntry) return;
+    const id = existingQueueEntry.id;
+    addWalkinOpen = false;
+    triageId = id;
+    store.selectedQueueId = id;
+    requestAnimationFrame(() => triageHeading?.focus());
+  }
+
   async function walkIn() {
     if (!requirePatient('qu-walkin-patient')) return;
+    if (existingQueueEntry) {
+      patientError = `${store.patient?.first_name ?? 'This patient'} is already in today's queue (${existingQueueEntry.status.replaceAll('_', ' ')}).`;
+      return;
+    }
     await checkIn(
       () =>
         createQueueEntry({
@@ -293,7 +359,8 @@
     savingTriage = true;
     try {
       await recordTriageVitals(triageEntry.id, values);
-      showToast('Triaged — ready. Next: Start encounter');
+      showToast(canOpenConsultation ? 'Triaged — ready. Next: Start encounter' : 'Triaged — ready for the clinician');
+      await qc.invalidateQueries({ queryKey: ['triage-vitals', triageEntry.id] });
       await load();
     } catch (e) {
       showToast(e instanceof Error ? e.message : 'Triage failed', 'err');
@@ -304,6 +371,7 @@
   }
 
   async function start(entry: QueueEntryView) {
+    if (!canOpenConsultation) return;
     const key = `start:${entry.id}`;
     if (pendingKey) return;
     pendingKey = key;
@@ -334,10 +402,42 @@
   }
 
   const isActive = (q: QueueEntryView) => q.status === 'WAITING' || q.status === 'TRIAGED' || q.status === 'CALLED';
+
+  // Edit priority / department while a patient is still in the queue.
+  let editQueueFor = $state<QueueEntryView | null>(null);
+  let editQueueOpen = $state(false);
+  let editPriority = $state('NORMAL');
+  let editDepartment = $state('');
+  let savingQueueEdit = $state(false);
+
+  function openQueueEdit(q: QueueEntryView) {
+    editQueueFor = q;
+    editQueueOpen = true;
+    editPriority = q.priority;
+    editDepartment = q.department;
+  }
+
+  async function submitQueueEdit() {
+    const q = editQueueFor;
+    if (!q || savingQueueEdit) return;
+    savingQueueEdit = true;
+    try {
+      await updateQueueEntry(q.id, { priority: editPriority, department: editDepartment });
+      editQueueFor = null;
+      editQueueOpen = false;
+      showToast(`Updated ${who(q)}`);
+      await load();
+    } catch (e) {
+      showToast(e instanceof Error ? e.message : 'Could not update queue entry', 'err');
+    } finally {
+      savingQueueEdit = false;
+    }
+  }
   const who = (q: QueueEntryView) => q.patient_name;
   // Everything not shown in the row lives in the name tooltip.
   const detailTip = (q: QueueEntryView) =>
     [
+      'Click to open triage details',
       q.patient_number,
       q.department || null,
       q.priority,
@@ -404,25 +504,61 @@
         </p>
       {/if}
       {#if triageEntry.status === 'IN_PROGRESS'}
-        <p class="label mt-3">Triage</p>
-        <p class="muted text-sm">
+        <div class="mt-3 flex flex-wrap items-center gap-2">
+          <p class="text-sm"><strong>In encounter</strong> <span class="muted">· started, not yet closed</span></p>
+          {#if canOpenConsultation}
+            <Button variant="primary" class="ml-auto min-h-11" onclick={() => { if (triageEntry.encounter_id) { store.encounterId = triageEntry.encounter_id; store.screen = 'consultation'; } }}>Open encounter</Button>
+          {/if}
+        </div>
+        <p class="muted mt-2 text-sm">
           {#if triageEntry.vitals_summary}Vitals recorded at triage are shown above and handed to the clinician.{:else}No vitals were recorded for this visit.{/if}
         </p>
       {:else}
-        <p class="label mt-3">Triage vitals</p>
-        <div class="mt-1">
-          {#key triageEntry.id}
-            <VitalsForm
-              idPrefix="tr"
-              showComplaint
-              draftKey={`triage-draft-${triageEntry.id}`}
-              submitLabel="Save triage vitals"
-              saving={savingTriage}
-              onsubmit={submitTriage}
-            />
-          {/key}
+        <div class="mt-3 flex flex-wrap items-center gap-2 rounded-lg border border-border px-3 py-2">
+          <span class="text-sm">
+            {#if triageEntry.status === 'TRIAGED'}<strong>Triaged ✓</strong> <span class="muted">· {canOpenConsultation ? 'next: start the encounter' : 'ready for the clinician'}</span>
+            {:else if triageEntry.status === 'CALLED'}<strong>Patient called</strong> <span class="muted">· {canOpenConsultation ? 'next: start the encounter' : 'waiting for the clinician'}</span>
+            {:else}<strong>Waiting</strong> <span class="muted">· triage is optional</span>{/if}
+          </span>
+          <span class="ml-auto flex gap-2">
+            {#if triageEntry.status === 'WAITING'}
+              <Button class="min-h-11" loading={pendingKey === `call:${triageEntry.id}`} disabled={anyPending} label={`Call ${who(triageEntry)}`} onclick={() => run(() => callQueue(triageEntry.id), `Called ${who(triageEntry)}`, `call:${triageEntry.id}`)}>Call</Button>
+            {:else if triageEntry.status === 'CALLED'}
+              <Button class="min-h-11" loading={pendingKey === `call:${triageEntry.id}`} disabled={anyPending} label={`Re-call ${who(triageEntry)}`} onclick={() => run(() => callQueue(triageEntry.id), `Called ${who(triageEntry)} again`, `call:${triageEntry.id}`)}>Re-call</Button>
+            {/if}
+            {#if canOpenConsultation}
+              <Button variant="primary" class="min-h-11" loading={pendingKey === `start:${triageEntry.id}`} disabled={anyPending} label={`Start encounter for ${who(triageEntry)}`} onclick={() => start(triageEntry)}>Start encounter</Button>
+            {/if}
+          </span>
         </div>
-        <p class="muted mt-2 text-xs">The clinician receives these vitals when they start the encounter. Triage is optional — Start works without them.</p>
+        <section class="mt-3 rounded-lg border border-border">
+          <h3 class="border-b border-border px-3 py-2 text-sm font-semibold">
+            {#if triageEntry.vitals_summary || triageEntry.chief_complaint}
+              Triage vitals <span class="muted font-normal">· recorded for this visit</span>
+            {:else}
+              Triage vitals <span class="muted font-normal">(optional)</span>
+            {/if}
+          </h3>
+          <div class="p-3">
+            {#if triageVitalsQuery.isSuccess || triageVitalsQuery.isError}
+              {#key triageEntry.id}
+                <VitalsForm
+                  idPrefix="tr"
+                  showComplaint
+                  draftKey={`triage-draft-${triageEntry.id}`}
+                  submitLabel="Save triage vitals"
+                  saving={savingTriage}
+                  initial={triageVitalsQuery.data ?? null}
+                  keepValuesAfterSubmit
+                  onsubmit={submitTriage}
+                />
+              {/key}
+            {:else}
+              <p class="muted text-sm">Loading recorded vitals…</p>
+            {/if}
+            <p class="muted mt-2 text-xs">The clinician receives these vitals when they start the encounter. Leave anything you did not measure blank.</p>
+          </div>
+        </section>
       {/if}
       {#if isActive(triageEntry)}
         {#if confirmQueue?.id === triageEntry.id}
@@ -445,29 +581,12 @@
           </div>
         {:else}
           <div class="mt-3 flex flex-wrap gap-2">
+            <Button class="min-h-10" variant="ghost" disabled={anyPending} onclick={() => openQueueEdit(triageEntry)}>Edit priority / department</Button>
             <Button class="min-h-10" variant="ghost" disabled={anyPending} onclick={() => (confirmQueue = { id: triageEntry.id, action: 'noshow' })}>Mark no-show</Button>
             <Button class="min-h-10" variant="danger" disabled={anyPending} onclick={() => (confirmQueue = { id: triageEntry.id, action: 'cancel' })}>Cancel visit</Button>
           </div>
         {/if}
       {/if}
-      <div class="sticky bottom-0 z-10 -mx-4 mt-3 flex flex-wrap items-center gap-2 border-t border-border bg-surface px-4 py-3">
-        {#if triageEntry.status === 'IN_PROGRESS'}
-          <span class="text-sm"><strong>In encounter</strong> <span class="muted">· started, not yet closed</span></span>
-          <Button variant="primary" class="ml-auto min-h-11" onclick={() => { if (triageEntry.encounter_id) { store.encounterId = triageEntry.encounter_id; store.screen = 'consultation'; } }}>Open encounter</Button>
-        {:else}
-          <span class="text-sm">
-            {#if triageEntry.status === 'TRIAGED'}<strong>Triaged ✓</strong> <span class="muted">· next: start the encounter</span>
-            {:else if triageEntry.status === 'CALLED'}<strong>Patient called</strong> <span class="muted">· next: start the encounter</span>
-            {:else}<strong>Step 1: triage (optional)</strong> <span class="muted">· or start right away below</span>{/if}
-          </span>
-          <span class="ml-auto flex gap-2">
-            {#if triageEntry.status === 'WAITING'}
-              <Button class="min-h-11" loading={pendingKey === `call:${triageEntry.id}`} disabled={anyPending} label={`Call ${who(triageEntry)}`} onclick={() => run(() => callQueue(triageEntry.id), `Called ${who(triageEntry)}`, `call:${triageEntry.id}`)}>Call</Button>
-            {/if}
-            <Button variant="primary" class="min-h-11" loading={pendingKey === `start:${triageEntry.id}`} disabled={anyPending} label={`Start encounter for ${who(triageEntry)}`} onclick={() => start(triageEntry)}>Start encounter</Button>
-          </span>
-        {/if}
-      </div>
     </section>
   {:else}
     <section class="card" bind:this={listEl}>
@@ -475,43 +594,51 @@
         <h2 class="font-semibold">Today's queue</h2>
         <span class="muted text-sm">{filteredQueue.length} shown</span>
         <span class="muted hidden text-xs lg:inline">Called first, then EMERGENCY &gt; URGENT &gt; arrival · Auto-updates</span>
-        <input class="input cell-input ml-auto w-full sm:w-64" type="text" placeholder="Search patient…" aria-label="Search queue" bind:value={queueSearch} />
+        <SearchInput cell class="ml-auto w-full sm:w-64" placeholder="Search patient…" aria-label="Search queue" clearLabel="Clear queue search" bind:value={queueSearch} />
         <Button variant="primary" class="min-h-11" onclick={() => (addWalkinOpen = true)}><Plus size={14} aria-hidden="true" /> Add walk-in</Button>
       </div>
       {#if prepaid}
-        <form class="mb-3 space-y-3 rounded-lg border border-warning bg-accent-soft p-3" onsubmit={collectPrepaid}>
-          <p class="font-semibold">
-            Collect consultation fee — {prepaid.label} · {ugx(Number(prepaid.amount) || 0)}
-          </p>
-          <div>
-            <span class="label">Method</span>
-            <SegmentedControl
-              ariaLabel="Prepaid fee method"
-              bind:value={prepaidMethod}
-              options={[
-                { value: 'CASH', label: 'Cash' },
-                { value: 'MTN_MOMO', label: 'MTN MoMo' },
-                { value: 'AIRTEL_MONEY', label: 'Airtel Money' },
-                { value: 'BANK', label: 'Bank' },
-                { value: 'CARD', label: 'Card' },
-              ]}
-            />
-          </div>
-          <div class="grid grid-cols-1 gap-2 @md:grid-cols-2">
-            <Field label="Amount UGX" forId="qu-prepaid-amount" required>
-              <input id="qu-prepaid-amount" class="input cell-input text-right font-mono" type="text" inputmode="numeric" required bind:value={prepaid.amount} onfocus={(e) => e.currentTarget.select()} />
-            </Field>
-            {#if prepaidMethod !== 'CASH'}
-              <Field label="Reference" forId="qu-prepaid-ref" required hint="MoMo / bank transaction reference">
-                <input id="qu-prepaid-ref" class="input cell-input" required bind:value={prepaidRef} />
-              </Field>
+        <div class="mb-3 rounded-lg border border-warning bg-accent-soft p-3">
+          <div class="flex flex-wrap items-center gap-2">
+            <p class="font-semibold">Consultation fee — {prepaid.label} · {ugx(Number(prepaid.amount) || 0)}</p>
+            {#if !showPrepaidForm}
+              <Button variant="primary" class="ml-auto min-h-10" onclick={() => (showPrepaidForm = true)}>Collect fee</Button>
+              <Button variant="ghost" class="min-h-10" onclick={() => (prepaid = null)}>Later — collect at billing</Button>
             {/if}
           </div>
-          <div class="flex flex-wrap gap-2">
-            <Button variant="primary" class="min-h-11" type="submit" loading={payingPrepaid}>Collect fee</Button>
-            <Button variant="ghost" class="min-h-10" type="button" onclick={() => (prepaid = null)}>Later — collect at billing</Button>
-          </div>
-        </form>
+          {#if showPrepaidForm}
+            <form class="mt-3 space-y-3" onsubmit={collectPrepaid}>
+              <div>
+                <span class="label">Method</span>
+                <SegmentedControl
+                  ariaLabel="Prepaid fee method"
+                  bind:value={prepaidMethod}
+                  options={[
+                    { value: 'CASH', label: 'Cash' },
+                    { value: 'MTN_MOMO', label: 'MTN MoMo' },
+                    { value: 'AIRTEL_MONEY', label: 'Airtel Money' },
+                    { value: 'BANK', label: 'Bank' },
+                    { value: 'CARD', label: 'Card' },
+                  ]}
+                />
+              </div>
+              <div class="grid grid-cols-1 gap-2 @md:grid-cols-2">
+                <Field label="Amount UGX" forId="qu-prepaid-amount" required>
+                  <input id="qu-prepaid-amount" class="input cell-input text-right font-mono" type="text" inputmode="numeric" required bind:value={prepaid.amount} onfocus={(e) => e.currentTarget.select()} />
+                </Field>
+                {#if prepaidMethod !== 'CASH'}
+                  <Field label="Reference" forId="qu-prepaid-ref" required hint="MoMo / bank transaction reference">
+                    <input id="qu-prepaid-ref" class="input cell-input" required bind:value={prepaidRef} />
+                  </Field>
+                {/if}
+              </div>
+              <div class="flex flex-wrap gap-2">
+                <Button variant="primary" class="min-h-11" type="submit" loading={payingPrepaid}>Collect fee</Button>
+                <Button variant="ghost" class="min-h-10" type="button" onclick={() => { prepaid = null; showPrepaidForm = false; }}>Later — collect at billing</Button>
+              </div>
+            </form>
+          {/if}
+        </div>
       {/if}
       <div class="mb-3 flex flex-wrap gap-2" role="group" aria-label="Filter queue by status">
         {#each FILTERS as f (f.value)}
@@ -523,20 +650,108 @@
       <div class="flex flex-col gap-2" aria-label="Today's queue">
         {#each filteredQueue as q (q.id)}
           {@const w = waitInfo(q)}
-          <div class="flex min-h-[60px] items-center gap-3 rounded-lg border border-border px-4 py-2">
-            <button type="button" class="min-w-0 flex-1 text-left" title={detailTip(q)} onclick={(e) => openTriage(q, e)}>
+          <div class="flex min-h-[60px] flex-wrap items-center gap-3 rounded-lg border border-border px-4 py-2">
+            <button
+              type="button"
+              class="min-w-0 flex-1 rounded-md text-left transition-colors hover:bg-accent-soft"
+              title={detailTip(q)}
+              aria-label={`Open triage details for ${q.patient_name}`}
+              onclick={(e) => openTriage(q, e)}
+            >
               <span class="flex flex-wrap items-center gap-2">
-                <span class="truncate text-[15px] font-semibold">{q.patient_name}</span>
+                <span class="truncate text-[15px] font-semibold underline decoration-dotted underline-offset-4">{q.patient_name}</span>
+                <ChevronRight size={14} class="muted shrink-0" aria-hidden="true" />
                 {@render allergyBadge(q)}
                 {@render priorityBadge(q)}
               </span>
               <span class="muted block font-mono text-xs">{q.patient_number}{#if q.department} · {q.department}{/if}</span>
               {#if q.chief_complaint}<span class="block truncate text-sm">“{q.chief_complaint}”</span>{/if}
               {#if q.vitals_summary}<span class="muted block truncate text-xs">Latest: {q.vitals_summary}{#if q.vitals_recorded_at} · {fmtDate(q.vitals_recorded_at)}{/if}</span>{/if}
+              {#if q.pending_lab_count > 0 || q.completed_lab_count > 0 || q.invoice_id}
+                <span class="mt-1 flex flex-wrap items-center gap-1.5">
+                  {#if q.pending_lab_count > 0}
+                    <Badge variant="warn">{q.pending_lab_count} lab{q.pending_lab_count === 1 ? '' : 's'} pending</Badge>
+                  {/if}
+                  {#if q.completed_lab_count > 0}
+                    <Badge variant="ok">{q.completed_lab_count} lab{q.completed_lab_count === 1 ? '' : 's'} ready</Badge>
+                  {/if}
+                  {#if q.invoice_id}
+                    {#if q.has_billing_account}
+                      <Badge variant="neutral">Account</Badge>
+                    {:else if (q.invoice_balance ?? 0) > 0}
+                      <Badge variant="warn">Unpaid {ugx(q.invoice_balance!)}</Badge>
+                    {:else if q.invoice_status === 'PAID'}
+                      <Badge variant="ok">Paid</Badge>
+                    {/if}
+                  {/if}
+                </span>
+              {/if}
             </button>
             <span class="shrink-0 text-right">{@render waitBar(w)}</span>
-            {#if q.status === 'WAITING'}
-              <Button class="min-h-10 shrink-0" loading={pendingKey === `call:${q.id}`} disabled={anyPending} label={`Call ${who(q)}`} onclick={() => run(() => callQueue(q.id), `Called ${who(q)}`, `call:${q.id}`)}>Call</Button>
+            {#if confirmQueue?.id === q.id}
+              <div class="w-full rounded-lg border border-danger/50 bg-accent-soft p-2 sm:w-auto">
+                <p class="text-sm font-medium">
+                  {confirmQueue.action === 'cancel' ? 'Cancel visit' : 'Mark no-show'} for {q.patient_name}?
+                </p>
+                <div class="mt-2 flex gap-2">
+                  <Button class="min-h-10 flex-1 justify-center" autofocus onclick={() => (confirmQueue = null)}>Keep</Button>
+                  <Button
+                    class="min-h-10 flex-1 justify-center"
+                    variant="danger"
+                    loading={anyPending}
+                    label={`Yes, ${confirmQueue.action === 'cancel' ? 'cancel visit' : 'mark no-show'} for ${q.patient_name}`}
+                    onclick={confirmQueueRun}
+                  >
+                    Yes, {confirmQueue.action === 'cancel' ? 'cancel' : 'no-show'}
+                  </Button>
+                </div>
+              </div>
+            {:else}
+              <span class="flex shrink-0 flex-wrap items-center gap-1.5">
+                {#if canCollectPayment && q.invoice_id && (q.invoice_balance ?? 0) > 0 && !q.has_billing_account}
+                  <Button class="min-h-10" onclick={() => openCollectPayment(q)}>Collect payment</Button>
+                {/if}
+                {#if canOpenConsultation && q.status === 'IN_PROGRESS'}
+                  <Button variant="primary" class="min-h-10" disabled={anyPending || !q.encounter_id} label={`Open encounter for ${who(q)}`} onclick={() => { if (q.encounter_id) { store.encounterId = q.encounter_id; store.screen = 'consultation'; } }}>Open encounter</Button>
+                {:else if canOpenConsultation && isActive(q)}
+                  <Button variant="primary" class="min-h-10" loading={pendingKey === `start:${q.id}`} disabled={anyPending} label={`Start encounter for ${who(q)}`} onclick={() => start(q)}>Start encounter</Button>
+                {/if}
+                {#if q.status === 'WAITING'}
+                  <Button class="min-h-10" loading={pendingKey === `call:${q.id}`} disabled={anyPending} label={`Call ${who(q)}`} onclick={() => run(() => callQueue(q.id), `Called ${who(q)}`, `call:${q.id}`)}>Call</Button>
+                {:else if q.status === 'CALLED'}
+                  <Button class="min-h-10" loading={pendingKey === `call:${q.id}`} disabled={anyPending} label={`Re-call ${who(q)}`} onclick={() => run(() => callQueue(q.id), `Called ${who(q)} again`, `call:${q.id}`)}>Re-call</Button>
+                {/if}
+                {#if isActive(q)}
+                  <DropdownMenu.Root>
+                    <DropdownMenu.Trigger>
+                      {#snippet child({ props })}
+                        <button
+                          type="button"
+                          class="btn min-h-10 px-2"
+                          aria-label={`More actions for ${who(q)}`}
+                          title="More actions"
+                          disabled={anyPending}
+                          {...props}
+                        >
+                          <MoreHorizontal size={17} aria-hidden="true" />
+                        </button>
+                      {/snippet}
+                    </DropdownMenu.Trigger>
+                    <DropdownMenu.Content class="w-60 rounded-lg" align="end">
+                      <DropdownMenu.Item class="menu-item" onSelect={() => openQueueEdit(q)}>
+                        Edit priority / department
+                      </DropdownMenu.Item>
+                      <DropdownMenu.Item class="menu-item" onSelect={() => (confirmQueue = { id: q.id, action: 'noshow' })}>
+                        Mark no-show
+                      </DropdownMenu.Item>
+                      <DropdownMenu.Separator class="menu-separator" />
+                      <DropdownMenu.Item class="menu-item text-danger" onSelect={() => (confirmQueue = { id: q.id, action: 'cancel' })}>
+                        Cancel visit
+                      </DropdownMenu.Item>
+                    </DropdownMenu.Content>
+                  </DropdownMenu.Root>
+                {/if}
+              </span>
             {/if}
           </div>
         {:else}
@@ -564,7 +779,7 @@
     <div class="mb-3 flex flex-wrap items-center gap-2">
       <h2 class="font-semibold">Appointments</h2>
       <span class="muted text-sm">{filteredAppointments.length} shown</span>
-      <input class="input cell-input ml-auto w-full sm:w-64" type="text" placeholder="Search patient…" aria-label="Search appointments" bind:value={apptSearch} />
+      <SearchInput cell class="ml-auto w-full sm:w-64" placeholder="Search patient…" aria-label="Search appointments" clearLabel="Clear appointment search" bind:value={apptSearch} />
       <Button variant="primary" class="min-h-11" onclick={() => (bookApptOpen = true)}><Plus size={14} aria-hidden="true" /> Book appointment</Button>
     </div>
     <div class="mb-3">
@@ -621,24 +836,16 @@
   <div class="card mb-4 flex flex-wrap items-center gap-2">
     <p class="text-sm">
       <span class="font-semibold">{store.patient.first_name} {store.patient.last_name}</span> <span class="muted font-mono text-xs">{store.patient.patient_number}</span>
-      {#if pickedPatientId === store.patient.id}
-        <span class="font-semibold text-success">— in use below</span>
-      {:else}
-        <span class="muted">— selected from Patients</span>
-      {/if}
+      <span class="font-semibold text-success">— selected for walk-in &amp; booking</span>
     </p>
-    {#if pickedPatientId === store.patient.id}
-      <Button variant="ghost" size="sm" class="ml-auto" onclick={() => { pickedPatientId = ''; selectPatient(null); pickerEpoch++; }}>Clear</Button>
-    {:else}
-      <Button size="sm" class="ml-auto" onclick={() => { pickedPatientId = store.patient!.id; pickerEpoch++; showToast('Patient set for walk-in & booking'); }}>Use for walk-in & booking</Button>
-    {/if}
+    <Button variant="ghost" size="sm" class="ml-auto" onclick={() => selectPatient(null)}>Clear</Button>
   </div>
 {/if}
 
 {#snippet walkinFooter(requestClose: () => void)}
   <div class="flex justify-end gap-2">
     <Button type="button" class="min-h-11" onclick={requestClose}>Cancel</Button>
-    <Button variant="primary" class="min-h-11" loading={pendingKey === 'walkin'} disabled={anyPending} onclick={() => void walkIn()}><Plus size={14} aria-hidden="true" /> Add to queue</Button>
+    <Button variant="primary" class="min-h-11" loading={pendingKey === 'walkin'} disabled={anyPending || !!existingQueueEntry} onclick={() => void walkIn()}><Plus size={14} aria-hidden="true" /> Add to queue</Button>
   </div>
 {/snippet}
 
@@ -649,24 +856,28 @@
   </div>
 {/snippet}
 
-<Dialog bind:open={addWalkinOpen} placement="right" title="Add walk-in" footer={walkinFooter} dirty={pickedPatientId !== ''}>
+<Dialog bind:open={addWalkinOpen} placement="right" title="Add walk-in" footer={walkinFooter} dirty={!!store.patient}>
   <div class="space-y-3">
-    {#key pickerEpoch}
-      <PatientPicker
-        inputId="qu-walkin-patient"
-        initial={store.patient}
-        onselect={(p) => {
-          pickedPatientId = p.id;
-          patientError = '';
-          selectPatient(p);
-        }}
-        onclear={() => { pickedPatientId = ''; patientError = ''; selectPatient(null); }}
-      />
-    {/key}
+    <PatientPicker
+      inputId="qu-walkin-patient"
+      initial={store.patient}
+      onselect={(p) => {
+        patientError = '';
+        selectPatient(p);
+      }}
+      onclear={() => { patientError = ''; selectPatient(null); }}
+    />
     {#if patientError}
       <p class="flex items-center gap-1 text-sm text-danger" role="alert">
         <TriangleAlert size={14} aria-hidden="true" />{patientError}
       </p>
+    {/if}
+    {#if existingQueueEntry}
+      <div class="flex flex-wrap items-center gap-2 rounded-lg border border-warning bg-accent-soft p-2 text-sm" role="alert">
+        <TriangleAlert size={14} aria-hidden="true" />
+        <span>Already in today's queue ({existingQueueEntry.status.replaceAll('_', ' ')}).</span>
+        <Button size="sm" class="ml-auto" onclick={openExistingQueueEntry}>Open existing entry</Button>
+      </div>
     {/if}
     <Field label="Department" forId="qu-department">
       <input id="qu-department" class="input" list="qu-dept-list" bind:value={department} placeholder="General, Dental…" onkeydown={(e) => { if (e.key === 'Enter') { e.preventDefault(); void walkIn(); } }} />
@@ -689,20 +900,17 @@
   </div>
 </Dialog>
 
-<Dialog bind:open={bookApptOpen} placement="right" title="Book appointment" footer={bookApptFooter} dirty={pickedPatientId !== ''}>
+<Dialog bind:open={bookApptOpen} placement="right" title="Book appointment" footer={bookApptFooter} dirty={!!store.patient}>
   <form id="qu-book-form" class="space-y-3" onsubmit={bookAppointment}>
-    {#key pickerEpoch}
-      <PatientPicker
-        inputId="qu-appt-patient"
-        initial={store.patient}
-        onselect={(p) => {
-          pickedPatientId = p.id;
-          patientError = '';
-          selectPatient(p);
-        }}
-        onclear={() => { pickedPatientId = ''; patientError = ''; selectPatient(null); }}
-      />
-    {/key}
+    <PatientPicker
+      inputId="qu-appt-patient"
+      initial={store.patient}
+      onselect={(p) => {
+        patientError = '';
+        selectPatient(p);
+      }}
+      onclear={() => { patientError = ''; selectPatient(null); }}
+    />
     {#if patientError}
       <p class="flex items-center gap-1 text-sm text-danger" role="alert">
         <TriangleAlert size={14} aria-hidden="true" />{patientError}
@@ -711,10 +919,12 @@
     <div class="grid grid-cols-1 gap-2 @sm:grid-cols-2">
       <Field label="Date"><DatePicker bind:value={apptDate} label="Appointment date" /></Field>
       <Field label="Time">
-        <div class="flex gap-2">
-          <NativeSelect ariaLabel="Appointment hour" placeholder="--" options={HOURS} value={apptHour} onchange={(v) => setApptTime(v, apptMinute)} />
-          <NativeSelect ariaLabel="Appointment minute" placeholder="--" options={MINUTES} value={apptMinute} onchange={(v) => setApptTime(apptHour, v)} />
-        </div>
+        <input id="qu-appt-time" class="input" type="time" step="900" aria-label="Appointment time" bind:value={apptTime} />
+        <span class="mt-1 flex flex-wrap gap-1">
+          {#each ['09:00', '14:00'] as t (t)}
+            <button type="button" aria-pressed={apptTime === t} class="min-h-9 rounded-full border border-border px-3 text-xs {apptTime === t ? 'border-accent bg-accent text-accent-ink' : ''}" onclick={() => (apptTime = t)}>{t}</button>
+          {/each}
+        </span>
       </Field>
     </div>
     <Field label="Reason" forId="qu-reason">
@@ -729,6 +939,65 @@
       {#each ['Follow-up', 'Review results', 'Medication refill', 'Consultation', 'Vaccination', 'Antenatal visit'] as r (r)}<option value={r}></option>{/each}
     </datalist>
   </form>
+</Dialog>
+
+<Dialog bind:open={collectOpen} title={collectTarget ? `Collect payment — ${collectTarget.label}` : 'Collect payment'}>
+  {#if collectTarget}
+    <form class="space-y-3" onsubmit={collectQueuePayment}>
+      <div>
+        <span class="label">Method</span>
+        <SegmentedControl
+          ariaLabel="Payment method"
+          bind:value={prepaidMethod}
+          options={[
+            { value: 'CASH', label: 'Cash' },
+            { value: 'MOBILE_MONEY', label: 'MoMo' },
+            { value: 'CARD', label: 'Card' },
+            { value: 'BANK_TRANSFER', label: 'Bank' },
+          ]}
+        />
+      </div>
+      <Field label="Amount UGX" forId="qu-collect-amount" required>
+        <input id="qu-collect-amount" class="input cell-input text-right font-mono" type="text" inputmode="numeric" required bind:value={collectTarget.amount} onfocus={(e) => e.currentTarget.select()} />
+      </Field>
+      {#if prepaidMethod !== 'CASH'}
+        <Field label="Reference" forId="qu-collect-ref" required hint="MoMo / bank transaction reference">
+          <input id="qu-collect-ref" class="input cell-input" required bind:value={prepaidRef} />
+        </Field>
+      {/if}
+      <div class="flex gap-2">
+        <Button variant="primary" class="min-h-11" type="submit" loading={payingPrepaid}>Collect payment</Button>
+        <Button variant="ghost" class="min-h-10" type="button" onclick={() => { collectOpen = false; collectTarget = null; }}>Cancel</Button>
+      </div>
+    </form>
+  {/if}
+</Dialog>
+
+{#snippet queueEditFooter(requestClose: () => void)}
+  <div class="flex justify-end gap-2">
+    <Button onclick={requestClose}>Cancel</Button>
+    <Button variant="primary" loading={savingQueueEdit} onclick={() => void submitQueueEdit()}>Save changes</Button>
+  </div>
+{/snippet}
+
+<Dialog bind:open={editQueueOpen} title={editQueueFor ? `Edit queue entry — ${who(editQueueFor)}` : 'Edit queue entry'} footer={queueEditFooter}>
+  <div class="space-y-3">
+    <div>
+      <span class="label">Priority</span>
+      <SegmentedControl
+        ariaLabel="Queue priority"
+        bind:value={editPriority}
+        options={[
+          { value: 'NORMAL', label: 'Normal' },
+          { value: 'URGENT', label: 'Urgent' },
+          { value: 'EMERGENCY', label: 'Emergency' },
+        ]}
+      />
+    </div>
+    <Field label="Department" forId="qu-edit-department">
+      <input id="qu-edit-department" class="input cell-input" list="qu-dept-list" maxlength="80" bind:value={editDepartment} placeholder="General, Dental…" />
+    </Field>
+  </div>
 </Dialog>
 
 <Tabs bind:value={tab} tabs={[{ value: 'queue', label: 'Queue' }, { value: 'appointments', label: 'Appointments' }]} panels={{ queue: queuePanel, appointments: appointmentsPanel }} />

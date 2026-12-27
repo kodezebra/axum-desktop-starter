@@ -4,6 +4,7 @@
     WifiOff, KeyRound,
   } from 'lucide-svelte';
   import Button from '../lib/components/ui/Button.svelte';
+  import SearchInput from '../lib/components/ui/SearchInput.svelte';
   import {
     ARTICLES, CATEGORIES, articleSearchText, findArticle, type HelpArticle,
   } from '../lib/helpContent';
@@ -141,11 +142,13 @@
       <div class="space-y-4 {tocOpen ? '' : 'hidden'} lg:block">
         <div>
           <label class="label" for="help-search">Search help</label>
-          <input
+          <SearchInput
             id="help-search"
-            class="input w-full"
             type="search"
+            class="w-full"
             placeholder="e.g. payment, queue, printer…"
+            aria-label="Search help"
+            clearLabel="Clear help search"
             bind:value={query}
           />
           {#if store.user}

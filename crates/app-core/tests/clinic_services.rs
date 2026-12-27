@@ -8,7 +8,7 @@ use app_core::domain::clinical::{
     VitalsInput, QUEUE_NO_SHOW,
 };
 use app_core::domain::laboratory::{
-    CreateLabOrderInput, ResultInput, SampleInput, VerifyLabOrderInput,
+    CreateLabOrderInput, LabTestInput, ResultInput, SampleInput, VerifyLabOrderInput,
 };
 use app_core::domain::patients::{Patient, PatientInput};
 use app_core::domain::pharmacy::{
@@ -450,6 +450,87 @@ fn setup_queue() -> (Services, String, QueueEntry, Patient) {
 }
 
 #[test]
+fn active_queue_entry_priority_and_department_can_be_edited() {
+    let (svc, actor, queue, _patient) = setup_queue();
+    let c = &svc.clinic;
+    assert!(c.visits.update_queue_entry(queue.id, None, Some("   ".into()), &actor).is_ok());
+    let updated = c.visits.update_queue_entry(
+        queue.id,
+        Some("urgent".into()),
+        Some(" Dental ".into()),
+        &actor,
+    ).unwrap();
+    assert_eq!(updated.priority, "URGENT");
+    assert_eq!(updated.department, "Dental");
+    assert!(c.visits.update_queue_entry(queue.id, Some("BOGUS".into()), None, &actor).is_err());
+    let encounter = c.visits.start_queue(queue.id, &actor).unwrap();
+    assert!(c.visits.update_queue_entry(queue.id, Some("NORMAL".into()), None, &actor).is_err());
+    assert!(!encounter.id.is_nil());
+}
+
+#[test]
+fn cancelling_a_new_lab_order_removes_its_pending_charge() {
+    let (svc, actor, queue, patient) = setup_queue();
+    let c = &svc.clinic;
+    let encounter = c.visits.start_queue(queue.id, &actor).unwrap();
+    let test = c.laboratory.create_test(
+        LabTestInput {
+            display_name: "Audit Malaria Test".into(),
+            price_ugx: 5000,
+            ..Default::default()
+        },
+        &actor,
+    ).unwrap();
+    let order = c.laboratory.create_order(
+        CreateLabOrderInput {
+            patient_id: patient.id,
+            encounter_id: Some(encounter.id),
+            test_ids: vec![test.test.id],
+            priority: None,
+            reason: None,
+        },
+        &actor,
+        None,
+    ).unwrap();
+    assert_eq!(order.status, "ORDERED");
+    let invoice = c.billing.ensure_invoice(encounter.id, &actor).unwrap();
+    assert!(invoice.items.iter().any(|i| i.total == 5000));
+
+    assert!(c.laboratory.cancel_order(order.id, "", &actor).is_err());
+    let cancelled = c.laboratory.cancel_order(order.id, "ordered by mistake", &actor).unwrap();
+    assert_eq!(cancelled.status, "CANCELLED");
+    let invoice = c.billing.ensure_invoice(encounter.id, &actor).unwrap();
+    assert!(!invoice.items.iter().any(|i| i.total == 5000));
+    // Once a sample is recorded the order can no longer be cancelled.
+    let order2 = c.laboratory.create_order(
+        CreateLabOrderInput {
+            patient_id: patient.id,
+            encounter_id: Some(encounter.id),
+            test_ids: vec![test.test.id],
+            priority: None,
+            reason: None,
+        },
+        &actor,
+        None,
+    ).unwrap();
+    c.laboratory.record_sample(order2.id, SampleInput::default(), &actor).unwrap();
+    assert!(c.laboratory.cancel_order(order2.id, "too late", &actor).is_err());
+}
+
+#[test]
+fn a_called_patient_can_be_recalled() {
+    let (svc, actor, queue, _patient) = setup_queue();
+    let c = &svc.clinic;
+    let first = c.visits.call_queue(queue.id, &actor).unwrap();
+    assert_eq!(first.status, "CALLED");
+    let again = c.visits.call_queue(queue.id, &actor).unwrap();
+    assert_eq!(again.status, "CALLED");
+    let encounter = c.visits.start_queue(queue.id, &actor).unwrap();
+    assert!(c.visits.call_queue(queue.id, &actor).is_err());
+    assert!(!encounter.id.is_nil());
+}
+
+#[test]
 fn triage_vitals_are_adopted_when_the_clinician_starts_the_encounter() {
     let (svc, actor, queue, patient) = setup_queue();
     let c = &svc.clinic;
@@ -581,6 +662,9 @@ fn consultation_fee_applies_to_new_invoices_only() {
         .unwrap();
     assert_eq!(view.patient_name, "Amina Nakato");
     assert_eq!(view.patient_number, "PT-000001-8");
+    assert_eq!(view.next_due_type.as_deref(), Some("CONSULTATION"));
+    assert_eq!(view.next_due_label.as_deref(), Some("Consultation"));
+    assert_eq!(view.next_due_amount, 5_000);
     // Raising the fee afterwards never rewrites an existing invoice.
     c.billing.set_consultation_fee(7_000, &actor).unwrap();
     let again = c.billing.get_invoice(invoice.invoice.id).unwrap();
@@ -796,6 +880,10 @@ fn payments_list_filters_and_open_invoices_exclude_paid() {
     // Only the cash part stands, so the invoice is still open.
     let open = c.billing.list_invoice_views(Some("OPEN")).unwrap();
     assert!(open.iter().any(|v| v.invoice.id == inv.id));
+    let open_view = open.iter().find(|v| v.invoice.id == inv.id).unwrap();
+    assert_eq!(open_view.next_due_type.as_deref(), Some("MEDICINE"));
+    assert_eq!(open_view.next_due_label.as_deref(), Some("Medicine"));
+    assert_eq!(open_view.next_due_amount, 1_000);
     pay(inv.total - 800, "CASH", None, "tx-list-rest");
     let open_after = c.billing.list_invoice_views(Some("OPEN")).unwrap();
     assert!(!open_after.iter().any(|v| v.invoice.id == inv.id));
@@ -1080,6 +1168,11 @@ fn lab_verified_before_invoice_charges_automatically() {
     assert_eq!(lab_items.len(), 1, "{:?}", detail.items);
     assert_eq!(lab_items[0].total, 4_000);
     assert_eq!(detail.invoice.total, 4_000);
+    let views = c.billing.list_invoice_views(Some("OPEN")).unwrap();
+    let view = views.iter().find(|v| v.invoice.id == detail.invoice.id).unwrap();
+    assert_eq!(view.next_due_type.as_deref(), Some("LABORATORY"));
+    assert_eq!(view.next_due_label.as_deref(), Some("Lab test"));
+    assert_eq!(view.next_due_amount, 4_000);
     let again = c.billing.ensure_invoice(encounter.id, &actor).unwrap();
     assert_eq!(
         again
@@ -1356,6 +1449,97 @@ fn expired_batches_are_never_dispensed_and_zero_selling_price_is_rejected() {
             .quantity_remaining,
         4
     );
+}
+
+#[test]
+fn prescription_view_carries_visit_bill_state() {
+    let (svc, actor, encounter) = setup_encounter();
+    let c = &svc.clinic;
+    let med = c
+        .pharmacy
+        .create_medicine(
+            MedicineInput {
+                code: "PARA500".into(),
+                name: "Paracetamol 500mg".into(),
+                generic_name: None,
+                strength: None,
+                dosage_form: None,
+                unit: None,
+                selling_price: 300,
+                drug_product_id: None,
+                strength_mg: None,
+                aliases: None,
+                track_expiry: true,
+            },
+            &actor,
+        )
+        .unwrap();
+    c.pharmacy
+        .receive_stock(
+            ReceiveStockInput {
+                medicine_id: med.id,
+                batch_number: "B1".into(),
+                expiry_date: Some("2027-01-01".into()),
+                auto_batch_number: false,
+                no_expiry_on_pack: false,
+                purchase_price: 100,
+                selling_price: 300,
+                quantity: 50,
+            },
+            &actor,
+        )
+        .unwrap();
+    let rx = c
+        .pharmacy
+        .create_prescription(
+            encounter.id,
+            CreatePrescriptionInput {
+                items: vec![PrescriptionItemInput {
+                    medicine_id: med.id,
+                    dose: "500mg".into(),
+                    route: "oral".into(),
+                    frequency: "BD".into(),
+                    duration: "3 days".into(),
+                    quantity: 6,
+                    instructions: None,
+                    ..Default::default()
+                }],
+            },
+            &actor,
+        )
+        .unwrap();
+    let invoice = c.billing.ensure_invoice(encounter.id, &actor).unwrap();
+
+    // Pending queue rows carry the visit bill so pharmacy can show
+    // Paid / Unpaid before handover.
+    let pending = c.pharmacy.list_pending().unwrap();
+    let view = pending.iter().find(|v| v.prescription.id == rx.id).unwrap();
+    assert_eq!(view.invoice_status.as_deref(), Some(invoice.invoice.status.as_str()));
+    assert_eq!(view.invoice_balance, Some(invoice.balance));
+    assert!(!view.has_billing_account);
+
+    // Dispensing charges the bill; the view balance follows.
+    c.pharmacy.dispense(rx.id, None, &actor, None).unwrap();
+    let view = c.pharmacy.get_view(rx.id).unwrap();
+    assert_eq!(view.invoice_balance, Some(invoice.balance + 1800));
+
+    // Paying in full flips the view to a zero balance.
+    let total = c.billing.get_invoice(invoice.invoice.id).unwrap().invoice.total;
+    c.billing
+        .record_payment(
+            invoice.invoice.id,
+            PaymentInput {
+                amount: total,
+                payment_method: "CASH".into(),
+                reference_number: None,
+            },
+            &actor,
+            Some("rx-view-pay"),
+        )
+        .unwrap();
+    let view = c.pharmacy.get_view(rx.id).unwrap();
+    assert_eq!(view.invoice_status.as_deref(), Some("PAID"));
+    assert_eq!(view.invoice_balance, Some(0));
 }
 
 #[test]

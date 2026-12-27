@@ -1,6 +1,6 @@
 <script lang="ts">
   import {
-    Bell, BookOpen, ChevronDown, CircleCheck, LogOut, RotateCcw, Settings as SettingsIcon,
+    BookOpen, ChevronDown, CircleCheck, LogOut, RotateCcw, Settings as SettingsIcon,
     TriangleAlert, WifiOff, X,
   } from 'lucide-svelte';
   import Button from '$lib/components/ui/Button.svelte';
@@ -11,9 +11,9 @@
   import AppSidebar from './AppSidebar.svelte';
   import { NAV, TITLES } from '$lib/nav';
   import {
-    dismissToast, go, roleCan, roleLabel, type Screen, type ToastMsg,
+    dismissToast, go, roleLabel, type Screen, type ToastMsg,
   } from '$lib/store.svelte';
-  import type { CurrentUser, DashboardSummary, Patient } from '$lib/api';
+  import type { CurrentUser, DashboardSummary } from '$lib/api';
   import type { Snippet } from 'svelte';
 
   let {
@@ -21,7 +21,6 @@
     screen,
     summary = null,
     online,
-    patient = null,
     toasts,
     onNavigate,
     onHelp,
@@ -33,7 +32,6 @@
     screen: Screen;
     summary?: DashboardSummary | null;
     online: boolean;
-    patient?: Patient | null;
     toasts: ToastMsg[];
     onNavigate: (screen: Screen) => void;
     onHelp: (slug?: string) => void;
@@ -48,6 +46,9 @@
     activeGroup = NAV.find((n) => n.screen === screen)?.group ?? (screen === 'help' ? 'help' : '');
   });
 
+  let mainEl = $state<HTMLElement | null>(null);
+  let showTop = $state(false);
+
   const groupLabel = $derived(
     screen === 'help' ? 'Help' : (NAV.find((n) => n.screen === screen)?.group ?? ''),
   );
@@ -60,7 +61,7 @@
   };
 </script>
 
-<Sidebar.Provider style="--sidebar-width: 26rem; --sidebar-width-icon: 4.25rem;">
+<Sidebar.Provider style="--sidebar-width: 18rem; --sidebar-width-icon: 4.25rem;">
   <AppSidebar
     {user}
     {screen}
@@ -92,18 +93,6 @@
           </Breadcrumb.Item>
         </Breadcrumb.List>
       </Breadcrumb.Root>
-      {#if patient && screen !== 'consultation' && screen !== 'patients' && roleCan(user.role, 'consultation')}
-        <button
-          class="ml-2 hidden items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-1 text-sm lg:flex border-border bg-surface-2"
-          title="Open patient in Consultation"
-          onclick={() => onNavigate('consultation')}
-        >
-          <span class="max-w-40 truncate font-medium">{patient.first_name} {patient.last_name}</span>
-          <span class="muted shrink-0 text-xs">{patient.patient_number}</span>
-          {#if patient.allergies}<span class="flex items-center gap-0.5 font-semibold text-danger"><TriangleAlert size={12} aria-hidden="true" /> Allergy</span>{/if}
-        </button>
-      {/if}
-
       <div class="ml-auto flex items-center gap-2">
         <span
           class="hidden items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold sm:flex"
@@ -116,39 +105,6 @@
         <button type="button" class="btn px-2 sm:px-3" aria-label="Help and user manual" title="Help &amp; user manual (Ctrl+/)" onclick={() => onHelp()}>
           <BookOpen size={17} aria-hidden="true" /> <span class="hidden sm:inline">Help</span>
         </button>
-        <DropdownMenu.Root>
-          <DropdownMenu.Trigger>
-            {#snippet child({ props })}
-              <button type="button" class="btn relative px-2" aria-label="Notifications" title="Notifications" {...props}>
-                <Bell size={17} aria-hidden="true" />
-                {#if !online || toasts.length > 0}
-                  <span class="absolute top-1 right-1 h-2 w-2 rounded-full bg-danger" aria-hidden="true"></span>
-                {/if}
-              </button>
-            {/snippet}
-          </DropdownMenu.Trigger>
-          <DropdownMenu.Content class="w-80 max-w-[92vw] rounded-lg" align="end">
-            <p class="px-2 pt-1 pb-1 text-sm font-semibold">Notifications</p>
-            {#if !online}
-              <div class="menu-note text-danger"><WifiOff size={15} aria-hidden="true" /> <span>Disconnected from the host. Showing last loaded data; changes will fail until it reconnects.</span></div>
-            {:else}
-              <div class="menu-note text-success"><CircleCheck size={15} aria-hidden="true" /> <span>Connected to the host.</span></div>
-            {/if}
-            {#if toasts.length > 0}
-              {@const t = toasts[toasts.length - 1]}
-              <div class="menu-note" class:text-danger={t.kind === 'err'} class:text-accent-ink-text={t.kind === 'ok'}>
-                {#if t.kind === 'err'}<TriangleAlert size={15} aria-hidden="true" />{:else}<CircleCheck size={15} aria-hidden="true" />{/if}
-                <span>{t.message}</span>
-              </div>
-            {:else if online}
-              <div class="menu-note muted"><span>No new notifications.</span></div>
-            {/if}
-            <DropdownMenu.Separator class="menu-separator" />
-            <DropdownMenu.Item class="menu-item" onSelect={() => onNavigate('settings')}>
-              <SettingsIcon size={15} aria-hidden="true" /> Open settings
-            </DropdownMenu.Item>
-          </DropdownMenu.Content>
-        </DropdownMenu.Root>
         <DropdownMenu.Root>
           <DropdownMenu.Trigger>
             {#snippet child({ props })}
@@ -204,7 +160,23 @@
       {/each}
     </div>
 
-    <div id="main-content" tabindex="-1" class="min-h-0 flex-1 overflow-y-auto overflow-x-clip p-4 xl:p-6">
+    {#if showTop}
+      <button
+        type="button"
+        class="btn fixed bottom-4 left-4 z-50 min-h-11 shadow-lg md:hidden"
+        aria-label="Back to top"
+        onclick={() => mainEl?.scrollTo({ top: 0, behavior: 'smooth' })}
+      >
+        ↑ Top
+      </button>
+    {/if}
+    <div
+      bind:this={mainEl}
+      id="main-content"
+      tabindex="-1"
+      class="min-h-0 flex-1 overflow-y-auto overflow-x-clip p-4 xl:p-6"
+      onscroll={() => (showTop = (mainEl?.scrollTop ?? 0) > 400)}
+    >
       <div class="mx-auto w-full max-w-[1600px] @container/main">
         {@render children()}
       </div>

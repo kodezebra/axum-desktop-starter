@@ -15,16 +15,18 @@
   }));
   const encounters = $derived(encountersQuery.data ?? []);
 
-  // Auto-select the open (or newest) encounter once per patient, when
-  // arriving with no encounter chosen. SSE refetches of the same
-  // patient's list must not override a later manual/cleared choice.
+  // Auto-select the OPEN encounter once per patient, when arriving
+  // with no encounter chosen. Closed encounters are never seeded —
+  // they are picked deliberately. SSE refetches of the same patient's
+  // list must not override a later manual/cleared choice.
   let seededFor = '';
   $effect(() => {
     const list = encountersQuery.data;
     if (!list || !pid || seededFor === pid) return;
     seededFor = pid;
-    if (!store.encounterId && list.length) {
-      store.encounterId = list.find((e) => e.status === 'IN_PROGRESS')?.id ?? list[0].id;
+    if (!store.encounterId) {
+      const open = list.find((e) => e.status === 'IN_PROGRESS');
+      if (open) store.encounterId = open.id;
     }
   });
 

@@ -229,10 +229,14 @@ pub fn list_order_summaries(
                 e.encounter_number, \
                 (SELECT COUNT(*) FROM lab_order_items i WHERE i.order_id = o.id), \
                 (SELECT COUNT(*) FROM lab_samples s WHERE s.order_id = o.id), \
-                (SELECT COUNT(*) FROM lab_results r WHERE r.order_id = o.id) \
+                (SELECT COUNT(*) FROM lab_results r WHERE r.order_id = o.id), \
+                inv.status, \
+                CASE WHEN inv.id IS NOT NULL THEN inv.total - coalesce((SELECT SUM(pay.amount) FROM payments pay WHERE pay.invoice_id = inv.id AND pay.voided_at IS NULL), 0) ELSE NULL END, \
+                inv.billing_account_id IS NOT NULL \
          FROM lab_orders o \
          JOIN patients p ON p.id = o.patient_id \
          LEFT JOIN encounters e ON e.id = o.encounter_id \
+         LEFT JOIN invoices inv ON inv.encounter_id = o.encounter_id \
          WHERE 1 = 1",
     );
     let mut params_vec: Vec<String> = Vec::new();
@@ -279,6 +283,9 @@ pub fn list_order_summaries(
             item_count: row.get(18)?,
             sample_count: row.get(19)?,
             result_count: row.get(20)?,
+            invoice_status: row.get(21)?,
+            invoice_balance: row.get(22)?,
+            has_billing_account: row.get::<_, Option<i64>>(23)?.unwrap_or(0) != 0,
         })
     })?;
     let mut out = Vec::new();

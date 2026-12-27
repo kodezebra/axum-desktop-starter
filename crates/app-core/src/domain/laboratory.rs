@@ -346,6 +346,12 @@ pub struct LabOrderSummary {
     pub item_count: i64,
     pub sample_count: i64,
     pub result_count: i64,
+    #[serde(default)]
+    pub invoice_status: Option<String>,
+    #[serde(default)]
+    pub invoice_balance: Option<i64>,
+    #[serde(default)]
+    pub has_billing_account: bool,
 }
 
 pub use crate::domain::laboratory_rules::{

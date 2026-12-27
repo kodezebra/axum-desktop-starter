@@ -7,10 +7,12 @@
     createLabOrder,
     createPrescription,
     encounterDetail,
+    getBillingMode,
     getEncounterBill,
     listDiagnosisCatalogue,
     listLabTests,
     listMedicines,
+    removeDiagnosis,
     signClinicalNote,
     updateClinicalNote,
     fmtDate,
@@ -20,6 +22,8 @@
     type DiagnosisCatalogueEntry,
     type NotePhrase,
     type EncounterDetail,
+    type LabOrderView,
+    type LabResult,
     type LabTest,
     type MedicineStock,
     type DoseSuggestion,
@@ -53,6 +57,11 @@
     queryKey: ['encounter-detail', store.encounterId],
     queryFn: () => encounterDetail(store.encounterId),
     enabled: !!store.encounterId,
+  }));
+  const modeQuery = createQuery(() => ({
+    queryKey: ['billing-mode'],
+    queryFn: () => getBillingMode(),
+    staleTime: 120_000,
   }));
   const detail = $derived(detailQuery.data ?? null);
   // Read-only visit-bill pill (cashier collects; this screen never does).
@@ -218,7 +227,8 @@
   const SECTIONS = [
     { id: 'note', label: 'Note' },
     { id: 'diagnoses', label: 'Diagnoses' },
-    { id: 'orders', label: 'Orders' },
+    { id: 'lab', label: 'Lab orders' },
+    { id: 'rx', label: 'Prescriptions' },
     { id: 'review', label: 'Review' },
   ] as const;
   type SectionId = (typeof SECTIONS)[number]['id'];
@@ -236,9 +246,11 @@
       ? 'note'
       : !detail.diagnoses.length
         ? 'diagnoses'
-        : detail.prescriptions.length + detail.lab_orders.length === 0
-          ? 'orders'
-          : 'review';
+        : !detail.lab_orders.length
+          ? 'lab'
+          : !detail.prescriptions.length
+            ? 'rx'
+            : 'review';
   });
 
   $effect(() => {
@@ -254,6 +266,9 @@
     }
   });
   let closeConfirmOpen = $state(false);
+  let clearRxConfirmOpen = $state(false);
+  let diagRemoveConfirmOpen = $state(false);
+  let diagRemoveTarget = $state<null | { id: string; description: string; icd10_code: string | null }>(null);
   let closingEncounter = $state(false);
   // Autosave effects must not clear drafts for an encounter loadDraft hasn't run for yet.
   let draftsLoadedFor = $state('');
@@ -330,7 +345,7 @@
         },
         key: labOrderKey,
       });
-      showToast('Lab order created');
+      showToast(modeQuery.data?.billing_mode === 'checkout' ? 'Lab order created' : 'Lab order created — sent to billing & lab');
       pickedLabTests = [];
       labReason = '';
       labPriority = 'ROUTINE';
@@ -399,6 +414,7 @@
   async function submitNote(ev: SubmitEvent | null, signAfter = false) {
     ev?.preventDefault();
     if (!store.encounterId || savingNote) return;
+    if (detail && detail.encounter.status !== 'IN_PROGRESS') return showToast('Encounter is closed', 'err');
     savingNote = true;
     const wasEditing = Boolean(editingNoteId);
     try {
@@ -419,7 +435,7 @@
         await signClinicalNote(noteId);
         showToast('Note signed');
         await loadDetail(store.encounterId);
-        goSection('orders');
+        goSection('diagnoses');
         return;
       }
       showToast(wasEditing ? 'Note updated' : 'Note added');
@@ -527,10 +543,52 @@
     assessSearch.search(q);
   }
 
-  function insertAssessment(h: DiagnosisCatalogueEntry) {
+  // Inserting a catalogue diagnosis into Assessment also records it
+  // structured — one pick, one action (no duplicate entry on the
+  // Diagnoses tab). Free-text assessment mentions stay text-only.
+  async function insertAssessment(h: DiagnosisCatalogueEntry) {
     appendNote('assessment', showIcdRefs && h.icd10_code ? `${h.description} (${h.icd10_code})` : h.description);
     assessQuery = '';
     assessSearch.invalidate();
+    if (!store.encounterId || detail?.diagnoses.some((d) => d.description.toLowerCase() === h.description.toLowerCase())) return;
+    try {
+      await diagnosisMutation.mutateAsync({
+        icd10_code: h.icd10_code ?? null,
+        description: h.description,
+        diagnosis_type: 'PROVISIONAL',
+        catalogue_id: h.id,
+        save_to_catalogue: false,
+        category: null,
+      });
+      await loadDetail(store.encounterId);
+    } catch (e) {
+      showToast(e instanceof Error ? e.message : 'Diagnosis failed', 'err');
+    }
+  }
+
+  function canRemoveDiagnosis(d: { catalogue_id: string | null; diagnosis_type: string }) {
+    return d.catalogue_id == null && d.diagnosis_type === 'PROVISIONAL';
+  }
+
+  // The draft note's assessment lines are the ones insertAssessment appends
+  // (plain description, or "description (icd10)" when showIcdRefs) — strip
+  // those. Saved notes are not rewritten.
+  function stripAssessmentLinesForDescription(description: string, icd10_code: string | null) {
+    const wanted = new Set<string>([description]);
+    if (showIcdRefs && icd10_code) wanted.add(`${description} (${icd10_code})`);
+    note = { ...note, assessment: note.assessment.split('\n').filter((l) => !wanted.has(l.trim())).join('\n') };
+  }
+
+  async function confirmRemoveDiagnosis() {
+    if (!store.encounterId || !diagRemoveTarget) return;
+    try {
+      await removeDiagnosis(store.encounterId, diagRemoveTarget.id);
+      stripAssessmentLinesForDescription(diagRemoveTarget.description, diagRemoveTarget.icd10_code);
+      diagRemoveTarget = null;
+      await loadDetail(store.encounterId);
+    } catch (e) {
+      showToast(e instanceof Error ? e.message : 'Remove failed', 'err');
+    }
   }
 
   const facilityQuery = createQuery(() => ({
@@ -542,6 +600,9 @@
 
   const signedNote = $derived(detail?.notes.some((n) => n.status === 'SIGNED') ?? false);
   const unsignedNote = $derived(detail?.notes.find((n) => n.status !== 'SIGNED') ?? null);
+  const readOnly = $derived(!!detail && detail.encounter.status !== 'IN_PROGRESS');
+  const canBilling = $derived(roleCan(store.user?.role, 'billing'));
+  const pendingLabOrders = $derived(detail?.lab_orders.filter((lo) => lo.order.status === 'ORDERED' || lo.order.status === 'IN_PROGRESS').length ?? 0);
   let signingNote = $state(false);
   async function signUnsignedNote() {
     if (!unsignedNote || signingNote) return;
@@ -730,6 +791,13 @@
   ];
   const DURATION_CHIPS = ['1 day', '3 days', '5 days', '7 days', '2 weeks', '1 month'];
   const INSTRUCTION_CHIPS = ['After food', 'Before food', 'At night', 'When in pain'];
+  // Custom (non-chip) frequency/duration/route values live in "More
+  // details" — open it automatically when any are present.
+  const rxHasCustomDetails = $derived(Boolean(
+    (rx.frequency && !FREQ_CHIPS.some((f) => f.value === rx.frequency)) ||
+    (rx.duration && !DURATION_CHIPS.includes(rx.duration)) ||
+    (rx.route && !ROUTE_CHIPS.some((r) => r.value === rx.route)),
+  ));
 
   // Diagnosis-driven suggestions (deterministic, offline): catalogue
   // wording/code keywords map to commonly indicated labs and Rx
@@ -847,7 +915,7 @@
     };
     qtyPinned = false;
     qtyEditable = false;
-    requestAnimationFrame(() => document.getElementById('co-frequency')?.focus());
+    requestAnimationFrame(() => document.getElementById('co-dose')?.focus());
   }
 
   // Soft safety nudges for the prescription form.
@@ -877,6 +945,7 @@
   async function submitDiagnosis(ev: SubmitEvent) {
     ev.preventDefault();
     if (!store.encounterId) return;
+    if (detail && detail.encounter.status !== 'IN_PROGRESS') return showToast('Encounter is closed', 'err');
     try {
       await diagnosisMutation.mutateAsync({
         icd10_code: diagnosis.icd10_code.trim() || null,
@@ -896,14 +965,18 @@
   }
 
   // Stage the form line into the basket (or save it back over the line
-  // being edited). Nothing is prescribed until Send.
+  // being edited). "Add & send" skips the basket hop for single lines.
   function submitPrescription(ev: SubmitEvent) {
     ev.preventDefault();
+    if (detail && detail.encounter.status !== 'IN_PROGRESS') return showToast('Encounter is closed', 'err');
     if (!rx.medicine_id) return showToast('Pick a medicine', 'err');
     if (!rx.frequency.trim()) return showToast('Pick how often it is taken', 'err');
     if (!rx.duration.trim()) return showToast('Pick how long it is taken', 'err');
     const qty = Number(rx.quantity);
     if (!Number.isInteger(qty) || qty <= 0) return showToast('Quantity must be a whole number above 0', 'err');
+    if (selectedMed?.quantity_remaining === 0) {
+      showToast(`No stock recorded for ${selectedMed.name} — pharmacy may not be able to dispense it`, 'err');
+    }
     const line: RxLine = {
       medicine_id: rx.medicine_id,
       medicine_name: selectedMed?.name ?? medName(rx.medicine_id),
@@ -914,12 +987,17 @@
       quantity: rx.quantity,
       instructions: rx.instructions,
     };
-    stagedRxLines =
+    const nextLines =
       editingRxIndex === null ? [...stagedRxLines, line] : stagedRxLines.map((l, i) => (i === editingRxIndex ? line : l));
+    stagedRxLines = nextLines;
     editingRxIndex = null;
     rx = blankRx();
     qtyPinned = false;
     qtyEditable = false;
+    if ((ev.submitter as HTMLButtonElement | null)?.value === 'send') {
+      void sendPrescription(nextLines);
+      return;
+    }
     requestAnimationFrame(() => document.getElementById('co-medicine')?.focus());
   }
 
@@ -961,10 +1039,11 @@
     }
   }
 
-  // Send the whole basket as ONE multi-item prescription.
-  async function sendPrescription() {
-    if (!store.encounterId || savingRx || !stagedRxLines.length) return;
-    const lines = stagedRxLines;
+  // Send the whole basket as ONE multi-item prescription. Printing is
+  // an explicit action on the sent list — never an auto-opened modal.
+  async function sendPrescription(lines: RxLine[] = stagedRxLines) {
+    if (!store.encounterId || savingRx || !lines.length) return;
+    if (detail && detail.encounter.status !== 'IN_PROGRESS') return showToast('Encounter is closed', 'err');
     try {
       const created = await rxMutation.mutateAsync({
         items: lines.map((l) => ({
@@ -984,27 +1063,6 @@
       editingRxIndex = null;
       rx = blankRx();
       await loadDetail(store.encounterId);
-      const rxView: PrescriptionView = {
-        prescription: created,
-        prescribed_by_name: null,
-        patient_number: detail?.patient.patient_number ?? '',
-        patient_name: detail ? `${detail.patient.first_name} ${detail.patient.last_name}` : '',
-        allergies: detail?.patient.allergies ?? null,
-        encounter_number: detail?.encounter.encounter_number ?? '',
-        items: lines.map((l, i) => ({
-          id: `new-${i}`,
-          prescription_id: created.id,
-          medicine_id: l.medicine_id,
-          dose: l.dose,
-          route: l.route,
-          frequency: l.frequency,
-          duration: l.duration,
-          quantity: Number(l.quantity),
-          instructions: l.instructions || null,
-          quantity_dispensed: 0,
-        })),
-      };
-      void printPrescriptionView(rxView);
     } catch (e) {
       showToast(e instanceof Error ? e.message : 'Prescription failed', 'err');
     }
@@ -1023,6 +1081,26 @@
     } finally {
       closingEncounter = false;
     }
+  }
+
+  // Latest verified result per component for an order (results are
+  // already in the encounter-detail payload — show them here instead
+  // of sending the clinician hunting through Laboratory).
+  function verifiedResults(lo: LabOrderView): LabResult[] {
+    const byComponent = new Map<string, LabResult>();
+    for (const r of lo.results) {
+      if (r.status === 'VERIFIED') byComponent.set(r.component_test_id, r);
+    }
+    return [...byComponent.values()];
+  }
+  function formatResult(r: LabResult): string {
+    if (r.value_numeric != null) return `${r.value_numeric}${r.unit_snapshot ? ` ${r.unit_snapshot}` : ''}`;
+    const parts = [r.value_code, r.value_text].filter(Boolean);
+    return parts.length ? parts.join(' — ') : '—';
+  }
+  function openLabOrder(id: string) {
+    store.selectedLabOrderId = id;
+    go('laboratory');
   }
 
   async function viewBill() {
@@ -1044,11 +1122,12 @@
 {#if !store.patient}
   <div class="card max-w-xl">
     <h3 class="mb-3 font-semibold">Consultation</h3>
-    <p class="muted mb-3">Pick a patient, then an encounter (start one from the Queue if needed).</p>
+    <p class="muted mb-3">Pick a patient, or start from today's queue.</p>
     <PatientPicker onselect={(p) => selectPatient(p)} onclear={() => selectPatient(null)} />
+    <Button class="mt-3" onclick={() => go('queue')}>Open today's queue</Button>
   </div>
 {:else}
-  <div class="card mb-4 flex flex-wrap items-end gap-3">
+  <div class="card mb-4 flex flex-wrap items-center gap-3">
     <div>
       <p class="text-lg font-semibold">
         <NameId
@@ -1075,31 +1154,55 @@
         </p>
       {/if}
     </div>
-    {#if detail?.encounter.status === 'IN_PROGRESS'}
-      <Button class="min-h-11" onclick={viewBill}>View visit bill</Button>
+    {#if store.patient?.allergies}
+      <p class="mt-1 flex items-center gap-1.5 text-xs font-semibold text-danger"><TriangleAlert size={14} aria-hidden="true" /> Allergy: {store.patient.allergies} — check before prescribing</p>
+    {/if}
+    {#if detail?.encounter.status === 'IN_PROGRESS' && canBilling}
+      <Button size="sm" onclick={viewBill}>Visit bill</Button>
     {/if}
   </div>
-  {#if store.patient?.allergies}
-    <p class="card mb-4 flex items-center gap-2 border-danger font-semibold text-danger"><TriangleAlert size={16} aria-hidden="true" /> Allergy: {store.patient.allergies} — check before prescribing</p>
-  {/if}
-  <div class="card mb-4">
-    <details>
-      <summary class="min-h-11 cursor-pointer text-sm font-semibold">Switch patient or encounter</summary>
-      <div class="mt-2 flex flex-wrap gap-3">
-        <div class="min-w-64 flex-1">
-          <PatientPicker label="Change patient" onselect={(p) => selectPatient(p)} onclear={() => selectPatient(null)} />
-        </div>
-        <div class="min-w-56">
-          <EncounterPicker />
-        </div>
+  <details class="mb-3">
+    <summary class="min-h-9 cursor-pointer text-xs font-semibold text-muted">Switch patient or encounter</summary>
+    <div class="mt-2 flex flex-wrap gap-3 rounded-lg border border-border bg-surface p-3">
+      <div class="min-w-64 flex-1">
+        <PatientPicker label="Change patient" onselect={(p) => selectPatient(p)} onclear={() => selectPatient(null)} />
       </div>
-    </details>
-  </div>
+      <div class="min-w-56">
+        <EncounterPicker />
+      </div>
+    </div>
+  </details>
 {/if}
 
 {#if error}
-  <div class="card text-danger">{error}</div>
+  <div class="card">
+    <p class="text-danger">{error}</p>
+    <div class="mt-2 flex flex-wrap gap-2">
+      <Button onclick={() => void detailQuery.refetch()}>Retry</Button>
+      <Button variant="ghost" onclick={() => go('queue')}>Go to queue</Button>
+    </div>
+  </div>
+{:else if store.encounterId && detailQuery.isPending}
+  <div class="card" role="status" aria-label="Loading encounter">
+    <p class="muted text-sm">Loading encounter…</p>
+    <div class="animate-pulse mt-3 space-y-2" aria-hidden="true">
+      <div class="bg-surface-2 h-4 w-2/3 rounded"></div>
+      <div class="bg-surface-2 h-4 w-1/2 rounded"></div>
+      <div class="bg-surface-2 h-20 rounded"></div>
+    </div>
+  </div>
 {:else if detail}
+  {#if readOnly}
+    <div class="card mb-4 flex flex-wrap items-center gap-2" role="status">
+      <span class="text-sm"><strong>Encounter closed — read-only.</strong> <span class="muted">Start a new visit from the Queue for further changes.</span></span>
+      <span class="ml-auto flex gap-2">
+        {#if pendingLabOrders > 0 && canOrderLab}
+          <Button size="sm" onclick={() => go('laboratory')}>Pending labs ({pendingLabOrders})</Button>
+        {/if}
+        <Button size="sm" onclick={() => go('queue')}>Today's queue</Button>
+      </span>
+    </div>
+  {/if}
   <div class="sticky top-0 z-20 mb-4 flex flex-wrap gap-1 rounded-lg border border-border bg-surface p-1" role="tablist" aria-label="Consultation sections">
     {#each SECTIONS as s, i (s.id)}
       {@const done =
@@ -1107,9 +1210,11 @@
           ? detail.notes.some((n) => n.status === 'SIGNED')
           : s.id === 'diagnoses'
             ? detail.diagnoses.length > 0
-            : s.id === 'orders'
-              ? detail.prescriptions.length + detail.lab_orders.length > 0
-              : false}
+            : s.id === 'lab'
+              ? detail.lab_orders.length > 0
+              : s.id === 'rx'
+                ? detail.prescriptions.length > 0
+                : false}
       <button
         type="button"
         role="tab"
@@ -1118,14 +1223,17 @@
         onclick={() => { section = s.id; sectionManual = true; }}
       >
         {#if s.id !== 'review'}
-          <span class="h-2 w-2 shrink-0 rounded-full {done ? 'bg-success' : 'bg-warning'}" aria-hidden="true"></span>
+          <span class="h-2 w-2 shrink-0 rounded-full {done ? 'bg-success' : s.id === 'note' || s.id === 'diagnoses' ? 'bg-warning' : 'bg-surface2'}" aria-hidden="true"></span>
         {/if}
         {#if done}<span aria-hidden="true">✓</span>{/if}{i + 1}. {s.label}
         {#if s.id === 'diagnoses' && detail.diagnoses.length}
           <span class="text-xs opacity-75">{detail.diagnoses.length}</span>
         {/if}
-        {#if s.id === 'orders' && detail.prescriptions.length + detail.lab_orders.length > 0}
-          <span class="text-xs opacity-75">{detail.prescriptions.length + detail.lab_orders.length}</span>
+        {#if s.id === 'lab' && detail.lab_orders.length > 0}
+          <span class="text-xs opacity-75">{detail.lab_orders.length}</span>
+        {/if}
+        {#if s.id === 'rx' && detail.prescriptions.length > 0}
+          <span class="text-xs opacity-75">{detail.prescriptions.length}</span>
         {/if}
       </button>
     {/each}
@@ -1138,14 +1246,26 @@
         {#if detail.diagnoses.length}
           <ul class="mb-3 space-y-1 text-sm">
             {#each detail.diagnoses as d (d.id)}
-              <li><span class="font-medium">{d.description}</span>{#if showIcdRefs} <span class="muted font-mono text-xs">{d.icd10_code ?? 'uncoded'}</span>{/if} <span class="muted">({d.diagnosis_type})</span></li>
+              <li><span class="font-medium">{d.description}</span>{#if showIcdRefs} <span class="muted font-mono text-xs">{d.icd10_code ?? 'uncoded'}</span>{/if} <span class="muted">({d.diagnosis_type})</span>{#if canRemoveDiagnosis(d) && !readOnly}<Button size="sm" variant="ghost" onclick={() => { diagRemoveTarget = { id: d.id, description: d.description, icd10_code: d.icd10_code }; diagRemoveConfirmOpen = true; }}>Remove</Button>{/if}</li>
             {/each}
           </ul>
+        {:else}
+          <p class="muted mb-3 text-sm">No diagnoses recorded yet.</p>
         {/if}
+        {#if !readOnly}
         <form onsubmit={submitDiagnosis} class="space-y-2">
           <Field label="Diagnosis" forId="co-description" required>
             <input id="co-description" class="input cell-input" required bind:value={diagnosis.description} placeholder="Search or type e.g. malaria…" oninput={() => { if (diagnosis.catalogue_id && diagnosis.description !== lastPickedText) diagnosis.catalogue_id = ''; searchCatalogue(diagnosis.description); }} onkeydown={onDiagKeydown} />
           </Field>
+          {#if diagnosis.description.trim().length === 1}
+            <p class="muted text-xs">Type at least 2 characters to search the catalogue — or just type the wording and add it as-is.</p>
+          {:else if catalogueSearch.loading}
+            <p class="muted text-xs" role="status">Searching catalogue…</p>
+          {:else if catalogueSearch.error}
+            <p class="flex flex-wrap items-center gap-2 text-xs text-danger" role="alert">{catalogueSearch.error} <Button size="sm" variant="ghost" onclick={() => catalogueSearch.retry()}>Retry</Button></p>
+          {:else if diagnosis.description.trim().length >= 2 && !catalogueHits.length}
+            <p class="muted text-xs">No catalogue matches — “Add diagnosis” saves the wording as typed.</p>
+          {/if}
           {#if catalogueHits.length}
             <div class="max-h-40 overflow-auto rounded-lg border border-border" role="listbox" aria-label="Diagnosis catalogue">
               {#each catalogueHits.slice(0, 8) as h, i (h.id)}
@@ -1165,6 +1285,9 @@
           </div>
           <Button type="submit"><Plus size={14} aria-hidden="true" /> Add diagnosis</Button>
         </form>
+        {:else}
+          <p class="muted text-sm" role="status">Encounter closed — diagnoses are read-only.</p>
+        {/if}
       </section>
     </div>
 
@@ -1187,8 +1310,9 @@
         {:else if noteDirty}
           <p class="muted mb-2 text-xs">Draft saved locally{draftSavedAt ? ` · ${draftSavedAt}` : ''} — restored if you leave and return.</p>
         {/if}
+        {#if !readOnly}
         <form class="space-y-2" onsubmit={(e) => void submitNote(e, (e.submitter as HTMLButtonElement | null)?.value === 'sign')} onkeydown={(e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); void submitNote(null, true); } }}>
-          <details class="rounded-lg border border-border px-3 py-2">
+          <details class="rounded-lg border border-border px-3 py-2" open>
             <summary class="cursor-pointer text-sm font-semibold">History &amp; examination <span class="muted font-normal">(from triage)</span></summary>
             <div class="mt-2 space-y-2">
           <Field label="Subjective" forId="co-subjective" hint="Tap a chip below, or type .code + space to insert a phrase.">
@@ -1210,10 +1334,15 @@
           <Field label="Assessment" forId="co-assessment">
             <textarea id="co-assessment" class="input cell-input" rows="2" placeholder="Your impression — most likely diagnoses, differentials…" bind:value={note.assessment} onkeydown={(e) => onNoteKeydown(e, 'assessment')}></textarea>
             <input class="input cell-input mt-1" placeholder="Search catalogue to insert…" aria-label="Search diagnosis catalogue to insert into assessment" bind:value={assessQuery} oninput={() => searchAssess(assessQuery)} />
+            {#if assessQuery.trim().length >= 2 && assessSearch.loading}
+              <p class="muted mt-1 text-xs" role="status">Searching catalogue…</p>
+            {:else if assessSearch.error}
+              <p class="mt-1 flex flex-wrap items-center gap-2 text-xs text-danger" role="alert">{assessSearch.error} <Button size="sm" variant="ghost" onclick={() => assessSearch.retry()}>Retry</Button></p>
+            {/if}
             {#if assessHits.length}
               <div class="mt-1 flex flex-wrap gap-1">
                 {#each assessHits.slice(0, 6) as h (h.id)}
-                  <button type="button" class="rounded-full border border-border min-h-9 px-3 text-xs hover:bg-surface2" onclick={() => insertAssessment(h)}>{h.description}{showIcdRefs && h.icd10_code ? ` (${h.icd10_code})` : ''}</button>
+                  <button type="button" class="rounded-full border border-border min-h-9 px-3 text-xs hover:bg-surface2" onclick={() => void insertAssessment(h)}>{h.description}{showIcdRefs && h.icd10_code ? ` (${h.icd10_code})` : ''}</button>
                 {/each}
               </div>
             {/if}
@@ -1226,12 +1355,16 @@
               {/each}
             </div>
           </Field>
-          <div class="flex flex-wrap gap-2">
-            <Button type="submit" value="draft" loading={savingNote}>Save draft</Button>
+          <div class="flex flex-wrap items-center gap-2">
+            
             <Button type="submit" value="sign" variant="primary" loading={savingNote}>Sign note</Button>
+            <span class="muted text-xs">Ctrl+Enter signs</span>
             {#if editingNoteId}<Button type="button" onclick={cancelEditNote}>Cancel edit</Button>{/if}
           </div>
         </form>
+        {:else}
+          <p class="muted text-sm" role="status">Encounter closed — notes are read-only.</p>
+        {/if}
         {#each (allNotesShown ? detail.notes : detail.notes.slice(-1)) as n (n.id)}
           <div class="mt-3 border-t pt-2 border-border">
             <p class="text-sm">
@@ -1242,7 +1375,7 @@
             {#if n.objective}<p class="text-sm"><strong>O:</strong> {n.objective}</p>{/if}
             {#if n.assessment}<p class="text-sm"><strong>A:</strong> {n.assessment}</p>{/if}
             {#if n.plan}<p class="text-sm"><strong>P:</strong> {n.plan}</p>{/if}
-            {#if n.status !== 'SIGNED'}
+            {#if n.status !== 'SIGNED' && !readOnly}
               <div class="mt-1 flex gap-2">
                 <Button class="min-h-10" onclick={() => startEditNote(n)}><SettingsIcon size={13} aria-hidden="true" /> Edit</Button>
                 <Button variant="primary" class="min-h-10" onclick={async () => { try { await signClinicalNote(n.id); showToast('Note signed'); await loadDetail(store.encounterId); } catch (e) { showToast(e instanceof Error ? e.message : 'Sign failed', 'err'); } }}>Sign</Button>
@@ -1258,7 +1391,7 @@
       </section>
     </div>
 
-    <div class:hidden={section !== 'orders'}>
+    <div class:hidden={section !== 'lab'}>
       <div class="space-y-4">
       {#if activeRules.some((a) => !dismissedRules.includes(a.rule.label))}
         <section class="card" aria-label="Suggested orders">
@@ -1282,19 +1415,6 @@
                   </button>
                 {/if}
               {/each}
-              {#each a.rule.meds as tpl (tpl.search)}
-                {@const med = resolveMed(tpl.search)}
-                {#if med}
-                  <button
-                    type="button"
-                    class="rounded-full border border-border min-h-9 px-3 text-xs hover:bg-surface2 {rx.medicine_id === med.id ? 'bg-accent-soft font-semibold' : ''}"
-                    aria-label={`Prefill prescription from ${med.name} template`}
-                    onclick={() => applyRxTemplate(med, tpl)}
-                  >
-                    Rx: {med.name} {tpl.frequency} · {tpl.duration}
-                  </button>
-                {/if}
-              {/each}
               <button type="button" class="btn min-h-10 min-w-10 ml-auto px-2" aria-label={`Dismiss ${a.rule.label} suggestions`} onclick={() => (dismissedRules = [...dismissedRules, a.rule.label])}>
                 <X size={13} aria-hidden="true" />
               </button>
@@ -1302,6 +1422,55 @@
           {/each}
         </section>
       {/if}
+      <section class="card">
+        <h4 class="mb-2 font-semibold">Lab orders</h4>
+        {#if detail.lab_orders.length}
+          <ul class="mb-3 space-y-1.5 text-sm">
+            {#each detail.lab_orders as lo (lo.order.id)}
+              {@const results = verifiedResults(lo)}
+              <li>
+                <span class="font-mono text-xs text-muted">{lo.order.order_number}</span> <Badge variant={badgeVariant(lo.order.status)}>{lo.order.status}</Badge>
+                <span class="block font-medium">{lo.items.map((x) => x.display_name_snapshot).join(' · ')}</span>
+                <span class="muted block text-xs">{lo.order.priority}{#if lo.order.reason} · {lo.order.reason}{/if}</span>
+                {#if results.length}
+                  <ul class="mt-1 space-y-0.5 text-xs">
+                    {#each results as r (r.id)}
+                      <li><span class="font-medium">{r.display_name_snapshot}:</span> {formatResult(r)}{#if r.flag_label} <Badge variant={badgeVariant(r.flag)}>{r.flag_label}</Badge>{/if}</li>
+                    {/each}
+                  </ul>
+                {/if}
+                {#if canOrderLab}
+                  <Button size="sm" variant="ghost" class="mt-1" onclick={() => openLabOrder(lo.order.id)}>Open in Laboratory</Button>
+                {/if}
+              </li>
+            {/each}
+          </ul>
+        {/if}
+        {#if canOrderLab && detail.encounter.status === 'IN_PROGRESS'}
+          <form onsubmit={submitLabOrder} class="space-y-2">
+            {#key detail.encounter.id}
+              <LabTestPicker bind:picked={pickedLabTests} inputId="co-lab-search" pricedOnly />
+            {/key}
+            <div>
+              <span class="label">Priority</span>
+              <SegmentedControl ariaLabel="Lab priority" size="sm" bind:value={labPriority} options={[
+                { value: 'ROUTINE', label: 'Routine' },
+                { value: 'STAT', label: 'Stat' },
+                { value: 'URGENT', label: 'Urgent' },
+              ]} />
+            </div>
+            <Field label="Reason (optional)" forId="co-lab-reason"><input id="co-lab-reason" class="input cell-input" bind:value={labReason} placeholder="e.g. fever workup" /></Field>
+            <Button variant="primary" type="submit" loading={savingLabOrder}><FlaskConical size={14} aria-hidden="true" /> {savingLabOrder ? 'Ordering…' : 'Order lab tests'}</Button>
+          </form>
+        {:else if detail.encounter.status !== 'IN_PROGRESS'}
+          <p class="muted text-sm">Encounter closed — lab orders can only be added while it is open.</p>
+        {:else}
+          <p class="muted text-sm">A clinician adds lab orders for this encounter.</p>
+        {/if}
+      </section>
+      </div>
+    </div>
+    <div class:hidden={section !== 'rx'}>
       <section class="card">
         <h4 class="mb-2 font-semibold">Prescriptions</h4>
         {#if rxDirty}
@@ -1319,7 +1488,10 @@
         {/if}
         {#if stagedRxLines.length}
           <div class="mb-3 rounded-lg border border-border p-2">
-            <p class="label">Prescription for pharmacy — not sent yet</p>
+            <div class="flex flex-wrap items-center gap-2">
+              <p class="label flex-1">Prescription for pharmacy — not sent yet</p>
+              <Button variant="ghost" size="sm" disabled={readOnly} onclick={() => (clearRxConfirmOpen = true)}>Clear basket</Button>
+            </div>
             <ul class="space-y-1.5 text-sm">
               {#each stagedRxLines as line, i (i)}
                 <li class="flex flex-wrap items-center gap-2 {i === editingRxIndex ? 'rounded bg-accent-soft px-1' : ''}">
@@ -1328,12 +1500,12 @@
                     {#if line.instructions}<span class="muted block text-xs">{line.instructions}</span>{/if}
                   </span>
                   {#if i === editingRxIndex}<Badge variant="neutral">Editing</Badge>{/if}
-                  <Button class="min-h-10" disabled={editingRxIndex !== null} onclick={() => editRxLine(i)}>Edit</Button>
-                  <button type="button" class="btn min-h-10 min-w-10 px-2" aria-label={`Remove ${line.medicine_name}`} disabled={editingRxIndex !== null} onclick={() => removeRxLine(i)}><X size={16} aria-hidden="true" /></button>
+                  <Button class="min-h-10" disabled={editingRxIndex !== null || readOnly} onclick={() => editRxLine(i)}>Edit</Button>
+                  <button type="button" class="btn min-h-10 min-w-10 px-2" aria-label={`Remove ${line.medicine_name}`} disabled={editingRxIndex !== null || readOnly} onclick={() => removeRxLine(i)}><X size={16} aria-hidden="true" /></button>
                 </li>
               {/each}
             </ul>
-            <Button variant="primary" class="mt-2 min-h-11 w-full justify-center" loading={savingRx} onclick={() => void sendPrescription()}>
+            <Button variant="primary" class="mt-2 min-h-11 w-full justify-center" loading={savingRx} disabled={readOnly} onclick={() => void sendPrescription()}>
               <Pill size={14} aria-hidden="true" /> Send to pharmacy ({stagedRxLines.length} medicine{stagedRxLines.length === 1 ? '' : 's'})
             </Button>
           </div>
@@ -1341,6 +1513,33 @@
         {#if editingRxIndex !== null}
           <p class="mb-2 text-sm" role="status">Editing line {editingRxIndex + 1} in the basket above — Save line changes below, or Cancel editing.</p>
         {/if}
+        {#if !readOnly && activeRules.some((a) => !dismissedRules.includes(a.rule.label) && a.rule.meds.some((t) => resolveMed(t.search)))}
+          <div class="mb-3 rounded-lg border border-border p-2">
+            <p class="label">Suggested for your diagnoses — tap to prefill below</p>
+            {#each activeRules.filter((a) => !dismissedRules.includes(a.rule.label)) as a (a.rule.label)}
+              <div class="mt-1.5 flex flex-wrap items-center gap-1.5">
+                <span class="text-sm font-medium">{a.rule.label}:</span>
+                {#each a.rule.meds as tpl (tpl.search)}
+                  {@const med = resolveMed(tpl.search)}
+                  {#if med}
+                    <button
+                      type="button"
+                      class="rounded-full border border-border min-h-9 px-3 text-xs hover:bg-surface2 {rx.medicine_id === med.id ? 'bg-accent-soft font-semibold' : ''}"
+                      aria-label={`Prefill prescription from ${med.name} template`}
+                      onclick={() => applyRxTemplate(med, tpl)}
+                    >
+                      {med.name} {tpl.frequency} · {tpl.duration}
+                    </button>
+                  {/if}
+                {/each}
+                <button type="button" class="btn min-h-10 min-w-10 ml-auto px-2" aria-label={`Dismiss ${a.rule.label} suggestions`} onclick={() => (dismissedRules = [...dismissedRules, a.rule.label])}>
+                  <X size={13} aria-hidden="true" />
+                </button>
+              </div>
+            {/each}
+          </div>
+        {/if}
+        {#if !readOnly}
         <form class="space-y-2" onsubmit={submitPrescription}>
           <Field label="Medicine" class="relative">
             {#if rx.medicine_id}
@@ -1359,7 +1558,7 @@
                 loading={medLoading}
                 error={medError}
                 onRetry={() => medSearch.retry()}
-                emptyText="No priced medicines match your search."
+                emptyText="No priced medicines match — medicines at UGX 0 must be priced in Pharmacy first."
                 onQueryChange={(q) => searchMedicines(q)}
                 onFocusInput={() => searchMedicines('')}
                 onSelectOption={chooseMedWithDefaults}
@@ -1416,13 +1615,10 @@
                 <span class="muted mt-1 block text-xs">Using “{rx.duration}”</span>
               {/if}
             </Field>
-            <Field label="Dispense" forId="co-quantity" required>
+            <Field label="Dispense" forId="co-quantity" required hint="Calculated from dose × frequency × duration — edit to override">
               <div class="flex items-center gap-1">
-                <input id="co-quantity" class="input cell-input font-mono" type="text" inputmode="numeric" required readonly={!qtyEditable} bind:value={rx.quantity} oninput={() => (qtyPinned = true)} />
+                <input id="co-quantity" class="input cell-input font-mono" type="text" inputmode="numeric" required bind:value={rx.quantity} oninput={() => (qtyPinned = true)} />
                 <span class="muted shrink-0 text-xs">{pluralUnit(qtyUnit)}</span>
-                {#if !qtyEditable}
-                  <button type="button" class="btn min-h-9 shrink-0 px-2" title="Override the calculated quantity" aria-label="Override the calculated quantity" onclick={() => { qtyEditable = true; qtyPinned = true; requestAnimationFrame(() => document.getElementById('co-quantity')?.focus()); }}><SettingsIcon size={13} aria-hidden="true" /></button>
-                {/if}
               </div>
               {#if suggestedQty != null}
                 <p class="muted mt-1 text-xs">
@@ -1438,7 +1634,7 @@
               {/if}
             </Field>
           </div>
-          <details class="mt-1" open={Boolean(editingRxIndex)}>
+          <details class="mt-1" open={Boolean(editingRxIndex) || rxHasCustomDetails}>
             <summary class="muted cursor-pointer text-xs">More details (custom frequency or duration, dose unit, route, instructions)</summary>
             <div class="mt-2 grid grid-cols-1 @md:grid-cols-3 gap-2">
               <Field label="Frequency (custom)" forId="co-frequency">
@@ -1480,49 +1676,17 @@
             </div>
           </details>
           <div class="flex flex-wrap gap-2">
-            <Button type="submit" variant="primary" class="min-h-11"><Pill size={14} aria-hidden="true" /> {editingRxIndex !== null ? 'Save line changes' : 'Add to prescription'}</Button>
+            <Button type="submit" value="add" variant="primary" class="min-h-11"><Pill size={14} aria-hidden="true" /> {editingRxIndex !== null ? 'Save line changes' : 'Add to prescription'}</Button>
+            {#if editingRxIndex === null}<Button type="submit" value="send" class="min-h-11">Add &amp; send</Button>{/if}
             {#if editingRxIndex !== null}<Button type="button" class="min-h-11" onclick={cancelEditRxLine}>Cancel editing</Button>{/if}
           </div>
         </form>
-      </section>
-
-      <section class="card">
-        <h4 class="mb-2 font-semibold">Lab orders</h4>
-        {#if detail.lab_orders.length}
-          <ul class="mb-3 space-y-1.5 text-sm">
-            {#each detail.lab_orders as lo (lo.order.id)}
-              <li>
-                <span class="font-mono text-xs text-muted">{lo.order.order_number}</span> <Badge variant={badgeVariant(lo.order.status)}>{lo.order.status}</Badge>
-                <span class="block font-medium">{lo.items.map((x) => x.display_name_snapshot).join(' · ')}</span>
-                <span class="muted block text-xs">{lo.order.priority}{#if lo.order.reason} · {lo.order.reason}{/if}</span>
-              </li>
-            {/each}
-          </ul>
-        {/if}
-        {#if canOrderLab && detail.encounter.status === 'IN_PROGRESS'}
-          <form onsubmit={submitLabOrder} class="space-y-2">
-            {#key detail.encounter.id}
-              <LabTestPicker bind:picked={pickedLabTests} inputId="co-lab-search" pricedOnly />
-            {/key}
-            <div>
-              <span class="label">Priority</span>
-              <SegmentedControl ariaLabel="Lab priority" size="sm" bind:value={labPriority} options={[
-                { value: 'ROUTINE', label: 'Routine' },
-                { value: 'STAT', label: 'Stat' },
-                { value: 'URGENT', label: 'Urgent' },
-              ]} />
-            </div>
-            <Field label="Reason (optional)" forId="co-lab-reason"><input id="co-lab-reason" class="input cell-input" bind:value={labReason} placeholder="e.g. fever workup" /></Field>
-            <Button variant="primary" type="submit" loading={savingLabOrder}><FlaskConical size={14} aria-hidden="true" /> {savingLabOrder ? 'Ordering…' : 'Order lab tests'}</Button>
-          </form>
-        {:else if detail.encounter.status !== 'IN_PROGRESS'}
-          <p class="muted text-sm">Encounter closed — lab orders can only be added while it is open.</p>
         {:else}
-          <p class="muted text-sm">A clinician adds lab orders for this encounter.</p>
+          <p class="muted text-sm" role="status">Encounter closed — prescriptions are read-only.</p>
         {/if}
       </section>
-      </div>
     </div>
+  </div>
 
     <div class:hidden={section !== 'review'}>
       <section class="card">
@@ -1547,22 +1711,33 @@
             <Button class="min-h-10" variant="ghost" onclick={() => goSection('diagnoses')}>Open</Button>
           </div>
           <div class="flex flex-wrap items-center gap-2">
-            <strong class="w-28 shrink-0">Prescriptions</strong>
-            <span class="min-w-0 flex-1">
-              {#if detail.prescriptions.length}
-                {#each detail.prescriptions as p, i (p.prescription.id)}{#if i > 0}, {/if}<span class="font-mono text-xs text-muted">{p.prescription.prescription_number}</span> {p.items.map((it) => `${medName(it.medicine_id)} ${it.dose}`).join(', ')} <span class="muted">({p.prescription.status})</span>{/each}
-              {:else}None prescribed{/if}
-            </span>
-            <Button class="min-h-10" variant="ghost" onclick={() => goSection('orders')}>Open</Button>
-          </div>
-          <div class="flex flex-wrap items-center gap-2">
             <strong class="w-28 shrink-0">Lab orders</strong>
             <span class="min-w-0 flex-1">
               {#if detail.lab_orders.length}
                 {#each detail.lab_orders as lo, i (lo.order.id)}{#if i > 0}, {/if}<span class="font-mono text-xs text-muted">{lo.order.order_number}</span> {lo.items.map((x) => x.display_name_snapshot).join(', ')} <span class="muted">({lo.order.status})</span>{/each}
               {:else}None ordered{/if}
             </span>
-            <Button class="min-h-10" variant="ghost" onclick={() => goSection('orders')}>Open</Button>
+            <Button class="min-h-10" variant="ghost" onclick={() => goSection('lab')}>Open</Button>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <strong class="w-28 shrink-0">Prescriptions</strong>
+            <span class="min-w-0 flex-1">
+              {#if detail.prescriptions.length}
+                {#each detail.prescriptions as p, i (p.prescription.id)}{#if i > 0}, {/if}<span class="font-mono text-xs text-muted">{p.prescription.prescription_number}</span> {p.items.map((it) => `${medName(it.medicine_id)} ${it.dose}`).join(', ')} <span class="muted">({p.prescription.status})</span>{/each}
+              {:else}None prescribed{/if}
+            </span>
+            <Button class="min-h-10" variant="ghost" onclick={() => goSection('rx')}>Open</Button>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <strong class="w-28 shrink-0">Visit bill</strong>
+            <span class="min-w-0 flex-1">
+              {#if visitBill}
+                Total {ugx(visitBill.invoice.total)} · Paid {ugx(visitBill.paid_total)} · Balance <strong>{ugx(visitBill.balance)}</strong> <span class="muted">(cashier collects)</span>
+              {:else}No charges yet{/if}
+            </span>
+            {#if canBilling}
+              <Button class="min-h-10" variant="ghost" onclick={viewBill}>Open billing</Button>
+            {/if}
           </div>
         </div>
 
@@ -1570,21 +1745,28 @@
           <p class="font-semibold">Close readiness</p>
           <ul class="mt-1 space-y-1 text-sm">
             <li>{signedNote ? '✓ Signed note on file' : '✗ Sign a note before closing'}</li>
+            <li class:text-warning={!detail.diagnoses.length}>{detail.diagnoses.length ? '✓ Diagnoses recorded' : '! No diagnoses recorded'}</li>
+            {#if stagedRxLines.length}
+              <li class="text-warning">! {stagedRxLines.length} staged medicine{stagedRxLines.length === 1 ? '' : 's'} not sent to pharmacy yet</li>
+            {/if}
+            {#if pendingLabOrders > 0}
+              <li class="muted">{pendingLabOrders} lab order{pendingLabOrders === 1 ? '' : 's'} still pending results</li>
+            {/if}
             <li>{detail.encounter.status === 'IN_PROGRESS' ? `Encounter ${detail.encounter.encounter_number} is open` : `Encounter ${detail.encounter.encounter_number} is ${detail.encounter.status}`}</li>
           </ul>
 
         </div>
       </section>
     </div>
-  </div>
 
   {#if detail.encounter.status === 'IN_PROGRESS'}
     <div class="sticky bottom-0 z-10 mt-3 flex items-center gap-2 rounded-lg border border-border bg-surface px-3 py-2 shadow-[0_-2px_8px_rgba(0,0,0,0.06)]" role="region" aria-label="Next step">
       <span class="min-w-0 flex-1 truncate text-sm">
-        {#if section === 'note'}{#if signedNote}<strong>Note signed ✓</strong> <span class="muted">· next: diagnoses</span>{:else if unsignedNote}<strong>Note saved — unsigned</strong> <span class="muted">· sign it to continue</span>{:else}<strong>Step 1 of 4 · Note</strong> <span class="muted">· assessment &amp; plan, history from triage</span>{/if}
-        {:else if section === 'diagnoses'}<strong>Step 2 of 4 · Diagnoses</strong> <span class="muted">· {detail.diagnoses.length} recorded</span>
-        {:else if section === 'orders'}<strong>Step 3 of 4 · Orders</strong> <span class="muted">· {detail.prescriptions.length + detail.lab_orders.length} placed</span>
-        {:else}<strong>Step 4 of 4 · Review &amp; close</strong> <span class="muted">· {signedNote ? 'ready to close when you are' : 'sign a note before closing'}</span>{/if}
+        {#if section === 'note'}{#if signedNote}<strong>Note signed ✓</strong> <span class="muted">· next: diagnoses</span>{:else if unsignedNote}<strong>Note saved — unsigned</strong> <span class="muted">· sign it to continue</span>{:else}<strong>Step 1 of 5 · Note</strong> <span class="muted">· assessment &amp; plan, history from triage</span>{/if}
+        {:else if section === 'diagnoses'}<strong>Step 2 of 5 · Diagnoses</strong> <span class="muted">· {detail.diagnoses.length} recorded</span>
+        {:else if section === 'lab'}<strong>Step 3 of 5 · Lab orders</strong> <span class="muted">· {detail.lab_orders.length ? `${detail.lab_orders.length} placed` : 'optional, order tests for this visit'}</span>
+        {:else if section === 'rx'}<strong>Step 4 of 5 · Prescriptions</strong> <span class="muted">· {detail.prescriptions.length ? `${detail.prescriptions.length} sent` : 'optional, prescribe medicines for this visit'}</span>
+        {:else}<strong>Step 5 of 5 · Review &amp; close</strong> <span class="muted">· {signedNote ? 'ready to close when you are' : 'sign a note before closing'}</span>{/if}
       </span>
       {#if section === 'note'}
         {#if unsignedNote && !signedNote}
@@ -1593,28 +1775,56 @@
           <Button variant="primary" class="min-h-10 shrink-0" onclick={() => goSection('diagnoses')}>Next: Diagnoses</Button>
         {/if}
       {:else if section === 'diagnoses'}
-        <Button class="min-h-10 shrink-0" onclick={() => goSection('orders')}>Next: Orders</Button>
-      {:else if section === 'orders'}
+        <Button class="min-h-10 shrink-0" onclick={() => goSection('lab')}>Next: Lab orders</Button>
+      {:else if section === 'lab'}
+        <Button class="min-h-10 shrink-0" onclick={() => goSection('rx')}>Next: Prescriptions</Button>
+      {:else if section === 'rx'}
         <Button class="min-h-10 shrink-0" onclick={() => goSection('review')}>Next: Review &amp; close</Button>
       {:else}
-        <Button class="min-h-10 shrink-0" onclick={viewBill}>View visit bill</Button>
         <Button variant="danger" class="min-h-10 shrink-0" loading={closingEncounter} disabled={!signedNote} onclick={() => (closeConfirmOpen = true)}>Close encounter</Button>
       {/if}
     </div>
   {/if}
 {:else if store.patient}
-  <p class="muted">Start an encounter from the Queue (Call → Start), then it appears here.</p>
+  <div class="card">
+    <p class="mb-3 text-sm">No open encounter for <strong>{store.patient.first_name} {store.patient.last_name}</strong>. Start a visit from the queue.</p>
+    <Button onclick={() => go('queue')}>Go to today's queue</Button>
+  </div>
 {/if}
 
 <PrintPreview bind:open={printOpen} title={printTitle} bodyHtml={printBody} docKind="invoice" facility={printFacility} />
+
 
 {#if detail}
   <AlertDialog
     bind:open={closeConfirmOpen}
     title="Close encounter?"
-    description={`Close encounter ${detail.encounter.encounter_number} for ${detail.patient.patient_number} ${detail.patient.first_name} ${detail.patient.last_name}?`}
+    description={`Close encounter ${detail.encounter.encounter_number} for ${detail.patient.patient_number} ${detail.patient.first_name} ${detail.patient.last_name}?${pendingLabOrders > 0 ? ` ${pendingLabOrders} lab order${pendingLabOrders === 1 ? '' : 's'} still pending results.` : ''}${stagedRxLines.length ? ` ${stagedRxLines.length} staged medicine${stagedRxLines.length === 1 ? '' : 's'} not sent to pharmacy.` : ''}`}
     confirmLabel="Close encounter"
     danger
     onConfirm={() => void close()}
+  />
+  <AlertDialog
+    bind:open={diagRemoveConfirmOpen}
+    title="Remove diagnosis?"
+    description={`Remove provisional diagnosis "${diagRemoveTarget?.description ?? ''}"?`}
+    confirmLabel="Remove"
+    danger
+    onConfirm={() => void confirmRemoveDiagnosis()}
+  />
+  <AlertDialog
+    bind:open={clearRxConfirmOpen}
+    title="Clear staged prescriptions?"
+    description="Remove all medicines staged in the basket for this visit? Prescriptions already sent to pharmacy are not affected."
+    confirmLabel="Clear basket"
+    danger
+    onConfirm={() => {
+      stagedRxLines = [];
+      editingRxIndex = null;
+      rx = blankRx();
+      qtyPinned = false;
+      qtyEditable = false;
+      if (store.encounterId) localStorage.removeItem(`rx-lines-draft-${store.encounterId}`);
+    }}
   />
 {/if}

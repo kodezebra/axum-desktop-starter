@@ -1,0 +1,120 @@
+<script lang="ts">
+  import { ugx, type LabOrderSummary } from '../../lib/api';
+  import Badge, { badgeVariant } from '../../lib/components/ui/Badge.svelte';
+  import Button from '../../lib/components/ui/Button.svelte';
+  import SearchInput from '../../lib/components/ui/SearchInput.svelte';
+  import { FlaskConical, Plus } from 'lucide-svelte';
+
+  let {
+    orders,
+    loading,
+    onopen,
+    onneworder,
+  }: {
+    orders: LabOrderSummary[];
+    loading: boolean;
+    onopen: (id: string) => void;
+    onneworder: () => void;
+  } = $props();
+
+  let statusFilter = $state('OPEN');
+  let orderSearch = $state('');
+
+  const STATUS_FILTERS = [
+    { value: 'OPEN', label: 'To do' },
+    { value: 'ORDERED', label: 'Waiting sample' },
+    { value: 'IN_PROGRESS', label: 'In progress' },
+    { value: 'COMPLETED', label: 'Completed' },
+    { value: 'CANCELLED', label: 'Cancelled' },
+    { value: '', label: 'All' },
+  ];
+
+  const statusCounts = $derived({
+    OPEN: orders.filter((o) => o.order.status === 'ORDERED' || o.order.status === 'IN_PROGRESS').length,
+    '': orders.length,
+    ORDERED: orders.filter((o) => o.order.status === 'ORDERED').length,
+    IN_PROGRESS: orders.filter((o) => o.order.status === 'IN_PROGRESS').length,
+    COMPLETED: orders.filter((o) => o.order.status === 'COMPLETED').length,
+    CANCELLED: orders.filter((o) => o.order.status === 'CANCELLED').length,
+  });
+
+  const filteredOrders = $derived.by(() => {
+    const q = orderSearch.trim().toLowerCase();
+    return orders.filter(
+      (o) =>
+        (statusFilter === 'OPEN'
+          ? o.order.status === 'ORDERED' || o.order.status === 'IN_PROGRESS'
+          : !statusFilter || o.order.status === statusFilter) &&
+        (!q || `${o.patient_name} ${o.patient_number} ${o.order.order_number}`.toLowerCase().includes(q)),
+    );
+  });
+</script>
+
+<section class="card">
+  <div class="mb-3 flex flex-wrap items-center gap-2">
+    <h3 class="font-semibold">Orders</h3>
+    <span class="muted text-sm">{filteredOrders.length} shown</span>
+    <SearchInput
+      cell
+      class="ml-auto w-full sm:w-64"
+      placeholder="Search patient or order no…"
+      aria-label="Search orders"
+      clearLabel="Clear order search"
+      bind:value={orderSearch}
+    />
+  </div>
+  <div class="mb-3 flex flex-wrap gap-2" role="group" aria-label="Filter orders by status">
+    {#each STATUS_FILTERS as f (f.value)}
+      <Button
+        class="min-h-11"
+        variant={statusFilter === f.value ? 'primary' : 'secondary'}
+        pressed={statusFilter === f.value}
+        onclick={() => (statusFilter = f.value)}
+      >
+        {f.label} · {statusCounts[f.value as keyof typeof statusCounts]}
+      </Button>
+    {/each}
+  </div>
+  <div class="flex flex-col gap-2" aria-label="Lab orders">
+    {#each filteredOrders as o (o.order.id)}
+      <button
+        type="button"
+        class="btn min-h-[60px] w-full justify-start gap-3 px-4 py-2 text-left"
+        onclick={() => onopen(o.order.id)}
+      >
+        <span class="min-w-0 flex-1 leading-tight">
+          <span class="block truncate text-[15px] font-semibold" title={`${o.order.order_number} · ${o.patient_number}`}>
+            {o.patient_name}
+          </span>
+          <span class="block truncate font-mono text-xs opacity-75">
+            {o.order.order_number} · {o.patient_number}
+          </span>
+        </span>
+        <span class="muted hidden shrink-0 text-xs md:inline">
+          {o.result_count}/{o.item_count} results · {o.order.priority}
+        </span>
+        {#if o.has_billing_account}
+          <Badge variant="neutral" class="shrink-0">Account</Badge>
+        {:else if (o.invoice_balance ?? 0) > 0}
+          <Badge variant="warn" class="shrink-0">Unpaid · {ugx(o.invoice_balance!)}</Badge>
+        {:else if o.invoice_status === 'PAID'}
+          <Badge variant="ok" class="shrink-0">Paid</Badge>
+        {/if}
+        <Badge variant={badgeVariant(o.order.status)} class="shrink-0">{o.order.status}</Badge>
+      </button>
+    {/each}
+    {#if loading}
+      <p class="muted py-6 text-center text-sm">Loading orders…</p>
+    {:else if !filteredOrders.length}
+      <div class="flex flex-col items-center gap-3 py-10 text-center">
+        <FlaskConical size={28} class="muted" aria-hidden="true" />
+        <p class="muted text-sm">No orders match.</p>
+        {#if !orders.length}
+          <Button variant="primary" class="min-h-11" onclick={onneworder}>
+            <Plus size={14} aria-hidden="true" /> New order
+          </Button>
+        {/if}
+      </div>
+    {/if}
+  </div>
+</section>

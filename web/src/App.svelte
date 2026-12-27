@@ -144,6 +144,8 @@
     const onExpired = () => {
       if (store.user) {
         store.user = null;
+        // Never let one role's cached queries appear for the next login.
+        queryClient.clear();
         showToast('Session expired — please sign in again', 'err');
         void boot();
       }
@@ -248,6 +250,7 @@
 
   async function doLogout() {
     await apiLogout();
+    queryClient.clear();
     store.user = null;
     store.patient = null;
     store.encounterId = '';
@@ -410,7 +413,6 @@
     screen={store.screen}
     summary={summaryQuery.data ?? null}
     online={store.online}
-    patient={store.patient}
     toasts={store.toasts}
     onNavigate={(screen) => { void loadScreenComponent(screen); go(screen); }}
     onHelp={(slug) => { void loadScreenComponent('help'); go('help', slug ?? store.helpSlug); }}

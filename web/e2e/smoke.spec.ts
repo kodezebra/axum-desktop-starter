@@ -78,6 +78,8 @@ test('reception: register patient and add walk-in to queue', async ({ page }) =>
   await page.locator('#main-content button', { hasText: 'New patient' }).click();
   await page.locator('#pf-first-name').fill('Reception');
   await page.locator('#pf-last-name').fill('Tester');
+  await page.getByLabel('Sex').click();
+  await page.getByRole('option', { name: 'Female' }).click();
   await page.getByRole('button', { name: 'Register', exact: true }).click();
   await expect(page.locator('table').getByText('Tester')).toBeVisible();
 

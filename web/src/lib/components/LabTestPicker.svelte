@@ -60,7 +60,9 @@
   {error}
   onRetry={() => labSearch.retry()}
   ariaLabel="Search lab tests"
-  emptyText={pricedOnly ? 'No priced tests match your search.' : 'No tests match your search.'}
+  emptyText={pricedOnly
+    ? 'No priced tests match. Set a price in Laboratory → Catalogue & prices first.'
+    : 'No tests match your search.'}
   onQueryChange={(q) => search(q)}
   onFocusInput={() => search('')}
 />

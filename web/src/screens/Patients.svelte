@@ -11,12 +11,14 @@
     type Encounter,
     type Patient,
   } from '../lib/api';
-  import { go, selectPatient, showToast, store } from '../lib/store.svelte';
+  import { go, roleCan, selectPatient, showToast, store } from '../lib/store.svelte';
+import SearchInput from '../lib/components/ui/SearchInput.svelte';
   import { createQuery, keepPreviousData, useQueryClient } from '@tanstack/svelte-query';
   import Dialog from '../lib/components/ui/Dialog.svelte';
-  import { Plus, Settings as SettingsIcon } from 'lucide-svelte';
+  import { Plus, Settings as SettingsIcon, TriangleAlert } from 'lucide-svelte';
   import DatePicker from '../lib/components/ui/DatePicker.svelte';
   import Select from '../lib/components/ui/Select.svelte';
+  import SegmentedControl from '../lib/components/ui/SegmentedControl.svelte';
   import AlertDialog from '../lib/components/ui/AlertDialog.svelte';
   import CommandPicker, { type CommandOption } from '../lib/components/CommandPicker.svelte';
   import Button from '../lib/components/ui/Button.svelte';
@@ -54,7 +56,7 @@
     first_name: '',
     middle_name: '',
     last_name: '',
-    sex: 'F',
+    sex: '',
     date_of_birth: '',
     dob_estimated: false,
     phone: '',
@@ -69,6 +71,8 @@
   let initialForm = $state(blankForm());
   let ageYears = $state('');
   let ageMonths = $state('');
+  let useAge = $state(false);
+  let moreOpen = $state(false);
   const ageFromDob = $derived.by(() => {
     const dob = form.date_of_birth;
     if (!dob) return '';
@@ -88,6 +92,19 @@
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   }
   const isDirty = $derived(JSON.stringify(form) !== JSON.stringify(initialForm));
+  const todayLocal = (() => {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  })();
+
+  function setDobMode(byAge: boolean) {
+    useAge = byAge;
+    if (byAge) form.date_of_birth = '';
+    else {
+      ageYears = '';
+      ageMonths = '';
+    }
+  }
 
   // Allergies/chronic conditions: CommandPicker multi-select (same
   // pattern as the medicine/lab pickers) over the known lists, with
@@ -131,6 +148,7 @@
   });
 
   const opt = (v: string) => (v.trim() ? v.trim() : null);
+  const sexLabel = (v: string) => ({ F: 'Female', M: 'Male', U: 'Unknown' } as Record<string, string>)[v] ?? v;
 
   const patientsQuery = createQuery(() => ({
     queryKey: ['patients', query, showArchived],
@@ -139,6 +157,18 @@
     placeholderData: keepPreviousData,
   }));
   const patients = $derived(patientsQuery.data ?? []);
+  // Duplicate guard while typing a new patient's name (same search API the
+  // patient picker uses — no extra endpoint or schema).
+  const nameHint = $derived(
+    (form.last_name.trim().length >= 3 ? form.last_name : form.first_name).trim(),
+  );
+  const duplicateQuery = createQuery(() => ({
+    queryKey: ['patients', nameHint, false],
+    queryFn: () => listPatients(nameHint),
+    enabled: dialogOpen && !editing && nameHint.length >= 3,
+    staleTime: 10_000,
+  }));
+  const possibleDuplicates = $derived((duplicateQuery.data ?? []).slice(0, 3));
   async function load() {
     await qc.invalidateQueries({ queryKey: ['patients'] });
   }
@@ -152,7 +182,16 @@
   }));
   const encounters = $derived(encountersQuery.data ?? []);
 
-  function loadEncounters(p: Patient) {
+  const canQueue = $derived(roleCan(store.user?.role, 'queue'));
+  const canConsult = $derived(roleCan(store.user?.role, 'consultation'));
+
+  function queuePatient(p: Patient) {
+    selectPatient(p);
+    store.walkinOpen = true;
+    go('queue');
+  }
+
+  function selectForWork(p: Patient) {
     selectPatient(p);
   }
 
@@ -162,6 +201,8 @@
     initialForm = blankForm();
     ageYears = '';
     ageMonths = '';
+    useAge = false;
+    moreOpen = false;
     allergyPicked = [];
     chronicPicked = [];
     dialogOpen = true;
@@ -188,6 +229,8 @@
     chronicPicked = parseList(p.chronic_conditions);
     ageYears = '';
     ageMonths = '';
+    useAge = !p.date_of_birth;
+    moreOpen = Boolean(p.allergies || p.blood_group || p.chronic_conditions || p.address || p.next_of_kin || p.next_of_kin_phone);
     initialForm = { ...form, allergies: allergyPicked.join(', '), chronic_conditions: chronicPicked.join(', ') };
     dialogOpen = true;
   }
@@ -281,7 +324,7 @@
 <div>
   <div class="card">
     <div class="mb-3 flex items-center gap-2">
-      <input class="input" placeholder="Search name or patient number (e.g. PT-000124)…" bind:value={query} />
+      <SearchInput class="w-full sm:w-80" placeholder="Search name or patient number (e.g. PT-000124)…" aria-label="Search patients" clearLabel="Clear patient search" bind:value={query} />
       <label class="flex shrink-0 items-center gap-1.5 text-sm"><input type="checkbox" bind:checked={showArchived} /> Show archived</label>
       <Button onclick={startNew}><Plus size={14} aria-hidden="true" /> New patient</Button>
     </div>
@@ -292,19 +335,27 @@
           {#each patients as p (p.id)}
             <tr class:font-semibold={store.patient?.id === p.id} class:opacity-60={Boolean(p.archived_at)}>
               <td>
-                <NameId
-                  name={`${p.first_name} ${p.middle_name ?? ''} ${p.last_name}`}
-                  id={p.patient_number}
-                  facts={[
-                    `${p.sex}${p.date_of_birth ? ` · DOB ${p.dob_estimated ? '~' : ''}${p.date_of_birth}` : ''}`,
-                    p.phone ? `Phone ${p.phone}` : null,
-                    p.blood_group ? `Blood group ${p.blood_group}` : null,
-                    p.allergies ? `Allergy: ${p.allergies}` : null,
-                  ]}
-                />
+                <span class="flex flex-wrap items-center gap-1.5">
+                  <NameId
+                    name={`${p.first_name} ${p.middle_name ?? ''} ${p.last_name}`}
+                    id={p.patient_number}
+                    facts={[
+                      sexLabel(p.sex),
+                      p.date_of_birth ? `DOB ${p.dob_estimated ? 'approx. ' : ''}${p.date_of_birth}` : null,
+                      p.phone ? `Phone ${p.phone}` : null,
+                      p.blood_group ? `Blood group ${p.blood_group}` : null,
+                      p.allergies ? `Allergy: ${p.allergies}` : null,
+                    ]}
+                  />
+                  {#if p.allergies}
+                    <span class="inline-flex items-center gap-1 rounded-full border border-danger px-1.5 py-0.5 text-[11px] font-semibold text-danger" title={`Allergy: ${p.allergies}`}>
+                      <TriangleAlert size={11} aria-hidden="true" /> Allergy<span class="sr-only">: {p.allergies}</span>
+                    </span>
+                  {/if}
+                </span>
               </td>
-              <td>{p.sex}</td>
-              <td>{p.date_of_birth ? `${p.dob_estimated ? '~' : ''}${p.date_of_birth}` : '—'}</td>
+              <td>{sexLabel(p.sex)}</td>
+              <td>{p.date_of_birth ? `${p.dob_estimated ? 'approx. ' : ''}${p.date_of_birth}` : '—'}</td>
               <td>{p.phone ?? '—'}</td>
               <td>{p.blood_group ?? '—'}</td>
               <td class="whitespace-nowrap">
@@ -312,13 +363,16 @@
                   <span class="muted mr-1 text-xs font-semibold">Archived</span>
                   <Button size="sm" onclick={() => void submitRestore(p)}>Restore</Button>
                 {:else}
-                  <Button onclick={() => loadEncounters(p)}>Open</Button>
+                  {#if !canConsult && canQueue}
+                    <Button onclick={() => queuePatient(p)}>Add to queue</Button>
+                  {:else}
+                    <Button onclick={() => selectForWork(p)}>{canConsult ? 'Open' : 'Select'}</Button>
+                  {/if}
                   <Button size="sm" onclick={() => startEdit(p)}><SettingsIcon size={13} aria-hidden="true" /> Edit</Button>
                   <Button size="sm" variant="ghost" onclick={() => { archiveFor = p; archiveOpen = true; }}>Archive</Button>
                 {/if}
               </td>
             </tr>
-            {#if p.allergies}<tr><td class="text-danger" colspan="6">Allergy: {p.allergies}</td></tr>{/if}
           {/each}
           {#if !patients.length}<tr><td colspan="6" class="muted">No patients found.</td></tr>{/if}
         </tbody>
@@ -327,35 +381,37 @@
 
     {#if store.patient}
       <div class="mt-4 border-t pt-3 border-border">
-        <h4 class="font-semibold">
-          <NameId
-            name={`${store.patient.first_name} ${store.patient.last_name}`}
-            id={store.patient.patient_number}
-            facts={[
-              store.patient.blood_group ? `Blood group ${store.patient.blood_group}` : null,
-              store.patient.allergies ? `Allergy: ${store.patient.allergies}` : null,
-              store.patient.chronic_conditions,
-            ]}
-          />
-        </h4>
-        <p class="muted text-sm">
-          {store.patient.blood_group ?? 'Blood group not recorded'}
-          {#if store.patient.allergies} · <span class="text-danger">Allergy: {store.patient.allergies}</span>{/if}
-          {#if store.patient.chronic_conditions} · {store.patient.chronic_conditions}{/if}
-        </p>
-        <p class="label mt-2">Past encounters</p>
-        {#if encounters.length}
-          <ul class="space-y-1 text-sm">
-            {#each encounters as e (e.id)}
-              <li>
-                <Button onclick={() => { store.encounterId = e.id; go('consultation'); }}>
-                  {fmtDate(e.started_at)} · {e.status}
-                </Button>
-              </li>
-            {/each}
-          </ul>
-        {:else}
-          <p class="muted text-sm">No encounters yet. Add the patient to the queue to start one.</p>
+        <div class="flex flex-wrap items-center gap-2">
+          <h4 class="font-semibold">
+            <NameId
+              name={`${store.patient.first_name} ${store.patient.last_name}`}
+              id={store.patient.patient_number}
+              facts={[
+                store.patient.blood_group ? `Blood group ${store.patient.blood_group}` : null,
+                store.patient.allergies ? `Allergy: ${store.patient.allergies}` : null,
+                store.patient.chronic_conditions,
+              ]}
+            />
+          </h4>
+          {#if !canConsult && canQueue}
+            <Button class="ml-auto" onclick={() => queuePatient(store.patient!)}>Add to queue</Button>
+          {/if}
+        </div>
+        {#if canConsult}
+          <p class="label mt-2">Past encounters</p>
+          {#if encounters.length}
+            <ul class="space-y-1 text-sm">
+              {#each encounters as e (e.id)}
+                <li>
+                  <Button onclick={() => { store.encounterId = e.id; go('consultation'); }}>
+                    {fmtDate(e.started_at)} · {e.status}
+                  </Button>
+                </li>
+              {/each}
+            </ul>
+          {:else}
+            <p class="muted text-sm">No encounters yet. Add the patient to the queue to start one.</p>
+          {/if}
         {/if}
       </div>
     {/if}
@@ -371,79 +427,103 @@
   <Dialog bind:open={dialogOpen} placement="right" dirty={isDirty} title={editing ? `Edit ${editing.first_name} ${editing.last_name}` : 'Register patient'} footer={patientFooter}>
   <form id="patient-form" onsubmit={submit}>
     <div class="space-y-4">
-      <section>
-        <h4 class="mb-2 font-semibold">Identity</h4>
-        <div class="space-y-2">
-          <div class="grid grid-cols-1 @sm:grid-cols-2 gap-2">
-            <Field label="First name" forId="pf-first-name" required><input id="pf-first-name" class="input" required bind:value={form.first_name} /></Field>
-            <Field label="Middle name" forId="pf-middle-name"><input id="pf-middle-name" class="input" bind:value={form.middle_name} /></Field>
+      <section class="space-y-2">
+        <h4 class="font-semibold">Essentials</h4>
+        <div class="grid grid-cols-1 @sm:grid-cols-2 gap-2">
+          <Field label="First name" forId="pf-first-name" required><input id="pf-first-name" class="input" required bind:value={form.first_name} /></Field>
+          <Field label="Last name" forId="pf-last-name" required><input id="pf-last-name" class="input" required bind:value={form.last_name} /></Field>
+        </div>
+        {#if !editing && possibleDuplicates.length}
+          <div class="rounded-lg border border-warning bg-accent-soft p-2 text-xs">
+            <p class="mb-1 flex items-center gap-1 font-semibold"><TriangleAlert size={13} aria-hidden="true" /> Possible existing records — check before registering a duplicate:</p>
+            <ul class="space-y-1">
+              {#each possibleDuplicates as d (d.id)}
+                <li class="flex flex-wrap items-center gap-2">
+                  <span class="font-medium">{d.first_name} {d.last_name}</span>
+                  <span class="muted font-mono">{d.patient_number}</span>
+                  <Button size="sm" variant="ghost" class="ml-auto" onclick={() => { selectPatient(d); dialogOpen = false; showToast(`Selected existing patient ${d.first_name} ${d.last_name}`); }}>Use this patient</Button>
+                </li>
+              {/each}
+            </ul>
           </div>
-          <div class="grid grid-cols-1 @sm:grid-cols-2 gap-2">
-            <Field label="Last name" forId="pf-last-name" required><input id="pf-last-name" class="input" required bind:value={form.last_name} /></Field>
-            <Field label="Sex" required><Select ariaLabel="Sex" bind:value={form.sex} options={['F', 'M', 'U'].map((v) => ({ value: v, label: v }))} /></Field>
-          </div>
-          <div class="grid grid-cols-1 @sm:grid-cols-2 gap-2">
-            <Field label="Date of birth"><DatePicker bind:value={form.date_of_birth} label="Date of birth" maxValue={new Date().toISOString().slice(0, 10)} /></Field>
-            <Field label="Age" forId="pf-age" hint={form.date_of_birth ? 'Calculated from the date of birth' : 'Use when the date of birth is unknown'}>
-              {#if form.date_of_birth}
-                <input id="pf-age" class="input" disabled value={ageFromDob} />
-              {:else}
-                <div class="flex gap-2">
-                  <input class="input" inputmode="numeric" placeholder="Years" aria-label="Age in years" bind:value={ageYears} />
-                  <input class="input" inputmode="numeric" placeholder="Months" aria-label="Age in months" bind:value={ageMonths} />
-                </div>
-              {/if}
-            </Field>
-          </div>
-          <div class="grid grid-cols-1 @sm:grid-cols-2 gap-2">
-            <Field label="Phone" forId="pf-phone"><input id="pf-phone" class="input" bind:value={form.phone} /></Field>
+        {/if}
+        <div class="grid grid-cols-1 @sm:grid-cols-2 gap-2">
+          <Field label="Sex" required>
+            <Select required allowEmpty placeholder="Select sex" ariaLabel="Sex" bind:value={form.sex} options={[
+              { value: 'F', label: 'Female' },
+              { value: 'M', label: 'Male' },
+              { value: 'U', label: 'Unknown' },
+            ]} />
+          </Field>
+          <Field label="Phone" forId="pf-phone"><input id="pf-phone" class="input" bind:value={form.phone} /></Field>
+        </div>
+        <div>
+          <span class="label">Date of birth</span>
+          <div class="mt-1">
+            <SegmentedControl size="sm" ariaLabel="Date of birth or age" value={useAge ? 'age' : 'dob'} onchange={(v) => setDobMode(v === 'age')} options={[
+              { value: 'dob', label: 'Date of birth' },
+              { value: 'age', label: 'Age only' },
+            ]} />
           </div>
         </div>
-      </section>
-      <section>
-        <h4 class="mb-2 font-semibold">Clinical safety</h4>
-        <div class="space-y-2">
-          <Field label="Allergies" forId="pf-allergies" hint="Pick from the list or add your own — shown in red on the patient banner everywhere">
-            <CommandPicker
-              mode="multi"
-              bind:picked={allergyPicked}
-              options={allergyOptions}
-              inputId="pf-allergies"
-              placeholder="Search allergens…"
-              ariaLabel="Allergies"
-              emptyText="No allergens match."
-              onQueryChange={(q) => (allergyQuery = q)}
-              onSelectOption={(o) => onListSelect(() => allergyPicked, (v) => (allergyPicked = v), o)}
-            />
+        {#if useAge}
+          <div class="flex gap-2">
+            <input class="input" inputmode="numeric" placeholder="Years" aria-label="Age in years" bind:value={ageYears} />
+            <input class="input" inputmode="numeric" placeholder="Months" aria-label="Age in months" bind:value={ageMonths} />
+          </div>
+          <p class="muted text-xs">An approximate date of birth will be recorded from this age.</p>
+        {:else}
+          <Field label="Birth date" hint={ageFromDob ? `Age: ${ageFromDob}` : undefined}>
+            <DatePicker bind:value={form.date_of_birth} label="Date of birth" maxValue={todayLocal} />
           </Field>
-          <div class="grid grid-cols-1 @sm:grid-cols-2 gap-2">
-            <Field label="Blood group"><Select allowEmpty ariaLabel="Blood group" bind:value={form.blood_group} options={[{ value: '', label: '—' }, ...['O+', 'O-', 'A+', 'A-', 'B+', 'B-', 'AB+', 'AB-'].map((v) => ({ value: v, label: v }))]} /></Field>
-            <Field label="Chronic conditions" forId="pf-chronic">
+        {/if}
+      </section>
+      <details class="rounded-lg border border-border" bind:open={moreOpen}>
+        <summary class="cursor-pointer px-3 py-2 text-sm font-semibold">More details <span class="muted font-normal">(optional — safety, contact, next of kin)</span></summary>
+        <div class="space-y-4 border-t border-border p-3">
+          <section class="space-y-2">
+            <h4 class="font-semibold">Clinical safety</h4>
+            <Field label="Allergies" forId="pf-allergies" hint="Pick from the list or add your own — shown in red on the patient banner everywhere">
               <CommandPicker
                 mode="multi"
-                bind:picked={chronicPicked}
-                options={chronicOptions}
-                inputId="pf-chronic"
-                placeholder="Search conditions…"
-                ariaLabel="Chronic conditions"
-                emptyText="No conditions match."
-                onQueryChange={(q) => (chronicQuery = q)}
-                onSelectOption={(o) => onListSelect(() => chronicPicked, (v) => (chronicPicked = v), o)}
+                bind:picked={allergyPicked}
+                options={allergyOptions}
+                inputId="pf-allergies"
+                placeholder="Search allergens…"
+                ariaLabel="Allergies"
+                emptyText="No allergens match."
+                onQueryChange={(q) => (allergyQuery = q)}
+                onSelectOption={(o) => onListSelect(() => allergyPicked, (v) => (allergyPicked = v), o)}
               />
             </Field>
-          </div>
+            <div class="grid grid-cols-1 @sm:grid-cols-2 gap-2">
+              <Field label="Blood group"><Select allowEmpty ariaLabel="Blood group" bind:value={form.blood_group} options={[{ value: '', label: '—' }, ...['O+', 'O-', 'A+', 'A-', 'B+', 'B-', 'AB+', 'AB-'].map((v) => ({ value: v, label: v }))]} /></Field>
+              <Field label="Chronic conditions" forId="pf-chronic">
+                <CommandPicker
+                  mode="multi"
+                  bind:picked={chronicPicked}
+                  options={chronicOptions}
+                  inputId="pf-chronic"
+                  placeholder="Search conditions…"
+                  ariaLabel="Chronic conditions"
+                  emptyText="No conditions match."
+                  onQueryChange={(q) => (chronicQuery = q)}
+                  onSelectOption={(o) => onListSelect(() => chronicPicked, (v) => (chronicPicked = v), o)}
+                />
+              </Field>
+            </div>
+          </section>
+          <section class="space-y-2">
+            <h4 class="font-semibold">Contact & next of kin</h4>
+            <Field label="Middle name" forId="pf-middle-name"><input id="pf-middle-name" class="input" bind:value={form.middle_name} /></Field>
+            <Field label="Address" forId="pf-address"><input id="pf-address" class="input" bind:value={form.address} /></Field>
+            <div class="grid grid-cols-1 @sm:grid-cols-2 gap-2">
+              <Field label="Next of kin" forId="pf-next-of-kin"><input id="pf-next-of-kin" class="input" bind:value={form.next_of_kin} /></Field>
+              <Field label="Kin phone" forId="pf-next-of-kin-phone"><input id="pf-next-of-kin-phone" class="input" bind:value={form.next_of_kin_phone} /></Field>
+            </div>
+          </section>
         </div>
-      </section>
-      <section>
-        <h4 class="mb-2 font-semibold">Contact & next of kin</h4>
-        <div class="space-y-2">
-          <Field label="Address" forId="pf-address"><input id="pf-address" class="input" bind:value={form.address} /></Field>
-          <div class="grid grid-cols-1 @sm:grid-cols-2 gap-2">
-            <Field label="Next of kin" forId="pf-next-of-kin"><input id="pf-next-of-kin" class="input" bind:value={form.next_of_kin} /></Field>
-            <Field label="Kin phone" forId="pf-next-of-kin-phone"><input id="pf-next-of-kin-phone" class="input" bind:value={form.next_of_kin_phone} /></Field>
-          </div>
-        </div>
-      </section>
+      </details>
     </div>
   </form>
   </Dialog>

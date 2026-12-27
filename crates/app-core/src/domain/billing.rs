@@ -78,6 +78,14 @@ pub struct InvoiceView {
     pub paid_total: i64,
     /// `total - paid_total`, computed.
     pub balance: i64,
+    /// First not-fully-paid charge step (consultation / lab / medicine),
+    /// so the cashier list can say what the balance is for. Computed.
+    #[serde(default)]
+    pub next_due_type: Option<String>,
+    #[serde(default)]
+    pub next_due_label: Option<String>,
+    #[serde(default)]
+    pub next_due_amount: i64,
 }
 
 fn default_show_icd_refs() -> bool {

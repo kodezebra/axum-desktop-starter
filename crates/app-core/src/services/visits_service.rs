@@ -251,6 +251,12 @@ impl VisitsService {
         Ok(entry)
     }
 
+    /// Latest vitals recorded at triage for a queue entry, if any.
+    pub fn latest_triage_vitals(&self, queue_id: Uuid) -> Result<Option<TriageVitals>> {
+        let db = self.db.lock().expect("db lock poisoned");
+        Ok(visits_repo::list_triage_vitals(&db, queue_id)?.pop())
+    }
+
     /// Record vitals (+ optional chief complaint) at triage against
     /// the queue entry. No encounter exists yet: the clinician's
     /// Start creates it and adopts these rows (see `start_queue`).
@@ -348,12 +354,59 @@ impl VisitsService {
         queue_repo::list_queue_day(&db, date.unwrap_or(&today))
     }
 
+    /// Update priority and/or department while a patient is still active
+    /// in the queue (waiting, called or triaged).
+    pub fn update_queue_entry(
+        &self,
+        id: Uuid,
+        priority: Option<String>,
+        department: Option<String>,
+        actor: &str,
+    ) -> Result<QueueEntry> {
+        let db = self.db.lock().expect("db lock poisoned");
+        let entry = queue_repo::require_queue(&db, id)?;
+        if entry.status != QUEUE_WAITING
+            && entry.status != QUEUE_CALLED
+            && entry.status != crate::domain::clinical::QUEUE_TRIAGED
+        {
+            return Err(AppError::validation(
+                "only an active queue entry can be edited",
+            ));
+        }
+        let next_priority = priority
+            .map(|p| p.trim().to_ascii_uppercase())
+            .filter(|p| !p.is_empty())
+            .unwrap_or_else(|| entry.priority.clone());
+        if !["NORMAL", "URGENT", "EMERGENCY"].contains(&next_priority.as_str()) {
+            return Err(AppError::validation("unknown queue priority"));
+        }
+        let next_department = department
+            .map(|d| d.trim().to_string())
+            .filter(|d| !d.is_empty())
+            .unwrap_or_else(|| entry.department.clone());
+        if next_department.len() > 80 {
+            return Err(AppError::validation("department must be 80 characters or fewer"));
+        }
+        queue_repo::update_queue_entry(&db, id, &next_priority, Some(&next_department))?;
+        support::audit(
+            &db,
+            actor,
+            "QUEUE_UPDATED",
+            "queue_entry",
+            &id.to_string(),
+            Some(format!("{} · {}", next_priority, next_department)),
+        )?;
+        queue_repo::require_queue(&db, id)
+    }
+
     pub fn call_queue(&self, id: Uuid, actor: &str) -> Result<QueueEntry> {
         let db = self.db.lock().expect("db lock poisoned");
         let entry = queue_repo::require_queue(&db, id)?;
-        if entry.status != QUEUE_WAITING {
+        // CALLED may be re-called (announce again) and updates called_at;
+        // other statuses cannot be called from the waiting room.
+        if entry.status != QUEUE_WAITING && entry.status != QUEUE_CALLED {
             return Err(AppError::validation(format!(
-                "queue entry is {}, not WAITING",
+                "queue entry is {}, not WAITING or CALLED",
                 entry.status
             )));
         }

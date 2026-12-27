@@ -93,6 +93,12 @@ export interface QueueEntryView extends QueueEntry {
   vitals_summary: string | null;
   vitals_recorded_at: string | null;
   chief_complaint: string | null;
+  pending_lab_count: number;
+  completed_lab_count: number;
+  invoice_id: string | null;
+  invoice_status: string | null;
+  invoice_balance: number | null;
+  has_billing_account: boolean;
 }
 
 /** Vitals recorded at triage against a queue entry (no encounter yet). */
@@ -304,6 +310,9 @@ export interface PrescriptionView {
   allergies: string | null;
   encounter_number: string;
   items: PrescriptionItem[];
+  invoice_status: string | null;
+  invoice_balance: number | null;
+  has_billing_account: boolean;
 }
 
 export interface Invoice {
@@ -530,6 +539,9 @@ export interface LabOrderSummary {
   item_count: number;
   sample_count: number;
   result_count: number;
+  invoice_status: string | null;
+  invoice_balance: number | null;
+  has_billing_account: boolean;
 }
 
 export interface LabOrderView {
@@ -807,6 +819,12 @@ export const createQueueEntry = (input: Record<string, unknown>) =>
     method: 'POST',
     body: JSON.stringify(input),
   });
+export const updateQueueEntry = (id: string, input: { priority?: string; department?: string }) =>
+  request<QueueEntry>(`${V1}/queue/${enc(id)}`, {
+    method: 'PATCH',
+    body: JSON.stringify(input),
+  });
+
 export const callQueue = (id: string) =>
   request<QueueEntry>(`${V1}/queue/${enc(id)}/call`, { method: 'POST' });
 export const startQueue = (id: string) =>
@@ -820,6 +838,9 @@ export const noShowQueue = (id: string) =>
 export const getEncounter = (id: string) => request<Encounter>(`${V1}/encounters/${enc(id)}`);
 export const encounterDetail = (id: string) =>
   request<EncounterDetail>(`${V1}/encounters/${enc(id)}/detail`);
+/** Latest vitals recorded at triage for this queue entry, if any. */
+export const getTriageVitals = (queueId: string) =>
+  request<TriageVitals | null>(`${V1}/queue/${enc(queueId)}/triage-vitals`);
 /** Triage vitals against a queue entry; adopted by the encounter on Start. */
 export const recordTriageVitals = (queueId: string, input: Record<string, unknown>) =>
   request<TriageVitals>(`${V1}/queue/${enc(queueId)}/triage-vitals`, {
@@ -888,6 +909,10 @@ export const addDiagnosis = (id: string, input: Record<string, unknown>) =>
   request<Diagnosis>(`${V1}/encounters/${enc(id)}/diagnoses`, {
     method: 'POST',
     body: JSON.stringify(input),
+  });
+export const removeDiagnosis = (id: string, diagnosisId: string) =>
+  request<{ deleted: boolean }>(`${V1}/encounters/${enc(id)}/diagnoses/${enc(diagnosisId)}`, {
+    method: 'DELETE',
   });
 export const listDiagnosisCatalogue = (q = '', category = '') => {
   const params = new URLSearchParams();
@@ -1041,6 +1066,10 @@ export interface InvoiceView extends Invoice {
   patient_name: string;
   paid_total: number;
   balance: number;
+  /** First unpaid charge step (CONSULTATION / LABORATORY / MEDICINE). */
+  next_due_type?: string | null;
+  next_due_label?: string | null;
+  next_due_amount?: number;
 }
 export const listInvoices = (status = '') =>
   request<InvoiceView[]>(`${V1}/invoices${status ? `?status=${enc(status)}` : ''}`);
@@ -1134,6 +1163,12 @@ export const listLabOrders = (status = '', patientId = '') => {
   const qs = params.toString();
   return request<LabOrderSummary[]>(`${V1}/lab-orders${qs ? `?${qs}` : ''}`);
 };
+export const cancelLabOrder = (id: string, reason: string) =>
+  request<{ id: string; status: string }>(`${V1}/lab-orders/${enc(id)}/cancel`, {
+    method: 'POST',
+    body: JSON.stringify({ reason }),
+  });
+
 export const createLabOrder = (input: Record<string, unknown>, idempotencyKey?: string) =>
   request<LabOrder>(`${V1}/lab-orders`, {
     method: 'POST',
