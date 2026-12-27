@@ -107,13 +107,17 @@ function printCss(origin: string, paper: PrintPaper = 'a4'): string {
   // The popup is a fresh document: embed the bundled fonts explicitly
   // (absolute same-origin URLs) or print falls back to Arial/system fonts.
   const fontFace = `
-  @font-face { font-family: 'Lexend Deca'; src: url('${origin}/fonts/LexendDeca.ttf') format('truetype'); font-weight: 100 900; font-display: swap; }
-  @font-face { font-family: 'JetBrains Mono'; src: url('${origin}/fonts/JetBrainsMono.ttf') format('truetype'); font-weight: 100 800; font-display: swap; }
+  @font-face { font-family: 'Plus Jakarta Sans'; src: url('${origin}/fonts/PlusJakartaSans-Regular.ttf') format('truetype'); font-weight: 400; font-display: swap; }
+  @font-face { font-family: 'Plus Jakarta Sans'; src: url('${origin}/fonts/PlusJakartaSans-Medium.ttf') format('truetype'); font-weight: 500; font-display: swap; }
+  @font-face { font-family: 'Plus Jakarta Sans'; src: url('${origin}/fonts/PlusJakartaSans-SemiBold.ttf') format('truetype'); font-weight: 600; font-display: swap; }
+  @font-face { font-family: 'IBM Plex Mono'; src: url('${origin}/fonts/IBMPlexMono-Regular.ttf') format('truetype'); font-weight: 400; font-display: swap; }
+  @font-face { font-family: 'IBM Plex Mono'; src: url('${origin}/fonts/IBMPlexMono-Medium.ttf') format('truetype'); font-weight: 500; font-display: swap; }
+  @font-face { font-family: 'IBM Plex Mono'; src: url('${origin}/fonts/IBMPlexMono-SemiBold.ttf') format('truetype'); font-weight: 600; font-display: swap; }
   `;
   return fontFace + `
   @page { size: A4; margin: 14mm; }
   * { box-sizing: border-box; }
-  body { margin: 0; font-family: 'Lexend Deca', Arial, Helvetica, sans-serif; color: #16161a; font-size: 12.5px; line-height: 1.45; }
+  body { margin: 0; font-family: 'Plus Jakarta Sans', Arial, Helvetica, sans-serif; color: #16161a; font-size: 12.5px; line-height: 1.45; }
   @media screen {
     body { background: #e7e5e4; padding: 28px 16px; }
     .sheet { background: #fff; max-width: 794px; margin: 0 auto; padding: 40px 44px; box-shadow: 0 8px 32px rgba(0,0,0,.18); }
@@ -130,10 +134,10 @@ function printCss(origin: string, paper: PrintPaper = 'a4'): string {
   .thermal-only { display: none; }
   .letterhead .brand { font-size: 26px; font-weight: 800; line-height: 1.15; letter-spacing: .2px; }
   .letterhead .brand .accent { color: #c75109; }
-  .letterhead .sub { margin-left: auto; text-align: right; color: #3f3f46; font-size: 13px; font-weight: 600; font-family: 'JetBrains Mono', ui-monospace, monospace; }
+  .letterhead .sub { margin-left: auto; text-align: right; color: #3f3f46; font-size: 13px; font-weight: 600; font-family: 'IBM Plex Mono', ui-monospace, monospace; }
   .doc-title { font-size: 19px; font-weight: 800; margin: 18px 0 2px; }
-  .doc-sub { color: #52525b; margin: 0 0 14px; font-family: 'JetBrains Mono', ui-monospace, monospace; }
-  .mono, .num, .totals { font-family: 'JetBrains Mono', ui-monospace, monospace; }
+  .doc-sub { color: #52525b; margin: 0 0 14px; font-family: 'IBM Plex Mono', ui-monospace, monospace; }
+  .mono, .num, .totals { font-family: 'IBM Plex Mono', ui-monospace, monospace; }
   .meta { display: flex; flex-wrap: wrap; gap: 6px 28px; border: 1px solid #d9d9de; border-radius: 8px; padding: 10px 14px; margin-bottom: 16px; background: #fafafa; }
   .meta .item { min-width: 150px; }
   .meta .k { display: block; font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: #71717a; }
@@ -153,7 +157,7 @@ function printCss(origin: string, paper: PrintPaper = 'a4'): string {
   .bill-group { margin-top: 14px; }
   .bill-group-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; border-bottom: 1px solid #d9d9de; padding-bottom: 4px; margin-bottom: 6px; }
   .bill-group-title { font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: .06em; color: #3f3f46; }
-  .bill-group-total { font-family: 'JetBrains Mono', ui-monospace, monospace; font-weight: 700; }
+  .bill-group-total { font-family: 'IBM Plex Mono', ui-monospace, monospace; font-weight: 700; }
   .sig { margin-top: 64px; text-align: right; }
   .sig .line { display: inline-block; min-width: 240px; border-top: 1px solid #16161a; padding-top: 8px; font-weight: 600; }
   tr.row-critical td { background: #fdecea; }
