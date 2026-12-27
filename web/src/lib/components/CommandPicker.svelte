@@ -279,7 +279,7 @@
 
 {#if mode === 'single'}
   <Command.Root shouldFilter={false} loop disableInitialScroll class="w-full overflow-visible rounded-none! bg-transparent p-0 text-inherit">
-    <div bind:this={anchorEl} class="flex min-w-0 items-center gap-1 rounded-lg border border-input bg-transparent px-2.5 py-1 dark:bg-input/30 focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/50">
+    <div bind:this={anchorEl} class="flex h-8 min-w-0 items-center gap-1 rounded-lg border border-input bg-transparent px-2.5 dark:bg-input/30 focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/50">
       <Command.Input
         bind:ref={inputEl}
         id={inputId}
@@ -293,11 +293,11 @@
       />
       {#if loading}<Loader2 size={14} class="text-muted-foreground shrink-0 animate-spin" aria-hidden="true" />{/if}
       {#if value && selectedOption}
-        <Button variant="secondary" type="button" class="shrink-0 px-1.5" aria-label={`Clear ${ariaLabel.toLowerCase()}`} onclick={clearCombo}>
+        <Button variant="secondary" type="button" size="icon-xs" class="shrink-0" aria-label={`Clear ${ariaLabel.toLowerCase()}`} onclick={clearCombo}>
           <X size={14} />
         </Button>
       {/if}
-      <Button variant="secondary" type="button" tabindex={-1} class="shrink-0 px-1.5" aria-label="Show suggestions" onclick={toggleCombo}>
+      <Button variant="secondary" type="button" size="icon-xs" class="shrink-0" tabindex={-1} aria-label="Show suggestions" onclick={toggleCombo}>
         <ChevronDown size={15} class="text-muted-foreground" aria-hidden="true" />
       </Button>
     </div>
@@ -366,11 +366,11 @@
   </Command.Root>
 {:else}
   <Popover.Root bind:open>
-    <div class="flex min-w-0 items-center gap-1 rounded-lg border border-input bg-transparent px-2.5 py-1 dark:bg-input/30">
+    <div class="flex h-8 min-w-0 items-center gap-1 rounded-lg border border-input bg-transparent px-2.5 dark:bg-input/30">
       <Popover.Trigger
         bind:ref={triggerEl}
         id={inputId}
-        class="flex min-w-0 flex-1 items-center justify-between gap-2 text-left"
+        class="flex h-full min-w-0 flex-1 items-center justify-between gap-2 text-left"
         aria-label={ariaLabel}
         onclick={() => (popSide = preferredSide(triggerEl))}
       >
@@ -395,7 +395,7 @@
         class="z-[60] w-(--bits-floating-anchor-width) min-w-56 max-w-[92vw] overflow-hidden rounded-xl border border-border bg-card text-foreground shadow-xl outline-none"
       >
         <Command.Root shouldFilter={!asyncSearch} loop disableInitialScroll class="flex flex-col">
-          <div class="flex h-10 items-center gap-2 border-b border-border px-3">
+          <div class="flex h-8 items-center gap-2 border-b border-border px-3">
             <Search size={16} class="text-muted-foreground shrink-0" aria-hidden="true" />
             <Command.Input
               bind:value={query}

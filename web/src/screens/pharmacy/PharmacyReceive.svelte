@@ -291,9 +291,9 @@
           </p>
         {/if}
       </div>
-      <Field label="Quantity" forId="ph-quantity" required><Input id="ph-quantity" class="min-h-11 text-[15px]" type="text" inputmode="numeric" required bind:value={stock.quantity} /></Field>
+      <Field label="Quantity" forId="ph-quantity" required><Input id="ph-quantity" class="min-h-8" type="text" inputmode="numeric" required bind:value={stock.quantity} /></Field>
       <div>
-        <Field label="Selling price (UGX)" forId="ph-selling-ugx" hint="Prefilled from the medicine price — this batch's price is what dispensing charges"><Input id="ph-selling-ugx" class="min-h-11 text-[15px]" type="text" inputmode="numeric" bind:value={stock.selling_price} /></Field>
+        <Field label="Selling price (UGX)" forId="ph-selling-ugx" hint="Prefilled from the medicine price — this batch's price is what dispensing charges"><Input id="ph-selling-ugx" class="min-h-8" type="text" inputmode="numeric" bind:value={stock.selling_price} /></Field>
         {#if sellingNeedsPrice}
           <p class="mt-1 text-xs font-semibold text-warning" role="alert">Set a price above UGX 0 before staging this line.</p>
         {/if}
@@ -321,7 +321,7 @@
                 setExpiryMonthYear(next, expYear);
               }}
             >
-              <Select.Trigger aria-label="Expiry month" class="min-h-11 w-full text-[15px]">
+              <Select.Trigger aria-label="Expiry month" class="min-h-8 w-full">
                 <Select.Value placeholder="Month" />
               </Select.Trigger>
               <Select.Portal>
@@ -343,7 +343,7 @@
                 setExpiryMonthYear(expMonth, next);
               }}
             >
-              <Select.Trigger aria-label="Expiry year" class="min-h-11 w-full text-[15px]">
+              <Select.Trigger aria-label="Expiry year" class="min-h-8 w-full">
                 <Select.Value placeholder="Year" />
               </Select.Trigger>
               <Select.Portal>
@@ -372,22 +372,22 @@
           <Field label="Supplier (optional)" forId="ph-receipt-supplier"><Input id="ph-receipt-supplier" placeholder="Who delivered it" bind:value={receiptSupplier} /></Field>
           <Field label="Batch" forId="ph-batch" hint={stock.auto_batch_number ? 'Auto-generated — the final RCV number is confirmed when the receipt posts' : 'Type the batch printed on the pack, or leave blank for an internal RCV number'}>
             <div class="flex items-center gap-1.5">
-              <Input id="ph-batch" class="min-h-11 text-[15px] flex-1" disabled={stock.auto_batch_number} placeholder={stock.auto_batch_number ? currentBatchPreview : 'Pack batch (optional)'} bind:value={stock.batch_number} />
+              <Input id="ph-batch" class="min-h-8 flex-1" disabled={stock.auto_batch_number} placeholder={stock.auto_batch_number ? currentBatchPreview : 'Pack batch (optional)'} bind:value={stock.batch_number} />
               {#if stock.auto_batch_number}
-                <Button variant="secondary" type="button" class="min-h-10 min-w-10 shrink-0 px-2" aria-label="Clear generated batch number" onclick={clearAutoBatch}><X size={16} aria-hidden="true" /></Button>
+                <Button variant="secondary" type="button" class="min-h-8 min-w-8 shrink-0 px-2" aria-label="Clear generated batch number" onclick={clearAutoBatch}><X size={16} aria-hidden="true" /></Button>
               {:else}
-                <Button type="button" class="min-h-10" variant="ghost" onclick={generateBatch}>Generate</Button>
+                <Button type="button" class="min-h-8" variant="ghost" onclick={generateBatch}>Generate</Button>
               {/if}
             </div>
           </Field>
-          <Field label="Purchase UGX" forId="ph-purchase-ugx" hint={selectedReceiveMed?.last_purchase_price != null ? 'Prefilled with the last purchase price — edit if the invoice differs' : undefined}><Input id="ph-purchase-ugx" class="min-h-11 text-[15px]" type="text" inputmode="numeric" bind:value={stock.purchase_price} /></Field>
+          <Field label="Purchase UGX" forId="ph-purchase-ugx" hint={selectedReceiveMed?.last_purchase_price != null ? 'Prefilled with the last purchase price — edit if the invoice differs' : undefined}><Input id="ph-purchase-ugx" class="min-h-8" type="text" inputmode="numeric" bind:value={stock.purchase_price} /></Field>
           <div class="flex flex-wrap items-center gap-2 @sm:col-span-2">
             {#if exactExpiry}
-              <Button type="button" variant="ghost" class="min-h-10" onclick={() => { exactExpiry = false; if (stock.expiry_date) { const { month, year } = monthYearFromDate(stock.expiry_date); expMonth = month; expYear = year; } }}>Use month &amp; year instead</Button>
+              <Button type="button" variant="ghost" class="min-h-8" onclick={() => { exactExpiry = false; if (stock.expiry_date) { const { month, year } = monthYearFromDate(stock.expiry_date); expMonth = month; expYear = year; } }}>Use month &amp; year instead</Button>
             {:else if !expiryOptional}
-              <Button type="button" variant="ghost" class="min-h-10" onclick={() => { exactExpiry = true; moreOpen = true; }}>Use exact day instead</Button>
+              <Button type="button" variant="ghost" class="min-h-8" onclick={() => { exactExpiry = true; moreOpen = true; }}>Use exact day instead</Button>
             {/if}
-            <label class="flex min-h-11 items-center gap-2 text-sm">
+            <label class="flex min-h-8 items-center gap-2 text-sm">
               <Checkbox
                 class="h-5 w-5 shrink-0"
                 bind:checked={stock.no_expiry_on_pack}
@@ -400,8 +400,8 @@
         {/if}
       </details>
       <div class="flex flex-wrap items-center gap-2 @sm:col-span-2">
-        <Button type="submit" variant="default" class="min-h-11"><Plus size={14} aria-hidden="true" /> {editingIndex !== null ? 'Save changes' : 'Add line'}</Button>
-        {#if editingIndex !== null}<Button type="button" variant="ghost" class="min-h-11" onclick={cancelEditLine}>Cancel editing</Button>{/if}
+        <Button type="submit" variant="default" class="min-h-8"><Plus size={14} aria-hidden="true" /> {editingIndex !== null ? 'Save changes' : 'Add line'}</Button>
+        {#if editingIndex !== null}<Button type="button" variant="ghost" class="min-h-8" onclick={cancelEditLine}>Cancel editing</Button>{/if}
         <span class="text-muted-foreground text-xs">Enter in a field stages the line and moves to the next batch.</span>
       </div>
     </form>
@@ -420,8 +420,8 @@
                 <TableCell>{ugx(l.selling_price)}</TableCell>
                 <TableCell>{ugx(l.quantity * l.purchase_price)}</TableCell>
                 <TableCell class="whitespace-nowrap">
-                  <Button variant="secondary" type="button" class="min-h-10" disabled={editingIndex !== null} onclick={() => editLine(i)}>Edit</Button>
-                  <Button variant="secondary" type="button" class="min-h-10 min-w-10 px-2" aria-label={`Remove line ${i + 1}`} disabled={editingIndex !== null} onclick={() => removeLine(i)}><X size={16} aria-hidden="true" /></Button>
+                  <Button variant="secondary" type="button" class="min-h-8" disabled={editingIndex !== null} onclick={() => editLine(i)}>Edit</Button>
+                  <Button variant="secondary" type="button" class="min-h-8 min-w-8 px-2" aria-label={`Remove line ${i + 1}`} disabled={editingIndex !== null} onclick={() => removeLine(i)}><X size={16} aria-hidden="true" /></Button>
                 </TableCell>
               </TableRow>
             {/each}
@@ -437,8 +437,8 @@
         {#if receiptLines.length} · {receiptTotalQty} units · {ugx(receiptTotalCost)} bought{/if}
       </span>
       <span class="ml-auto flex gap-2">
-        {#if receiptLines.length}<Button variant="ghost" class="min-h-11" onclick={() => (clearLinesOpen = true)}>Clear lines</Button>{/if}
-        <Button variant="default" class="min-h-11" disabled={(savingStock) || (!receiptLines.length || editingIndex !== null)} onclick={() => (postConfirmOpen = true)} aria-busy={savingStock || undefined}>{#if savingStock}<LoaderCircle class="animate-spin" />{/if}{savingStock ? 'Posting…' : 'Post receipt'}</Button>
+        {#if receiptLines.length}<Button variant="ghost" class="min-h-8" onclick={() => (clearLinesOpen = true)}>Clear lines</Button>{/if}
+        <Button variant="default" class="min-h-8" disabled={(savingStock) || (!receiptLines.length || editingIndex !== null)} onclick={() => (postConfirmOpen = true)} aria-busy={savingStock || undefined}>{#if savingStock}<LoaderCircle class="animate-spin" />{/if}{savingStock ? 'Posting…' : 'Post receipt'}</Button>
       </span>
     </div>
   </Card>

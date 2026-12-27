@@ -58,7 +58,7 @@ import { Badge } from '../../lib/components/ui/badge/index.js';
     <h3 class="font-semibold">Orders</h3>
     <span class="text-muted-foreground text-sm">{filteredOrders.length} shown</span>
     <div class="relative ml-auto flex w-full items-center sm:w-64">
-      <Input bind:ref={searchRef} bind:value={orderSearch} class="min-h-11 pr-8 text-[15px]" placeholder="Search patient or order no…" aria-label="Search orders" />
+      <Input bind:ref={searchRef} bind:value={orderSearch} class="min-h-8 pr-8" placeholder="Search patient or order no…" aria-label="Search orders" />
       {#if orderSearch}
         <button type="button" class="absolute right-1 flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground" aria-label="Clear order search" title="Clear order search" onclick={() => { orderSearch = ''; searchRef?.focus(); }}>
           <X size={14} aria-hidden="true" />
@@ -68,7 +68,7 @@ import { Badge } from '../../lib/components/ui/badge/index.js';
   </div>
   <div class="mb-3 flex flex-wrap gap-2" role="group" aria-label="Filter orders by status">
     {#each STATUS_FILTERS as f (f.value)}
-      <Button class="min-h-11" variant={statusFilter === f.value ? 'default' : 'secondary'} aria-pressed={statusFilter === f.value} onclick={() => (statusFilter = f.value)}>
+      <Button class="min-h-8" variant={statusFilter === f.value ? 'default' : 'secondary'} aria-pressed={statusFilter === f.value} onclick={() => (statusFilter = f.value)}>
         {f.label} · {statusCounts[f.value as keyof typeof statusCounts]}
       </Button>
     {/each}
@@ -77,7 +77,7 @@ import { Badge } from '../../lib/components/ui/badge/index.js';
     {#each filteredOrders as o (o.order.id)}
       <Button variant="secondary" type="button" class="min-h-[60px] w-full justify-start gap-3 px-4 py-2 text-left" onclick={() => onopen(o.order.id)}>
         <span class="min-w-0 flex-1 leading-tight">
-          <span class="block truncate text-[15px] font-semibold" title={`${o.order.order_number} · ${o.patient_number}`}>
+          <span class="block truncate font-semibold" title={`${o.order.order_number} · ${o.patient_number}`}>
             {o.patient_name}
           </span>
           <span class="block truncate font-mono text-xs opacity-75">
@@ -104,7 +104,7 @@ import { Badge } from '../../lib/components/ui/badge/index.js';
         <FlaskConical size={28} class="text-muted-foreground" aria-hidden="true" />
         <p class="text-muted-foreground text-sm">No orders match.</p>
         {#if !orders.length}
-          <Button variant="default" class="min-h-11" onclick={onneworder}>
+          <Button variant="default" class="min-h-8" onclick={onneworder}>
             <Plus size={14} aria-hidden="true" /> New order
           </Button>
         {/if}

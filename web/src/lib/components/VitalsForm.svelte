@@ -259,7 +259,7 @@
 {/if}
 {#if showComplaint}
   <Field label="Chief complaint (optional)" forId="{idPrefix}-complaint">
-    <Input id="{idPrefix}-complaint" class="min-h-11 text-[15px]" list="{idPrefix}-complaint-list" bind:value={complaint} oninput={() => (skipDraft = false)} placeholder="e.g. fever two days, abdominal pain…" />
+    <Input id="{idPrefix}-complaint" class="min-h-8" list="{idPrefix}-complaint-list" bind:value={complaint} oninput={() => (skipDraft = false)} placeholder="e.g. fever two days, abdominal pain…" />
     <datalist id="{idPrefix}-complaint-list">
       {#each COMPLAINTS as c (c)}<option value={c}></option>{/each}
     </datalist>
@@ -283,7 +283,7 @@
             <TableCell><span class="font-medium">{row.label}</span></TableCell>
             <TableCell class="text-muted-foreground font-mono text-xs">{refFor(row.key)}</TableCell>
             <TableCell>
-              <Input id={`${idPrefix}-${row.suffix}`} class="min-h-11 text-[15px] font-mono tabular-nums w-36" type="text" inputmode="decimal" aria-label={row.label} bind:value={fields[row.key]} oninput={() => (skipDraft = false)} onkeydown={(e) => onVitalKeydown(e, i)} />
+              <Input id={`${idPrefix}-${row.suffix}`} class="min-h-8 font-mono tabular-nums w-36" type="text" inputmode="decimal" aria-label={row.label} bind:value={fields[row.key]} oninput={() => (skipDraft = false)} onkeydown={(e) => onVitalKeydown(e, i)} />
             </TableCell>
             <TableCell class="w-10 text-center">
               {#if flag}

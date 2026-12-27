@@ -134,7 +134,7 @@
     {/if}
 
     {#if showTop}
-      <Button variant="secondary" type="button" class="fixed bottom-4 left-4 z-50 min-h-11 shadow-lg md:hidden" aria-label="Back to top" onclick={() => mainEl?.scrollTo({ top: 0, behavior: 'smooth' })}>
+      <Button variant="secondary" type="button" class="fixed bottom-4 left-4 z-50 min-h-8 shadow-lg md:hidden" aria-label="Back to top" onclick={() => mainEl?.scrollTo({ top: 0, behavior: 'smooth' })}>
         ↑ Top
       </Button>
     {/if}

@@ -119,7 +119,7 @@
           tooltipContentProps={{ hidden: sidebar.isMobile }}
           aria-label={r.label}
           title={r.label}
-          class="!h-11 !w-11 justify-center px-0"
+          class="!h-9 !w-9 justify-center px-0"
           onclick={() => pickRail(r.id)}
         >
           <r.icon size={18} aria-hidden="true" />
@@ -142,7 +142,7 @@
         </label>
       </div>
       <div class="relative flex items-center">
-        <Input bind:ref={searchRef} bind:value={search} class="h-9 pr-8 text-xs" placeholder="Search workspaces…" aria-label="Search workspaces" />
+        <Input bind:ref={searchRef} bind:value={search} class="h-8 pr-8 text-xs" placeholder="Search workspaces…" aria-label="Search workspaces" />
         {#if search}
           <button type="button" class="absolute right-1 flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground" aria-label="Clear workspace search" title="Clear workspace search" onclick={() => { search = ''; searchRef?.focus(); }}>
             <X size={14} aria-hidden="true" />
@@ -208,7 +208,7 @@
                       title={locked ? `Requires: ${roleLabel(NAV.find((n) => n.screen === item.screen)?.area ?? '')}` : item.blurb}
                       aria-disabled={locked || undefined}
                       disabled={locked || undefined}
-                      class="min-h-10"
+                      class="min-h-8"
                       onclick={() => pickScreen(item.screen)}
                     >
                       <item.icon size={16} aria-hidden="true" />
@@ -279,7 +279,7 @@
             <DropdownMenu.Root>
               <DropdownMenu.Trigger>
                 {#snippet child({ props })}
-                  <Sidebar.MenuButton {...props} size="lg" class="justify-center md:h-10 md:p-0" aria-label="Signed-in user menu" tooltipContent={`${user.username} · ${roleLabel(user.role)}`} tooltipContentProps={{ hidden: sidebar.isMobile }}>
+                  <Sidebar.MenuButton {...props} size="lg" class="justify-center md:h-9 md:p-0" aria-label="Signed-in user menu" tooltipContent={`${user.username} · ${roleLabel(user.role)}`} tooltipContentProps={{ hidden: sidebar.isMobile }}>
                     <span class="flex size-9 items-center justify-center rounded-lg text-xs font-bold bg-primary text-primary-foreground" aria-hidden="true">{initials(user.username)}</span>
                   </Sidebar.MenuButton>
                 {/snippet}
