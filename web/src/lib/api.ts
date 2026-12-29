@@ -223,6 +223,13 @@ export interface DoseSuggestion {
   calculation: string;
   source: string;
   aware_class: string;
+  /** Structured fields the prescription composer can submit as-is. */
+  dose_amount: number | null;
+  dose_unit: string | null;
+  interval_hours: number | null;
+  max_single_dose_mg: number | null;
+  max_daily_dose_mg: number | null;
+  prn: boolean;
 }
 
 // Server flattens `medicine` (#[serde(flatten)]): fields at top level.

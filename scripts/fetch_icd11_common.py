@@ -192,6 +192,7 @@ def main() -> int:
             overrides_cfg = json.load(handle)
     curated_overrides = overrides_cfg.get("overrides", {})
     curated_rejects = set(overrides_cfg.get("reject", []))
+    extra_codes = overrides_cfg.get("extraCodes", [])
 
     client = Client(client_id, client_secret)
     root_url = API_ROOT.format(release=args.release)
@@ -292,6 +293,23 @@ def main() -> int:
     rejected = [m for m in matches if m not in accepted]
     print(f"matched {len(accepted)}, unmatched {len(rejected)}", file=sys.stderr, flush=True)
 
+    # Extra clinically common ICD-11 stems to include even when no seeded
+    # ICD-10 description maps to them (e.g. sepsis, shigellosis, syphilis).
+    extra_uris: list[str] = []
+    for item in extra_codes:
+        want_code = item["code"]
+        phrase = item.get("query", want_code)
+        hit = next(
+            (h for h in search_variant(phrase)
+             if str(h.get("theCode") or "") == want_code and hit_uri(h)),
+            None,
+        )
+        if hit is None:
+            raise RuntimeError(
+                f"extra ICD-11 code {want_code} not found via '{phrase}'"
+            )
+        extra_uris.append(hit_uri(hit))
+
     cache: dict[str, dict] = {}
 
     def fetch_uris(uris: list[str]) -> None:
@@ -305,8 +323,9 @@ def main() -> int:
         for uri, data in zip(todo, fetched):
             cache[uri] = data
 
-    fetch_uris([m["uri"] for m in accepted])
+    fetch_uris([m["uri"] for m in accepted] + extra_uris)
     frontier = [p for m in accepted for p in (cache[m["uri"]].get("parent") or [])]
+    frontier += [p for u in extra_uris for p in (cache[u].get("parent") or [])]
     while True:
         fetch_uris(frontier)
         nxt = [p for uri in frontier if uri in cache

@@ -2863,6 +2863,20 @@
    "synonyms": []
   },
   {
+   "id": "icd11:entity:293771399",
+   "whoEntityId": "293771399",
+   "whoUri": "http://id.who.int/icd/release/11/2026-01/mms/293771399",
+   "icd11Code": null,
+   "title": "Sepsis",
+   "definition": null,
+   "chapter": "Certain infectious or parasitic diseases",
+   "release": "2026-01",
+   "parents": [
+    "icd11:01"
+   ],
+   "synonyms": []
+  },
+  {
    "id": "icd11:entity:160690465",
    "whoEntityId": "160690465",
    "whoUri": "http://id.who.int/icd/release/11/2026-01/mms/160690465",
@@ -3786,6 +3800,273 @@
    ]
   },
   {
+   "id": "icd11:1A02",
+   "whoEntityId": "2080365623",
+   "whoUri": "http://id.who.int/icd/release/11/2026-01/mms/2080365623",
+   "icd11Code": "1A02",
+   "title": "Intestinal infections due to Shigella",
+   "definition": "A disease caused by an infection with the gram-negative bacteria genus Shigella. This disease is characterised by an acute onset of small volume diarrhoea, accompanied by fever and nausea. This disease may also present with toxaemia, vomiting, cramps, and tenesmus. Transmission is by ingestion of contaminated food, or direct contact. Confirmation is by identification of Shigella in a faecal sample.",
+   "chapter": "Certain infectious or parasitic diseases",
+   "release": "2026-01",
+   "parents": [
+    "icd11:entity:135352227"
+   ],
+   "synonyms": [
+    {
+     "term": "Intestinal infections due to Shigella",
+     "kind": "synonym"
+    },
+    {
+     "term": "bacillary colitis",
+     "kind": "synonym"
+    },
+    {
+     "term": "bacillary dysentery NOS",
+     "kind": "synonym"
+    },
+    {
+     "term": "shigella enteritis",
+     "kind": "synonym"
+    },
+    {
+     "term": "shigellosis",
+     "kind": "synonym"
+    },
+    {
+     "term": "Shigellosis due to Shigella dysenteriae",
+     "kind": "synonym"
+    },
+    {
+     "term": "Group A shigellosis",
+     "kind": "synonym"
+    },
+    {
+     "term": "Schmitz dysentery",
+     "kind": "synonym"
+    },
+    {
+     "term": "Shiga-Kruse dysentery",
+     "kind": "synonym"
+    },
+    {
+     "term": "bacillary dysentery due to shigella dysenteriae",
+     "kind": "synonym"
+    },
+    {
+     "term": "bacillary dysentery due to shigella group A",
+     "kind": "synonym"
+    },
+    {
+     "term": "dysentery due to bacillus schmitz",
+     "kind": "synonym"
+    },
+    {
+     "term": "dysentery due to bacillus schmitz-stutzer",
+     "kind": "synonym"
+    },
+    {
+     "term": "dysentery due to bacillus shiga",
+     "kind": "synonym"
+    },
+    {
+     "term": "dysentery due to bacillus shiga-kruse",
+     "kind": "synonym"
+    },
+    {
+     "term": "infection due to bacillus shiga",
+     "kind": "synonym"
+    },
+    {
+     "term": "infection due to bacillus shiga-kruse",
+     "kind": "synonym"
+    },
+    {
+     "term": "infection due to shigella dysenteriae",
+     "kind": "synonym"
+    },
+    {
+     "term": "infection due to shigella group A",
+     "kind": "synonym"
+    },
+    {
+     "term": "infection due to shigella schmitzii",
+     "kind": "synonym"
+    },
+    {
+     "term": "shiga dysentery",
+     "kind": "synonym"
+    },
+    {
+     "term": "Enteritis in shigellosis due to Shigella dysenteriae",
+     "kind": "synonym"
+    },
+    {
+     "term": "Enteritis in Shigellosis due to Group A shigellosis",
+     "kind": "synonym"
+    },
+    {
+     "term": "Enteritis in Shigellosis due to Shiga-Kruse dysentery",
+     "kind": "synonym"
+    },
+    {
+     "term": "Colitis in shigellosis due to Shigella dysenteriae",
+     "kind": "synonym"
+    },
+    {
+     "term": "Shigellosis due to Shigella flexneri",
+     "kind": "synonym"
+    },
+    {
+     "term": "Flexner dysentery",
+     "kind": "synonym"
+    },
+    {
+     "term": "Group B shigellosis",
+     "kind": "synonym"
+    },
+    {
+     "term": "Hiss-Russell dysentery",
+     "kind": "synonym"
+    },
+    {
+     "term": "bacillary dysentery due to shigella flexneri",
+     "kind": "synonym"
+    },
+    {
+     "term": "bacillary dysentery due to shigella group B",
+     "kind": "synonym"
+    },
+    {
+     "term": "bacillus flexner infection (deprecated)",
+     "kind": "synonym"
+    },
+    {
+     "term": "dysentery due to bacillus flexneri",
+     "kind": "synonym"
+    },
+    {
+     "term": "infection due to group B shigella",
+     "kind": "synonym"
+    },
+    {
+     "term": "shigella flexneri infection",
+     "kind": "synonym"
+    },
+    {
+     "term": "Enteritis in shigellosis due to Shigella flexneri",
+     "kind": "synonym"
+    },
+    {
+     "term": "Group B shigellosis resulting in enteritis",
+     "kind": "synonym"
+    },
+    {
+     "term": "Colitis in shigellosis due to Shigella flexneri",
+     "kind": "synonym"
+    },
+    {
+     "term": "Shigellosis due to Shigella boydii",
+     "kind": "synonym"
+    },
+    {
+     "term": "Boyd dysentery",
+     "kind": "synonym"
+    },
+    {
+     "term": "Group C shigellosis",
+     "kind": "synonym"
+    },
+    {
+     "term": "bacillary dysentery due to shigella boydii",
+     "kind": "synonym"
+    },
+    {
+     "term": "bacillary dysentery due to shigella group C",
+     "kind": "synonym"
+    },
+    {
+     "term": "infection due to group C shigella",
+     "kind": "synonym"
+    },
+    {
+     "term": "infection due to shigella boydii",
+     "kind": "synonym"
+    },
+    {
+     "term": "Enteritis in shigellosis due to Shigella boydii",
+     "kind": "synonym"
+    },
+    {
+     "term": "Group C shigellosis resulting in enteritis",
+     "kind": "synonym"
+    },
+    {
+     "term": "Colitis in shigellosis due to Shigella boydii",
+     "kind": "synonym"
+    },
+    {
+     "term": "Shigellosis due to Shigella sonnei",
+     "kind": "synonym"
+    },
+    {
+     "term": "Group D shigellosis",
+     "kind": "synonym"
+    },
+    {
+     "term": "Sonne dysentery",
+     "kind": "synonym"
+    },
+    {
+     "term": "bacillary dysentery due to shigella group D",
+     "kind": "synonym"
+    },
+    {
+     "term": "bacillary dysentery due to shigella sonnei",
+     "kind": "synonym"
+    },
+    {
+     "term": "infection due to group D shigella",
+     "kind": "synonym"
+    },
+    {
+     "term": "infection due to shigella sonnei",
+     "kind": "synonym"
+    },
+    {
+     "term": "Enteritis in shigellosis due to Shigella sonnei",
+     "kind": "synonym"
+    },
+    {
+     "term": "Group D shigellosis resulting in enteritis",
+     "kind": "synonym"
+    },
+    {
+     "term": "Colitis in shigellosis due to Shigella sonnei",
+     "kind": "synonym"
+    },
+    {
+     "term": "Bacterial colitis due to Shigella",
+     "kind": "synonym"
+    },
+    {
+     "term": "Bacterial enteritis due to Shigella",
+     "kind": "synonym"
+    },
+    {
+     "term": "Sepsis due to shigella without mention of septic shock",
+     "kind": "synonym"
+    },
+    {
+     "term": "Sepsis due to shigella NOS",
+     "kind": "synonym"
+    },
+    {
+     "term": "Sepsis due to shigella with septic shock",
+     "kind": "synonym"
+    }
+   ]
+  },
+  {
    "id": "icd11:1A07",
    "whoEntityId": "1528414070",
    "whoUri": "http://id.who.int/icd/release/11/2026-01/mms/1528414070",
@@ -4096,6 +4377,255 @@
     },
     {
      "term": "amoebic liver infection",
+     "kind": "synonym"
+    }
+   ]
+  },
+  {
+   "id": "icd11:1A40",
+   "whoEntityId": "1688127370",
+   "whoUri": "http://id.who.int/icd/release/11/2026-01/mms/1688127370",
+   "icd11Code": "1A40",
+   "title": "Gastroenteritis or colitis without specification of infectious agent",
+   "definition": null,
+   "chapter": "Certain infectious or parasitic diseases",
+   "release": "2026-01",
+   "parents": [
+    "icd11:entity:588616678"
+   ],
+   "synonyms": []
+  },
+  {
+   "id": "icd11:1A40.Z",
+   "whoEntityId": "unspecified",
+   "whoUri": "http://id.who.int/icd/release/11/2026-01/mms/1688127370/unspecified",
+   "icd11Code": "1A40.Z",
+   "title": "Infectious gastroenteritis or colitis without specification of infectious agent",
+   "definition": null,
+   "chapter": "Certain infectious or parasitic diseases",
+   "release": "2026-01",
+   "parents": [
+    "icd11:1A40"
+   ],
+   "synonyms": [
+    {
+     "term": "Infectious gastroenteritis or colitis without specification of infectious agent",
+     "kind": "synonym"
+    },
+    {
+     "term": "Gastroenteritis or colitis without specification of infectious agent",
+     "kind": "synonym"
+    },
+    {
+     "term": "GE - [gastroenteritis]",
+     "kind": "synonym"
+    },
+    {
+     "term": "Gastroenteritis or colitis of infectious origin without mention of infectious agent",
+     "kind": "synonym"
+    },
+    {
+     "term": "Infectious neonatal diarrhoea NOS",
+     "kind": "synonym"
+    },
+    {
+     "term": "acute bloody diarrhoea",
+     "kind": "synonym"
+    },
+    {
+     "term": "acute enteritis",
+     "kind": "synonym"
+    },
+    {
+     "term": "acute gastroenteritis",
+     "kind": "synonym"
+    },
+    {
+     "term": "acute haemorrhagic diarrhoea",
+     "kind": "synonym"
+    },
+    {
+     "term": "acute haemorrhagic enteritis",
+     "kind": "synonym"
+    },
+    {
+     "term": "acute watery diarrhoea",
+     "kind": "synonym"
+    },
+    {
+     "term": "bowel infection",
+     "kind": "synonym"
+    },
+    {
+     "term": "catarrhal dysentery",
+     "kind": "synonym"
+    },
+    {
+     "term": "diarrhoea and gastroenteritis of presumed infectious origin",
+     "kind": "synonym"
+    },
+    {
+     "term": "diarrhoeal disease",
+     "kind": "synonym"
+    },
+    {
+     "term": "diarrhoeal disorder",
+     "kind": "synonym"
+    },
+    {
+     "term": "diarrhoeal enteritis",
+     "kind": "synonym"
+    },
+    {
+     "term": "dysenteric diarrhoea",
+     "kind": "synonym"
+    },
+    {
+     "term": "dysentery",
+     "kind": "synonym"
+    },
+    {
+     "term": "dysentery NOS",
+     "kind": "synonym"
+    },
+    {
+     "term": "enteric infection",
+     "kind": "synonym"
+    },
+    {
+     "term": "enteric or intestinal catarrh",
+     "kind": "synonym"
+    },
+    {
+     "term": "enteritis NOS",
+     "kind": "synonym"
+    },
+    {
+     "term": "enteritis of small intestine",
+     "kind": "synonym"
+    },
+    {
+     "term": "enteritis septic",
+     "kind": "synonym"
+    },
+    {
+     "term": "enterocolitis",
+     "kind": "synonym"
+    },
+    {
+     "term": "epidemic diarrhoea",
+     "kind": "synonym"
+    },
+    {
+     "term": "epidemic enteritis",
+     "kind": "synonym"
+    },
+    {
+     "term": "gangrenous enteritis",
+     "kind": "synonym"
+    },
+    {
+     "term": "gastric flu",
+     "kind": "synonym"
+    },
+    {
+     "term": "gastroenteritis septic",
+     "kind": "synonym"
+    },
+    {
+     "term": "gastroenteropathy",
+     "kind": "synonym"
+    },
+    {
+     "term": "gastrointestinal infection",
+     "kind": "synonym"
+    },
+    {
+     "term": "haemorrhagic dysentery",
+     "kind": "synonym"
+    },
+    {
+     "term": "haemorrhagic enteritis",
+     "kind": "synonym"
+    },
+    {
+     "term": "haemorrhagic gastroenteritis",
+     "kind": "synonym"
+    },
+    {
+     "term": "infant diarrhoea",
+     "kind": "synonym"
+    },
+    {
+     "term": "infected colitis",
+     "kind": "synonym"
+    },
+    {
+     "term": "infected enteritis",
+     "kind": "synonym"
+    },
+    {
+     "term": "infection gastroenteritis",
+     "kind": "synonym"
+    },
+    {
+     "term": "infectious diarrhoea NOS",
+     "kind": "synonym"
+    },
+    {
+     "term": "infectious diarrhoeal disease",
+     "kind": "synonym"
+    },
+    {
+     "term": "infectious diarrhoeal disease NOS",
+     "kind": "synonym"
+    },
+    {
+     "term": "infectious disease of digestive tract",
+     "kind": "synonym"
+    },
+    {
+     "term": "infectious disease of intestine",
+     "kind": "synonym"
+    },
+    {
+     "term": "infectious gastroenteritis NOS",
+     "kind": "synonym"
+    },
+    {
+     "term": "infective diarrhoea",
+     "kind": "synonym"
+    },
+    {
+     "term": "inflammation of small intestine",
+     "kind": "synonym"
+    },
+    {
+     "term": "inflammation of small intestine and colon",
+     "kind": "synonym"
+    },
+    {
+     "term": "inflammatory diarrhoea",
+     "kind": "synonym"
+    },
+    {
+     "term": "intestinal infection",
+     "kind": "synonym"
+    },
+    {
+     "term": "intestinal infections without specification of infectious agent",
+     "kind": "synonym"
+    },
+    {
+     "term": "intestinal parasitic disease",
+     "kind": "synonym"
+    },
+    {
+     "term": "intestinal parasitism",
+     "kind": "synonym"
+    },
+    {
+     "term": "intestine infection",
      "kind": "synonym"
     }
    ]
@@ -10482,6 +11012,65 @@
     },
     {
      "term": "Tunga penetrans infestation",
+     "kind": "synonym"
+    }
+   ]
+  },
+  {
+   "id": "icd11:1G40",
+   "whoEntityId": "622600769",
+   "whoUri": "http://id.who.int/icd/release/11/2026-01/mms/622600769",
+   "icd11Code": "1G40",
+   "title": "Sepsis without septic shock",
+   "definition": "Sepsis is defined as a life-threatening organ dysfunction caused by a dysregulated host response to infection.",
+   "chapter": "Certain infectious or parasitic diseases",
+   "release": "2026-01",
+   "parents": [
+    "icd11:entity:293771399"
+   ],
+   "synonyms": [
+    {
+     "term": "Sepsis without septic shock",
+     "kind": "synonym"
+    },
+    {
+     "term": "sepsis without septic shock with known organism",
+     "kind": "synonym"
+    },
+    {
+     "term": "Sepsis-associated hypotension",
+     "kind": "synonym"
+    },
+    {
+     "term": "Unspecified sepsis",
+     "kind": "synonym"
+    },
+    {
+     "term": "general septic intoxication",
+     "kind": "synonym"
+    },
+    {
+     "term": "generalised sepsis",
+     "kind": "synonym"
+    },
+    {
+     "term": "multiple pyemic embolism",
+     "kind": "synonym"
+    },
+    {
+     "term": "pyemic embolism",
+     "kind": "synonym"
+    },
+    {
+     "term": "sepsis NOS",
+     "kind": "synonym"
+    },
+    {
+     "term": "septic intoxication",
+     "kind": "synonym"
+    },
+    {
+     "term": "systemic infection",
      "kind": "synonym"
     }
    ]

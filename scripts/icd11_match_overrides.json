@@ -37,5 +37,11 @@
   "Q37.9",
   "F31.6",
   "F31.7"
+ ],
+ "extraCodes": [
+  {"code": "1G40", "query": "Sepsis without septic shock"},
+  {"code": "1A02", "query": "Bacillary dysentery"},
+  {"code": "1A40.Z", "query": "Acute watery diarrhoea"},
+  {"code": "1A6Z", "query": "Syphilis"}
  ]
 }

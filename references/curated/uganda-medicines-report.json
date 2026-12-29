@@ -1,10 +1,10 @@
 {
  "ndrRecords": 4213,
- "selectedProducts": 429,
- "selectedIngredients": 175,
- "doseTemplates": 59,
+ "selectedProducts": 435,
+ "selectedIngredients": 177,
+ "doseTemplates": 61,
  "skipped": {
-  "unmapped_generic_or_strength": 1767,
+  "unmapped_generic_or_strength": 1760,
   "missing_fields": 3,
   "unknown_form": 3
  },
@@ -15,7 +15,6 @@
   "lorazepam",
   "mesalazine",
   "naloxone",
-  "prequalified ORS",
   "procaine penicillin",
   "raltegravir",
   "sertraline",
