@@ -214,7 +214,8 @@ INN_SPECS: list[tuple[str, str, str, tuple[str, ...]]] = [
     ("glucose", "B05XA03", "", ("GLUCOSE", "DEXTROSE")),
     ("water for injection", "V07AB", "", ("WATERFORINJECTION",)),
     ("cyproheptadine", "R06AX02", "", ("CYPROHEPTADINE",)),
-    ("prequalified ORS", "A07BA01", "", ("ORALREHYDRATIONSALTS", "ORS")),
+    ("prequalified ORS", "A07BA01", "", ("ORALREHYDRATIONSALTS", "ORALREHYDRATIONSALT", "ORS")),
+    ("nitrofurantoin", "J01XE01", "Access", ("NITROFURANTOIN",)),
 ]
 
 # Fixed-dose combinations we explicitly want represented (all ingredients
@@ -256,6 +257,7 @@ DOSE_RULES: list[tuple] = [
     ("ceftriaxone-severe-child", "ceftriaxone", "Severe pneumonia / sepsis / meningitis", "J18", 1, 216, 0, 999, None, "mg", 50.0, 1, "once daily", 7, "IV", 2000.0, 2000.0, None, 1, "WARNING", "IV/IM; meningitis dose 100 mg/kg/day divided 12-hourly. Watch antibiotic.", "WHO AWaRe Antibiotic Book 2022"),
     ("ceftriaxone-adult", "ceftriaxone", "Severe bacterial infection / sepsis", "A41", 216, 9999, 0, 999, 1000.0, "mg", None, 1, "once daily", 7, "IV", 2000.0, 4000.0, None, None, "WARNING", "IV/IM; adjust duration to syndrome and culture results.", "WHO AWaRe Antibiotic Book 2022"),
     ("cefixime-uti-adult", "cefixime", "Uncomplicated urinary tract infection", "N39.0", 144, 9999, 0, 999, 400.0, "mg", None, 1, "once daily", 7, "oral", 400.0, 400.0, None, None, "WARNING", "Watch antibiotic; reserve for when Access options unsuitable.", "WHO AWaRe Antibiotic Book 2022"),
+    ("nitrofurantoin-uti-adult", "nitrofurantoin", "Uncomplicated urinary tract infection (cystitis)", "N30", 144, 9999, 0, 999, 100.0, "mg", None, 4, "6-hourly", 7, "oral", 100.0, 400.0, None, None, "WARNING", "Take after meals; first-line for uncomplicated cystitis in non-pregnant women.", "Uganda Clinical Guidelines 2023 §7.2.1"),
     ("azithro-child", "azithromycin", "Cholera / dysentery / atypical pneumonia", "A00", 6, 216, 0, 999, None, "mg", 10.0, 1, "once daily", 3, "oral", 500.0, 500.0, None, 6, "WARNING", "Watch antibiotic; 3-day course for paediatric diarrhoea where indicated.", "WHO AWaRe Antibiotic Book 2022"),
     ("azithro-adult", "azithromycin", "Atypical respiratory infection / STI", "J15.7", 216, 9999, 0, 999, 500.0, "mg", None, 1, "once daily", 3, "oral", 500.0, 500.0, None, None, "WARNING", "Day 1 500 mg then 250 mg daily on days 2-3 for respiratory infection.", "WHO AWaRe Antibiotic Book 2022"),
     ("cipro-adult", "ciprofloxacin", "Complicated UTI / bacterial diarrhoea", "N39.0", 216, 9999, 0, 999, 500.0, "mg", None, 2, "12-hourly", 7, "oral", 1000.0, 1500.0, None, 216, "WARNING", "Avoid in children unless no alternative; Watch antibiotic.", "WHO AWaRe Antibiotic Book 2022"),

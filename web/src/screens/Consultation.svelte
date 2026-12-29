@@ -16,6 +16,7 @@
     listMedicines,
     removeDiagnosis,
     signClinicalNote,
+    suggestDose,
     updateClinicalNote,
     fmtDate,
     getFacility,
@@ -52,6 +53,7 @@ import { Badge } from '../lib/components/ui/badge/index.js';
   import PrintPreview from '../lib/components/PrintPreview.svelte';
   import { loadFacility, prescriptionBody } from '../lib/printReport';
   import { createQuery, createMutation, useQueryClient } from '@tanstack/svelte-query';
+  import { matchOrderSets, resolveOrderSetLab, resolveOrderSetMed } from '../lib/orderSetMatch';
   import { Input } from '../lib/components/ui/input/index.js';
   import { Textarea } from '../lib/components/ui/textarea/index.js';
 
@@ -151,6 +153,9 @@ import { Badge } from '../lib/components/ui/badge/index.js';
   const noteDirty = $derived(Boolean(note.subjective || note.objective || note.assessment || note.plan));
   let diagnosis = $state({ icd10_code: '', description: '', diagnosis_type: 'PROVISIONAL', catalogue_id: '' });
   let rx = $state(blankRx());
+  // Key of the sourced dose suggestion currently applied to the Rx form.
+  // Changing the medicine clears it so "Use this" is always offered again.
+  let appliedDoseKey = $state('');
   const rxMutation = createMutation(() => ({
     mutationFn: (input: Parameters<typeof createPrescription>[1]) =>
       createPrescription(store.encounterId, input),
@@ -683,18 +688,19 @@ import { Badge } from '../lib/components/ui/badge/index.js';
     return null;
   }
   function chooseMedWithDefaults(option: { id: string }) {
+    medSearch.invalidate();
     const med = medResults.find((m) => m.id === option.id) ?? medicines.find((m) => m.id === option.id);
-    if (!med) {
-      rx = { ...rx, medicine_id: option.id };
-      return;
-    }
+    // A new medicine starts a fresh prescription line: never carry over
+    // dose, frequency, duration or quantity from the previous drug.
     rx = {
-      ...rx,
-      medicine_id: med.id,
-      route: routeForForm(med.dosage_form) ?? rx.route,
-      doseUnit: unitForMed(med),
+      ...blankRx(),
+      medicine_id: option.id,
+      route: med ? routeForForm(med.dosage_form) ?? 'oral' : 'oral',
+      doseUnit: med ? unitForMed(med) : 'tablet',
     };
+    appliedDoseKey = '';
     qtyPinned = false;
+    qtyEditable = false;
   }
 
   // Quantity maths: frequency text → doses per day, duration text →
@@ -763,16 +769,12 @@ import { Badge } from '../lib/components/ui/badge/index.js';
     if (!days || !perDay) return null;
     return Math.ceil(perDose * perDay * days);
   });
-  // Keep quantity in step with the maths unless the prescriber typed
-  // their own number (then it stays pinned until re-synced).
+  // Quantity is never silently overwritten: the clinician explicitly
+  // applies a sourced dose or the calculated dispense quantity via the
+  // "Use this" control, so a medicine change cannot lose a typed value
+  // or make the suggestion button vanish.
   let qtyPinned = $state(false);
   let qtyEditable = $state(false);
-  $effect(() => {
-    const n = suggestedQty;
-    if (n == null || qtyPinned) return;
-    const v = String(n);
-    if (rx.quantity !== v) rx.quantity = v;
-  });
 
   // Friendly single-select chips over the free-text Rx fields: clicking
   // a chip fills the input, but the input (and datalists) stay editable
@@ -805,121 +807,69 @@ import { Badge } from '../lib/components/ui/badge/index.js';
     (rx.route && !ROUTE_CHIPS.some((r) => r.value === rx.route)),
   ));
 
-  // Diagnosis-driven suggestions (deterministic, offline): catalogue
-  // wording/code keywords map to commonly indicated labs and Rx
-  // templates. Suggestions only prefill forms — the clinician edits
-  // and submits; nothing is ordered automatically.
-  interface RxTemplate {
-    search: string;
-    dose?: string;
-    frequency: string;
-    duration: string;
-    instructions?: string;
-  }
-  interface SuggestionRule {
-    label: string;
-    match: (text: string, code: string) => boolean;
-    labs: string[];
-    meds: RxTemplate[];
-  }
-  const SUGGESTION_RULES: SuggestionRule[] = [
-    {
-      label: 'Malaria',
-      match: (_t, code) => /^B5[0-4]/.test(code),
-      labs: ['malaria parasite', 'haemoglobin', 'white cell count'],
-      meds: [{ search: 'artemether', frequency: 'BD', duration: '3 days', instructions: 'With food' }, { search: 'lumefantrine', frequency: 'BD', duration: '3 days', instructions: 'With food' }],
-    },
-    {
-      label: 'Pneumonia',
-      match: (t, code) => /^J1[58]/.test(code) || t.includes('pneumonia'),
-      labs: ['white cell count', 'haemoglobin', 'malaria parasite'],
-      meds: [{ search: 'amoxicillin', frequency: 'BD', duration: '5 days', instructions: 'After food' }],
-    },
-    {
-      label: 'Typhoid / enteric fever',
-      match: (t, code) => /^A01/.test(code) || t.includes('typhoid'),
-      labs: ['white cell count', 'malaria parasite', 'haemoglobin'],
-      meds: [{ search: 'ciprofloxacin', frequency: 'BD', duration: '7 days', instructions: 'After food' }],
-    },
-    {
-      label: 'Diarrhoea / gastroenteritis',
-      match: (t, code) => /^A09/.test(code) || /^K52/.test(code) || t.includes('diarrh') || t.includes('gastroenteritis') || t.includes('dehydration'),
-      labs: ['urea', 'creatinine', 'sodium', 'potassium'],
-      meds: [
-        { search: 'oral rehydration', frequency: 'PRN', duration: '2 days', instructions: 'After each stool' },
-        { search: 'zinc', frequency: 'OD', duration: '10 days' },
-      ],
-    },
-    {
-      label: 'Diabetes',
-      match: (t, code) => /^E1[01]/.test(code) || t.includes('diabetes') || t.includes('diabetic'),
-      labs: ['fasting glucose', 'creatinine', 'sodium', 'potassium'],
-      meds: [{ search: 'metformin', frequency: 'BD', duration: '30 days', instructions: 'After food' }],
-    },
-    {
-      label: 'Hypertension',
-      match: (t, code) => /^I10/.test(code) || t.includes('hypertension') || t.includes('high blood pressure'),
-      labs: ['creatinine', 'sodium', 'potassium', 'fasting glucose'],
-      meds: [{ search: 'amlodipine', frequency: 'OD', duration: '30 days' }],
-    },
-    {
-      label: 'Anaemia',
-      match: (t, code) => /^D5[0-9]|^D6[0-9]/.test(code) || t.includes('anaemia') || t.includes('anemia'),
-      labs: ['haemoglobin', 'malaria parasite', 'mcv'],
-      meds: [{ search: 'ferrous', frequency: 'OD', duration: '30 days', instructions: 'On an empty stomach' }, { search: 'folic acid', frequency: 'OD', duration: '30 days' }],
-    },
-    {
-      label: 'Upper respiratory infection',
-      match: (t, code) => /^J0[06]/.test(code) || t.includes('urti') || t.includes('upper respiratory') || t.includes('common cold'),
-      labs: [],
-      meds: [{ search: 'paracetamol', frequency: 'PRN', duration: '3 days', instructions: 'When in pain or fever' }],
-    },
-  ];
+  // Diagnosis-driven suggestions come from curated order sets grounded in
+  // ICD-11/ICD-10, LOINC and sourced dose templates. Unpriced entries are
+  // shown with a badge so the clinician can prefill them before the
+  // facility prices or stocks them; submission still warns on zero stock.
+  const activeSets = $derived(detail ? matchOrderSets(detail.diagnoses) : []);
+  const resolveLab = (loinc: string) => resolveOrderSetLab(loinc, labTests);
+  const resolveMed = (spec: Parameters<typeof resolveOrderSetMed>[0]) => resolveOrderSetMed(spec, medicines);
 
-  const activeRules = $derived.by(() => {
-    if (!detail) return [];
-    const out: { rule: SuggestionRule; diagnosis: string }[] = [];
-    for (const d of detail.diagnoses) {
-      const text = d.description.toLowerCase();
-      const code = (d.icd10_code ?? '').toUpperCase();
-      const rule = SUGGESTION_RULES.find((r) => r.match(text, code));
-      if (rule && !out.some((o) => o.rule.label === rule.label)) out.push({ rule, diagnosis: d.description });
-    }
-    return out;
-  });
-
-  let dismissedRules = $state<string[]>([]);
+  let dismissedSets = $state<string[]>([]);
   $effect(() => {
     void store.encounterId;
-    dismissedRules = [];
+    dismissedSets = [];
   });
 
-  function resolveLab(search: string) {
-    const q = search.toLowerCase();
-    // Suggestions follow the same rule as the pickers: priced only.
-    return labTests.find((t) => t.price_ugx > 0 && (t.display_name.toLowerCase().includes(q) || (t.synonyms ?? '').toLowerCase().includes(q)));
-  }
-  function resolveMed(search: string) {
-    const q = search.toLowerCase();
-    return medicines.find(
-      (m) => m.selling_price > 0 && (m.name.toLowerCase().includes(q) || m.code.toLowerCase().includes(q) || (m.generic_name ?? '').toLowerCase().includes(q)),
-    );
-  }
-  function applyRxTemplate(med: MedicineStock, tpl: RxTemplate) {
-    const perDay = dosesPerDay(tpl.frequency) ?? 1;
-    const days = durationDays(tpl.duration) ?? 0;
+  // Sourced dose suggestion for the currently selected medicine. The
+  // query key includes the whole clinical context so switching medicine,
+  // age, weight or diagnoses can never paint a stale suggestion.
+  const latestWeightKg = $derived(detail?.vitals.at(-1)?.weight ?? null);
+  const patientAgeMonths = $derived.by(() => {
+    const dob = store.patient?.date_of_birth;
+    if (!dob) return null;
+    const ms = Date.now() - new Date(dob).getTime();
+    return Number.isFinite(ms) ? Math.max(0, Math.floor(ms / (30.4375 * 86_400_000))) : null;
+  });
+  const diagnosisCodes = $derived(
+    (detail?.diagnoses ?? []).map((d) => d.icd10_code ?? '').filter(Boolean),
+  );
+  const doseQuery = createQuery(() => ({
+    queryKey: ['dose-suggest', rx.medicine_id, latestWeightKg, patientAgeMonths, diagnosisCodes.join(',')],
+    queryFn: () => suggestDose({
+      medicineId: rx.medicine_id,
+      weightKg: latestWeightKg,
+      ageMonths: patientAgeMonths,
+      icd10: diagnosisCodes,
+    }),
+    enabled: !!rx.medicine_id,
+    staleTime: 60_000,
+  }));
+  const doseSuggestion = $derived<DoseSuggestion | null>(doseQuery.data ?? null);
+  const doseKey = $derived(doseSuggestion
+    ? `${rx.medicine_id}|${doseSuggestion.dose_text}|${doseSuggestion.frequency}|${doseSuggestion.duration_text}|${doseSuggestion.quantity ?? ''}`
+    : '');
+
+  function applyDoseSuggestion(s: DoseSuggestion) {
+    const doseAmount = s.dose_amount != null
+      ? String(s.dose_amount)
+      : (s.dose_text.match(/^([\d.]+)/)?.[1] ?? '');
+    const suggestedUnit = s.dose_unit ?? '';
+    const doseUnit = (DOSE_UNITS as readonly string[]).includes(suggestedUnit)
+      ? suggestedUnit
+      : unitForMed(selectedMed ?? { unit: '', dosage_form: null });
     rx = {
-      medicine_id: med.id,
-      dose: tpl.dose ?? '',
-      doseUnit: unitForMed(med),
-      route: routeForForm(med.dosage_form) ?? rx.route,
-      frequency: tpl.frequency,
-      duration: tpl.duration,
-      quantity: days > 0 ? String(Math.ceil(perDay * days * (Number(tpl.dose) || 1))) : '1',
-      instructions: tpl.instructions ?? '',
-      maxPerDay: '',
+      ...rx,
+      dose: doseAmount,
+      doseUnit,
+      route: s.route || rx.route,
+      frequency: s.frequency || rx.frequency,
+      duration: s.duration_text || rx.duration,
+      quantity: s.quantity != null ? String(s.quantity) : rx.quantity,
+      instructions: s.instructions || rx.instructions,
     };
-    qtyPinned = false;
+    appliedDoseKey = doseKey;
+    qtyPinned = true;
     qtyEditable = false;
     requestAnimationFrame(() => document.getElementById('co-dose')?.focus());
   }
@@ -943,7 +893,11 @@ import { Badge } from '../lib/components/ui/badge/index.js';
 
 
   function clearMed() {
-    rx = { ...rx, medicine_id: '' };
+    medSearch.invalidate();
+    rx = { ...blankRx() };
+    appliedDoseKey = '';
+    qtyPinned = false;
+    qtyEditable = false;
     requestAnimationFrame(() => document.getElementById('co-medicine')?.focus());
   }
 
@@ -998,6 +952,7 @@ import { Badge } from '../lib/components/ui/badge/index.js';
     stagedRxLines = nextLines;
     editingRxIndex = null;
     rx = blankRx();
+    appliedDoseKey = '';
     qtyPinned = false;
     qtyEditable = false;
     if ((ev.submitter as HTMLButtonElement | null)?.value === 'send') {
@@ -1023,6 +978,7 @@ import { Badge } from '../lib/components/ui/badge/index.js';
       instructions: line.instructions,
       maxPerDay: '',
     };
+    appliedDoseKey = '';
     qtyPinned = true;
     qtyEditable = true;
     requestAnimationFrame(() => document.getElementById('co-dose')?.focus());
@@ -1406,15 +1362,15 @@ import { Badge } from '../lib/components/ui/badge/index.js';
 
     <Tabs.Content value="lab">
       <div class="space-y-4">
-      {#if activeRules.some((a) => !dismissedRules.includes(a.rule.label))}
+      {#if activeSets.some((s) => !dismissedSets.includes(s.id))}
         <Card class="gap-0 p-4" aria-label="Suggested orders">
           <h4 class="mb-1 font-semibold">Suggested for your diagnoses</h4>
-          <p class="text-muted-foreground mb-2 text-xs">Tap to prefill the forms below — check and edit before submitting. Nothing is ordered automatically. Guide only — the prescriber's decision prevails.</p>
-          {#each activeRules.filter((a) => !dismissedRules.includes(a.rule.label)) as a (a.rule.label)}
+          <p class="text-muted-foreground mb-2 text-xs">Tap to add to the form below — check and edit before ordering. Guide only; the prescriber's decision prevails.</p>
+          {#each activeSets.filter((s) => !dismissedSets.includes(s.id)) as set (set.id)}
             <div class="mb-2 flex flex-wrap items-center gap-1.5">
-              <span class="text-sm font-medium">{a.rule.label}:</span>
-              {#each a.rule.labs as labSearch (labSearch)}
-                {@const lab = resolveLab(labSearch)}
+              <span class="text-sm font-medium">{set.label}:</span>
+              {#each set.labs as loinc (loinc)}
+                {@const lab = resolveLab(loinc)}
                 {#if lab}
                   <button
                     type="button"
@@ -1424,16 +1380,23 @@ import { Badge } from '../lib/components/ui/badge/index.js';
                       if (!pickedLabTests.includes(lab.id)) pickedLabTests = [...pickedLabTests, lab.id];
                     }}
                   >
-                    + {lab.display_name}
+                    + {lab.display_name}{#if !(lab.price_ugx > 0)} <span class="text-muted-foreground">(no price)</span>{/if}
                   </button>
                 {/if}
               {/each}
-              <Button variant="secondary" type="button" class="min-h-8 min-w-8 ml-auto px-2" aria-label={`Dismiss ${a.rule.label} suggestions`} onclick={() => (dismissedRules = [...dismissedRules, a.rule.label])}>
+              <Button variant="secondary" type="button" class="min-h-8 min-w-8 ml-auto px-2" aria-label={`Hide ${set.label} suggestions`} onclick={() => (dismissedSets = [...dismissedSets, set.id])}>
                 <X size={13} aria-hidden="true" />
               </Button>
             </div>
           {/each}
         </Card>
+      {/if}
+      {#if dismissedSets.filter((id) => activeSets.some((s) => s.id === id)).length}
+        <p class="text-muted-foreground text-xs">
+          Hidden: {#each dismissedSets.filter((id) => activeSets.some((s) => s.id === id)) as id (id)}
+            <button type="button" class="mr-2 underline" onclick={() => (dismissedSets = dismissedSets.filter((x) => x !== id))}>Show {activeSets.find((s) => s.id === id)?.label}</button>
+          {/each}
+        </p>
       {/if}
       <Card class="gap-0 p-4">
         <h4 class="mb-2 font-semibold">Lab orders</h4>
@@ -1539,31 +1502,39 @@ import { Badge } from '../lib/components/ui/badge/index.js';
         {#if editingRxIndex !== null}
           <p class="mb-2 text-sm" role="status">Editing line {editingRxIndex + 1} in the basket above — Save line changes below, or Cancel editing.</p>
         {/if}
-        {#if !readOnly && activeRules.some((a) => !dismissedRules.includes(a.rule.label) && a.rule.meds.some((t) => resolveMed(t.search)))}
+        {#if !readOnly && activeSets.some((s) => !dismissedSets.includes(s.id) && s.meds.some((m) => resolveMed(m)))}
           <div class="mb-3 rounded-lg border border-border p-2">
-            <p class="mb-1 block text-[11px] font-semibold uppercase tracking-[0.04em] text-muted-foreground">Suggested for your diagnoses — tap to prefill below</p>
-            {#each activeRules.filter((a) => !dismissedRules.includes(a.rule.label)) as a (a.rule.label)}
+            <p class="mb-1 block text-[11px] font-semibold uppercase tracking-[0.04em] text-muted-foreground">Suggested for your diagnoses — tap a medicine, then Use this below</p>
+            {#each activeSets.filter((s) => !dismissedSets.includes(s.id)) as set (set.id)}
               <div class="mt-1.5 flex flex-wrap items-center gap-1.5">
-                <span class="text-sm font-medium">{a.rule.label}:</span>
-                {#each a.rule.meds as tpl (tpl.search)}
-                  {@const med = resolveMed(tpl.search)}
+                <span class="text-sm font-medium">{set.label}:</span>
+                {#each set.meds as spec (spec.ingredientId)}
+                  {@const med = resolveMed(spec)}
                   {#if med}
                     <button
                       type="button"
+                      title={spec.note ?? set.source}
                       class="rounded-full border border-border min-h-7 px-3 text-xs hover:bg-secondary {rx.medicine_id === med.id ? 'bg-accent font-semibold' : ''}"
-                      aria-label={`Prefill prescription from ${med.name} template`}
-                      onclick={() => applyRxTemplate(med, tpl)}
+                      aria-label={`Select ${med.name} from ${set.label} order set`}
+                      onclick={() => chooseMedWithDefaults({ id: med.id })}
                     >
-                      {med.name} {tpl.frequency} · {tpl.duration}
+                      {med.name}{#if !(med.selling_price > 0)} <span class="text-muted-foreground">(no price)</span>{/if}
                     </button>
                   {/if}
                 {/each}
-                <Button variant="secondary" type="button" class="min-h-8 min-w-8 ml-auto px-2" aria-label={`Dismiss ${a.rule.label} suggestions`} onclick={() => (dismissedRules = [...dismissedRules, a.rule.label])}>
+                <Button variant="secondary" type="button" class="min-h-8 min-w-8 ml-auto px-2" aria-label={`Hide ${set.label} suggestions`} onclick={() => (dismissedSets = [...dismissedSets, set.id])}>
                   <X size={13} aria-hidden="true" />
                 </Button>
               </div>
             {/each}
           </div>
+        {/if}
+        {#if !readOnly && dismissedSets.filter((id) => activeSets.some((s) => s.id === id)).length}
+          <p class="text-muted-foreground mb-2 text-xs">
+            Hidden: {#each dismissedSets.filter((id) => activeSets.some((s) => s.id === id)) as id (id)}
+              <button type="button" class="mr-2 underline" onclick={() => (dismissedSets = dismissedSets.filter((x) => x !== id))}>Show {activeSets.find((s) => s.id === id)?.label}</button>
+            {/each}
+          </p>
         {/if}
         {#if !readOnly}
         <form class="space-y-2" onsubmit={submitPrescription}>
@@ -1601,7 +1572,27 @@ import { Badge } from '../lib/components/ui/badge/index.js';
               <TriangleAlert size={14} aria-hidden="true" /> No diagnosis captured yet for this visit.
             </p>
           {/if}
-                    <div class="grid grid-cols-1 @md:grid-cols-3 gap-2">
+          {#if doseSuggestion}
+            <div class="rounded-lg border border-primary/30 bg-accent/20 p-2 text-xs" aria-label="Suggested dose">
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="font-semibold">Suggested for {selectedMed?.name ?? 'this medicine'}</span>
+                {#if doseSuggestion.aware_class}<Badge variant="outline">{doseSuggestion.aware_class}</Badge>{/if}
+                <Button type="button" size="sm" class="min-h-7 ml-auto" onclick={() => doseSuggestion && applyDoseSuggestion(doseSuggestion)}>
+                  {appliedDoseKey === doseKey ? 'Applied ✓ · Use this again' : 'Use this'}
+                </Button>
+              </div>
+              <p class="mt-1 font-medium">{doseSuggestion.dose_text} · {doseSuggestion.frequency} · {doseSuggestion.duration_text}{doseSuggestion.quantity != null ? ` · qty ${doseSuggestion.quantity}` : ''}</p>
+              <p class="text-muted-foreground">{doseSuggestion.indication}{doseSuggestion.calculation ? ` · ${doseSuggestion.calculation}` : ''}</p>
+              {#if doseSuggestion.warnings.length}
+                <p class="mt-1 flex items-center gap-1 font-semibold text-destructive"><TriangleAlert size={13} aria-hidden="true" /> {doseSuggestion.warnings.join(' · ')}</p>
+              {/if}
+              <details class="mt-1">
+                <summary class="text-muted-foreground cursor-pointer">Why this suggestion?</summary>
+                <p class="mt-0.5">Source: {doseSuggestion.source || 'Sourced dose rule'}{latestWeightKg != null ? ` · weight ${latestWeightKg} kg` : ''}{patientAgeMonths != null ? ` · age ${patientAgeMonths} mo` : ''}</p>
+              </details>
+            </div>
+          {/if}
+          <div class="grid grid-cols-1 @md:grid-cols-3 gap-2">
             <Field label="Dose" forId="co-dose" required>
               <div class="flex items-center gap-1.5">
                 <Input id="co-dose" class="min-h-8 min-w-0 flex-1" required inputmode="decimal" bind:value={rx.dose} placeholder="1" />
@@ -1650,11 +1641,9 @@ import { Badge } from '../lib/components/ui/badge/index.js';
                 <p class="text-muted-foreground mt-1 text-xs">
                   {normalizedDose.amount || 1} × {isPrn ? `max ${rx.maxPerDay || '?'}/day` : `${dosesPerDay(rx.frequency) ?? '?'}/day`} × {durationDays(rx.duration) ?? '?'} days = {suggestedQty}
                 </p>
-                {#if Number(rx.quantity) !== suggestedQty}
-                  <button type="button" class="mt-1 rounded-full border border-border min-h-7 px-3 text-xs hover:bg-secondary" onclick={() => { qtyPinned = false; qtyEditable = false; rx.quantity = String(suggestedQty); }}>
-                    Use {suggestedQty}
-                  </button>
-                {/if}
+                <button type="button" class="mt-1 rounded-full border border-border min-h-7 px-3 text-xs hover:bg-secondary" onclick={() => { qtyPinned = true; qtyEditable = false; rx.quantity = String(suggestedQty); }}>
+                  {Number(rx.quantity) === suggestedQty ? `Applied ✓ · Use ${suggestedQty} again` : `Use ${suggestedQty}`}
+                </button>
               {:else if rx.frequency || rx.duration}
                 <p class="text-muted-foreground mt-1 text-xs">Can't calculate from “{normalizedDose.amount || 1} · {rx.frequency || '?'} · {rx.duration || '?'}”{isPrn ? ' without a max/day' : ''}.</p>
               {/if}

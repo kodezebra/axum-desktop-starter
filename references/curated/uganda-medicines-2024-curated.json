@@ -1632,6 +1632,26 @@
    "synonyms": [
     "cyproheptadine"
    ]
+  },
+  {
+   "id": "ing:prequalified-ors",
+   "inn": "prequalified ORS",
+   "atc": "A07BA01",
+   "awareClass": "",
+   "synonyms": [
+    "oralrehydrationsalts",
+    "oralrehydrationsalt",
+    "ors"
+   ]
+  },
+  {
+   "id": "ing:nitrofurantoin",
+   "inn": "nitrofurantoin",
+   "atc": "J01XE01",
+   "awareClass": "Access",
+   "synonyms": [
+    "nitrofurantoin"
+   ]
   }
  ],
  "medicineProducts": [
@@ -3067,6 +3087,26 @@
     "ETORICOXIB",
     "Ralef",
     "NDA/MAL/HDP/10150"
+   ]
+  },
+  {
+   "id": "prod:nda:NDA/MAL/HDP/10168",
+   "displayName": "Lyfe",
+   "dosageForm": "syrup",
+   "route": "oral",
+   "strengthText": "WHO ORS FORMULA 20.5G",
+   "ingredients": [
+    {
+     "ingredientId": "ing:prequalified-ors",
+     "amount": 20.5,
+     "unit": "g"
+    }
+   ],
+   "synonyms": [
+    "LYFE",
+    "ORAL REHYDRATION SALT",
+    "Lyfe",
+    "NDA/MAL/HDP/10168"
    ]
   },
   {
@@ -6871,6 +6911,25 @@
    ]
   },
   {
+   "id": "prod:nda:NDA/MAL/HDP/3837",
+   "displayName": "Nitrofurantoin",
+   "dosageForm": "tablet",
+   "route": "oral",
+   "strengthText": "100MG",
+   "ingredients": [
+    {
+     "ingredientId": "ing:nitrofurantoin",
+     "amount": 100.0,
+     "unit": "mg"
+    }
+   ],
+   "synonyms": [
+    "NITROFURANTOIN",
+    "Nitrofurantoin",
+    "NDA/MAL/HDP/3837"
+   ]
+  },
+  {
    "id": "prod:nda:NDA/MAL/HDP/3860",
    "displayName": "Agolac",
    "dosageForm": "syrup",
@@ -6973,6 +7032,26 @@
     "GRISEOFULVIN TABLETS",
     "Agofulvin",
     "NDA/MAL/HDP/3991"
+   ]
+  },
+  {
+   "id": "prod:nda:NDA/MAL/HDP/3996",
+   "displayName": "Agotoin",
+   "dosageForm": "tablet",
+   "route": "oral",
+   "strengthText": "100MG",
+   "ingredients": [
+    {
+     "ingredientId": "ing:nitrofurantoin",
+     "amount": 100.0,
+     "unit": "mg"
+    }
+   ],
+   "synonyms": [
+    "AGOTOIN TABLETS",
+    "NITROFURANTOIN BP",
+    "Agotoin",
+    "NDA/MAL/HDP/3996"
    ]
   },
   {
@@ -7269,6 +7348,26 @@
    ]
   },
   {
+   "id": "prod:nda:NDA/MAL/HDP/4400",
+   "displayName": "Oral Rehydration Salt (Dts)",
+   "dosageForm": "syrup",
+   "route": "oral",
+   "strengthText": "WHO ORS FORMULA 20.5G",
+   "ingredients": [
+    {
+     "ingredientId": "ing:prequalified-ors",
+     "amount": 20.5,
+     "unit": "g"
+    }
+   ],
+   "synonyms": [
+    "ORAL REHYDRATION SALT (DTS)",
+    "ORAL REHYDRATION SALT",
+    "Oral Rehydration Salt (Dts)",
+    "NDA/MAL/HDP/4400"
+   ]
+  },
+  {
    "id": "prod:nda:NDA/MAL/HDP/4556",
    "displayName": "Clavam",
    "dosageForm": "tablet",
@@ -7516,6 +7615,26 @@
     "FERROUS SULPHATE +FOLIC ACID",
     "Ferrolic-Lf",
     "NDA/MAL/HDP/4815"
+   ]
+  },
+  {
+   "id": "prod:nda:NDA/MAL/HDP/4819",
+   "displayName": "Electral 21.8G",
+   "dosageForm": "syrup",
+   "route": "oral",
+   "strengthText": "21.8G",
+   "ingredients": [
+    {
+     "ingredientId": "ing:prequalified-ors",
+     "amount": 21.8,
+     "unit": "g"
+    }
+   ],
+   "synonyms": [
+    "ELECTRAL 21.8G",
+    "ORAL REHYDRATION SALT",
+    "Electral 21.8G",
+    "NDA/MAL/HDP/4819"
    ]
   },
   {
@@ -8094,6 +8213,25 @@
     "DIAZEPAM",
     "Cirozep",
     "NDA/MAL/HDP/5380"
+   ]
+  },
+  {
+   "id": "prod:nda:NDA/MAL/HDP/5391",
+   "displayName": "Nitrofurantoin",
+   "dosageForm": "tablet",
+   "route": "oral",
+   "strengthText": "100MG",
+   "ingredients": [
+    {
+     "ingredientId": "ing:nitrofurantoin",
+     "amount": 100.0,
+     "unit": "mg"
+    }
+   ],
+   "synonyms": [
+    "NITROFURANTOIN",
+    "Nitrofurantoin",
+    "NDA/MAL/HDP/5391"
    ]
   },
   {
@@ -11211,6 +11349,31 @@
    "validationStatus": "SOURCED"
   },
   {
+   "id": "med-rule:nitrofurantoin:nitrofurantoin-uti-adult",
+   "ingredientId": "ing:nitrofurantoin",
+   "indication": "Uncomplicated urinary tract infection (cystitis)",
+   "icd10Prefix": "N30",
+   "ageMinMonths": 144,
+   "ageMaxMonths": 9999,
+   "weightMinKg": 0,
+   "weightMaxKg": 999,
+   "fixedDose": 100.0,
+   "doseUnit": "mg",
+   "mgPerKg": null,
+   "dosesPerDay": 4,
+   "frequency": "6-hourly",
+   "durationDays": 7,
+   "route": "oral",
+   "maxSingleDose": 100.0,
+   "maxDailyDose": 400.0,
+   "maxMgPerKgDay": null,
+   "minAgeWarningMonths": null,
+   "severity": "WARNING",
+   "instructions": "Take after meals; first-line for uncomplicated cystitis in non-pregnant women.",
+   "source": "Uganda Clinical Guidelines 2023 §7.2.1",
+   "validationStatus": "SOURCED"
+  },
+  {
    "id": "med-rule:azithromycin:azithro-child",
    "ingredientId": "ing:azithromycin",
    "indication": "Cholera / dysentery / atypical pneumonia",
@@ -12261,6 +12424,31 @@
    "validationStatus": "SOURCED"
   },
   {
+   "id": "med-rule:prequalified-ors:ors-child",
+   "ingredientId": "ing:prequalified-ors",
+   "indication": "Acute watery diarrhoea / dehydration",
+   "icd10Prefix": "A09",
+   "ageMinMonths": 0,
+   "ageMaxMonths": 216,
+   "weightMinKg": 0,
+   "weightMaxKg": 999,
+   "fixedDose": null,
+   "doseUnit": "mL",
+   "mgPerKg": 75.0,
+   "dosesPerDay": 1,
+   "frequency": "after each loose stool",
+   "durationDays": 2,
+   "route": "oral",
+   "maxSingleDose": 2000.0,
+   "maxDailyDose": 2000.0,
+   "maxMgPerKgDay": null,
+   "minAgeWarningMonths": 0,
+   "severity": "WARNING",
+   "instructions": "75 mL/kg over 4 hours for some dehydration, then ongoing replacement; also give zinc.",
+   "source": "WHO diarrhoea treatment guidelines / UCG 2023",
+   "validationStatus": "SOURCED"
+  },
+  {
    "id": "med-rule:zinc-sulfate:zinc-child",
    "ingredientId": "ing:zinc-sulfate",
    "indication": "Acute diarrhoea (children)",
@@ -12676,6 +12864,11 @@
    "kind": "frequency",
    "code": "IV loading then infusion",
    "display": "IV loading then infusion"
+  },
+  {
+   "kind": "frequency",
+   "code": "after each loose stool",
+   "display": "after each loose stool"
   },
   {
    "kind": "frequency",

@@ -313,7 +313,10 @@
   "34530-6": "ABO and Rh group panel - Blood",
   "883-9": "ABO group [Type] in Blood",
   "10331-7": "Rh [Type] in Blood",
-  "101172-5": "Chlamydia/Gonorrhoea/Trichomonas rRNA panel - Specimen"
+  "101172-5": "Chlamydia/Gonorrhoea/Trichomonas rRNA panel - Specimen",
+  "31147-2": "Reagin Ab [Titer] in Serum by RPR (syphilis screening)",
+  "630-4": "Bacteria identified in Urine by Culture",
+  "539-7": "Mycobacterium sp identified in Sputum by Organism specific culture"
  },
  "unmapped": {
   "LAB-CRCL": "no discrete creatinine-clearance LOINC term (panel/formula only)",
@@ -325,9 +328,9 @@
  },
  "loinc": {
   "file": "loinc-2.83-curated.json",
-  "records": 153,
-  "bytes": 130032,
-  "sha256": "d9619a144ec6725b7aa10680950be82ea3c6d1c207309e034f62b9d380b21325",
+  "records": 155,
+  "bytes": 131603,
+  "sha256": "f1ce2e7a6170d0d6bf261354e0a739a8c5cbb35988f38d6377d63a5b408cafdf",
   "dataset": "loinc",
   "version": "2.83",
   "units": 39,
@@ -336,9 +339,9 @@
  },
  "icd11": {
   "file": "icd11-mms-2026-01-curated.json",
-  "records": 1130,
-  "bytes": 1178768,
-  "sha256": "29a7d62fa98c71f453f26bff5c0c9f2991b77aaf556e6174716cd721a4401589",
+  "records": 1135,
+  "bytes": 1191969,
+  "sha256": "961c013e4ffbb8f4aeca9757492bd6afbe659c03a8d3bd17a0b50ac1a9475f7e",
   "dataset": "icd11_mms",
   "version": "2026-01",
   "matched": 506,
@@ -347,13 +350,13 @@
  },
  "ugandaMedicines": {
   "file": "uganda-medicines-2024-curated.json",
-  "records": 429,
-  "bytes": 255118,
-  "sha256": "e490f244e0c136f95faeff6ab10c3d2c2c53da87c37861060f38c46038ee67ed",
+  "records": 435,
+  "bytes": 259493,
+  "sha256": "9b607fbbe7de2c3b356dd803f58e4c4550821f8ac86c61e4c852d1f0e6d88331",
   "dataset": "uganda_medicines",
   "version": "2024.06",
-  "ingredients": 175,
-  "doseTemplates": 59,
+  "ingredients": 177,
+  "doseTemplates": 61,
   "report": "uganda-medicines-report.json"
  }
 }

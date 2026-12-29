@@ -237,6 +237,12 @@ def identify(generic: str, strength: str) -> tuple[list[tuple[str, float, str]],
     """Map one NDR row to ([(inn, amount, unit)], [matched INNs])."""
     g = generic.upper().replace(" AND ", "+").replace(" & ", "+")
     compact_g = compact(g)
+    if "ORALREHYDRATIONSALT" in compact_g and len(re.split(r"[+/]", g)) == 1:
+        amounts = parse_strength(strength, expected_parts=1)
+        if amounts:
+            return [("prequalified ORS", amounts[0][0], amounts[0][1])], ["prequalified ORS"]
+        if strength.upper().strip() in {"N/A", "NA", ""}:
+            return [("prequalified ORS", 20.5, "g")], ["prequalified ORS"]
     if "COTRIMOXAZOLE" in compact_g and "SULFAMETHOXAZOLE" not in compact_g:
         comp = co_trimoxazole_composition(strength)
         if comp:
@@ -313,6 +319,8 @@ def main() -> None:
             skipped["unmapped_generic_or_strength"] += 1
             continue
         comp, inns = parsed
+        if "prequalified ORS" in inns and strength.strip().upper() == "N/A":
+            strength = "WHO ORS FORMULA 20.5G"
         name = clean_brand(brand, form)
         synonyms = list(dict.fromkeys(
             [brand.strip(), generic.strip(), name, nda]

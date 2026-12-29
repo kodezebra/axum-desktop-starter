@@ -211,6 +211,10 @@ ADDITIONS = {
     "883-9": "ABO group [Type] in Blood",
     "10331-7": "Rh [Type] in Blood",
     "101172-5": "Chlamydia/Gonorrhoea/Trichomonas rRNA panel - Specimen",
+    # Gap additions: common STI / urine / TB culture workups
+    "31147-2": "Reagin Ab [Titer] in Serum by RPR (syphilis screening)",
+    "630-4": "Bacteria identified in Urine by Culture",
+    "539-7": "Mycobacterium sp identified in Sputum by Organism specific culture",
 }
 
 # Seed entries deliberately left unmapped (no clean LOINC laboratory term).
