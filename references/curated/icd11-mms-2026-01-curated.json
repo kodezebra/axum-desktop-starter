@@ -441,6 +441,20 @@
    "synonyms": []
   },
   {
+   "id": "icd11:entity:1821859817",
+   "whoEntityId": "1821859817",
+   "whoUri": "http://id.who.int/icd/release/11/2026-01/mms/1821859817",
+   "icd11Code": null,
+   "title": "Chronic arterial occlusive disease",
+   "definition": null,
+   "chapter": "Diseases of the circulatory system",
+   "release": "2026-01",
+   "parents": [
+    "icd11:entity:1164983645"
+   ],
+   "synonyms": []
+  },
+  {
    "id": "icd11:entity:1221742343",
    "whoEntityId": "1221742343",
    "whoUri": "http://id.who.int/icd/release/11/2026-01/mms/1221742343",
@@ -959,6 +973,34 @@
    "synonyms": []
   },
   {
+   "id": "icd11:entity:590211325",
+   "whoEntityId": "590211325",
+   "whoUri": "http://id.who.int/icd/release/11/2026-01/mms/590211325",
+   "icd11Code": null,
+   "title": "Disorders due to substance use",
+   "definition": "Disorders due to substance use include disorders that result from a single occasion or repeated use of substances that have psychoactive properties, including certain medications. Disorders related to fourteen classes or groups of psychoactive substances are included. Typically, initial use of these substances produces pleasant or appealing psychoactive effects that are rewarding and reinforcing with repeated use. With continued use, many of the included substances have the capacity to produce dependence. They also have the potential to cause numerous forms of harm, both to mental and physical health. Disorders due to harmful non-medical use of non-psychoactive substances are also included in this grouping.",
+   "chapter": "Mental, behavioural or neurodevelopmental disorders",
+   "release": "2026-01",
+   "parents": [
+    "icd11:entity:1602669465"
+   ],
+   "synonyms": []
+  },
+  {
+   "id": "icd11:entity:1602669465",
+   "whoEntityId": "1602669465",
+   "whoUri": "http://id.who.int/icd/release/11/2026-01/mms/1602669465",
+   "icd11Code": null,
+   "title": "Disorders due to substance use or addictive behaviours",
+   "definition": "Disorders due to substance use and addictive behaviours are mental and behavioural disorders that develop as a result of the use of predominantly psychoactive substances, including medications, or specific repetitive rewarding and reinforcing behaviours.",
+   "chapter": "Mental, behavioural or neurodevelopmental disorders",
+   "release": "2026-01",
+   "parents": [
+    "icd11:06"
+   ],
+   "synonyms": []
+  },
+  {
    "id": "icd11:entity:1471747216",
    "whoEntityId": "1471747216",
    "whoUri": "http://id.who.int/icd/release/11/2026-01/mms/1471747216",
@@ -1165,6 +1207,20 @@
    "release": "2026-01",
    "parents": [
     "icd11:09"
+   ],
+   "synonyms": []
+  },
+  {
+   "id": "icd11:entity:1465641389",
+   "whoEntityId": "1465641389",
+   "whoUri": "http://id.who.int/icd/release/11/2026-01/mms/1465641389",
+   "icd11Code": null,
+   "title": "Disorders of the gonadal hormone system",
+   "definition": "Gonad has a capability to produce androgen and estrogen under the control by hypothalamic\u2013pituitary\u2013gonadal axis. Gonadal dysfunction is caused by either insufficient actions of gonadotropin or resistance to gonadotropin.",
+   "chapter": "Endocrine, nutritional or metabolic diseases",
+   "release": "2026-01",
+   "parents": [
+    "icd11:entity:461716838"
    ],
    "synonyms": []
   },
@@ -1459,6 +1515,20 @@
    "release": "2026-01",
    "parents": [
     "icd11:entity:1016799900"
+   ],
+   "synonyms": []
+  },
+  {
+   "id": "icd11:entity:1800910986",
+   "whoEntityId": "1800910986",
+   "whoUri": "http://id.who.int/icd/release/11/2026-01/mms/1800910986",
+   "icd11Code": null,
+   "title": "Haemorrhagic or haematological disorders of fetus or newborn",
+   "definition": "A group of conditions occurring during the period of time around childbirth, especially the five months before and one month after birth which are associated with bleeding, the blood, and blood forming organs.",
+   "chapter": "Certain conditions originating in the perinatal period",
+   "release": "2026-01",
+   "parents": [
+    "icd11:19"
    ],
    "synonyms": []
   },
@@ -2667,6 +2737,20 @@
    "synonyms": []
   },
   {
+   "id": "icd11:entity:58868923",
+   "whoEntityId": "58868923",
+   "whoUri": "http://id.who.int/icd/release/11/2026-01/mms/58868923",
+   "icd11Code": null,
+   "title": "Polyneuropathy",
+   "definition": null,
+   "chapter": "Diseases of the nervous system",
+   "release": "2026-01",
+   "parents": [
+    "icd11:entity:1730644960"
+   ],
+   "synonyms": []
+  },
+  {
    "id": "icd11:entity:1904876434",
    "whoEntityId": "1904876434",
    "whoUri": "http://id.who.int/icd/release/11/2026-01/mms/1904876434",
@@ -2985,6 +3069,20 @@
    "release": "2026-01",
    "parents": [
     "icd11:entity:1079654421"
+   ],
+   "synonyms": []
+  },
+  {
+   "id": "icd11:entity:1377295685",
+   "whoEntityId": "1377295685",
+   "whoUri": "http://id.who.int/icd/release/11/2026-01/mms/1377295685",
+   "icd11Code": null,
+   "title": "Supraventricular rhythm disturbance",
+   "definition": null,
+   "chapter": "Diseases of the circulatory system",
+   "release": "2026-01",
+   "parents": [
+    "icd11:entity:1457291912"
    ],
    "synonyms": []
   },
@@ -3998,81 +4096,6 @@
     },
     {
      "term": "amoebic liver infection",
-     "kind": "synonym"
-    }
-   ]
-  },
-  {
-   "id": "icd11:1A36.1Y",
-   "whoEntityId": "other",
-   "whoUri": "http://id.who.int/icd/release/11/2026-01/mms/1777228366/other",
-   "icd11Code": "1A36.1Y",
-   "title": "Amoebiasis of other specified sites",
-   "definition": null,
-   "chapter": "Certain infectious or parasitic diseases",
-   "release": "2026-01",
-   "parents": [
-    "icd11:1A36.1"
-   ],
-   "synonyms": [
-    {
-     "term": "Amoebiasis of other specified sites",
-     "kind": "synonym"
-    },
-    {
-     "term": "Amoebic brain abscess",
-     "kind": "synonym"
-    },
-    {
-     "term": "amoebic abscess of brain",
-     "kind": "synonym"
-    },
-    {
-     "term": "Amoebic abscess of brain and liver",
-     "kind": "synonym"
-    },
-    {
-     "term": "Amoebic abscess of brain, liver, and lung",
-     "kind": "synonym"
-    },
-    {
-     "term": "Amoebiasis of penis",
-     "kind": "synonym"
-    },
-    {
-     "term": "Amoebic balanitis",
-     "kind": "synonym"
-    },
-    {
-     "term": "Amoebic ulcer of penis",
-     "kind": "synonym"
-    },
-    {
-     "term": "Amoebic infection of other sites",
-     "kind": "synonym"
-    },
-    {
-     "term": "Amoebic splenic abscess",
-     "kind": "synonym"
-    },
-    {
-     "term": "Amoebic cystitis",
-     "kind": "synonym"
-    },
-    {
-     "term": "cystitis in amoebiasis",
-     "kind": "synonym"
-    },
-    {
-     "term": "cystitis with amoebiasis",
-     "kind": "synonym"
-    },
-    {
-     "term": "Amoebic vesiculitis",
-     "kind": "synonym"
-    },
-    {
-     "term": "Amoebic vulvovaginitis",
      "kind": "synonym"
     }
    ]
@@ -6367,6 +6390,89 @@
    ]
   },
   {
+   "id": "icd11:1B70.Z",
+   "whoEntityId": "unspecified",
+   "whoUri": "http://id.who.int/icd/release/11/2026-01/mms/2144774073/unspecified",
+   "icd11Code": "1B70.Z",
+   "title": "Bacterial cellulitis or lymphangitis due to unspecified bacterium",
+   "definition": null,
+   "chapter": "Certain infectious or parasitic diseases",
+   "release": "2026-01",
+   "parents": [
+    "icd11:1B70"
+   ],
+   "synonyms": [
+    {
+     "term": "Bacterial cellulitis or lymphangitis due to unspecified bacterium",
+     "kind": "synonym"
+    },
+    {
+     "term": "Bacterial cellulitis, erysipelas or lymphangitis",
+     "kind": "synonym"
+    },
+    {
+     "term": "cellulitis NOS",
+     "kind": "synonym"
+    },
+    {
+     "term": "Cellulitis of finger",
+     "kind": "synonym"
+    },
+    {
+     "term": "Cellulitis of toe",
+     "kind": "synonym"
+    },
+    {
+     "term": "Cellulitis of lower limb",
+     "kind": "synonym"
+    },
+    {
+     "term": "Cellulitis of upper limb",
+     "kind": "synonym"
+    },
+    {
+     "term": "Cellulitis of foot",
+     "kind": "synonym"
+    },
+    {
+     "term": "Cellulitis of chest wall",
+     "kind": "synonym"
+    },
+    {
+     "term": "Cellulitis of abdominal wall",
+     "kind": "synonym"
+    },
+    {
+     "term": "Cellulitis of umbilicus",
+     "kind": "synonym"
+    },
+    {
+     "term": "Cellulitis of groin",
+     "kind": "synonym"
+    },
+    {
+     "term": "Cellulitis of back",
+     "kind": "synonym"
+    },
+    {
+     "term": "Cellulitis of buttock",
+     "kind": "synonym"
+    },
+    {
+     "term": "Cellulitis of perineum",
+     "kind": "synonym"
+    },
+    {
+     "term": "Cellulitis of trunk, unspecified",
+     "kind": "synonym"
+    },
+    {
+     "term": "Cellulitis not otherwise specified",
+     "kind": "synonym"
+    }
+   ]
+  },
+  {
    "id": "icd11:1B72",
    "whoEntityId": "971176543",
    "whoUri": "http://id.who.int/icd/release/11/2026-01/mms/971176543",
@@ -8155,6 +8261,67 @@
     "icd11:entity:985510409"
    ],
    "synonyms": []
+  },
+  {
+   "id": "icd11:1E51.0",
+   "whoEntityId": "352087872",
+   "whoUri": "http://id.who.int/icd/release/11/2026-01/mms/352087872",
+   "icd11Code": "1E51.0",
+   "title": "Chronic hepatitis B",
+   "definition": "A liver disease characterised by liver inflammation and fibrosis caused by more than 6 months of infection with the hepatitis B virus. Even at stage of cirrhosis there are often no symptoms. Otherwise, clinical features include fatigue, hard liver edge and complications of cirrhosis (muscle wasting, ascites, splenomegaly/portal hypertension). Transmission is by blood and body fluid contamination, sexual transmission, and from mother to baby at the time of birth (vertical transmission). Confirmation of the diagnosis is by detection of HBsAg, but assessment of severity, prognosis and indication for treatment requires quantification of HBV DNA in serum.",
+   "chapter": "Certain infectious or parasitic diseases",
+   "release": "2026-01",
+   "parents": [
+    "icd11:1E51"
+   ],
+   "synonyms": []
+  },
+  {
+   "id": "icd11:1E51.0Z",
+   "whoEntityId": "unspecified",
+   "whoUri": "http://id.who.int/icd/release/11/2026-01/mms/352087872/unspecified",
+   "icd11Code": "1E51.0Z",
+   "title": "Chronic hepatitis B, unspecified",
+   "definition": null,
+   "chapter": "Certain infectious or parasitic diseases",
+   "release": "2026-01",
+   "parents": [
+    "icd11:1E51.0"
+   ],
+   "synonyms": [
+    {
+     "term": "Chronic hepatitis B, unspecified",
+     "kind": "synonym"
+    },
+    {
+     "term": "Chronic hepatitis B",
+     "kind": "synonym"
+    },
+    {
+     "term": "Chronic hepatitis B without delta agent",
+     "kind": "synonym"
+    },
+    {
+     "term": "chronic HBV - [hepatitis B virus] infection",
+     "kind": "synonym"
+    },
+    {
+     "term": "chronic type B viral hepatitis",
+     "kind": "synonym"
+    },
+    {
+     "term": "hep B NOS",
+     "kind": "synonym"
+    },
+    {
+     "term": "hepatitis B NOS",
+     "kind": "synonym"
+    },
+    {
+     "term": "Chronic hepatitis B virus infection",
+     "kind": "synonym"
+    }
+   ]
   },
   {
    "id": "icd11:1E51.1",
@@ -15850,6 +16017,236 @@
    ]
   },
   {
+   "id": "icd11:5A74",
+   "whoEntityId": "733056203",
+   "whoUri": "http://id.who.int/icd/release/11/2026-01/mms/733056203",
+   "icd11Code": "5A74",
+   "title": "Adrenocortical insufficiency",
+   "definition": "A condition in which the adrenal glands do not produce adequate amounts of steroid hormones, primarily cortisol. It may also include impaired production of aldosterone (a mineralocorticoid), which regulates sodium conservation, potassium secretion, and water retention and also accompanies impaired production of adrenal androgens.",
+   "chapter": "Endocrine, nutritional or metabolic diseases",
+   "release": "2026-01",
+   "parents": [
+    "icd11:entity:237003158"
+   ],
+   "synonyms": []
+  },
+  {
+   "id": "icd11:5A74.0",
+   "whoEntityId": "1920929898",
+   "whoUri": "http://id.who.int/icd/release/11/2026-01/mms/1920929898",
+   "icd11Code": "5A74.0",
+   "title": "Acquired adrenocortical insufficiency",
+   "definition": "This is a acquired condition in which the adrenal glands do not produce adequate amounts of steroid hormones, primarily cortisol; but may also include impaired production of aldosterone (a mineralocorticoid), which regulates sodium conservation, potassium secretion, and water retention.",
+   "chapter": "Endocrine, nutritional or metabolic diseases",
+   "release": "2026-01",
+   "parents": [
+    "icd11:5A74"
+   ],
+   "synonyms": [
+    {
+     "term": "Acquired adrenocortical insufficiency",
+     "kind": "synonym"
+    },
+    {
+     "term": "Acquired hypocortisolism",
+     "kind": "synonym"
+    },
+    {
+     "term": "Addison bronzed skin disease",
+     "kind": "synonym"
+    },
+    {
+     "term": "Addison bronzed skin disorder",
+     "kind": "synonym"
+    },
+    {
+     "term": "Addison disease",
+     "kind": "synonym"
+    },
+    {
+     "term": "Addison disease NOS",
+     "kind": "synonym"
+    },
+    {
+     "term": "Addison syndrome",
+     "kind": "synonym"
+    },
+    {
+     "term": "Addisonian melanosis",
+     "kind": "synonym"
+    },
+    {
+     "term": "Addisons NOS",
+     "kind": "synonym"
+    },
+    {
+     "term": "Autoimmune Addison disease",
+     "kind": "synonym"
+    },
+    {
+     "term": "Autoimmune adrenalitis",
+     "kind": "synonym"
+    },
+    {
+     "term": "Chronic acquired adrenal insufficiency",
+     "kind": "synonym"
+    },
+    {
+     "term": "Classic Addison disease",
+     "kind": "synonym"
+    },
+    {
+     "term": "Primary Addison disease",
+     "kind": "synonym"
+    },
+    {
+     "term": "adrenal cortex insufficiency",
+     "kind": "synonym"
+    },
+    {
+     "term": "adrenal melanosis",
+     "kind": "synonym"
+    },
+    {
+     "term": "adrenal melasma",
+     "kind": "synonym"
+    },
+    {
+     "term": "autoimmune adrenal atrophy",
+     "kind": "synonym"
+    },
+    {
+     "term": "bronze disease",
+     "kind": "synonym"
+    },
+    {
+     "term": "noncongenital chronic primary adrenocortical insufficiency",
+     "kind": "synonym"
+    },
+    {
+     "term": "primary adrenal atrophy",
+     "kind": "synonym"
+    },
+    {
+     "term": "primary adrenal capsule atrophy",
+     "kind": "synonym"
+    },
+    {
+     "term": "primary adrenal cortex deficiency",
+     "kind": "synonym"
+    },
+    {
+     "term": "primary adrenal cortex hypofunction",
+     "kind": "synonym"
+    },
+    {
+     "term": "primary adrenal glandular insufficiency",
+     "kind": "synonym"
+    },
+    {
+     "term": "primary adrenal insufficiency",
+     "kind": "synonym"
+    },
+    {
+     "term": "primary adrenocortical deficiency",
+     "kind": "synonym"
+    },
+    {
+     "term": "primary adrenocortical hypofunction",
+     "kind": "synonym"
+    },
+    {
+     "term": "primary corticoadrenal deficiency",
+     "kind": "synonym"
+    },
+    {
+     "term": "primary hypoadrenalism",
+     "kind": "synonym"
+    },
+    {
+     "term": "primary hypoadrenocorticism",
+     "kind": "synonym"
+    },
+    {
+     "term": "primary suprarenal insufficiency",
+     "kind": "synonym"
+    },
+    {
+     "term": "suprarenal melanosis",
+     "kind": "synonym"
+    },
+    {
+     "term": "suprarenal melasma",
+     "kind": "synonym"
+    },
+    {
+     "term": "Drug-induced adrenocortical insufficiency",
+     "kind": "synonym"
+    },
+    {
+     "term": "drug-induced adrenocortical hypofunction",
+     "kind": "synonym"
+    },
+    {
+     "term": "medicament-induced adrenocortical insufficiency",
+     "kind": "synonym"
+    },
+    {
+     "term": "Myopathy in Addison disease",
+     "kind": "synonym"
+    },
+    {
+     "term": "Adrenal cortex atrophy",
+     "kind": "synonym"
+    }
+   ]
+  },
+  {
+   "id": "icd11:5A80",
+   "whoEntityId": "1801368748",
+   "whoUri": "http://id.who.int/icd/release/11/2026-01/mms/1801368748",
+   "icd11Code": "5A80",
+   "title": "Ovarian dysfunction",
+   "definition": "Pathological processes of the ovary.",
+   "chapter": "Endocrine, nutritional or metabolic diseases",
+   "release": "2026-01",
+   "parents": [
+    "icd11:entity:1465641389"
+   ],
+   "synonyms": []
+  },
+  {
+   "id": "icd11:5A80.1",
+   "whoEntityId": "1213633323",
+   "whoUri": "http://id.who.int/icd/release/11/2026-01/mms/1213633323",
+   "icd11Code": "5A80.1",
+   "title": "Polycystic ovary syndrome",
+   "definition": "Condition defined by the presence of at least 2 of the following 3 criteria: oligo/anovulation; clinical or biochemical signs of hyperandrogenism; presence of polycystic ovaries as identified by ultrasound.",
+   "chapter": "Endocrine, nutritional or metabolic diseases",
+   "release": "2026-01",
+   "parents": [
+    "icd11:5A80"
+   ],
+   "synonyms": [
+    {
+     "term": "Polycystic ovary syndrome",
+     "kind": "synonym"
+    },
+    {
+     "term": "PCOS - [polycystic ovary syndrome]",
+     "kind": "synonym"
+    },
+    {
+     "term": "Sclerocystic ovary syndrome",
+     "kind": "synonym"
+    },
+    {
+     "term": "Stein-Leventhal syndrome",
+     "kind": "synonym"
+    }
+   ]
+  },
+  {
    "id": "icd11:5B52",
    "whoEntityId": "480150735",
    "whoUri": "http://id.who.int/icd/release/11/2026-01/mms/480150735",
@@ -16013,6 +16410,297 @@
     },
     {
      "term": "Optic neuropathy due to vitamin B12 deficiency",
+     "kind": "synonym"
+    }
+   ]
+  },
+  {
+   "id": "icd11:5B7Z",
+   "whoEntityId": "unspecified",
+   "whoUri": "http://id.who.int/icd/release/11/2026-01/mms/1517885800/unspecified",
+   "icd11Code": "5B7Z",
+   "title": "Unspecified undernutrition",
+   "definition": null,
+   "chapter": "Endocrine, nutritional or metabolic diseases",
+   "release": "2026-01",
+   "parents": [
+    "icd11:entity:1517885800"
+   ],
+   "synonyms": [
+    {
+     "term": "Unspecified undernutrition",
+     "kind": "synonym"
+    },
+    {
+     "term": "Malnutrition NOS",
+     "kind": "synonym"
+    },
+    {
+     "term": "caloric protein malnutrition",
+     "kind": "synonym"
+    },
+    {
+     "term": "calorie deficiency",
+     "kind": "synonym"
+    },
+    {
+     "term": "calorie malnutrition NOS",
+     "kind": "synonym"
+    },
+    {
+     "term": "deficiency of macronutrients",
+     "kind": "synonym"
+    },
+    {
+     "term": "diminished nutrition NOS",
+     "kind": "synonym"
+    },
+    {
+     "term": "energy supply deficiency",
+     "kind": "synonym"
+    },
+    {
+     "term": "inadequate nutrition NOS",
+     "kind": "synonym"
+    },
+    {
+     "term": "malnourished",
+     "kind": "synonym"
+    },
+    {
+     "term": "nutritional deficiency NOS",
+     "kind": "synonym"
+    },
+    {
+     "term": "nutritional depletion NOS",
+     "kind": "synonym"
+    },
+    {
+     "term": "nutritional imbalance NOS",
+     "kind": "synonym"
+    },
+    {
+     "term": "pcm - [protein-calorie malnutrition]",
+     "kind": "synonym"
+    },
+    {
+     "term": "pem - [protein-energy malnutrition]",
+     "kind": "synonym"
+    },
+    {
+     "term": "poor nutritional intake",
+     "kind": "synonym"
+    },
+    {
+     "term": "protein- calorie malnutrition unspecified",
+     "kind": "synonym"
+    },
+    {
+     "term": "protein-energy imbalance NOS",
+     "kind": "synonym"
+    },
+    {
+     "term": "severe malnourished NOS",
+     "kind": "synonym"
+    },
+    {
+     "term": "severe malnutrition NOS",
+     "kind": "synonym"
+    },
+    {
+     "term": "undernourishment",
+     "kind": "synonym"
+    },
+    {
+     "term": "Undernutrition based on anthropometric or clinical criteria",
+     "kind": "synonym"
+    },
+    {
+     "term": "Undernutrition based on anthropometric or clinical criteria in infants, children or adolescents",
+     "kind": "synonym"
+    },
+    {
+     "term": "thinness NOS in infants, children or adolescents",
+     "kind": "synonym"
+    },
+    {
+     "term": "Undernutrition based on anthropometric or clinical criteria in adults",
+     "kind": "synonym"
+    },
+    {
+     "term": "Undernutrition due to specific nutrient deficiencies",
+     "kind": "synonym"
+    },
+    {
+     "term": "Vitamin deficiencies",
+     "kind": "synonym"
+    },
+    {
+     "term": "vitamin absorption disorder",
+     "kind": "synonym"
+    },
+    {
+     "term": "vitamin deficiency",
+     "kind": "synonym"
+    },
+    {
+     "term": "vitamins deprivation",
+     "kind": "synonym"
+    },
+    {
+     "term": "Deficiencies of B group vitamins",
+     "kind": "synonym"
+    },
+    {
+     "term": "deficiency of B-complex components",
+     "kind": "synonym"
+    },
+    {
+     "term": "deficiency of vitamin B",
+     "kind": "synonym"
+    },
+    {
+     "term": "group B vitamin deficiency",
+     "kind": "synonym"
+    },
+    {
+     "term": "vitamin B deficiency NOS",
+     "kind": "synonym"
+    },
+    {
+     "term": "vitamin B-complex deficiency",
+     "kind": "synonym"
+    },
+    {
+     "term": "Deficiency of certain specified B group vitamins",
+     "kind": "synonym"
+    },
+    {
+     "term": "Certain specified nutritional deficiencies",
+     "kind": "synonym"
+    },
+    {
+     "term": "diet deficiency",
+     "kind": "synonym"
+    },
+    {
+     "term": "dietary insufficiency",
+     "kind": "synonym"
+    },
+    {
+     "term": "inadequate diet",
+     "kind": "synonym"
+    },
+    {
+     "term": "Alimentary oedema",
+     "kind": "synonym"
+    },
+    {
+     "term": "Oedematous inanition",
+     "kind": "synonym"
+    },
+    {
+     "term": "inanition with oedema",
+     "kind": "synonym"
+    },
+    {
+     "term": "Severe energy supply deficiency",
+     "kind": "synonym"
+    },
+    {
+     "term": "Nutritional oedema",
+     "kind": "synonym"
+    },
+    {
+     "term": "nutritional anasarca",
+     "kind": "synonym"
+    },
+    {
+     "term": "nutritional hydrops",
+     "kind": "synonym"
+    },
+    {
+     "term": "oedematous starvation",
+     "kind": "synonym"
+    },
+    {
+     "term": "starvation oedema",
+     "kind": "synonym"
+    },
+    {
+     "term": "Deficiency oedema",
+     "kind": "synonym"
+    },
+    {
+     "term": "Severe protein calorie malnutrition",
+     "kind": "synonym"
+    },
+    {
+     "term": "protein deficit",
+     "kind": "synonym"
+    },
+    {
+     "term": "severe caloric protein malnutrition",
+     "kind": "synonym"
+    },
+    {
+     "term": "severe calorie deficiency",
+     "kind": "synonym"
+    },
+    {
+     "term": "severe protein deprivation",
+     "kind": "synonym"
+    },
+    {
+     "term": "severe protein energy malnutrition",
+     "kind": "synonym"
+    },
+    {
+     "term": "Third degree malnutrition",
+     "kind": "synonym"
+    },
+    {
+     "term": "Nutritional inanition",
+     "kind": "synonym"
+    },
+    {
+     "term": "Moderate protein-energy malnutrition",
+     "kind": "synonym"
+    },
+    {
+     "term": "malnutrition of moderate degree",
+     "kind": "synonym"
+    },
+    {
+     "term": "malnutrition second degree",
+     "kind": "synonym"
+    },
+    {
+     "term": "moderate protein caloric malnutrition",
+     "kind": "synonym"
+    },
+    {
+     "term": "moderate protein-calorie malnutrition",
+     "kind": "synonym"
+    },
+    {
+     "term": "Mild protein-energy malnutrition",
+     "kind": "synonym"
+    },
+    {
+     "term": "malnutrition first degree",
+     "kind": "synonym"
+    },
+    {
+     "term": "malnutrition of mild degree",
+     "kind": "synonym"
+    },
+    {
+     "term": "mild protein caloric malnutrition",
+     "kind": "synonym"
+    },
+    {
+     "term": "mild protein-calorie malnutrition",
      "kind": "synonym"
     }
    ]
@@ -16801,184 +17489,6 @@
     },
     {
      "term": "Bipolar type I disorder, current episode depressive, severe without psychotic symptoms, additional symptoms unspecified",
-     "kind": "synonym"
-    }
-   ]
-  },
-  {
-   "id": "icd11:6A60.A",
-   "whoEntityId": "167688690",
-   "whoUri": "http://id.who.int/icd/release/11/2026-01/mms/167688690",
-   "icd11Code": "6A60.A",
-   "title": "Bipolar type I disorder, current episode mixed, with psychotic symptoms",
-   "definition": "Bipolar type I disorder, current episode mixed, with psychotic symptoms is diagnosed when the definitional requirements for Bipolar type I disorder are met and the current episode is mixed and there are delusions or hallucinations present during the episode. A mixed episode is characterised by the presence of several prominent manic and several prominent depressive symptoms consistent with those observed in manic episodes and depressive episodes, which either occur simultaneously or alternate very rapidly (from day to day or within the same day). Symptoms must include an altered mood state consistent with a manic and/or depressive episode (i.e., depressed, dysphoric, euphoric or expansive mood), and be present most of the day, nearly every day, during a period of at least 2 weeks, unless shortened by a treatment intervention. If the individual has experienced Manic or Mixed Episodes in the past, a duration of 2 weeks is not required in order to diagnose a current episode if all other diagnostic requirements are met.",
-   "chapter": "Mental, behavioural or neurodevelopmental disorders",
-   "release": "2026-01",
-   "parents": [
-    "icd11:6A60"
-   ],
-   "synonyms": [
-    {
-     "term": "Bipolar type I disorder, current episode mixed, with psychotic symptoms",
-     "kind": "synonym"
-    },
-    {
-     "term": "bipolar type I disorder, current episode mixed, with psychotic features",
-     "kind": "synonym"
-    },
-    {
-     "term": "Bipolar type I disorder, current episode mixed, with psychotic symptoms, with prominent anxiety symptoms",
-     "kind": "synonym"
-    },
-    {
-     "term": "Bipolar type I disorder, current episode mixed, with psychotic symptoms, with melancholia",
-     "kind": "synonym"
-    },
-    {
-     "term": "Bipolar type I disorder, current episode mixed, with psychotic symptoms, with seasonal pattern",
-     "kind": "synonym"
-    },
-    {
-     "term": "Bipolar type I disorder, current episode mixed, with psychotic symptoms, with rapid cycling",
-     "kind": "synonym"
-    },
-    {
-     "term": "Bipolar type I disorder, current episode mixed, with psychotic symptoms, current episode perinatal",
-     "kind": "synonym"
-    },
-    {
-     "term": "Bipolar type I disorder, current episode mixed, with psychotic symptoms, with prominent anxiety symptoms and melancholia",
-     "kind": "synonym"
-    },
-    {
-     "term": "Bipolar type I disorder, current episode mixed, with psychotic symptoms, with prominent anxiety symptoms and seasonal pattern",
-     "kind": "synonym"
-    },
-    {
-     "term": "Bipolar type I disorder, current episode mixed, with psychotic symptoms, with prominent anxiety symptoms and rapid cycling",
-     "kind": "synonym"
-    },
-    {
-     "term": "Bipolar type I disorder, current episode mixed, with psychotic symptoms, with prominent anxiety symptoms, current episode perinatal",
-     "kind": "synonym"
-    },
-    {
-     "term": "Bipolar type I disorder, current episode mixed, with psychotic symptoms, with melancholia and seasonal pattern",
-     "kind": "synonym"
-    },
-    {
-     "term": "Bipolar type I disorder, current episode mixed, with psychotic symptoms, with melancholia and rapid cycling",
-     "kind": "synonym"
-    },
-    {
-     "term": "Bipolar type I disorder, current episode mixed, with psychotic symptoms, with melancholia, current episode perinatal",
-     "kind": "synonym"
-    },
-    {
-     "term": "Bipolar type I disorder, current episode mixed, with psychotic symptoms, with seasonal pattern and rapid cycling",
-     "kind": "synonym"
-    },
-    {
-     "term": "Bipolar type I disorder, current episode mixed, with psychotic symptoms, with seasonal pattern, current episode perinatal",
-     "kind": "synonym"
-    },
-    {
-     "term": "Bipolar type I disorder, current episode mixed, with psychotic symptoms, with rapid cycling, current episode perinatal",
-     "kind": "synonym"
-    },
-    {
-     "term": "Bipolar type I disorder, current episode mixed, with psychotic symptoms, with prominent anxiety symptoms, melancholia, and seasonal pattern",
-     "kind": "synonym"
-    },
-    {
-     "term": "Bipolar type I disorder, current episode mixed, with psychotic symptoms, with prominent anxiety symptom, melancholia, and rapid cycling",
-     "kind": "synonym"
-    },
-    {
-     "term": "Bipolar type I disorder, current episode mixed, with psychotic symptoms, with prominent anxiety symptoms and melancholia, current episode perinatal",
-     "kind": "synonym"
-    },
-    {
-     "term": "Bipolar type I disorder, current episode mixed, with psychotic symptoms, with prominent anxiety symptoms and seasonal pattern and rapid cycling",
-     "kind": "synonym"
-    },
-    {
-     "term": "Bipolar type I disorder, current episode mixed, with psychotic symptoms, with prominent anxiety symptoms and seasonal pattern, current episode perinatal",
-     "kind": "synonym"
-    },
-    {
-     "term": "Bipolar type I disorder, current episode mixed, with psychotic symptoms, with prominent anxiety symptoms and rapid cycling, current episode perinatal",
-     "kind": "synonym"
-    },
-    {
-     "term": "Bipolar type I disorder, current episode mixed, with psychotic symptoms, with melancholia, seasonal pattern, and rapid cycling",
-     "kind": "synonym"
-    },
-    {
-     "term": "Bipolar type I disorder, current episode mixed, with psychotic symptoms, with melancholia and seasonal pattern, current episode perinatal",
-     "kind": "synonym"
-    },
-    {
-     "term": "Bipolar type I disorder, current episode mixed, with psychotic symptoms, with melancholia and rapid cycling, current episode perinatal",
-     "kind": "synonym"
-    },
-    {
-     "term": "Bipolar type I disorder, current episode mixed, with psychotic symptoms, with seasonal pattern and rapid cycling, current episode perinatal",
-     "kind": "synonym"
-    },
-    {
-     "term": "Bipolar type I disorder, current episode mixed, with psychotic symptoms, with prominent anxiety symptoms, melancholia, seasonal pattern, and rapid cycling",
-     "kind": "synonym"
-    },
-    {
-     "term": "Bipolar type I disorder, current episode mixed, with psychotic symptoms, with prominent anxiety symptoms, seasonal pattern, and rapid cycling, current episode perinatal",
-     "kind": "synonym"
-    },
-    {
-     "term": "Bipolar type I disorder, current episode mixed, with psychotic symptoms, with prominent anxiety symptoms, melancholia, and rapid cycling, current episode perinatal",
-     "kind": "synonym"
-    },
-    {
-     "term": "Bipolar type I disorder, current episode mixed, with psychotic symptoms, with prominent anxiety symptoms, melancholia, and seasonal pattern, current episode perinatal",
-     "kind": "synonym"
-    },
-    {
-     "term": "Bipolar type I disorder, current episode mixed, with psychotic symptoms, with melancholia, seasonal pattern, and rapid cycling, current episode perinatal",
-     "kind": "synonym"
-    },
-    {
-     "term": "Bipolar type I disorder, current episode mixed, with psychotic symptoms, with prominent anxiety symptoms, melancholia, seasonal pattern, and rapid cycling, current episode perinatal",
-     "kind": "synonym"
-    },
-    {
-     "term": "Bipolar type I disorder, current episode mixed, with psychotic symptoms, additional symptoms unspecified",
-     "kind": "synonym"
-    }
-   ]
-  },
-  {
-   "id": "icd11:6A60.F",
-   "whoEntityId": "15761418",
-   "whoUri": "http://id.who.int/icd/release/11/2026-01/mms/15761418",
-   "icd11Code": "6A60.F",
-   "title": "Bipolar type I disorder, currently in full remission",
-   "definition": "Bipolar type I disorder, currently in full remission is diagnosed when the full definitional requirements for Bipolar I disorder have been met in the past but there are no longer any significant mood symptoms.",
-   "chapter": "Mental, behavioural or neurodevelopmental disorders",
-   "release": "2026-01",
-   "parents": [
-    "icd11:6A60"
-   ],
-   "synonyms": [
-    {
-     "term": "Bipolar type I disorder, currently in full remission",
-     "kind": "synonym"
-    },
-    {
-     "term": "bipolar affective disorder, currently in remission",
-     "kind": "synonym"
-    },
-    {
-     "term": "remission in bipolar affective disorder",
      "kind": "synonym"
     }
    ]
@@ -17929,6 +18439,93 @@
     },
     {
      "term": "bulimic",
+     "kind": "synonym"
+    }
+   ]
+  },
+  {
+   "id": "icd11:6C40",
+   "whoEntityId": "1676588433",
+   "whoUri": "http://id.who.int/icd/release/11/2026-01/mms/1676588433",
+   "icd11Code": "6C40",
+   "title": "Disorders due to use of alcohol",
+   "definition": "Disorders due to use of alcohol are characterised by the pattern and consequences of alcohol use. Alcohol\u2014more specifically termed ethyl alcohol or ethanol\u2014is an intoxicating compound produced by fermentation of sugars usually in agricultural products such as fruits, cereals, and vegetables with or without subsequent distillation. There are a wide variety of alcoholic drinks, with alcohol concentrations typically ranging from 1.5% to 60%. Alcohol is predominantly a central nervous system depressant. In addition to ability to produce Alcohol Intoxication, alcohol has dependence-producing properties, resulting in Alcohol Dependence in some people and Alcohol Withdrawal when alcohol use is reduced or discontinued. Unlike most other substances, elimination of alcohol from the body occurs at a constant rate, such that its clearance follows a linear rather than a logarithmic course. Alcohol is implicated in a wide range of harms affecting most organs and systems of the body (e.g., cirrhosis of the liver, gastrointestinal cancers, pancreatitis). Harm to others resulting from behaviour during Alcohol Intoxication is well recognized and is included in the definitions of harmful use of alcohol (i.e., Episode of Harmful Use of Alcohol and Harmful Pattern of Use of Alcohol). Several alcohol-induced mental disorders (e.g., Alcohol-Induced Psychotic Disorder) and alcohol-related forms of neurocognitive impairment (e.g., Dementia Due to Use of Alcohol) are recognized.",
+   "chapter": "Mental, behavioural or neurodevelopmental disorders",
+   "release": "2026-01",
+   "parents": [
+    "icd11:entity:590211325"
+   ],
+   "synonyms": []
+  },
+  {
+   "id": "icd11:6C40.2",
+   "whoEntityId": "1580466198",
+   "whoUri": "http://id.who.int/icd/release/11/2026-01/mms/1580466198",
+   "icd11Code": "6C40.2",
+   "title": "Alcohol dependence",
+   "definition": "Alcohol dependence is a disorder of regulation of alcohol use arising from repeated or continuous use of alcohol. The characteristic feature is a strong internal drive to use alcohol, which is manifested by impaired ability to control use, increasing priority given to use over other activities and persistence of use despite harm or negative consequences. These experiences are often accompanied by a subjective sensation of urge or craving to use alcohol. Physiological features of dependence may also be present, including tolerance to the effects of alcohol, withdrawal symptoms following cessation or reduction in use of alcohol, or repeated use of alcohol or pharmacologically similar substances to prevent or alleviate withdrawal symptoms. The features of dependence are usually evident over a period of at least 12 months but the diagnosis may be made if alcohol use is continuous (daily or almost daily) for at least 3 months.",
+   "chapter": "Mental, behavioural or neurodevelopmental disorders",
+   "release": "2026-01",
+   "parents": [
+    "icd11:6C40"
+   ],
+   "synonyms": []
+  },
+  {
+   "id": "icd11:6C40.2Z",
+   "whoEntityId": "unspecified",
+   "whoUri": "http://id.who.int/icd/release/11/2026-01/mms/1580466198/unspecified",
+   "icd11Code": "6C40.2Z",
+   "title": "Alcohol dependence, unspecified",
+   "definition": null,
+   "chapter": "Mental, behavioural or neurodevelopmental disorders",
+   "release": "2026-01",
+   "parents": [
+    "icd11:6C40.2"
+   ],
+   "synonyms": [
+    {
+     "term": "Alcohol dependence, unspecified",
+     "kind": "synonym"
+    },
+    {
+     "term": "Alcohol dependence",
+     "kind": "synonym"
+    },
+    {
+     "term": "Alcohol addiction",
+     "kind": "synonym"
+    },
+    {
+     "term": "Alcoholism",
+     "kind": "synonym"
+    },
+    {
+     "term": "Chronic alcoholism",
+     "kind": "synonym"
+    },
+    {
+     "term": "Dipsomania",
+     "kind": "synonym"
+    },
+    {
+     "term": "alcoholic",
+     "kind": "synonym"
+    },
+    {
+     "term": "alcoholic disease NOS",
+     "kind": "synonym"
+    },
+    {
+     "term": "chronic alcoholic disease NOS",
+     "kind": "synonym"
+    },
+    {
+     "term": "chronic ethanolism",
+     "kind": "synonym"
+    },
+    {
+     "term": "ethanol dependence",
      "kind": "synonym"
     }
    ]
@@ -19066,6 +19663,77 @@
    ]
   },
   {
+   "id": "icd11:8C0Z",
+   "whoEntityId": "unspecified",
+   "whoUri": "http://id.who.int/icd/release/11/2026-01/mms/58868923/unspecified",
+   "icd11Code": "8C0Z",
+   "title": "Polyneuropathy, unspecified",
+   "definition": null,
+   "chapter": "Diseases of the nervous system",
+   "release": "2026-01",
+   "parents": [
+    "icd11:entity:58868923"
+   ],
+   "synonyms": [
+    {
+     "term": "Polyneuropathy, unspecified",
+     "kind": "synonym"
+    },
+    {
+     "term": "disorder of the peripheral nervous system NOS",
+     "kind": "synonym"
+    },
+    {
+     "term": "multiple neuritis",
+     "kind": "synonym"
+    },
+    {
+     "term": "multiple neuropathy",
+     "kind": "synonym"
+    },
+    {
+     "term": "multiple peripheral neuritis",
+     "kind": "synonym"
+    },
+    {
+     "term": "neuropathy NOS",
+     "kind": "synonym"
+    },
+    {
+     "term": "peripheral nerve disease",
+     "kind": "synonym"
+    },
+    {
+     "term": "peripheral neuritis",
+     "kind": "synonym"
+    },
+    {
+     "term": "peripheral neuropathy NOS",
+     "kind": "synonym"
+    },
+    {
+     "term": "peripheral polyneuropathy",
+     "kind": "synonym"
+    },
+    {
+     "term": "polyneuritis NOS",
+     "kind": "synonym"
+    },
+    {
+     "term": "Acute multiple neuropathy",
+     "kind": "synonym"
+    },
+    {
+     "term": "Chronic multiple neuropathy",
+     "kind": "synonym"
+    },
+    {
+     "term": "Polyradiculitis",
+     "kind": "synonym"
+    }
+   ]
+  },
+  {
    "id": "icd11:8C60",
    "whoEntityId": "1270100227",
    "whoUri": "http://id.who.int/icd/release/11/2026-01/mms/1270100227",
@@ -19527,6 +20195,53 @@
     },
     {
      "term": "morax-axenfeld conjunctivitis",
+     "kind": "synonym"
+    }
+   ]
+  },
+  {
+   "id": "icd11:9A60.Z",
+   "whoEntityId": "unspecified",
+   "whoUri": "http://id.who.int/icd/release/11/2026-01/mms/831696556/unspecified",
+   "icd11Code": "9A60.Z",
+   "title": "Conjunctivitis, unspecified",
+   "definition": null,
+   "chapter": "Diseases of the visual system",
+   "release": "2026-01",
+   "parents": [
+    "icd11:9A60"
+   ],
+   "synonyms": [
+    {
+     "term": "Conjunctivitis, unspecified",
+     "kind": "synonym"
+    },
+    {
+     "term": "Conjunctivitis",
+     "kind": "synonym"
+    },
+    {
+     "term": "acute conjunctivitis",
+     "kind": "synonym"
+    },
+    {
+     "term": "catarrhal ophthalmia",
+     "kind": "synonym"
+    },
+    {
+     "term": "eye catarrh",
+     "kind": "synonym"
+    },
+    {
+     "term": "inflammation of conjunctiva",
+     "kind": "synonym"
+    },
+    {
+     "term": "ophthalmia",
+     "kind": "synonym"
+    },
+    {
+     "term": "Chronic conjunctivitis",
      "kind": "synonym"
     }
    ]
@@ -21798,147 +22513,6 @@
    ]
   },
   {
-   "id": "icd11:BA52",
-   "whoEntityId": "1280712786",
-   "whoUri": "http://id.who.int/icd/release/11/2026-01/mms/1280712786",
-   "icd11Code": "BA52",
-   "title": "Coronary atherosclerosis",
-   "definition": "Atherosclerosis is the build up inside the coronary arteries of cholesterol, fatty acids, calcium, fibrous connective tissue and cells (mostly macrophages), referred to as plaque. The effect of this is to reduce the blood flow through the coronary arteries to heart muscle and when marked results in heart damage often with symptoms such as chest pain.",
-   "chapter": "Diseases of the circulatory system",
-   "release": "2026-01",
-   "parents": [
-    "icd11:entity:1221742343"
-   ],
-   "synonyms": []
-  },
-  {
-   "id": "icd11:BA52.Z",
-   "whoEntityId": "unspecified",
-   "whoUri": "http://id.who.int/icd/release/11/2026-01/mms/1280712786/unspecified",
-   "icd11Code": "BA52.Z",
-   "title": "Coronary atherosclerosis, unspecified site",
-   "definition": null,
-   "chapter": "Diseases of the circulatory system",
-   "release": "2026-01",
-   "parents": [
-    "icd11:BA52"
-   ],
-   "synonyms": [
-    {
-     "term": "Coronary atherosclerosis, unspecified site",
-     "kind": "synonym"
-    },
-    {
-     "term": "Coronary atherosclerosis",
-     "kind": "synonym"
-    },
-    {
-     "term": "arteriosclerotic CAD - [coronary artery diseases]",
-     "kind": "synonym"
-    },
-    {
-     "term": "atheromatous coronary artery disease",
-     "kind": "synonym"
-    },
-    {
-     "term": "atherosclerotic CAD - [coronary artery disease]",
-     "kind": "synonym"
-    },
-    {
-     "term": "atherosclerotic coronary artery disease",
-     "kind": "synonym"
-    },
-    {
-     "term": "atherosclerotic coronary disease",
-     "kind": "synonym"
-    },
-    {
-     "term": "atherosclerotic coronary vascular disease",
-     "kind": "synonym"
-    },
-    {
-     "term": "atherosclerotic heart disease",
-     "kind": "synonym"
-    },
-    {
-     "term": "cardiac arteriosclerosis",
-     "kind": "synonym"
-    },
-    {
-     "term": "cardiac sclerosis",
-     "kind": "synonym"
-    },
-    {
-     "term": "coronary arteriosclerotic disease",
-     "kind": "synonym"
-    },
-    {
-     "term": "coronary artery atheroma",
-     "kind": "synonym"
-    },
-    {
-     "term": "coronary artery atherosclerosis",
-     "kind": "synonym"
-    },
-    {
-     "term": "coronary artery ossification",
-     "kind": "synonym"
-    },
-    {
-     "term": "coronary artery ostial stenosis due to atherosclerosis",
-     "kind": "synonym"
-    },
-    {
-     "term": "coronary artery sclerosis",
-     "kind": "synonym"
-    },
-    {
-     "term": "coronary artery stenosis due to atherosclerosis",
-     "kind": "synonym"
-    },
-    {
-     "term": "coronary artery stricture due to atherosclerosis",
-     "kind": "synonym"
-    },
-    {
-     "term": "coronary occlusive disease",
-     "kind": "synonym"
-    },
-    {
-     "term": "coronary vascular arteriosclerosis",
-     "kind": "synonym"
-    },
-    {
-     "term": "coronary vessel disease NOS",
-     "kind": "synonym"
-    },
-    {
-     "term": "ischaemic coronary artery disesae",
-     "kind": "synonym"
-    },
-    {
-     "term": "myocardial sclerosis",
-     "kind": "synonym"
-    },
-    {
-     "term": "narrowing of coronary artery due to atherosclerosis",
-     "kind": "synonym"
-    },
-    {
-     "term": "stenosing CAD - [coronary artery diseases]",
-     "kind": "synonym"
-    },
-    {
-     "term": "Arteriosclerotic congestive heart failure",
-     "kind": "synonym"
-    },
-    {
-     "term": "Coronary artery lesion due to atherosclerosis",
-     "kind": "synonym"
-    }
-   ]
-  },
-  {
    "id": "icd11:BA5Z",
    "whoEntityId": "unspecified",
    "whoUri": "http://id.who.int/icd/release/11/2026-01/mms/1221742343/unspecified",
@@ -22940,6 +23514,73 @@
    ]
   },
   {
+   "id": "icd11:BC81",
+   "whoEntityId": "113146812",
+   "whoUri": "http://id.who.int/icd/release/11/2026-01/mms/113146812",
+   "icd11Code": "BC81",
+   "title": "Supraventricular tachyarrhythmia",
+   "definition": "Tachycardia originating at or above the atrioventricular (AV) node, usually with a narrow QRS or QRS complex similar to the sinus QRS morphology.",
+   "chapter": "Diseases of the circulatory system",
+   "release": "2026-01",
+   "parents": [
+    "icd11:entity:1377295685"
+   ],
+   "synonyms": []
+  },
+  {
+   "id": "icd11:BC81.3",
+   "whoEntityId": "171698302",
+   "whoUri": "http://id.who.int/icd/release/11/2026-01/mms/171698302",
+   "icd11Code": "BC81.3",
+   "title": "Atrial fibrillation",
+   "definition": "An atrial tachyarrhythmia characterised by rapid (usually faster than 300 bpm), irregular and uncoordinated atrial impulse generation, usually manifesting on ECG with indistinct P-waves and an irregularly irregular ventricular response.",
+   "chapter": "Diseases of the circulatory system",
+   "release": "2026-01",
+   "parents": [
+    "icd11:BC81"
+   ],
+   "synonyms": []
+  },
+  {
+   "id": "icd11:BC81.3Z",
+   "whoEntityId": "unspecified",
+   "whoUri": "http://id.who.int/icd/release/11/2026-01/mms/171698302/unspecified",
+   "icd11Code": "BC81.3Z",
+   "title": "Atrial fibrillation, unspecified",
+   "definition": null,
+   "chapter": "Diseases of the circulatory system",
+   "release": "2026-01",
+   "parents": [
+    "icd11:BC81.3"
+   ],
+   "synonyms": [
+    {
+     "term": "Atrial fibrillation, unspecified",
+     "kind": "synonym"
+    },
+    {
+     "term": "Atrial fibrillation",
+     "kind": "synonym"
+    },
+    {
+     "term": "A Fib - [atrial fibrillation]",
+     "kind": "synonym"
+    },
+    {
+     "term": "AF - [atrial fibrillation]",
+     "kind": "synonym"
+    },
+    {
+     "term": "AFib - [atrial fibrillation]",
+     "kind": "synonym"
+    },
+    {
+     "term": "rapid atrial fibrillation",
+     "kind": "synonym"
+    }
+   ]
+  },
+  {
    "id": "icd11:BD10",
    "whoEntityId": "2136808878",
    "whoUri": "http://id.who.int/icd/release/11/2026-01/mms/2136808878",
@@ -23362,6 +24003,111 @@
     },
     {
      "term": "Sudden heart failure",
+     "kind": "synonym"
+    }
+   ]
+  },
+  {
+   "id": "icd11:BD40",
+   "whoEntityId": "109367356",
+   "whoUri": "http://id.who.int/icd/release/11/2026-01/mms/109367356",
+   "icd11Code": "BD40",
+   "title": "Atherosclerotic chronic arterial occlusive disease",
+   "definition": null,
+   "chapter": "Diseases of the circulatory system",
+   "release": "2026-01",
+   "parents": [
+    "icd11:entity:1821859817"
+   ],
+   "synonyms": []
+  },
+  {
+   "id": "icd11:BD40.Z",
+   "whoEntityId": "unspecified",
+   "whoUri": "http://id.who.int/icd/release/11/2026-01/mms/109367356/unspecified",
+   "icd11Code": "BD40.Z",
+   "title": "Atherosclerotic chronic arterial occlusive disease, unspecified",
+   "definition": null,
+   "chapter": "Diseases of the circulatory system",
+   "release": "2026-01",
+   "parents": [
+    "icd11:BD40"
+   ],
+   "synonyms": [
+    {
+     "term": "Atherosclerotic chronic arterial occlusive disease, unspecified",
+     "kind": "synonym"
+    },
+    {
+     "term": "Atherosclerotic chronic arterial occlusive disease",
+     "kind": "synonym"
+    },
+    {
+     "term": "arteriosclerosis disease",
+     "kind": "synonym"
+    },
+    {
+     "term": "arteriosclerosis obliterans",
+     "kind": "synonym"
+    },
+    {
+     "term": "arteriosclerosis, NOS",
+     "kind": "synonym"
+    },
+    {
+     "term": "arteriosclerotic vascular disease NOS",
+     "kind": "synonym"
+    },
+    {
+     "term": "artery degeneration",
+     "kind": "synonym"
+    },
+    {
+     "term": "atherosclerosis NOS",
+     "kind": "synonym"
+    },
+    {
+     "term": "diffuse arteriosclerosis",
+     "kind": "synonym"
+    },
+    {
+     "term": "diffuse arteriosclerotic disease",
+     "kind": "synonym"
+    },
+    {
+     "term": "endarteritis deformans",
+     "kind": "synonym"
+    },
+    {
+     "term": "general arteriosclerosis",
+     "kind": "synonym"
+    },
+    {
+     "term": "generalised atherosclerosis",
+     "kind": "synonym"
+    },
+    {
+     "term": "peripheral arteriosclerosis obliterans",
+     "kind": "synonym"
+    },
+    {
+     "term": "senile arteriosclerosis",
+     "kind": "synonym"
+    },
+    {
+     "term": "senile arteriosclerotic disease",
+     "kind": "synonym"
+    },
+    {
+     "term": "senile arteritis",
+     "kind": "synonym"
+    },
+    {
+     "term": "senile endarteritis",
+     "kind": "synonym"
+    },
+    {
+     "term": "Aortoiliac atherosclerosis",
      "kind": "synonym"
     }
    ]
@@ -24186,12 +24932,12 @@
    ]
   },
   {
-   "id": "icd11:CA08.03",
-   "whoEntityId": "941478759",
-   "whoUri": "http://id.who.int/icd/release/11/2026-01/mms/941478759",
-   "icd11Code": "CA08.03",
-   "title": "Other allergic rhinitis",
-   "definition": "This refers to other allergic inflammation of the nasal airways. It occurs when an allergen, such as pollen, dust or animal dander (particles of shed skin and hair) is inhaled by an individual with a sensitized immune system.",
+   "id": "icd11:CA08.0Z",
+   "whoEntityId": "unspecified",
+   "whoUri": "http://id.who.int/icd/release/11/2026-01/mms/1711769234/unspecified",
+   "icd11Code": "CA08.0Z",
+   "title": "Allergic rhinitis, unspecified",
+   "definition": null,
    "chapter": "Diseases of the respiratory system",
    "release": "2026-01",
    "parents": [
@@ -24199,67 +24945,23 @@
    ],
    "synonyms": [
     {
-     "term": "Other allergic rhinitis",
+     "term": "Allergic rhinitis, unspecified",
      "kind": "synonym"
     },
     {
-     "term": "Allergy to animal",
+     "term": "Allergic rhinitis",
      "kind": "synonym"
     },
     {
-     "term": "animal dander allergy",
+     "term": "allergic rhinitis, cause unspecified",
      "kind": "synonym"
     },
     {
-     "term": "Allergy to dander",
+     "term": "Allergic rhinitis due to specified allergens",
      "kind": "synonym"
     },
     {
-     "term": "Allergy to dandruff",
-     "kind": "synonym"
-    },
-    {
-     "term": "Allergy to feathers",
-     "kind": "synonym"
-    },
-    {
-     "term": "House dust allergy",
-     "kind": "synonym"
-    },
-    {
-     "term": "dust allergy",
-     "kind": "synonym"
-    },
-    {
-     "term": "Nonseasonal allergic rhinitis",
-     "kind": "synonym"
-    },
-    {
-     "term": "Hair allergy",
-     "kind": "synonym"
-    },
-    {
-     "term": "Epidermal allergy",
-     "kind": "synonym"
-    },
-    {
-     "term": "Inhalant allergy",
-     "kind": "synonym"
-    },
-    {
-     "term": "Kapok allergy",
-     "kind": "synonym"
-    },
-    {
-     "term": "Perennial allergic rhinitis",
-     "kind": "synonym"
-    },
-    {
-     "term": "Paroxysmal rhinorrhoea",
-     "kind": "synonym"
-    },
-    {
-     "term": "Spasmodic rhinorrhoea",
+     "term": "Allergen-induced rhinitis",
      "kind": "synonym"
     }
    ]
@@ -26918,6 +27620,121 @@
    ]
   },
   {
+   "id": "icd11:CB27",
+   "whoEntityId": "11236328",
+   "whoUri": "http://id.who.int/icd/release/11/2026-01/mms/11236328",
+   "icd11Code": "CB27",
+   "title": "Pleural effusion",
+   "definition": "Presence of fluid in the pleural cavity resulting from excessive transudation or exudation from the pleural surfaces.",
+   "chapter": "Diseases of the respiratory system",
+   "release": "2026-01",
+   "parents": [
+    "icd11:entity:390439470"
+   ],
+   "synonyms": [
+    {
+     "term": "Pleural effusion",
+     "kind": "synonym"
+    },
+    {
+     "term": "PE - [pleural effusion]",
+     "kind": "synonym"
+    },
+    {
+     "term": "Pleurisy with effusion",
+     "kind": "synonym"
+    },
+    {
+     "term": "chest fluid NOS",
+     "kind": "synonym"
+    },
+    {
+     "term": "hydrothorax",
+     "kind": "synonym"
+    },
+    {
+     "term": "pleural cavity fluid",
+     "kind": "synonym"
+    },
+    {
+     "term": "pleural effusion with transudate",
+     "kind": "synonym"
+    },
+    {
+     "term": "pleural hydrops",
+     "kind": "synonym"
+    },
+    {
+     "term": "pleurisy with effusion NOS",
+     "kind": "synonym"
+    },
+    {
+     "term": "pleurorrhoea",
+     "kind": "synonym"
+    },
+    {
+     "term": "water on chest",
+     "kind": "synonym"
+    },
+    {
+     "term": "Exudative pleural effusion",
+     "kind": "synonym"
+    },
+    {
+     "term": "exudative pleurisy",
+     "kind": "synonym"
+    },
+    {
+     "term": "Pneumococcal pleurisy",
+     "kind": "synonym"
+    },
+    {
+     "term": "Streptococcal pleurisy",
+     "kind": "synonym"
+    },
+    {
+     "term": "Acute streptococcal pleurisy",
+     "kind": "synonym"
+    },
+    {
+     "term": "Chronic streptococcal pleurisy",
+     "kind": "synonym"
+    },
+    {
+     "term": "Streptococcal double pleurisy",
+     "kind": "synonym"
+    },
+    {
+     "term": "Streptococcal fibrinous pleurisy",
+     "kind": "synonym"
+    },
+    {
+     "term": "Streptococcal adhesive pleurisy",
+     "kind": "synonym"
+    },
+    {
+     "term": "Subacute streptococcal pleurisy",
+     "kind": "synonym"
+    },
+    {
+     "term": "Serofibrinous pleurisy",
+     "kind": "synonym"
+    },
+    {
+     "term": "Serous pleurisy",
+     "kind": "synonym"
+    },
+    {
+     "term": "Acute serous pleuritis",
+     "kind": "synonym"
+    },
+    {
+     "term": "Encysted pleurisy",
+     "kind": "synonym"
+    }
+   ]
+  },
+  {
    "id": "icd11:CB41",
    "whoEntityId": "370028006",
    "whoUri": "http://id.who.int/icd/release/11/2026-01/mms/370028006",
@@ -28157,57 +28974,6 @@
    ]
   },
   {
-   "id": "icd11:DA09.71",
-   "whoEntityId": "1079140240",
-   "whoUri": "http://id.who.int/icd/release/11/2026-01/mms/1079140240",
-   "icd11Code": "DA09.71",
-   "title": "Chronic apical periodontitis",
-   "definition": "A periapical inflammation characterised by dental granuloma formation.",
-   "chapter": "Diseases of the digestive system",
-   "release": "2026-01",
-   "parents": [
-    "icd11:DA09.7"
-   ],
-   "synonyms": [
-    {
-     "term": "Chronic apical periodontitis",
-     "kind": "synonym"
-    },
-    {
-     "term": "Apical periodontitis NOS",
-     "kind": "synonym"
-    },
-    {
-     "term": "apex periodontitis",
-     "kind": "synonym"
-    },
-    {
-     "term": "periapical infection NOS",
-     "kind": "synonym"
-    },
-    {
-     "term": "Apical or periapical granuloma",
-     "kind": "synonym"
-    },
-    {
-     "term": "apex granuloma",
-     "kind": "synonym"
-    },
-    {
-     "term": "apical granuloma",
-     "kind": "synonym"
-    },
-    {
-     "term": "dental granuloma",
-     "kind": "synonym"
-    },
-    {
-     "term": "periapical granuloma",
-     "kind": "synonym"
-    }
-   ]
-  },
-  {
    "id": "icd11:DA0A",
    "whoEntityId": "1767358557",
    "whoUri": "http://id.who.int/icd/release/11/2026-01/mms/1767358557",
@@ -28889,39 +29655,6 @@
    "synonyms": []
   },
   {
-   "id": "icd11:DA42.8",
-   "whoEntityId": "1426457254",
-   "whoUri": "http://id.who.int/icd/release/11/2026-01/mms/1426457254",
-   "icd11Code": "DA42.8",
-   "title": "Gastritis due to external causes",
-   "definition": "Gastritis caused by external substances, such as alcohol, radiation, chemical agent and by other external causes.",
-   "chapter": "Diseases of the digestive system",
-   "release": "2026-01",
-   "parents": [
-    "icd11:DA42"
-   ],
-   "synonyms": []
-  },
-  {
-   "id": "icd11:DA42.81",
-   "whoEntityId": "1386494937",
-   "whoUri": "http://id.who.int/icd/release/11/2026-01/mms/1386494937",
-   "icd11Code": "DA42.81",
-   "title": "Radiation gastritis",
-   "definition": null,
-   "chapter": "Diseases of the digestive system",
-   "release": "2026-01",
-   "parents": [
-    "icd11:DA42.8"
-   ],
-   "synonyms": [
-    {
-     "term": "Radiation gastritis",
-     "kind": "synonym"
-    }
-   ]
-  },
-  {
    "id": "icd11:DA42.Z",
    "whoEntityId": "unspecified",
    "whoUri": "http://id.who.int/icd/release/11/2026-01/mms/1871672644/unspecified",
@@ -29310,12 +30043,12 @@
    "synonyms": []
   },
   {
-   "id": "icd11:DB94.10",
-   "whoEntityId": "104340874",
-   "whoUri": "http://id.who.int/icd/release/11/2026-01/mms/104340874",
-   "icd11Code": "DB94.10",
-   "title": "Alcoholic hepatitis with cirrhosis",
-   "definition": "This is an inflammation of the liver due to excessive intake of alcohol with cirrhosis, a liver disease characterised by replacement of liver tissue by fibrosis, scar tissue and regenerative nodules.",
+   "id": "icd11:DB94.1Z",
+   "whoEntityId": "unspecified",
+   "whoUri": "http://id.who.int/icd/release/11/2026-01/mms/229221394/unspecified",
+   "icd11Code": "DB94.1Z",
+   "title": "Alcoholic hepatitis, unspecified",
+   "definition": null,
    "chapter": "Diseases of the digestive system",
    "release": "2026-01",
    "parents": [
@@ -29323,19 +30056,19 @@
    ],
    "synonyms": [
     {
-     "term": "Alcoholic hepatitis with cirrhosis",
+     "term": "Alcoholic hepatitis, unspecified",
      "kind": "synonym"
     },
     {
-     "term": "Alcoholic cirrhosis of liver with hepatitis",
+     "term": "Alcoholic hepatitis",
      "kind": "synonym"
     },
     {
-     "term": "Alcoholic hepatitis with cirrhosis, with complications of cirrhosis",
+     "term": "AH - [alcoholic hepatitis]",
      "kind": "synonym"
     },
     {
-     "term": "Alcoholic hepatitis with cirrhosis, without complications of cirrhosis",
+     "term": "ethanol hepatitis",
      "kind": "synonym"
     }
    ]
@@ -29353,89 +30086,6 @@
     "icd11:entity:587365414"
    ],
    "synonyms": []
-  },
-  {
-   "id": "icd11:DC11.0",
-   "whoEntityId": "1737123431",
-   "whoUri": "http://id.who.int/icd/release/11/2026-01/mms/1737123431",
-   "icd11Code": "DC11.0",
-   "title": "Calculus of gallbladder or cystic duct with acute cholecystitis",
-   "definition": "Stones in gallbladder or cystic duct present with acute inflammation of the gall bladder wall typically follows the cystic duct obstruction by the stone.",
-   "chapter": "Diseases of the digestive system",
-   "release": "2026-01",
-   "parents": [
-    "icd11:DC11"
-   ],
-   "synonyms": [
-    {
-     "term": "Calculus of gallbladder or cystic duct with acute cholecystitis",
-     "kind": "synonym"
-    },
-    {
-     "term": "Cholelithiasis with acute cholecystitis",
-     "kind": "synonym"
-    },
-    {
-     "term": "acute calculous cholecystitis",
-     "kind": "synonym"
-    },
-    {
-     "term": "acute gallstone cholecystitis",
-     "kind": "synonym"
-    },
-    {
-     "term": "calculous cholecystitis",
-     "kind": "synonym"
-    },
-    {
-     "term": "gallbladder calculus with acute cholecystitis",
-     "kind": "synonym"
-    },
-    {
-     "term": "gallstone of gallbladder with acute cholecystitis",
-     "kind": "synonym"
-    },
-    {
-     "term": "impacted gallstone of gallbladder with acute cholecystitis",
-     "kind": "synonym"
-    },
-    {
-     "term": "Gallstone of cystic duct with acute cholecystitis",
-     "kind": "synonym"
-    },
-    {
-     "term": "biliary calculus with acute cholecystitis",
-     "kind": "synonym"
-    },
-    {
-     "term": "impacted gallstone of cystic duct with acute cholecystitis",
-     "kind": "synonym"
-    },
-    {
-     "term": "Abscess of gallbladder with calculus",
-     "kind": "synonym"
-    },
-    {
-     "term": "Empyema of gallbladder with calculus",
-     "kind": "synonym"
-    },
-    {
-     "term": "emphysematous cholecystitis with calculus",
-     "kind": "synonym"
-    },
-    {
-     "term": "Gangrene of gallbladder with calculus",
-     "kind": "synonym"
-    },
-    {
-     "term": "gangrenous cholecystitis with calculus",
-     "kind": "synonym"
-    },
-    {
-     "term": "Suppurative cholecystitis with calculus",
-     "kind": "synonym"
-    }
-   ]
   },
   {
    "id": "icd11:DC11.2",
@@ -29460,6 +30110,69 @@
     },
     {
      "term": "Calculus of gallbladder with cholangitis without cholecystitis",
+     "kind": "synonym"
+    }
+   ]
+  },
+  {
+   "id": "icd11:DC12",
+   "whoEntityId": "786251500",
+   "whoUri": "http://id.who.int/icd/release/11/2026-01/mms/786251500",
+   "icd11Code": "DC12",
+   "title": "Cholecystitis",
+   "definition": "Inflammation of gallbladder wall by infection of various organism and/or unspecified disorders.",
+   "chapter": "Diseases of the digestive system",
+   "release": "2026-01",
+   "parents": [
+    "icd11:entity:587365414"
+   ],
+   "synonyms": []
+  },
+  {
+   "id": "icd11:DC12.0",
+   "whoEntityId": "2071113448",
+   "whoUri": "http://id.who.int/icd/release/11/2026-01/mms/2071113448",
+   "icd11Code": "DC12.0",
+   "title": "Acute cholecystitis",
+   "definition": "Acute inflammation of the gall bladder wall that typically affects critically ill patients. Risk factors are trauma, major surgery, bile stasis and gallbladder ischemia. The inflammation is evoked by mechanical, chemical, vascular, and bacterial inflammatory factors.",
+   "chapter": "Diseases of the digestive system",
+   "release": "2026-01",
+   "parents": [
+    "icd11:DC12"
+   ],
+   "synonyms": []
+  },
+  {
+   "id": "icd11:DC12.0Z",
+   "whoEntityId": "unspecified",
+   "whoUri": "http://id.who.int/icd/release/11/2026-01/mms/2071113448/unspecified",
+   "icd11Code": "DC12.0Z",
+   "title": "Acute cholecystitis, unspecified",
+   "definition": null,
+   "chapter": "Diseases of the digestive system",
+   "release": "2026-01",
+   "parents": [
+    "icd11:DC12.0"
+   ],
+   "synonyms": [
+    {
+     "term": "Acute cholecystitis, unspecified",
+     "kind": "synonym"
+    },
+    {
+     "term": "Acute cholecystitis",
+     "kind": "synonym"
+    },
+    {
+     "term": "acalculous cholecystitis",
+     "kind": "synonym"
+    },
+    {
+     "term": "acute acalculous cholecystitis",
+     "kind": "synonym"
+    },
+    {
+     "term": "acute cholecystitis infection",
      "kind": "synonym"
     }
    ]
@@ -29926,6 +30639,67 @@
     },
     {
      "term": "Pityriasis circinata",
+     "kind": "synonym"
+    }
+   ]
+  },
+  {
+   "id": "icd11:EA80",
+   "whoEntityId": "215767047",
+   "whoUri": "http://id.who.int/icd/release/11/2026-01/mms/215767047",
+   "icd11Code": "EA80",
+   "title": "Atopic eczema",
+   "definition": "A chronic inflammatory genetically-determined eczematous dermatosis associated with an atopic diathesis (elevated circulating IgE levels, Type I allergy, asthma and allergic rhinitis). Filaggrin mutations resulting in impaired epidermal barrier function are important in its pathogenesis. Atopic eczema is manifested by intense pruritus, exudation, crusting, excoriation and lichenification. The face and non-flexural areas are often involved in infants; involvement of the limb flexures may be seen at any age. Although commonly limited in extent and duration, atopic eczema may be generalised and life-long.",
+   "chapter": "Diseases of the skin",
+   "release": "2026-01",
+   "parents": [
+    "icd11:entity:1887882424"
+   ],
+   "synonyms": []
+  },
+  {
+   "id": "icd11:EA80.Z",
+   "whoEntityId": "unspecified",
+   "whoUri": "http://id.who.int/icd/release/11/2026-01/mms/215767047/unspecified",
+   "icd11Code": "EA80.Z",
+   "title": "Atopic eczema, unspecified",
+   "definition": null,
+   "chapter": "Diseases of the skin",
+   "release": "2026-01",
+   "parents": [
+    "icd11:EA80"
+   ],
+   "synonyms": [
+    {
+     "term": "Atopic eczema, unspecified",
+     "kind": "synonym"
+    },
+    {
+     "term": "Atopic eczema",
+     "kind": "synonym"
+    },
+    {
+     "term": "atopic dermatitis",
+     "kind": "synonym"
+    },
+    {
+     "term": "atopic eczema NOS",
+     "kind": "synonym"
+    },
+    {
+     "term": "atopic neurodermatitis",
+     "kind": "synonym"
+    },
+    {
+     "term": "besnier prurigo",
+     "kind": "synonym"
+    },
+    {
+     "term": "diffuse neurodematitis",
+     "kind": "synonym"
+    },
+    {
+     "term": "neurodermatitis",
      "kind": "synonym"
     }
    ]
@@ -32804,6 +33578,95 @@
    ]
   },
   {
+   "id": "icd11:GA20.5",
+   "whoEntityId": "688530839",
+   "whoUri": "http://id.who.int/icd/release/11/2026-01/mms/688530839",
+   "icd11Code": "GA20.5",
+   "title": "Abnormal volume of uterine bleeding",
+   "definition": null,
+   "chapter": "Diseases of the genitourinary system",
+   "release": "2026-01",
+   "parents": [
+    "icd11:GA20"
+   ],
+   "synonyms": []
+  },
+  {
+   "id": "icd11:GA20.50",
+   "whoEntityId": "609833590",
+   "whoUri": "http://id.who.int/icd/release/11/2026-01/mms/609833590",
+   "icd11Code": "GA20.50",
+   "title": "Heavy menstrual bleeding",
+   "definition": "Menstruation with heavy (> 80 ml) volume of monthly blood loss",
+   "chapter": "Diseases of the genitourinary system",
+   "release": "2026-01",
+   "parents": [
+    "icd11:GA20.5"
+   ],
+   "synonyms": [
+    {
+     "term": "Heavy menstrual bleeding",
+     "kind": "synonym"
+    },
+    {
+     "term": "menstruation excessive",
+     "kind": "synonym"
+    },
+    {
+     "term": "Heavy menstrual bleeding caused by bleeding disorders",
+     "kind": "synonym"
+    },
+    {
+     "term": "Excessive menstruation with regular cycle",
+     "kind": "synonym"
+    },
+    {
+     "term": "Heavy periods NOS",
+     "kind": "synonym"
+    },
+    {
+     "term": "Menorrhagia NOS",
+     "kind": "synonym"
+    },
+    {
+     "term": "epimenorrhea",
+     "kind": "synonym"
+    },
+    {
+     "term": "epimenorrhoea",
+     "kind": "synonym"
+    },
+    {
+     "term": "excessive menses",
+     "kind": "synonym"
+    },
+    {
+     "term": "flooding during periods",
+     "kind": "synonym"
+    },
+    {
+     "term": "heavy menstruation",
+     "kind": "synonym"
+    },
+    {
+     "term": "hypermenorrhea",
+     "kind": "synonym"
+    },
+    {
+     "term": "hypermenorrhoea",
+     "kind": "synonym"
+    },
+    {
+     "term": "menorrhagia",
+     "kind": "synonym"
+    },
+    {
+     "term": "profuse menstrual flow",
+     "kind": "synonym"
+    }
+   ]
+  },
+  {
    "id": "icd11:GA30",
    "whoEntityId": "1482533991",
    "whoUri": "http://id.who.int/icd/release/11/2026-01/mms/1482533991",
@@ -33163,6 +34026,69 @@
     },
     {
      "term": "Prostatic myoadenoma",
+     "kind": "synonym"
+    }
+   ]
+  },
+  {
+   "id": "icd11:GB06",
+   "whoEntityId": "885653625",
+   "whoUri": "http://id.who.int/icd/release/11/2026-01/mms/885653625",
+   "icd11Code": "GB06",
+   "title": "Certain specified disorders of penis",
+   "definition": null,
+   "chapter": "Diseases of the genitourinary system",
+   "release": "2026-01",
+   "parents": [
+    "icd11:entity:1392133133"
+   ],
+   "synonyms": []
+  },
+  {
+   "id": "icd11:GB06.0",
+   "whoEntityId": "1742248014",
+   "whoUri": "http://id.who.int/icd/release/11/2026-01/mms/1742248014",
+   "icd11Code": "GB06.0",
+   "title": "Balanitis or balanoposthitis",
+   "definition": "Inflammation of the foreskin and/or glans penis. It may be associated with specific disorders such as lichen planus, lichen sclerosus, reactive arthritis or contact dermatitis etc. but is most commonly \"non-specific\".",
+   "chapter": "Diseases of the genitourinary system",
+   "release": "2026-01",
+   "parents": [
+    "icd11:GB06"
+   ],
+   "synonyms": []
+  },
+  {
+   "id": "icd11:GB06.0Z",
+   "whoEntityId": "unspecified",
+   "whoUri": "http://id.who.int/icd/release/11/2026-01/mms/1742248014/unspecified",
+   "icd11Code": "GB06.0Z",
+   "title": "Balanitis or balanoposthitis, unspecified",
+   "definition": null,
+   "chapter": "Diseases of the genitourinary system",
+   "release": "2026-01",
+   "parents": [
+    "icd11:GB06.0"
+   ],
+   "synonyms": [
+    {
+     "term": "Balanitis or balanoposthitis, unspecified",
+     "kind": "synonym"
+    },
+    {
+     "term": "Balanitis or balanoposthitis",
+     "kind": "synonym"
+    },
+    {
+     "term": "Non-specific balanoposthitis",
+     "kind": "synonym"
+    },
+    {
+     "term": "Non-specific balanitis",
+     "kind": "synonym"
+    },
+    {
+     "term": "Balanitis, not otherwise specified",
      "kind": "synonym"
     }
    ]
@@ -34615,6 +35541,75 @@
    ]
   },
   {
+   "id": "icd11:GC08",
+   "whoEntityId": "1848472780",
+   "whoUri": "http://id.who.int/icd/release/11/2026-01/mms/1848472780",
+   "icd11Code": "GC08",
+   "title": "Urinary tract infection, site not specified",
+   "definition": null,
+   "chapter": "Diseases of the genitourinary system",
+   "release": "2026-01",
+   "parents": [
+    "icd11:entity:4407978"
+   ],
+   "synonyms": []
+  },
+  {
+   "id": "icd11:GC08.Z",
+   "whoEntityId": "unspecified",
+   "whoUri": "http://id.who.int/icd/release/11/2026-01/mms/1848472780/unspecified",
+   "icd11Code": "GC08.Z",
+   "title": "Urinary tract infection, site and agent not specified",
+   "definition": null,
+   "chapter": "Diseases of the genitourinary system",
+   "release": "2026-01",
+   "parents": [
+    "icd11:GC08"
+   ],
+   "synonyms": [
+    {
+     "term": "Urinary tract infection, site and agent not specified",
+     "kind": "synonym"
+    },
+    {
+     "term": "Urinary tract infection, site not specified",
+     "kind": "synonym"
+    },
+    {
+     "term": "UTI - [urinary tract infection]",
+     "kind": "synonym"
+    },
+    {
+     "term": "UTI NOS - [urinary tract infection NOS]",
+     "kind": "synonym"
+    },
+    {
+     "term": "urinary tract infection NOS",
+     "kind": "synonym"
+    },
+    {
+     "term": "urosepsis NOS",
+     "kind": "synonym"
+    },
+    {
+     "term": "Bacteriuria",
+     "kind": "synonym"
+    },
+    {
+     "term": "ASB - [asymptomatic bacteriuria]",
+     "kind": "synonym"
+    },
+    {
+     "term": "bacilluria",
+     "kind": "synonym"
+    },
+    {
+     "term": "Purulent urine",
+     "kind": "synonym"
+    }
+   ]
+  },
+  {
    "id": "icd11:HA01",
    "whoEntityId": "302903168",
    "whoUri": "http://id.who.int/icd/release/11/2026-01/mms/302903168",
@@ -35429,6 +36424,57 @@
    ]
   },
   {
+   "id": "icd11:JA60.1",
+   "whoEntityId": "180051535",
+   "whoUri": "http://id.who.int/icd/release/11/2026-01/mms/180051535",
+   "icd11Code": "JA60.1",
+   "title": "Hyperemesis gravidarum with metabolic disturbance",
+   "definition": "Vomiting in pregnancy, not responsive to dietary modification and antiemetic treatment and associated with electrolyte disturbances and acid-base imbalance",
+   "chapter": "Pregnancy, childbirth or the puerperium",
+   "release": "2026-01",
+   "parents": [
+    "icd11:JA60"
+   ],
+   "synonyms": [
+    {
+     "term": "Hyperemesis gravidarum with metabolic disturbance",
+     "kind": "synonym"
+    },
+    {
+     "term": "severe hyperemesis gravidarum",
+     "kind": "synonym"
+    },
+    {
+     "term": "Hyperemesis gravidarum with carbohydrate depletion",
+     "kind": "synonym"
+    },
+    {
+     "term": "Hyperemesis gravidarum, starting before the end of the 22nd week of gestation with carbohydrate depletion",
+     "kind": "synonym"
+    },
+    {
+     "term": "carbohydrate depletion in hyperemesis gravidarum",
+     "kind": "synonym"
+    },
+    {
+     "term": "Hyperemesis gravidarum with dehydration",
+     "kind": "synonym"
+    },
+    {
+     "term": "Hyperemesis gravidarum, starting before the end of the 22nd week of gestation with dehydration",
+     "kind": "synonym"
+    },
+    {
+     "term": "Hyperemesis gravidarum with electrolyte imbalance",
+     "kind": "synonym"
+    },
+    {
+     "term": "Hyperemesis gravidarum, starting before the end of the 22nd week of gestation with electrolyte imbalance",
+     "kind": "synonym"
+    }
+   ]
+  },
+  {
    "id": "icd11:JA63",
    "whoEntityId": "169360210",
    "whoUri": "http://id.who.int/icd/release/11/2026-01/mms/169360210",
@@ -36057,6 +37103,63 @@
    ]
   },
   {
+   "id": "icd11:KA87",
+   "whoEntityId": "628615515",
+   "whoUri": "http://id.who.int/icd/release/11/2026-01/mms/628615515",
+   "icd11Code": "KA87",
+   "title": "Neonatal hyperbilirubinaemia",
+   "definition": "A condition characterised as an increased level of bilirubin above 85 \u00b5mol/l (5 mg/dL) which manifests as yellowing of the eyes, skin, and other tissues of a newborn due to excessive break-down of red blood cells for any other reason not classified elsewhere.",
+   "chapter": "Certain conditions originating in the perinatal period",
+   "release": "2026-01",
+   "parents": [
+    "icd11:entity:1800910986"
+   ],
+   "synonyms": []
+  },
+  {
+   "id": "icd11:KA87.Z",
+   "whoEntityId": "unspecified",
+   "whoUri": "http://id.who.int/icd/release/11/2026-01/mms/628615515/unspecified",
+   "icd11Code": "KA87.Z",
+   "title": "Neonatal hyperbilirubinaemia, unspecified",
+   "definition": null,
+   "chapter": "Certain conditions originating in the perinatal period",
+   "release": "2026-01",
+   "parents": [
+    "icd11:KA87"
+   ],
+   "synonyms": [
+    {
+     "term": "Neonatal hyperbilirubinaemia, unspecified",
+     "kind": "synonym"
+    },
+    {
+     "term": "Neonatal hyperbilirubinaemia",
+     "kind": "synonym"
+    },
+    {
+     "term": "Icterus neonatorum",
+     "kind": "synonym"
+    },
+    {
+     "term": "Neonatal jaundice NOS",
+     "kind": "synonym"
+    },
+    {
+     "term": "haemolysis neonatal",
+     "kind": "synonym"
+    },
+    {
+     "term": "unspecified fetal and neonatal jaundice",
+     "kind": "synonym"
+    },
+    {
+     "term": "Neonatal hyperbilirubinaemia due to drugs or toxins",
+     "kind": "synonym"
+    }
+   ]
+  },
+  {
    "id": "icd11:KB60",
    "whoEntityId": "2072313921",
    "whoUri": "http://id.who.int/icd/release/11/2026-01/mms/2072313921",
@@ -36330,59 +37433,6 @@
    ]
   },
   {
-   "id": "icd11:LA40",
-   "whoEntityId": "172183323",
-   "whoUri": "http://id.who.int/icd/release/11/2026-01/mms/172183323",
-   "icd11Code": "LA40",
-   "title": "Cleft lip",
-   "definition": "Isolated cleft lip is a fissure type embryopathy extending from the upper lip to the nasal base.",
-   "chapter": "Developmental anomalies",
-   "release": "2026-01",
-   "parents": [
-    "icd11:entity:1481115868"
-   ],
-   "synonyms": []
-  },
-  {
-   "id": "icd11:LA40.Z",
-   "whoEntityId": "unspecified",
-   "whoUri": "http://id.who.int/icd/release/11/2026-01/mms/172183323/unspecified",
-   "icd11Code": "LA40.Z",
-   "title": "Cleft lip, unspecified",
-   "definition": null,
-   "chapter": "Developmental anomalies",
-   "release": "2026-01",
-   "parents": [
-    "icd11:LA40"
-   ],
-   "synonyms": [
-    {
-     "term": "Cleft lip, unspecified",
-     "kind": "synonym"
-    },
-    {
-     "term": "Cleft lip",
-     "kind": "synonym"
-    },
-    {
-     "term": "Cheiloschisis",
-     "kind": "synonym"
-    },
-    {
-     "term": "Cleft lip without cleft palate",
-     "kind": "synonym"
-    },
-    {
-     "term": "Congenital fissure of lip",
-     "kind": "synonym"
-    },
-    {
-     "term": "Isolated cleft lip",
-     "kind": "synonym"
-    }
-   ]
-  },
-  {
    "id": "icd11:LA42",
    "whoEntityId": "2129534948",
    "whoUri": "http://id.who.int/icd/release/11/2026-01/mms/2129534948",
@@ -36600,12 +37650,12 @@
    "synonyms": []
   },
   {
-   "id": "icd11:LA8E.1",
-   "whoEntityId": "1875768490",
-   "whoUri": "http://id.who.int/icd/release/11/2026-01/mms/1875768490",
-   "icd11Code": "LA8E.1",
-   "title": "Atrial septal defect within oval fossa",
-   "definition": "A congenital cardiovascular malformation in which there is an interatrial communication confined to the region of the oval fossa (fossa ovalis), most commonly due to a deficiency of the primary atrial septum (septum primum) but deficiency of the septum secundum (superior interatrial fold) may also contribute.",
+   "id": "icd11:LA8E.Z",
+   "whoEntityId": "unspecified",
+   "whoUri": "http://id.who.int/icd/release/11/2026-01/mms/654986527/unspecified",
+   "icd11Code": "LA8E.Z",
+   "title": "Congenital anomaly of atrial septum, unspecified",
+   "definition": null,
    "chapter": "Developmental anomalies",
    "release": "2026-01",
    "parents": [
@@ -36613,15 +37663,39 @@
    ],
    "synonyms": [
     {
-     "term": "Atrial septal defect within oval fossa",
+     "term": "Congenital anomaly of atrial septum, unspecified",
      "kind": "synonym"
     },
     {
-     "term": "Ostium secundum atrial septal defect",
+     "term": "Congenital anomaly of atrial septum",
      "kind": "synonym"
     },
     {
-     "term": "Secundum atrial septal defect",
+     "term": "congenital malformation of atrial septum",
+     "kind": "synonym"
+    },
+    {
+     "term": "Interatrial communication",
+     "kind": "synonym"
+    },
+    {
+     "term": "ASD - [atrial septal defect]",
+     "kind": "synonym"
+    },
+    {
+     "term": "Atrial septal defect",
+     "kind": "synonym"
+    },
+    {
+     "term": "auricular septal defect",
+     "kind": "synonym"
+    },
+    {
+     "term": "congenital atrial septal defect",
+     "kind": "synonym"
+    },
+    {
+     "term": "interatrial septal defect",
      "kind": "synonym"
     }
    ]
@@ -36834,6 +37908,53 @@
     },
     {
      "term": "giddiness",
+     "kind": "synonym"
+    }
+   ]
+  },
+  {
+   "id": "icd11:MB4D",
+   "whoEntityId": "1405405864",
+   "whoUri": "http://id.who.int/icd/release/11/2026-01/mms/1405405864",
+   "icd11Code": "MB4D",
+   "title": "Headache, not elsewhere classified",
+   "definition": "Headache with characteristic features suggesting that it is a unique diagnostic entity, a finding or complaint, but not fulfilling criteria for any of the headache disorders classified elsewhere.",
+   "chapter": "Symptoms, signs or clinical findings, not elsewhere classified",
+   "release": "2026-01",
+   "parents": [
+    "icd11:entity:1986005526"
+   ],
+   "synonyms": [
+    {
+     "term": "Headache, not elsewhere classified",
+     "kind": "synonym"
+    },
+    {
+     "term": "cephalalgia",
+     "kind": "synonym"
+    },
+    {
+     "term": "cephalgia",
+     "kind": "synonym"
+    },
+    {
+     "term": "cephalodynia",
+     "kind": "synonym"
+    },
+    {
+     "term": "headache, unspecified",
+     "kind": "synonym"
+    },
+    {
+     "term": "pain in head NOS",
+     "kind": "synonym"
+    },
+    {
+     "term": "Facial pain, not elsewhere classified",
+     "kind": "synonym"
+    },
+    {
+     "term": "pain in face",
      "kind": "synonym"
     }
    ]
@@ -37214,11 +38335,11 @@
    "synonyms": []
   },
   {
-   "id": "icd11:MD30.1",
-   "whoEntityId": "1365807043",
-   "whoUri": "http://id.who.int/icd/release/11/2026-01/mms/1365807043",
-   "icd11Code": "MD30.1",
-   "title": "Other chest pain",
+   "id": "icd11:MD30.Z",
+   "whoEntityId": "unspecified",
+   "whoUri": "http://id.who.int/icd/release/11/2026-01/mms/1765737830/unspecified",
+   "icd11Code": "MD30.Z",
+   "title": "Chest pain, unspecified",
    "definition": null,
    "chapter": "Symptoms, signs or clinical findings, not elsewhere classified",
    "release": "2026-01",
@@ -37227,31 +38348,27 @@
    ],
    "synonyms": [
     {
-     "term": "Other chest pain",
+     "term": "Chest pain, unspecified",
      "kind": "synonym"
     },
     {
-     "term": "atypical chest pain",
+     "term": "Pain in throat or chest",
      "kind": "synonym"
     },
     {
-     "term": "Pleurodynia",
+     "term": "chest pain NOS",
      "kind": "synonym"
     },
     {
-     "term": "pleuralgia",
+     "term": "chest pressure",
      "kind": "synonym"
     },
     {
-     "term": "Anterior chest wall pain",
+     "term": "chest tightness",
      "kind": "synonym"
     },
     {
-     "term": "anterior chest wall syndrome",
-     "kind": "synonym"
-    },
-    {
-     "term": "Rib pain",
+     "term": "pain in chest",
      "kind": "synonym"
     }
    ]
@@ -37976,6 +39093,60 @@
     },
     {
      "term": "water retention",
+     "kind": "synonym"
+    }
+   ]
+  },
+  {
+   "id": "icd11:MG43",
+   "whoEntityId": "1167224858",
+   "whoUri": "http://id.who.int/icd/release/11/2026-01/mms/1167224858",
+   "icd11Code": "MG43",
+   "title": "Symptoms or signs concerning food or fluid intake",
+   "definition": "Symptoms or signs concerning food and fluid intake include anorexia, polydipsia, polyphagia, feeding difficulties or mismanagement, abnormal weight loss, abnormal weight gain, insufficient intake of food or water due to self-neglect or other symptoms or signs concerning food or fluid intake.",
+   "chapter": "Symptoms, signs or clinical findings, not elsewhere classified",
+   "release": "2026-01",
+   "parents": [
+    "icd11:entity:1390117811"
+   ],
+   "synonyms": [
+    {
+     "term": "Symptoms or signs concerning food or fluid intake",
+     "kind": "synonym"
+    }
+   ]
+  },
+  {
+   "id": "icd11:MG43.5",
+   "whoEntityId": "2015627151",
+   "whoUri": "http://id.who.int/icd/release/11/2026-01/mms/2015627151",
+   "icd11Code": "MG43.5",
+   "title": "Excessive weight loss",
+   "definition": "A reduction of total body mass, due to loss of fluid, body fat or adipose tissue, or lean (muscle) mass that is sufficient in quantity or rate to create risk to the individual\u2019s health.",
+   "chapter": "Symptoms, signs or clinical findings, not elsewhere classified",
+   "release": "2026-01",
+   "parents": [
+    "icd11:MG43"
+   ],
+   "synonyms": [
+    {
+     "term": "Excessive weight loss",
+     "kind": "synonym"
+    },
+    {
+     "term": "abnormal decrease in weight",
+     "kind": "synonym"
+    },
+    {
+     "term": "abnormal weight loss",
+     "kind": "synonym"
+    },
+    {
+     "term": "unintended weight loss",
+     "kind": "synonym"
+    },
+    {
+     "term": "weight loss NOS",
      "kind": "synonym"
     }
    ]
@@ -39639,11 +40810,11 @@
    "synonyms": []
   },
   {
-   "id": "icd11:ND90.0",
-   "whoEntityId": "404966640",
-   "whoUri": "http://id.who.int/icd/release/11/2026-01/mms/404966640",
-   "icd11Code": "ND90.0",
-   "title": "Burn of head or neck except face, epidermal burn",
+   "id": "icd11:ND90.Z",
+   "whoEntityId": "unspecified",
+   "whoUri": "http://id.who.int/icd/release/11/2026-01/mms/1831158013/unspecified",
+   "icd11Code": "ND90.Z",
+   "title": "Burn of head or neck except face, depth of burn unspecified",
    "definition": null,
    "chapter": "Injury, poisoning or certain other consequences of external causes",
    "release": "2026-01",
@@ -39652,19 +40823,55 @@
    ],
    "synonyms": [
     {
-     "term": "Burn of head or neck except face, epidermal burn",
+     "term": "Burn of head or neck except face, depth of burn unspecified",
      "kind": "synonym"
     },
     {
-     "term": "Burn of head and neck except face, first degree",
+     "term": "Burn of head or neck except face",
      "kind": "synonym"
     },
     {
-     "term": "corrosion of head or neck except face, first degree",
+     "term": "burn of head and neck, degree unspecified",
      "kind": "synonym"
     },
     {
-     "term": "Corrosion of first degree of head or neck",
+     "term": "burn of unspecified depth of head and neck",
+     "kind": "synonym"
+    },
+    {
+     "term": "burn or corrosion of head and neck",
+     "kind": "synonym"
+    },
+    {
+     "term": "Corrosion of unspecified degree of head or neck",
+     "kind": "synonym"
+    },
+    {
+     "term": "Burn of ear",
+     "kind": "synonym"
+    },
+    {
+     "term": "Burn of ear drum",
+     "kind": "synonym"
+    },
+    {
+     "term": "Burn of head",
+     "kind": "synonym"
+    },
+    {
+     "term": "Burn of neck",
+     "kind": "synonym"
+    },
+    {
+     "term": "Burn of scalp, any part",
+     "kind": "synonym"
+    },
+    {
+     "term": "scalp burn",
+     "kind": "synonym"
+    },
+    {
+     "term": "Sequelae of burn or corrosion of head or neck",
      "kind": "synonym"
     }
    ]

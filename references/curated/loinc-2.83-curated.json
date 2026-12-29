@@ -7,6 +7,43 @@
  "license": "LOINC licence \u2014 see loinc.org/license",
  "labTests": [
   {
+   "id": "loinc:1007-4",
+   "loincCode": "1007-4",
+   "displayName": "Direct antiglobulin test.polyspecific reagent [Presence] on Red Blood Cells",
+   "category": "BLDBK",
+   "specimenType": "RBC",
+   "valueType": "CODED",
+   "synonyms": [
+    "DAT Poly-Sp Reag RBC Ql",
+    "Direct antiglobulin test.polyspecific reagent",
+    "Antiglob",
+    "BLOOD BANK",
+    "DAGT",
+    "DAT",
+    "DAT Poly-Sp Reag",
+    "DCT",
+    "Dir",
+    "Direct antiglobulin test.non specific reagent",
+    "Direct Coomb",
+    "Direct coombs test",
+    "Erythrocytes",
+    "Hematology",
+    "Heme",
+    "Ordinal",
+    "Point in time",
+    "poly specific",
+    "PR",
+    "QL",
+    "Qual",
+    "Qualitative",
+    "Random",
+    "Red blood cells",
+    "Red blood corpusles",
+    "Screen",
+    "UniversalLabOrders"
+   ]
+  },
+  {
    "id": "loinc:100898-6",
    "loincCode": "100898-6",
    "displayName": "Lipid panel - Serum or Plasma",
@@ -39,6 +76,118 @@
     "loinc:2571-8",
     "loinc:2085-9",
     "loinc:13457-7"
+   ]
+  },
+  {
+   "id": "loinc:101172-5",
+   "loincCode": "101172-5",
+   "displayName": "Chlamydia trachomatis and Neisseria gonorrhoeae and Trichomonas vaginalis rRNA panel - Specimen by NAA with probe detection",
+   "category": "PANEL.MICRO",
+   "specimenType": "XXX",
+   "valueType": "TEXT",
+   "synonyms": [
+    "CT + NG + TV rRNA Pnl Spec NAA+probe",
+    "Chlamydia trachomatis & Neisseria gonorrhoeae & Trichomonas vaginalis rRNA panel",
+    "3 Self-Sustaining Sequence Replication",
+    "3SR SR",
+    "Amplif",
+    "Amplification",
+    "Amplified",
+    "C trac",
+    "C trach",
+    "C trach+GC",
+    "C tracho",
+    "C trachomatis",
+    "Chlam",
+    "Chlam trac",
+    "Chlamid",
+    "CT",
+    "CT + NG + TV",
+    "CT + NG + TV rRNA Pnl",
+    "CT/GC",
+    "DNA NUCLEIC ACID PROBE",
+    "DNA probe",
+    "GC",
+    "Gen-Probe",
+    "Gono",
+    "Gonorrhea",
+    "LAT",
+    "LCR",
+    "LGV",
+    "Ligase chain reaction",
+    "Ligation-activated transcription",
+    "Lymphogranuloma venereum",
+    "Microbiology",
+    "Misc",
+    "Miscellaneous",
+    "N gonorrhoea",
+    "N gonorrhoeae",
+    "NAA+probe",
+    "NAAT",
+    "NASBA",
+    "Nucleic acid sequence based analysis",
+    "Other",
+    "Pan",
+    "PANEL.MICROBIOLOGY",
+    "Panl",
+    "PCR",
+    "Pnl",
+    "Point in time",
+    "Polymerase chain reaction",
+    "Probe amp",
+    "Probe with ampification",
+    "Probe with target amplification",
+    "QBR",
+    "Random",
+    "ribosomal RNA",
+    "SDA",
+    "Spec",
+    "Strand Displacement Amplification",
+    "T vaginalis",
+    "TMA",
+    "To be specified in another part of the message",
+    "Trachoma",
+    "Transcription mediated amplification",
+    "Tric",
+    "Trich",
+    "Trichimoniasis",
+    "Trichomonad",
+    "Trichomonads",
+    "Trichomoniasis",
+    "Unspecified"
+   ],
+   "isPanel": true,
+   "components": [
+    "loinc:43304-5",
+    "loinc:43305-2",
+    "loinc:46154-1"
+   ]
+  },
+  {
+   "id": "loinc:10331-7",
+   "loincCode": "10331-7",
+   "displayName": "Rh [Type] in Blood",
+   "category": "BLDBK",
+   "specimenType": "Bld",
+   "valueType": "CODED",
+   "synonyms": [
+    "Rh Bld",
+    "Rh",
+    "Blood",
+    "BLOOD BANK",
+    "D phenotyping",
+    "D typing",
+    "Hematology",
+    "Heme",
+    "Nominal",
+    "Point in time",
+    "Random",
+    "Rh phenotyping",
+    "Rh typing",
+    "Typ",
+    "UniversalLabOrders",
+    "WB",
+    "Whole blood"
    ]
   },
   {
@@ -114,6 +263,54 @@
    ]
   },
   {
+   "id": "loinc:10676-5",
+   "loincCode": "10676-5",
+   "displayName": "Hepatitis C virus RNA [Units/volume] (viral load) in Serum or Plasma by Probe with amplification",
+   "category": "MICRO",
+   "specimenType": "Ser/Plas",
+   "valueType": "NUMERIC",
+   "synonyms": [
+    "HCV RNA SerPl Probe amp-aCnc",
+    "Hepatitis C virus RNA",
+    "Amplif",
+    "Amplification",
+    "Amplified",
+    "Arbitrary concentration",
+    "DNA NUCLEIC ACID PROBE",
+    "DNA probe",
+    "HCV",
+    "Hep",
+    "Hep C",
+    "Hepatis",
+    "Hepatit",
+    "Hepatology",
+    "ID",
+    "Infectious Disease",
+    "InfectiousDisease",
+    "Liver",
+    "Microbiology",
+    "Pl",
+    "Plasma",
+    "Plsm",
+    "Point in time",
+    "Probe amp",
+    "Probe with ampification",
+    "QNT",
+    "Quan",
+    "Quant",
+    "Quantitative",
+    "Random",
+    "Ribonucleic acid",
+    "SerP",
+    "SerPl",
+    "SerPlas",
+    "Serum",
+    "Serum or plasma",
+    "SR"
+   ],
+   "defaultUnit": "IU/mL"
+  },
+  {
    "id": "loinc:10701-1",
    "loincCode": "10701-1",
    "displayName": "Ova and parasites identified in Stool by Concentration",
@@ -150,6 +347,37 @@
     "Stool = Fecal",
     "UniversalLabOrders"
    ]
+  },
+  {
+   "id": "loinc:10834-0",
+   "loincCode": "10834-0",
+   "displayName": "Globulin [Mass/volume] in Serum by calculation",
+   "category": "CHEM",
+   "specimenType": "Ser",
+   "valueType": "NUMERIC",
+   "synonyms": [
+    "Globulin Ser Calc-mCnc",
+    "Globulin",
+    "Calc",
+    "Calculation",
+    "Chemistry",
+    "GLB",
+    "Glob",
+    "Glob%",
+    "Globul",
+    "Globulins",
+    "Level",
+    "Mass concentration",
+    "Point in time",
+    "QNT",
+    "Quan",
+    "Quant",
+    "Quantitative",
+    "Random",
+    "Serum",
+    "SR"
+   ],
+   "defaultUnit": "g/L"
   },
   {
    "id": "loinc:10839-9",
@@ -190,6 +418,42 @@
     "UniversalLabOrders"
    ],
    "defaultUnit": "ug/L"
+  },
+  {
+   "id": "loinc:11258-1",
+   "loincCode": "11258-1",
+   "displayName": "Hepatitis B virus DNA [Units/volume] in Serum",
+   "category": "MICRO",
+   "specimenType": "Ser",
+   "valueType": "NUMERIC",
+   "synonyms": [
+    "HBV DNA Ser-aCnc",
+    "Hepatitis B virus DNA",
+    "Arbitrary concentration",
+    "Deoxyribonucleic acid",
+    "HBV",
+    "Hep",
+    "Hep B",
+    "Hepatis",
+    "Hepatit",
+    "Hepatology",
+    "HepB",
+    "ID",
+    "Infectious Disease",
+    "InfectiousDisease",
+    "Liver",
+    "Microbiology",
+    "Point in time",
+    "QNT",
+    "Quan",
+    "Quant",
+    "Quantitative",
+    "Random",
+    "Serum",
+    "SR",
+    "UniversalLabOrders"
+   ],
+   "defaultUnit": "IU/mL"
   },
   {
    "id": "loinc:11529-5",
@@ -511,6 +775,79 @@
    "defaultUnit": "arb U/L"
   },
   {
+   "id": "loinc:14959-1",
+   "loincCode": "14959-1",
+   "displayName": "Microalbumin/Creatinine [Mass Ratio] in Urine",
+   "category": "CHEM",
+   "specimenType": "Urine",
+   "valueType": "NUMERIC",
+   "synonyms": [
+    "Microalbumin/Creat Ur",
+    "Albumin/Creatinine",
+    "Alb",
+    "Chemistry",
+    "CR",
+    "Crea",
+    "Creat",
+    "DL=20 mg/L",
+    "Kidney",
+    "Left",
+    "Levo",
+    "MA",
+    "Malb",
+    "Mass concentration ratio",
+    "Mass ratio",
+    "MCRto",
+    "Micro albumin",
+    "Microalbumin",
+    "Nephrology",
+    "Point in time",
+    "Protein.albumin",
+    "QNT",
+    "Quan",
+    "Quant",
+    "Quantitative",
+    "Random",
+    "Renal",
+    "UA",
+    "UCr",
+    "UR",
+    "Urn"
+   ],
+   "defaultUnit": "mg/g creatinine"
+  },
+  {
+   "id": "loinc:14979-9",
+   "loincCode": "14979-9",
+   "displayName": "aPTT in Platelet poor plasma by Coagulation assay",
+   "category": "COAG",
+   "specimenType": "PPP",
+   "valueType": "NUMERIC",
+   "synonyms": [
+    "aPTT PPP",
+    "Coagulation",
+    "aPTT",
+    "Clot",
+    "Clottable",
+    "Coag",
+    "Coagulation assay",
+    "Hematology",
+    "Heme",
+    "Plas",
+    "Platelet poor plasma",
+    "Point in time",
+    "QNT",
+    "Quan",
+    "Quant",
+    "Quantitative",
+    "Random",
+    "Surf",
+    "Tilt tube",
+    "UniversalLabOrders"
+   ],
+   "defaultUnit": "s"
+  },
+  {
    "id": "loinc:1557-8",
    "loincCode": "1557-8",
    "displayName": "Fasting glucose [Mass/volume] in Venous blood",
@@ -551,7 +888,20 @@
     "Random",
     "Venous"
    ],
-   "defaultUnit": "mg/dL"
+   "defaultUnit": "mg/dL",
+   "intervals": [
+    {
+     "ageMinMonths": 144,
+     "ageMaxMonths": 9999,
+     "sex": "",
+     "unit": "mg/dL",
+     "low": 70.0,
+     "high": 100.0,
+     "criticalLow": 45.0,
+     "criticalHigh": 400.0,
+     "population": "Adult fasting \u2014 illustrative, validate locally"
+    }
+   ]
   },
   {
    "id": "loinc:1558-6",
@@ -598,7 +948,18 @@
     "SR",
     "UniversalLabOrders"
    ],
-   "defaultUnit": "mg/dL"
+   "defaultUnit": "mg/dL",
+   "intervals": [
+    {
+     "ageMinMonths": 144,
+     "ageMaxMonths": 9999,
+     "sex": "",
+     "unit": "mg/dL",
+     "low": 70.0,
+     "high": 100.0,
+     "population": "Adult fasting \u2014 illustrative, validate locally"
+    }
+   ]
   },
   {
    "id": "loinc:16128-1",
@@ -644,6 +1005,41 @@
    ]
   },
   {
+   "id": "loinc:16362-6",
+   "loincCode": "16362-6",
+   "displayName": "Ammonia [Moles/volume] in Plasma",
+   "category": "CHEM",
+   "specimenType": "Plas",
+   "valueType": "NUMERIC",
+   "synonyms": [
+    "Ammonia Plas-sCnc",
+    "Ammonia",
+    "Amm",
+    "Ammon",
+    "Amon",
+    "Chemistry",
+    "Hepatology",
+    "Kidney",
+    "Level",
+    "Liver",
+    "Nephrology",
+    "NH3",
+    "Pl",
+    "Plasma",
+    "Plsm",
+    "Point in time",
+    "QNT",
+    "Quan",
+    "Quant",
+    "Quantitative",
+    "Random",
+    "Renal",
+    "Substance Concentration",
+    "UniversalLabOrders"
+   ],
+   "defaultUnit": "umol/L"
+  },
+  {
    "id": "loinc:1742-6",
    "loincCode": "1742-6",
    "displayName": "Alanine aminotransferase [Enzymatic activity/volume] in Serum or Plasma",
@@ -682,7 +1078,27 @@
     "SR",
     "UniversalLabOrders"
    ],
-   "defaultUnit": "arb U/L"
+   "defaultUnit": "arb U/L",
+   "intervals": [
+    {
+     "ageMinMonths": 144,
+     "ageMaxMonths": 9999,
+     "sex": "F",
+     "unit": "U/L",
+     "low": 7.0,
+     "high": 35.0,
+     "population": "Adult \u2014 illustrative, validate locally"
+    },
+    {
+     "ageMinMonths": 144,
+     "ageMaxMonths": 9999,
+     "sex": "M",
+     "unit": "U/L",
+     "low": 10.0,
+     "high": 40.0,
+     "population": "Adult \u2014 illustrative, validate locally"
+    }
+   ]
   },
   {
    "id": "loinc:1751-7",
@@ -721,7 +1137,18 @@
     "SR",
     "UniversalLabOrders"
    ],
-   "defaultUnit": "g/L"
+   "defaultUnit": "g/L",
+   "intervals": [
+    {
+     "ageMinMonths": 144,
+     "ageMaxMonths": 9999,
+     "sex": "",
+     "unit": "g/L",
+     "low": 35.0,
+     "high": 50.0,
+     "population": "Adult \u2014 illustrative, validate locally"
+    }
+   ]
   },
   {
    "id": "loinc:17566-1",
@@ -765,6 +1192,45 @@
    ]
   },
   {
+   "id": "loinc:1759-0",
+   "loincCode": "1759-0",
+   "displayName": "Albumin/Globulin [Mass Ratio] in Serum or Plasma",
+   "category": "CHEM",
+   "specimenType": "Ser/Plas",
+   "valueType": "NUMERIC",
+   "synonyms": [
+    "Albumin/Glob SerPl",
+    "Albumin/Globulin",
+    "Alb",
+    "Chemistry",
+    "GLB",
+    "Glob",
+    "Glob%",
+    "Globul",
+    "Globulins",
+    "Mass concentration ratio",
+    "Mass ratio",
+    "MCRto",
+    "Pl",
+    "Plasma",
+    "Plsm",
+    "Point in time",
+    "Protein.albumin",
+    "QNT",
+    "Quan",
+    "Quant",
+    "Quantitative",
+    "Random",
+    "SerP",
+    "SerPl",
+    "SerPlas",
+    "Serum",
+    "Serum or plasma",
+    "SR"
+   ],
+   "defaultUnit": "ratio"
+  },
+  {
    "id": "loinc:17861-6",
    "loincCode": "17861-6",
    "displayName": "Calcium [Mass/volume] in Serum or Plasma",
@@ -796,7 +1262,18 @@
     "SR",
     "UniversalLabOrders"
    ],
-   "defaultUnit": "mg/dL"
+   "defaultUnit": "mg/dL",
+   "intervals": [
+    {
+     "ageMinMonths": 144,
+     "ageMaxMonths": 9999,
+     "sex": "",
+     "unit": "mg/dL",
+     "low": 8.5,
+     "high": 10.5,
+     "population": "Adult total calcium \u2014 illustrative, validate locally"
+    }
+   ]
   },
   {
    "id": "loinc:1798-8",
@@ -916,6 +1393,145 @@
    "defaultUnit": "mg/dL"
   },
   {
+   "id": "loinc:1834-1",
+   "loincCode": "1834-1",
+   "displayName": "Alpha-1-Fetoprotein [Mass/volume] in Serum or Plasma",
+   "category": "CHEM",
+   "specimenType": "Ser/Plas",
+   "valueType": "NUMERIC",
+   "synonyms": [
+    "AFP SerPl-mCnc",
+    "Alpha-1-Fetoprotein",
+    "A1",
+    "AFP",
+    "Alfa",
+    "Alpha fetoprotein",
+    "Alphafetoprotein",
+    "Chemistry",
+    "Feto",
+    "i",
+    "Level",
+    "Mass concentration",
+    "Pl",
+    "Plasma",
+    "Plsm",
+    "Point in time",
+    "QNT",
+    "Quan",
+    "Quant",
+    "Quantitative",
+    "Random",
+    "SerP",
+    "SerPl",
+    "SerPlas",
+    "Serum",
+    "Serum or plasma",
+    "SR",
+    "Tumor marker",
+    "UniversalLabOrders"
+   ],
+   "defaultUnit": "ug/L"
+  },
+  {
+   "id": "loinc:1920-8",
+   "loincCode": "1920-8",
+   "displayName": "Aspartate aminotransferase [Enzymatic activity/volume] in Serum or Plasma",
+   "category": "CHEM",
+   "specimenType": "Ser/Plas",
+   "valueType": "NUMERIC",
+   "synonyms": [
+    "AST SerPl-cCnc",
+    "Aspartate aminotransferase",
+    "Asp",
+    "Aspartate amino transferase",
+    "Aspartate transaminase",
+    "Aspartic acid",
+    "AST",
+    "Catalytic Concentration",
+    "Chemistry",
+    "Glutamic oxaloacetic transaminase",
+    "Hepatology",
+    "Liver",
+    "Pl",
+    "Plasma",
+    "Plsm",
+    "Point in time",
+    "QNT",
+    "Quan",
+    "Quant",
+    "Quantitative",
+    "Random",
+    "SerP",
+    "SerPl",
+    "SerPlas",
+    "Serum",
+    "Serum or plasma",
+    "SGOT",
+    "SR",
+    "UniversalLabOrders"
+   ],
+   "defaultUnit": "arb U/L",
+   "intervals": [
+    {
+     "ageMinMonths": 144,
+     "ageMaxMonths": 9999,
+     "sex": "",
+     "unit": "U/L",
+     "low": 10.0,
+     "high": 40.0,
+     "population": "Adult \u2014 illustrative, validate locally"
+    }
+   ]
+  },
+  {
+   "id": "loinc:1963-8",
+   "loincCode": "1963-8",
+   "displayName": "Bicarbonate [Moles/volume] in Serum or Plasma",
+   "category": "CHEM",
+   "specimenType": "Ser/Plas",
+   "valueType": "NUMERIC",
+   "synonyms": [
+    "HCO3 SerPl-sCnc",
+    "Bicarbonate",
+    "BIC",
+    "bicar",
+    "Bicarb",
+    "Chemistry",
+    "HCO3",
+    "Level",
+    "Pl",
+    "Plasma",
+    "Plsm",
+    "Point in time",
+    "QNT",
+    "Quan",
+    "Quant",
+    "Quantitative",
+    "Random",
+    "SBC",
+    "SBIC",
+    "SerP",
+    "SerPl",
+    "SerPlas",
+    "Serum",
+    "Serum or plasma",
+    "SR",
+    "Substance concentration"
+   ],
+   "defaultUnit": "mmol/L",
+   "intervals": [
+    {
+     "ageMinMonths": 144,
+     "ageMaxMonths": 9999,
+     "sex": "",
+     "unit": "mmol/L",
+     "low": 22.0,
+     "high": 29.0,
+     "population": "Adult \u2014 illustrative, validate locally"
+    }
+   ]
+  },
+  {
    "id": "loinc:1968-7",
    "loincCode": "1968-7",
    "displayName": "Bilirubin.direct [Mass/volume] in Serum or Plasma",
@@ -1011,7 +1627,18 @@
     "TBIL",
     "UniversalLabOrders"
    ],
-   "defaultUnit": "mg/dL"
+   "defaultUnit": "mg/dL",
+   "intervals": [
+    {
+     "ageMinMonths": 144,
+     "ageMaxMonths": 9999,
+     "sex": "",
+     "unit": "mg/dL",
+     "low": 0.2,
+     "high": 1.2,
+     "population": "Adult total bilirubin \u2014 illustrative, validate locally"
+    }
+   ]
   },
   {
    "id": "loinc:1988-5",
@@ -1048,7 +1675,188 @@
     "SR",
     "UniversalLabOrders"
    ],
-   "defaultUnit": "mg/L"
+   "defaultUnit": "mg/L",
+   "intervals": [
+    {
+     "ageMinMonths": 0,
+     "ageMaxMonths": 9999,
+     "sex": "",
+     "unit": "mg/L",
+     "low": 0.0,
+     "high": 5.0,
+     "population": "Any age \u2014 illustrative, validate locally"
+    }
+   ]
+  },
+  {
+   "id": "loinc:1989-3",
+   "loincCode": "1989-3",
+   "displayName": "25-hydroxyvitamin D3 [Mass/volume] in Serum or Plasma",
+   "category": "CHEM",
+   "specimenType": "Ser/Plas",
+   "valueType": "NUMERIC",
+   "synonyms": [
+    "25(OH)D3 SerPl-mCnc",
+    "Calcidiol",
+    "25(OH)D3",
+    "25-hydroxycholecalciferol",
+    "25-hydroxyvitamin D 3",
+    "25-hydroxyvitamin D3",
+    "Calciderol",
+    "Calcifediol",
+    "Chemistry",
+    "Level",
+    "Mass concentration",
+    "Pl",
+    "Plasma",
+    "Plsm",
+    "Point in time",
+    "QNT",
+    "Quan",
+    "Quant",
+    "Quantitative",
+    "Random",
+    "SerP",
+    "SerPl",
+    "SerPlas",
+    "Serum",
+    "Serum or plasma",
+    "SR",
+    "UniversalLabOrders",
+    "Vitamin D 25 hydroxy"
+   ],
+   "defaultUnit": "ng/mL"
+  },
+  {
+   "id": "loinc:1994-3",
+   "loincCode": "1994-3",
+   "displayName": "Calcium.ionized [Moles/volume] in Blood",
+   "category": "CHEM",
+   "specimenType": "Bld",
+   "valueType": "NUMERIC",
+   "synonyms": [
+    "Ca-I Bld-sCnc",
+    "Calcium.ionized",
+    "Blood",
+    "Ca",
+    "Ca-I",
+    "Cal",
+    "Calcium active",
+    "Calcium free",
+    "Chemistry",
+    "Coagulation factor I",
+    "ICA",
+    "Ion",
+    "Level",
+    "Point in time",
+    "QNT",
+    "Quan",
+    "Quant",
+    "Quantitative",
+    "Random",
+    "Substance concentration",
+    "UniversalLabOrders",
+    "WB",
+    "Whole blood"
+   ],
+   "defaultUnit": "mmol/L"
+  },
+  {
+   "id": "loinc:2019-8",
+   "loincCode": "2019-8",
+   "displayName": "Carbon dioxide [Partial pressure] in Arterial blood",
+   "category": "CHEM",
+   "specimenType": "BldA",
+   "valueType": "NUMERIC",
+   "synonyms": [
+    "pCO2 BldA",
+    "Carbon dioxide",
+    "ABG",
+    "ART",
+    "Art bld",
+    "Art blood",
+    "Arterial",
+    "Arterial blood",
+    "Blood arterial",
+    "Carbonic anhydride",
+    "Chemistry",
+    "CO2",
+    "PaCO2",
+    "Partial pressure",
+    "PCO2",
+    "Point in time",
+    "QNT",
+    "Quan",
+    "Quant",
+    "Quantitative",
+    "Random"
+   ],
+   "defaultUnit": "mm Hg"
+  },
+  {
+   "id": "loinc:2039-6",
+   "loincCode": "2039-6",
+   "displayName": "Carcinoembryonic Ag [Mass/volume] in Serum or Plasma",
+   "category": "CHEM",
+   "specimenType": "Ser/Plas",
+   "valueType": "NUMERIC",
+   "synonyms": [
+    "CEA SerPl-mCnc",
+    "Carcinoembryonic Ag",
+    "Antigen",
+    "Antigens",
+    "CEA",
+    "Chemistry",
+    "Level",
+    "Mass concentration",
+    "Oncology",
+    "Pl",
+    "Plasma",
+    "Plsm",
+    "Point in time",
+    "QNT",
+    "Quan",
+    "Quant",
+    "Quantitative",
+    "Random",
+    "SerP",
+    "SerPl",
+    "SerPlas",
+    "Serum",
+    "Serum or plasma",
+    "SR",
+    "Tumor marker",
+    "UniversalLabOrders"
+   ],
+   "defaultUnit": "ug/L"
+  },
+  {
+   "id": "loinc:20405-7",
+   "loincCode": "20405-7",
+   "displayName": "Urobilinogen [Mass/volume] in Urine by Test strip",
+   "category": "UA",
+   "specimenType": "Urine",
+   "valueType": "TEXT",
+   "synonyms": [
+    "Urobilinogen Ur Strip-mCnc",
+    "Urobilinogen",
+    "Dip stick",
+    "Dipstick",
+    "Level",
+    "Mass concentration",
+    "Point in time",
+    "Random",
+    "SmQn",
+    "UA",
+    "UBG",
+    "UniversalLabOrders",
+    "UR",
+    "URINALYSIS",
+    "Urn",
+    "Urobili",
+    "Urobilngn"
+   ],
+   "defaultUnit": "mg/dL"
   },
   {
    "id": "loinc:20454-5",
@@ -1079,6 +1887,34 @@
     "URINALYSIS",
     "Urn"
    ]
+  },
+  {
+   "id": "loinc:20505-4",
+   "loincCode": "20505-4",
+   "displayName": "Bilirubin.total [Mass/volume] in Urine by Test strip",
+   "category": "UA",
+   "specimenType": "Urine",
+   "valueType": "TEXT",
+   "synonyms": [
+    "Bilirub Ur Strip-mCnc",
+    "Bilirubin",
+    "Bili",
+    "Bilirubins",
+    "Billirubin",
+    "Dip stick",
+    "Dipstick",
+    "Level",
+    "Mass concentration",
+    "Point in time",
+    "Random",
+    "SmQn",
+    "TBIL",
+    "UA",
+    "UR",
+    "URINALYSIS",
+    "Urn"
+   ],
+   "defaultUnit": "mg/dL"
   },
   {
    "id": "loinc:2075-0",
@@ -1112,7 +1948,18 @@
     "Substance concentration",
     "UniversalLabOrders"
    ],
-   "defaultUnit": "mmol/L"
+   "defaultUnit": "mmol/L",
+   "intervals": [
+    {
+     "ageMinMonths": 144,
+     "ageMaxMonths": 9999,
+     "sex": "",
+     "unit": "mmol/L",
+     "low": 98.0,
+     "high": 107.0,
+     "population": "Adult \u2014 illustrative, validate locally"
+    }
+   ]
   },
   {
    "id": "loinc:20781-1",
@@ -1204,7 +2051,27 @@
     "TCHHDL",
     "UniversalLabOrders"
    ],
-   "defaultUnit": "mg/dL"
+   "defaultUnit": "mg/dL",
+   "intervals": [
+    {
+     "ageMinMonths": 144,
+     "ageMaxMonths": 9999,
+     "sex": "F",
+     "unit": "mg/dL",
+     "low": 50.0,
+     "high": 999.0,
+     "population": "Adult desirable \u2014 illustrative, validate locally"
+    },
+    {
+     "ageMinMonths": 144,
+     "ageMaxMonths": 9999,
+     "sex": "M",
+     "unit": "mg/dL",
+     "low": 40.0,
+     "high": 999.0,
+     "population": "Adult desirable \u2014 illustrative, validate locally"
+    }
+   ]
   },
   {
    "id": "loinc:2089-1",
@@ -1290,7 +2157,18 @@
     "SR",
     "UniversalLabOrders"
    ],
-   "defaultUnit": "mg/dL"
+   "defaultUnit": "mg/dL",
+   "intervals": [
+    {
+     "ageMinMonths": 144,
+     "ageMaxMonths": 9999,
+     "sex": "",
+     "unit": "mg/dL",
+     "low": 0.0,
+     "high": 200.0,
+     "population": "Adult desirable \u2014 illustrative, validate locally"
+    }
+   ]
   },
   {
    "id": "loinc:21004-7",
@@ -1365,6 +2243,81 @@
    ]
   },
   {
+   "id": "loinc:2132-9",
+   "loincCode": "2132-9",
+   "displayName": "Cobalamin (Vitamin B12) [Mass/volume] in Serum or Plasma",
+   "category": "CHEM",
+   "specimenType": "Ser/Plas",
+   "valueType": "NUMERIC",
+   "synonyms": [
+    "Vit B12 SerPl-mCnc",
+    "Cobalamins",
+    "C721",
+    "Cbl",
+    "Chemistry",
+    "Cobalamin",
+    "Level",
+    "Mass concentration",
+    "Pl",
+    "Plasma",
+    "Plsm",
+    "Point in time",
+    "QNT",
+    "Quan",
+    "Quant",
+    "Quantitative",
+    "Random",
+    "SerP",
+    "SerPl",
+    "SerPlas",
+    "Serum",
+    "Serum or plasma",
+    "SR",
+    "UniversalLabOrders",
+    "Vit B12",
+    "Vitamin B12"
+   ],
+   "defaultUnit": "pg/mL"
+  },
+  {
+   "id": "loinc:2143-6",
+   "loincCode": "2143-6",
+   "displayName": "Cortisol [Mass/volume] in Serum or Plasma",
+   "category": "CHEM",
+   "specimenType": "Ser/Plas",
+   "valueType": "NUMERIC",
+   "synonyms": [
+    "Cortis SerPl-mCnc",
+    "Cortisol",
+    "17-Hydroxycorticosterone",
+    "Chemistry",
+    "Compound F",
+    "Coritsol",
+    "Cort",
+    "F",
+    "hydrocortisone",
+    "Level",
+    "Mass concentration",
+    "Pl",
+    "Plasma",
+    "Plsm",
+    "Point in time",
+    "QNT",
+    "Quan",
+    "Quant",
+    "Quantitative",
+    "Random",
+    "SerP",
+    "SerPl",
+    "SerPlas",
+    "Serum",
+    "Serum or plasma",
+    "SR",
+    "UniversalLabOrders"
+   ],
+   "defaultUnit": "ug/dL"
+  },
+  {
    "id": "loinc:2157-6",
    "loincCode": "2157-6",
    "displayName": "Creatine kinase [Enzymatic activity/volume] in Serum or Plasma",
@@ -1437,7 +2390,27 @@
     "SR",
     "UniversalLabOrders"
    ],
-   "defaultUnit": "mg/dL"
+   "defaultUnit": "mg/dL",
+   "intervals": [
+    {
+     "ageMinMonths": 144,
+     "ageMaxMonths": 9999,
+     "sex": "F",
+     "unit": "mg/dL",
+     "low": 0.6,
+     "high": 1.1,
+     "population": "Adult \u2014 illustrative, validate locally"
+    },
+    {
+     "ageMinMonths": 144,
+     "ageMaxMonths": 9999,
+     "sex": "M",
+     "unit": "mg/dL",
+     "low": 0.7,
+     "high": 1.3,
+     "population": "Adult \u2014 illustrative, validate locally"
+    }
+   ]
   },
   {
    "id": "loinc:21613-5",
@@ -1587,6 +2560,46 @@
    ]
   },
   {
+   "id": "loinc:22312-3",
+   "loincCode": "22312-3",
+   "displayName": "Hepatitis A virus Ab [Units/volume] in Serum",
+   "category": "MICRO",
+   "specimenType": "Ser",
+   "valueType": "NUMERIC",
+   "synonyms": [
+    "HAV Ab Ser-aCnc",
+    "Hepatitis A virus Ab",
+    "ABS",
+    "Aby",
+    "Antby",
+    "Anti",
+    "Antibodies",
+    "Antibody",
+    "Arbitrary concentration",
+    "Autoantibodies",
+    "Autoantibody",
+    "HAV",
+    "Hep",
+    "Hep A",
+    "Hepatis",
+    "Hepatit",
+    "Hepatitis",
+    "Hepatitis type A",
+    "ID",
+    "Infectious Disease",
+    "InfectiousDisease",
+    "Microbiology",
+    "Point in time",
+    "QNT",
+    "Quan",
+    "Quant",
+    "Quantitative",
+    "Random",
+    "Serum",
+    "SR"
+   ]
+  },
+  {
    "id": "loinc:22461-8",
    "loincCode": "22461-8",
    "displayName": "Reagin Ab [Presence] in Serum",
@@ -1705,6 +2718,97 @@
    ]
   },
   {
+   "id": "loinc:2276-4",
+   "loincCode": "2276-4",
+   "displayName": "Ferritin [Mass/volume] in Serum or Plasma",
+   "category": "CHEM",
+   "specimenType": "Ser/Plas",
+   "valueType": "NUMERIC",
+   "synonyms": [
+    "Ferritin SerPl-mCnc",
+    "Ferritin",
+    "Chemistry",
+    "Ferr",
+    "Level",
+    "Mass concentration",
+    "Pl",
+    "Plasma",
+    "Plsm",
+    "Point in time",
+    "QNT",
+    "Quan",
+    "Quant",
+    "Quantitative",
+    "Random",
+    "SerP",
+    "SerPl",
+    "SerPlas",
+    "Serum",
+    "Serum or plasma",
+    "SR",
+    "UniversalLabOrders"
+   ],
+   "defaultUnit": "ug/L",
+   "intervals": [
+    {
+     "ageMinMonths": 144,
+     "ageMaxMonths": 9999,
+     "sex": "F",
+     "unit": "ug/L",
+     "low": 13.0,
+     "high": 150.0,
+     "population": "Adult \u2014 illustrative, validate locally"
+    },
+    {
+     "ageMinMonths": 144,
+     "ageMaxMonths": 9999,
+     "sex": "M",
+     "unit": "ug/L",
+     "low": 30.0,
+     "high": 400.0,
+     "population": "Adult \u2014 illustrative, validate locally"
+    }
+   ]
+  },
+  {
+   "id": "loinc:2284-8",
+   "loincCode": "2284-8",
+   "displayName": "Folate [Mass/volume] in Serum or Plasma",
+   "category": "CHEM",
+   "specimenType": "Ser/Plas",
+   "valueType": "NUMERIC",
+   "synonyms": [
+    "Folate SerPl-mCnc",
+    "Folate",
+    "Chemistry",
+    "Folat",
+    "Folic acid",
+    "Level",
+    "Mass concentration",
+    "Pl",
+    "Plasma",
+    "Plsm",
+    "Point in time",
+    "Pteroylglutamate",
+    "Pteroylglutamic acid",
+    "QNT",
+    "Quan",
+    "Quant",
+    "Quantitative",
+    "Random",
+    "SerP",
+    "SerPl",
+    "SerPlas",
+    "Serum",
+    "Serum or plasma",
+    "SR",
+    "UniversalLabOrders",
+    "Vit M",
+    "Vitamin M"
+   ],
+   "defaultUnit": "ng/mL"
+  },
+  {
    "id": "loinc:2324-2",
    "loincCode": "2324-2",
    "displayName": "Gamma glutamyl transferase [Enzymatic activity/volume] in Serum or Plasma",
@@ -1771,7 +2875,208 @@
     "WB",
     "Whole blood"
    ],
+   "defaultUnit": "mg/dL",
+   "intervals": [
+    {
+     "ageMinMonths": 144,
+     "ageMaxMonths": 9999,
+     "sex": "",
+     "unit": "mg/dL",
+     "low": 70.0,
+     "high": 140.0,
+     "criticalLow": 45.0,
+     "criticalHigh": 400.0,
+     "population": "Adult random \u2014 illustrative, validate locally"
+    }
+   ]
+  },
+  {
+   "id": "loinc:2345-7",
+   "loincCode": "2345-7",
+   "displayName": "Glucose [Mass/volume] in Serum or Plasma",
+   "category": "CHEM",
+   "specimenType": "Ser/Plas",
+   "valueType": "NUMERIC",
+   "synonyms": [
+    "Glucose SerPl-mCnc",
+    "Glucose",
+    "Chemistry",
+    "Endocrine",
+    "Endocrinology",
+    "Glu",
+    "Gluc",
+    "Glucoseur",
+    "Level",
+    "Mass concentration",
+    "Pl",
+    "Plasma",
+    "Plsm",
+    "Point in time",
+    "QNT",
+    "Quan",
+    "Quant",
+    "Quantitative",
+    "Random",
+    "SerP",
+    "SerPl",
+    "SerPlas",
+    "Serum",
+    "Serum or plasma",
+    "SR",
+    "UniversalLabOrders"
+   ],
    "defaultUnit": "mg/dL"
+  },
+  {
+   "id": "loinc:24116-6",
+   "loincCode": "24116-6",
+   "displayName": "Rubella virus IgM Ab [Presence] in Serum or Plasma by Immunoassay",
+   "category": "MICRO",
+   "specimenType": "Ser/Plas",
+   "valueType": "CODED",
+   "synonyms": [
+    "RUBV IgM SerPl Ql IA",
+    "Rubella virus Ab.IgM",
+    "ABS",
+    "Aby",
+    "Antby",
+    "Anti",
+    "Antibodies",
+    "Antibody",
+    "Autoantibodies",
+    "Autoantibody",
+    "Congenital rubella syndrome",
+    "EIA",
+    "ELFA",
+    "ELISA",
+    "Enzyme immunoassay",
+    "German measles",
+    "IAA",
+    "ID",
+    "Immune globulin M",
+    "Immunoglobulin M",
+    "Infectious Disease",
+    "InfectiousDisease",
+    "MEIA",
+    "Microbiology",
+    "Ordinal",
+    "Pl",
+    "Plasma",
+    "Plsm",
+    "Point in time",
+    "PR",
+    "QL",
+    "Qual",
+    "Qualitative",
+    "Random",
+    "RUBV",
+    "Screen",
+    "SerP",
+    "SerPl",
+    "SerPlas",
+    "Serum",
+    "Serum or plasma",
+    "SR",
+    "SUDS"
+   ]
+  },
+  {
+   "id": "loinc:24321-2",
+   "loincCode": "24321-2",
+   "displayName": "Basic metabolic 2000 panel - Serum or Plasma",
+   "category": "PANEL.CHEM",
+   "specimenType": "Ser/Plas",
+   "valueType": "NUMERIC",
+   "synonyms": [
+    "Bas Metab 2000 Pnl SerPl",
+    "Basic metabolic 2000 panel",
+    "00",
+    "Bas Metab 2000 Pnl",
+    "BMP",
+    "Chemistry",
+    "Pan",
+    "PANEL.CHEMISTRY",
+    "Panl",
+    "Pl",
+    "Plasma",
+    "Plsm",
+    "Pnl",
+    "Point in time",
+    "QNT",
+    "Quan",
+    "Quant",
+    "Quantitative",
+    "Random",
+    "SerP",
+    "SerPl",
+    "SerPlas",
+    "Serum",
+    "Serum or plasma",
+    "SR",
+    "UniversalLabOrders"
+   ],
+   "isPanel": true,
+   "components": [
+    "loinc:17861-6",
+    "loinc:2160-0",
+    "loinc:2345-7",
+    "loinc:3094-0",
+    "loinc:3097-3",
+    "loinc:50044-7"
+   ]
+  },
+  {
+   "id": "loinc:24323-8",
+   "loincCode": "24323-8",
+   "displayName": "Comprehensive metabolic 2000 panel - Serum or Plasma",
+   "category": "PANEL.CHEM",
+   "specimenType": "Ser/Plas",
+   "valueType": "NUMERIC",
+   "synonyms": [
+    "Comp Metab 2000 Pnl SerPl",
+    "Comprehensive metabolic 2000 panel",
+    "00",
+    "Chemistry",
+    "CMP",
+    "Comp Metab 2000 Pnl",
+    "Pan",
+    "PANEL.CHEMISTRY",
+    "Panl",
+    "Pl",
+    "Plasma",
+    "Plsm",
+    "Pnl",
+    "Point in time",
+    "QNT",
+    "Quan",
+    "Quant",
+    "Quantitative",
+    "Random",
+    "SerP",
+    "SerPl",
+    "SerPlas",
+    "Serum",
+    "Serum or plasma",
+    "SR",
+    "UniversalLabOrders"
+   ],
+   "isPanel": true,
+   "components": [
+    "loinc:1751-7",
+    "loinc:17861-6",
+    "loinc:2160-0",
+    "loinc:2345-7",
+    "loinc:6768-6",
+    "loinc:2885-2",
+    "loinc:1742-6",
+    "loinc:1920-8",
+    "loinc:3094-0",
+    "loinc:3097-3",
+    "loinc:1975-2",
+    "loinc:50044-7",
+    "loinc:1759-0",
+    "loinc:10834-0"
+   ]
   },
   {
    "id": "loinc:24325-3",
@@ -1819,7 +3124,35 @@
     "loinc:1968-7",
     "loinc:6768-6",
     "loinc:2885-2",
-    "loinc:1742-6"
+    "loinc:1742-6",
+    "loinc:1920-8"
+   ]
+  },
+  {
+   "id": "loinc:24356-8",
+   "loincCode": "24356-8",
+   "displayName": "Urinalysis complete panel - Urine",
+   "category": "PANEL.UA",
+   "specimenType": "Urine",
+   "valueType": "TEXT",
+   "synonyms": [
+    "Urinalysis complete pnl Ur",
+    "Urinalysis complete panel",
+    "Pan",
+    "PANEL.URINALYSIS",
+    "Panl",
+    "Pnl",
+    "Point in time",
+    "Random",
+    "UA",
+    "UniversalLabOrders",
+    "UR",
+    "Urinalysis complete pnl",
+    "Urn"
+   ],
+   "isPanel": true,
+   "components": [
+    "loinc:24357-6"
    ]
   },
   {
@@ -1846,12 +3179,67 @@
    ],
    "isPanel": true,
    "components": [
+    "loinc:20505-4",
+    "loinc:5797-6",
     "loinc:5803-2",
+    "loinc:20405-7",
     "loinc:5794-3",
     "loinc:5799-2",
     "loinc:25428-4",
     "loinc:20454-5",
     "loinc:5802-4"
+   ]
+  },
+  {
+   "id": "loinc:24362-6",
+   "loincCode": "24362-6",
+   "displayName": "Renal function 2000 panel - Serum or Plasma",
+   "category": "PANEL.CHEM",
+   "specimenType": "Ser/Plas",
+   "valueType": "NUMERIC",
+   "synonyms": [
+    "Renal Func 2000 Pnl SerPl",
+    "Renal function 2000 panel",
+    "00",
+    "Chemistry",
+    "FCN",
+    "Func",
+    "Funct",
+    "Kidney",
+    "Nephrology",
+    "Pan",
+    "PANEL.CHEMISTRY",
+    "Panl",
+    "Pl",
+    "Plasma",
+    "Plsm",
+    "Pnl",
+    "Point in time",
+    "QNT",
+    "Quan",
+    "Quant",
+    "Quantitative",
+    "Random",
+    "Renal",
+    "Renal Func 2000 Pnl",
+    "SerP",
+    "SerPl",
+    "SerPlas",
+    "Serum",
+    "Serum or plasma",
+    "SR",
+    "UniversalLabOrders"
+   ],
+   "isPanel": true,
+   "components": [
+    "loinc:1751-7",
+    "loinc:17861-6",
+    "loinc:2160-0",
+    "loinc:2345-7",
+    "loinc:2777-1",
+    "loinc:3094-0",
+    "loinc:3097-3",
+    "loinc:50044-7"
    ]
   },
   {
@@ -1903,7 +3291,236 @@
     "WB",
     "Whole blood"
    ],
-   "defaultUnit": "10*9/L"
+   "defaultUnit": "10*9/L",
+   "intervals": [
+    {
+     "ageMinMonths": 144,
+     "ageMaxMonths": 9999,
+     "sex": "",
+     "unit": "10*9/L",
+     "low": 0.5,
+     "high": 1.5,
+     "population": "Adult HIV monitoring \u2014 illustrative, validate locally"
+    }
+   ]
+  },
+  {
+   "id": "loinc:2498-4",
+   "loincCode": "2498-4",
+   "displayName": "Iron [Mass/volume] in Serum or Plasma",
+   "category": "CHEM",
+   "specimenType": "Ser/Plas",
+   "valueType": "NUMERIC",
+   "synonyms": [
+    "Iron SerPl-mCnc",
+    "Iron",
+    "Chemistry",
+    "Fe",
+    "Level",
+    "Mass concentration",
+    "Pl",
+    "Plasma",
+    "Plsm",
+    "Point in time",
+    "QNT",
+    "Quan",
+    "Quant",
+    "Quantitative",
+    "Random",
+    "SerP",
+    "SerPl",
+    "SerPlas",
+    "Serum",
+    "Serum or plasma",
+    "SR",
+    "UniversalLabOrders"
+   ],
+   "defaultUnit": "ug/L",
+   "intervals": [
+    {
+     "ageMinMonths": 144,
+     "ageMaxMonths": 9999,
+     "sex": "F",
+     "unit": "ug/L",
+     "low": 370.0,
+     "high": 1650.0,
+     "population": "Adult \u2014 illustrative, validate locally"
+    },
+    {
+     "ageMinMonths": 144,
+     "ageMaxMonths": 9999,
+     "sex": "M",
+     "unit": "ug/L",
+     "low": 500.0,
+     "high": 2000.0,
+     "population": "Adult \u2014 illustrative, validate locally"
+    }
+   ]
+  },
+  {
+   "id": "loinc:2500-7",
+   "loincCode": "2500-7",
+   "displayName": "Iron binding capacity [Mass/volume] in Serum or Plasma",
+   "category": "CHEM",
+   "specimenType": "Ser/Plas",
+   "valueType": "NUMERIC",
+   "synonyms": [
+    "TIBC SerPl-mCnc",
+    "Iron binding capacity",
+    "Bind",
+    "Chemistry",
+    "dTIBC",
+    "Fe",
+    "IBC",
+    "Level",
+    "Mass concentration",
+    "Pl",
+    "Plasma",
+    "Plsm",
+    "Point in time",
+    "QNT",
+    "Quan",
+    "Quant",
+    "Quantitative",
+    "Random",
+    "SerP",
+    "SerPl",
+    "SerPlas",
+    "Serum",
+    "Serum or plasma",
+    "SR",
+    "TIBC",
+    "Total iron binding",
+    "UniversalLabOrders"
+   ],
+   "defaultUnit": "ug/dL"
+  },
+  {
+   "id": "loinc:2501-5",
+   "loincCode": "2501-5",
+   "displayName": "Iron binding capacity.unsaturated [Mass/volume] in Serum or Plasma",
+   "category": "CHEM",
+   "specimenType": "Ser/Plas",
+   "valueType": "NUMERIC",
+   "synonyms": [
+    "UIBC SerPl-mCnc",
+    "Iron binding capacity.unsaturated",
+    "Bind",
+    "Chemistry",
+    "dTIBC",
+    "Fe",
+    "IBC",
+    "Level",
+    "Mass concentration",
+    "Pl",
+    "Plasma",
+    "Plsm",
+    "Point in time",
+    "QNT",
+    "Quan",
+    "Quant",
+    "Quantitative",
+    "Random",
+    "SerP",
+    "SerPl",
+    "SerPlas",
+    "Serum",
+    "Serum or plasma",
+    "SR",
+    "TIBC",
+    "Total iron binding",
+    "UIBC",
+    "UniversalLabOrders",
+    "Unsat"
+   ],
+   "defaultUnit": "ug/dL"
+  },
+  {
+   "id": "loinc:2502-3",
+   "loincCode": "2502-3",
+   "displayName": "Iron saturation [Mass Fraction] in Serum or Plasma",
+   "category": "CHEM",
+   "specimenType": "Ser/Plas",
+   "valueType": "NUMERIC",
+   "synonyms": [
+    "Iron Satn MFr SerPl",
+    "Iron saturation",
+    "Chemistry",
+    "Fe",
+    "FE/TIBC",
+    "Iron Satn",
+    "Iron/Iron binding capacity.total",
+    "Mass fraction",
+    "Percent",
+    "Pl",
+    "Plasma",
+    "Plsm",
+    "Point in time",
+    "QNT",
+    "Quan",
+    "Quant",
+    "Quantitative",
+    "Random",
+    "SAT",
+    "Satn",
+    "SerP",
+    "SerPl",
+    "SerPlas",
+    "Serum",
+    "Serum or plasma",
+    "SR",
+    "Transferrin saturation"
+   ],
+   "defaultUnit": "%"
+  },
+  {
+   "id": "loinc:2524-7",
+   "loincCode": "2524-7",
+   "displayName": "Lactate [Moles/volume] in Serum or Plasma",
+   "category": "CHEM",
+   "specimenType": "Ser/Plas",
+   "valueType": "NUMERIC",
+   "synonyms": [
+    "Lactate SerPl-sCnc",
+    "Lactate",
+    "2-Hydroxypropanoic acid",
+    "2-hydroxy-propionate",
+    "2-hydroxy-propionic acid",
+    "Chemistry",
+    "Lact",
+    "Lactic acid",
+    "Level",
+    "L-lactate",
+    "Pl",
+    "Plasma",
+    "Plsm",
+    "Point in time",
+    "QNT",
+    "Quan",
+    "Quant",
+    "Quantitative",
+    "Random",
+    "SerP",
+    "SerPl",
+    "SerPlas",
+    "Serum",
+    "Serum or plasma",
+    "SR",
+    "Substance concentration",
+    "UniversalLabOrders"
+   ],
+   "defaultUnit": "mmol/L",
+   "intervals": [
+    {
+     "ageMinMonths": 144,
+     "ageMaxMonths": 9999,
+     "sex": "",
+     "unit": "mmol/L",
+     "low": 0.5,
+     "high": 2.2,
+     "population": "Adult \u2014 illustrative, validate locally"
+    }
+   ]
   },
   {
    "id": "loinc:25428-4",
@@ -1973,45 +3590,236 @@
     "Triglycrides",
     "UniversalLabOrders"
    ],
-   "defaultUnit": "mg/dL"
+   "defaultUnit": "mg/dL",
+   "intervals": [
+    {
+     "ageMinMonths": 144,
+     "ageMaxMonths": 9999,
+     "sex": "",
+     "unit": "mg/dL",
+     "low": 0.0,
+     "high": 150.0,
+     "population": "Adult fasting \u2014 illustrative, validate locally"
+    }
+   ]
   },
   {
-   "id": "loinc:26450-7",
-   "loincCode": "26450-7",
-   "displayName": "Eosinophils/Leukocytes in Blood",
-   "category": "HEM/BC",
-   "specimenType": "Bld",
+   "id": "loinc:25836-8",
+   "loincCode": "25836-8",
+   "displayName": "HIV 1 RNA [#/volume] (viral load) in Specimen by NAA with probe detection",
+   "category": "MICRO",
+   "specimenType": "XXX",
    "valueType": "NUMERIC",
    "synonyms": [
-    "Eosinophil NFr Bld",
-    "Eosinophils/Leukocytes",
-    "Blood",
-    "Eos",
-    "Eosin",
-    "Eosino",
-    "Eosinophil",
-    "Eosins",
-    "HEMATOLOGY/CELL COUNTS",
-    "Leuc",
-    "Leuk",
-    "Leukocyte",
-    "Lkcs",
-    "Number fraction",
-    "Percent",
+    "HIV1 RNA # Spec NAA+probe",
+    "HIV 1 RNA",
+    "#",
+    "3 Self-Sustaining Sequence Replication",
+    "3SR SR",
+    "ABS",
+    "absolute",
+    "absolutes",
+    "AIDS",
+    "Amplif",
+    "Amplification",
+    "Amplified",
+    "Cnt",
+    "Count",
+    "Count/volume",
+    "CT",
+    "DNA NUCLEIC ACID PROBE",
+    "DNA probe",
+    "HIV type 1",
+    "HIV type I",
+    "HIV1",
+    "Human immunodeficiency virus",
+    "i",
+    "ID",
+    "Infectious Disease",
+    "InfectiousDisease",
+    "LAT",
+    "LCR",
+    "Ligase chain reaction",
+    "Ligation-activated transcription",
+    "Microbiology",
+    "Misc",
+    "Miscellaneous",
+    "NAA+probe",
+    "NAAT",
+    "NASBA",
+    "Nucleic acid sequence based analysis",
+    "Number concentration",
+    "Number Concentration (count/vol)",
+    "Other",
+    "PCR",
+    "Point in time",
+    "Polymerase chain reaction",
+    "Probe amp",
+    "Probe with ampification",
+    "Probe with target amplification",
+    "QBR",
+    "QNT",
+    "Quan",
+    "Quant",
+    "Quantitative",
+    "Random",
+    "Ribonucleic acid",
+    "SDA",
+    "Spec",
+    "Strand Displacement Amplification",
+    "TMA",
+    "To be specified in another part of the message",
+    "Transcription mediated amplification",
+    "UniversalLabOrders",
+    "Unspecified",
+    "Viral load"
+   ],
+   "defaultUnit": "copies/mL"
+  },
+  {
+   "id": "loinc:2601-3",
+   "loincCode": "2601-3",
+   "displayName": "Magnesium [Moles/volume] in Serum or Plasma",
+   "category": "CHEM",
+   "specimenType": "Ser/Plas",
+   "valueType": "NUMERIC",
+   "synonyms": [
+    "Magnesium SerPl-sCnc",
+    "Magnesium",
+    "Chemistry",
+    "Level",
+    "MAG",
+    "Magnes",
+    "Mg",
+    "Pl",
+    "Plasma",
+    "Plsm",
     "Point in time",
     "QNT",
     "Quan",
     "Quant",
     "Quantitative",
     "Random",
-    "WB",
-    "WBC",
-    "WBCs",
-    "White blood cell",
-    "White blood cells",
-    "Whole blood"
+    "SerP",
+    "SerPl",
+    "SerPlas",
+    "Serum",
+    "Serum or plasma",
+    "SR",
+    "Substance concentration",
+    "UniversalLabOrders"
    ],
-   "defaultUnit": "%"
+   "defaultUnit": "mmol/L"
+  },
+  {
+   "id": "loinc:2703-7",
+   "loincCode": "2703-7",
+   "displayName": "Oxygen [Partial pressure] in Arterial blood",
+   "category": "CHEM",
+   "specimenType": "BldA",
+   "valueType": "NUMERIC",
+   "synonyms": [
+    "pO2 BldA",
+    "Oxygen",
+    "ABG",
+    "ART",
+    "Art bld",
+    "Art blood",
+    "Arterial",
+    "Arterial blood",
+    "Blood arterial",
+    "Chemistry",
+    "Lung",
+    "O2",
+    "O2 partial pressure",
+    "PaO2",
+    "Partial pressure",
+    "PO2",
+    "Point in time",
+    "Pulmonary",
+    "Pulmonology",
+    "QNT",
+    "Quan",
+    "Quant",
+    "Quantitative",
+    "Random",
+    "Respiratory",
+    "tO2"
+   ],
+   "defaultUnit": "mm Hg"
+  },
+  {
+   "id": "loinc:2744-1",
+   "loincCode": "2744-1",
+   "displayName": "pH of Arterial blood",
+   "category": "CHEM",
+   "specimenType": "BldA",
+   "valueType": "TEXT",
+   "synonyms": [
+    "pH BldA",
+    "pH",
+    "ABG",
+    "ART",
+    "Art bld",
+    "Art blood",
+    "Arterial",
+    "Arterial blood",
+    "Blood arterial",
+    "Chemistry",
+    "Kidney",
+    "Log molar concentration",
+    "Lung",
+    "Nephrology",
+    "Point in time",
+    "Pulmonary",
+    "Pulmonology",
+    "Random",
+    "Renal",
+    "Respiratory",
+    "SmQn"
+   ],
+   "defaultUnit": "pH"
+  },
+  {
+   "id": "loinc:2777-1",
+   "loincCode": "2777-1",
+   "displayName": "Phosphate [Mass/volume] in Serum or Plasma",
+   "category": "CHEM",
+   "specimenType": "Ser/Plas",
+   "valueType": "NUMERIC",
+   "synonyms": [
+    "Phosphate SerPl-mCnc",
+    "Phosphate",
+    "Chemistry",
+    "i Phos",
+    "Inorganic phosphate",
+    "Level",
+    "Mass concentration",
+    "Phos",
+    "Phosphate total",
+    "Phosphorous",
+    "Phosphorus",
+    "Phosphrous",
+    "Pi",
+    "Pl",
+    "Plasma",
+    "Plsm",
+    "PO4",
+    "Point in time",
+    "QNT",
+    "Quan",
+    "Quant",
+    "Quantitative",
+    "Random",
+    "SerP",
+    "SerPl",
+    "SerPlas",
+    "Serum",
+    "Serum or plasma",
+    "SR",
+    "UniversalLabOrders"
+   ],
+   "defaultUnit": "mg/dL"
   },
   {
    "id": "loinc:2823-3",
@@ -2046,7 +3854,20 @@
     "Substance concentration",
     "UniversalLabOrders"
    ],
-   "defaultUnit": "mmol/L"
+   "defaultUnit": "mmol/L",
+   "intervals": [
+    {
+     "ageMinMonths": 144,
+     "ageMaxMonths": 9999,
+     "sex": "",
+     "unit": "mmol/L",
+     "low": 3.5,
+     "high": 5.1,
+     "criticalLow": 2.5,
+     "criticalHigh": 6.5,
+     "population": "Adult \u2014 illustrative, validate locally"
+    }
+   ]
   },
   {
    "id": "loinc:2857-1",
@@ -2126,7 +3947,51 @@
     "SR",
     "UniversalLabOrders"
    ],
-   "defaultUnit": "g/L"
+   "defaultUnit": "g/L",
+   "intervals": [
+    {
+     "ageMinMonths": 144,
+     "ageMaxMonths": 9999,
+     "sex": "",
+     "unit": "g/L",
+     "low": 60.0,
+     "high": 80.0,
+     "population": "Adult \u2014 illustrative, validate locally"
+    }
+   ]
+  },
+  {
+   "id": "loinc:2890-2",
+   "loincCode": "2890-2",
+   "displayName": "Protein/Creatinine [Mass Ratio] in Urine",
+   "category": "CHEM",
+   "specimenType": "Urine",
+   "valueType": "NUMERIC",
+   "synonyms": [
+    "Prot/Creat Ur",
+    "Protein/Creatinine",
+    "Chemistry",
+    "CR",
+    "Crea",
+    "Creat",
+    "Mass concentration ratio",
+    "Mass ratio",
+    "MCRto",
+    "Point in time",
+    "PR",
+    "Prot",
+    "QNT",
+    "Quan",
+    "Quant",
+    "Quantitative",
+    "Random",
+    "UA",
+    "UCr",
+    "UniversalLabOrders",
+    "UR",
+    "Urn"
+   ],
+   "defaultUnit": "mg/g creatinine"
   },
   {
    "id": "loinc:2951-2",
@@ -2160,7 +4025,20 @@
     "Substance concentration",
     "UniversalLabOrders"
    ],
-   "defaultUnit": "mmol/L"
+   "defaultUnit": "mmol/L",
+   "intervals": [
+    {
+     "ageMinMonths": 144,
+     "ageMaxMonths": 9999,
+     "sex": "",
+     "unit": "mmol/L",
+     "low": 135.0,
+     "high": 145.0,
+     "criticalLow": 120.0,
+     "criticalHigh": 160.0,
+     "population": "Adult \u2014 illustrative, validate locally"
+    }
+   ]
   },
   {
    "id": "loinc:2965-2",
@@ -2185,6 +4063,103 @@
     "UR",
     "Urn"
    ]
+  },
+  {
+   "id": "loinc:3016-3",
+   "loincCode": "3016-3",
+   "displayName": "Thyrotropin [Units/volume] in Serum or Plasma",
+   "category": "CHEM",
+   "specimenType": "Ser/Plas",
+   "valueType": "NUMERIC",
+   "synonyms": [
+    "TSH SerPl-aCnc",
+    "Thyrotropin",
+    "Arbitrary concentration",
+    "Chemistry",
+    "Endocrine",
+    "Endocrinology",
+    "Pl",
+    "Plasma",
+    "Plsm",
+    "Point in time",
+    "QNT",
+    "Quan",
+    "Quant",
+    "Quantitative",
+    "Random",
+    "SerP",
+    "SerPl",
+    "SerPlas",
+    "Serum",
+    "Serum or plasma",
+    "SR",
+    "Thyroid stimulating hormone",
+    "Thyrotropic hormone",
+    "TSH",
+    "UniversalLabOrders"
+   ],
+   "defaultUnit": "mIU/L",
+   "intervals": [
+    {
+     "ageMinMonths": 144,
+     "ageMaxMonths": 9999,
+     "sex": "",
+     "unit": "mIU/L",
+     "low": 0.4,
+     "high": 4.0,
+     "population": "Adult \u2014 illustrative, validate locally"
+    }
+   ]
+  },
+  {
+   "id": "loinc:3024-7",
+   "loincCode": "3024-7",
+   "displayName": "Thyroxine (T4) free [Mass/volume] in Serum or Plasma",
+   "category": "CHEM",
+   "specimenType": "Ser/Plas",
+   "valueType": "NUMERIC",
+   "synonyms": [
+    "T4 Free SerPl-mCnc",
+    "Thyroxine.free",
+    "Chemistry",
+    "Endocrine",
+    "Endocrinology",
+    "FR",
+    "FreeT4",
+    "FT4",
+    "Level",
+    "Levothyroxine",
+    "Levo-thyroxine",
+    "L-thyroxine",
+    "Mass concentration",
+    "Non-protein bound",
+    "Pl",
+    "Plasma",
+    "Plsm",
+    "Point in time",
+    "QNT",
+    "Quan",
+    "Quant",
+    "Quantitative",
+    "Random",
+    "SerP",
+    "SerPl",
+    "SerPlas",
+    "Serum",
+    "Serum or plasma",
+    "SR",
+    "T4",
+    "T-4",
+    "T4 Free",
+    "thyroid hormone",
+    "Thyrox",
+    "Thyroxin",
+    "Thyrx",
+    "Total T4",
+    "TT4",
+    "UniversalLabOrders"
+   ],
+   "defaultUnit": "ng/dL"
   },
   {
    "id": "loinc:30341-2",
@@ -2222,6 +4197,82 @@
    "defaultUnit": "mm/h"
   },
   {
+   "id": "loinc:3034-6",
+   "loincCode": "3034-6",
+   "displayName": "Transferrin [Mass/volume] in Serum or Plasma",
+   "category": "CHEM",
+   "specimenType": "Ser/Plas",
+   "valueType": "NUMERIC",
+   "synonyms": [
+    "Transferrin SerPl-mCnc",
+    "Transferrin",
+    "Chemistry",
+    "Hematology",
+    "Heme",
+    "Level",
+    "Mass concentration",
+    "Pl",
+    "Plasma",
+    "Plsm",
+    "Point in time",
+    "QNT",
+    "Quan",
+    "Quant",
+    "Quantitative",
+    "Random",
+    "SerP",
+    "SerPl",
+    "SerPlas",
+    "Serum",
+    "Serum or plasma",
+    "Siderophilin",
+    "SR",
+    "Tf",
+    "Trf",
+    "TRFRN",
+    "UniversalLabOrders"
+   ],
+   "defaultUnit": "g/L"
+  },
+  {
+   "id": "loinc:3040-3",
+   "loincCode": "3040-3",
+   "displayName": "Lipase [Enzymatic activity/volume] in Serum or Plasma",
+   "category": "CHEM",
+   "specimenType": "Ser/Plas",
+   "valueType": "NUMERIC",
+   "synonyms": [
+    "Lipase SerPl-cCnc",
+    "Triacylglycerol lipase",
+    "Catalytic Concentration",
+    "Chemistry",
+    "LIPA",
+    "Lipase",
+    "LPS",
+    "Pancreatic lipase",
+    "Pl",
+    "Plasma",
+    "Plsm",
+    "Point in time",
+    "QNT",
+    "Quan",
+    "Quant",
+    "Quantitative",
+    "Random",
+    "SerP",
+    "SerPl",
+    "SerPlas",
+    "Serum",
+    "Serum or plasma",
+    "SR",
+    "Steapsin",
+    "Tributyrase",
+    "Tributyrinase",
+    "UniversalLabOrders"
+   ],
+   "defaultUnit": "arb U/L"
+  },
+  {
    "id": "loinc:3084-1",
    "loincCode": "3084-1",
    "displayName": "Urate [Mass/volume] in Serum or Plasma",
@@ -2255,6 +4306,245 @@
     "Uric acid"
    ],
    "defaultUnit": "mg/dL"
+  },
+  {
+   "id": "loinc:3094-0",
+   "loincCode": "3094-0",
+   "displayName": "Urea nitrogen [Mass/volume] in Serum or Plasma",
+   "category": "CHEM",
+   "specimenType": "Ser/Plas",
+   "valueType": "NUMERIC",
+   "synonyms": [
+    "BUN SerPl-mCnc",
+    "Urea nitrogen",
+    "Blood urea nitrogen",
+    "BUN",
+    "Chemistry",
+    "Kidney",
+    "Level",
+    "Mass concentration",
+    "N",
+    "N2",
+    "Nephrology",
+    "Nit",
+    "Pl",
+    "Plasma",
+    "Plsm",
+    "Point in time",
+    "QNT",
+    "Quan",
+    "Quant",
+    "Quantitative",
+    "Random",
+    "Renal",
+    "SerP",
+    "SerPl",
+    "SerPlas",
+    "Serum",
+    "Serum or plasma",
+    "SR",
+    "UN",
+    "UniversalLabOrders"
+   ],
+   "defaultUnit": "mg/dL"
+  },
+  {
+   "id": "loinc:3097-3",
+   "loincCode": "3097-3",
+   "displayName": "Urea nitrogen/Creatinine [Mass Ratio] in Serum or Plasma",
+   "category": "CHEM",
+   "specimenType": "Ser/Plas",
+   "valueType": "NUMERIC",
+   "synonyms": [
+    "BUN/Creat SerPl",
+    "Urea nitrogen/Creatinine",
+    "Blood urea nitrogen",
+    "BUN",
+    "Chemistry",
+    "CR",
+    "Crea",
+    "Creat",
+    "Kidney",
+    "Mass concentration ratio",
+    "Mass ratio",
+    "MCRto",
+    "N",
+    "N2",
+    "Nephrology",
+    "Nit",
+    "Pl",
+    "Plasma",
+    "Plsm",
+    "Point in time",
+    "QNT",
+    "Quan",
+    "Quant",
+    "Quantitative",
+    "Random",
+    "Renal",
+    "SerP",
+    "SerPl",
+    "SerPlas",
+    "Serum",
+    "Serum or plasma",
+    "SR",
+    "UN",
+    "UniversalLabOrders"
+   ],
+   "defaultUnit": "mg/mg creatinine"
+  },
+  {
+   "id": "loinc:32546-4",
+   "loincCode": "32546-4",
+   "displayName": "Glucose-6-Phosphate dehydrogenase [Enzymatic activity/mass] in Red Blood Cells",
+   "category": "CHEM",
+   "specimenType": "RBC",
+   "valueType": "NUMERIC",
+   "synonyms": [
+    "G6PD RBC-cCnt",
+    "Glucose-6-Phosphate dehydrogenase",
+    "Catalytic Content",
+    "Chemistry",
+    "Dehydrog",
+    "Dehyrdogenase",
+    "Endocrine",
+    "Endocrinology",
+    "Erythrocytes",
+    "G6PD",
+    "G-6-PD",
+    "G6PDH",
+    "Glu",
+    "Gluc",
+    "Glucose-6-PD",
+    "Glucose-6-PDH",
+    "Glucoseur",
+    "GPD",
+    "Hematology",
+    "Heme",
+    "i Phos",
+    "Inorganic phosphate",
+    "Phos",
+    "Phosphate total",
+    "Phosphorous",
+    "Phosphorus",
+    "Phosphrous",
+    "Pi",
+    "PO4",
+    "Point in time",
+    "QNT",
+    "Quan",
+    "Quant",
+    "Quantitative",
+    "Random",
+    "Red blood cells",
+    "Red blood corpusles",
+    "UniversalLabOrders"
+   ],
+   "defaultUnit": "U/g hb"
+  },
+  {
+   "id": "loinc:3255-7",
+   "loincCode": "3255-7",
+   "displayName": "Fibrinogen [Mass/volume] in Platelet poor plasma by Coagulation assay",
+   "category": "COAG",
+   "specimenType": "PPP",
+   "valueType": "NUMERIC",
+   "synonyms": [
+    "Fibrinogen PPP-mCnc",
+    "Fibrinogen",
+    "Clot",
+    "Clottable",
+    "COAGULATION",
+    "Coagulation assay",
+    "Coagulation factor I",
+    "FGN",
+    "Hematology",
+    "Heme",
+    "Level",
+    "Mass concentration",
+    "Plas",
+    "Platelet poor plasma",
+    "Point in time",
+    "QNT",
+    "Quan",
+    "Quant",
+    "Quantitative",
+    "Random",
+    "Tilt tube",
+    "UniversalLabOrders"
+   ],
+   "defaultUnit": "g/L"
+  },
+  {
+   "id": "loinc:33959-8",
+   "loincCode": "33959-8",
+   "displayName": "Procalcitonin [Mass/volume] in Serum or Plasma",
+   "category": "CHEM",
+   "specimenType": "Ser/Plas",
+   "valueType": "NUMERIC",
+   "synonyms": [
+    "Procalcitonin SerPl-mCnc",
+    "Procalcitonin",
+    "Chemistry",
+    "Level",
+    "Mass concentration",
+    "PCT",
+    "Pl",
+    "Plasma",
+    "Plsm",
+    "Point in time",
+    "proCT",
+    "QNT",
+    "Quan",
+    "Quant",
+    "Quantitative",
+    "Random",
+    "SerP",
+    "SerPl",
+    "SerPlas",
+    "Serum",
+    "Serum or plasma",
+    "SR"
+   ],
+   "defaultUnit": "ng/mL"
+  },
+  {
+   "id": "loinc:34530-6",
+   "loincCode": "34530-6",
+   "displayName": "ABO and Rh group panel - Blood",
+   "category": "PANEL.BLDBK",
+   "specimenType": "Bld",
+   "valueType": "TEXT",
+   "synonyms": [
+    "ABO + Rh Pnl Bld",
+    "ABO & Rh group panel",
+    "ABO + Rh",
+    "ABO + Rh Pnl",
+    "ABO group and Rh type",
+    "ABO+Rh Gp",
+    "Blood",
+    "BLOOD BANK",
+    "D phenotyping",
+    "D typing",
+    "Hematology",
+    "Heme",
+    "Pan",
+    "PANEL.BLOODBANK",
+    "Panl",
+    "Pnl",
+    "Point in time",
+    "Random",
+    "Rh phenotyping",
+    "Rh typing",
+    "UniversalLabOrders",
+    "WB",
+    "Whole blood"
+   ],
+   "isPanel": true,
+   "components": [
+    "loinc:883-9",
+    "loinc:10331-7"
+   ]
   },
   {
    "id": "loinc:43113-0",
@@ -2296,6 +4586,138 @@
    ]
   },
   {
+   "id": "loinc:43304-5",
+   "loincCode": "43304-5",
+   "displayName": "Chlamydia trachomatis rRNA [Presence] in Specimen by NAA with probe detection",
+   "category": "MICRO",
+   "specimenType": "XXX",
+   "valueType": "CODED",
+   "synonyms": [
+    "C trach rRNA Spec Ql NAA+probe",
+    "Chlamydia trachomatis rRNA",
+    "3 Self-Sustaining Sequence Replication",
+    "3SR SR",
+    "Amplif",
+    "Amplification",
+    "Amplified",
+    "C trac",
+    "C trach",
+    "C tracho",
+    "C trachomatis",
+    "Chlam",
+    "Chlam trac",
+    "Chlamid",
+    "CT",
+    "DNA NUCLEIC ACID PROBE",
+    "DNA probe",
+    "Gen-Probe",
+    "ID",
+    "Infectious Disease",
+    "InfectiousDisease",
+    "LAT",
+    "LCR",
+    "LGV",
+    "Ligase chain reaction",
+    "Ligation-activated transcription",
+    "Lymphogranuloma venereum",
+    "Microbiology",
+    "Misc",
+    "Miscellaneous",
+    "NAA+probe",
+    "NAAT",
+    "NASBA",
+    "Nucleic acid sequence based analysis",
+    "Ordinal",
+    "Other",
+    "PCR",
+    "Point in time",
+    "Polymerase chain reaction",
+    "PR",
+    "Probe amp",
+    "Probe with ampification",
+    "Probe with target amplification",
+    "QBR",
+    "QL",
+    "Qual",
+    "Qualitative",
+    "Random",
+    "ribosomal RNA",
+    "Screen",
+    "SDA",
+    "Spec",
+    "Strand Displacement Amplification",
+    "TMA",
+    "To be specified in another part of the message",
+    "Trachoma",
+    "Transcription mediated amplification",
+    "UniversalLabOrders",
+    "Unspecified"
+   ]
+  },
+  {
+   "id": "loinc:43305-2",
+   "loincCode": "43305-2",
+   "displayName": "Neisseria gonorrhoeae rRNA [Presence] in Specimen by NAA with probe detection",
+   "category": "MICRO",
+   "specimenType": "XXX",
+   "valueType": "CODED",
+   "synonyms": [
+    "N gonorrhoea rRNA Spec Ql NAA+probe",
+    "Neisseria gonorrhoeae rRNA",
+    "3 Self-Sustaining Sequence Replication",
+    "3SR SR",
+    "Amplif",
+    "Amplification",
+    "Amplified",
+    "DNA NUCLEIC ACID PROBE",
+    "DNA probe",
+    "GC",
+    "Gen-Probe",
+    "Gono",
+    "Gonorrhea",
+    "ID",
+    "Infectious Disease",
+    "InfectiousDisease",
+    "LAT",
+    "LCR",
+    "Ligase chain reaction",
+    "Ligation-activated transcription",
+    "Microbiology",
+    "Misc",
+    "Miscellaneous",
+    "N gonorrhoea",
+    "N gonorrhoeae",
+    "NAA+probe",
+    "NAAT",
+    "NASBA",
+    "Nucleic acid sequence based analysis",
+    "Ordinal",
+    "Other",
+    "PCR",
+    "Point in time",
+    "Polymerase chain reaction",
+    "PR",
+    "Probe amp",
+    "Probe with ampification",
+    "Probe with target amplification",
+    "QBR",
+    "QL",
+    "Qual",
+    "Qualitative",
+    "Random",
+    "ribosomal RNA",
+    "Screen",
+    "SDA",
+    "Spec",
+    "Strand Displacement Amplification",
+    "TMA",
+    "To be specified in another part of the message",
+    "Transcription mediated amplification",
+    "UniversalLabOrders",
+    "Unspecified"
+   ]
+  },
+  {
    "id": "loinc:4544-3",
    "loincCode": "4544-3",
    "displayName": "Hematocrit [Volume Fraction] of Blood by Automated count",
@@ -2334,7 +4756,27 @@
     "WB",
     "Whole blood"
    ],
-   "defaultUnit": "L/L"
+   "defaultUnit": "L/L",
+   "intervals": [
+    {
+     "ageMinMonths": 144,
+     "ageMaxMonths": 9999,
+     "sex": "F",
+     "unit": "%",
+     "low": 36.0,
+     "high": 46.0,
+     "population": "Adult \u2014 illustrative, validate locally"
+    },
+    {
+     "ageMinMonths": 144,
+     "ageMaxMonths": 9999,
+     "sex": "M",
+     "unit": "%",
+     "low": 40.0,
+     "high": 52.0,
+     "population": "Adult \u2014 illustrative, validate locally"
+    }
+   ]
   },
   {
    "id": "loinc:4548-4",
@@ -2374,7 +4816,97 @@
     "WB",
     "Whole blood"
    ],
-   "defaultUnit": "%"
+   "defaultUnit": "%",
+   "intervals": [
+    {
+     "ageMinMonths": 144,
+     "ageMaxMonths": 9999,
+     "sex": "",
+     "unit": "%",
+     "low": 4.0,
+     "high": 5.6,
+     "population": "Adult non-diabetic \u2014 illustrative, validate locally"
+    },
+    {
+     "ageMinMonths": 144,
+     "ageMaxMonths": 9999,
+     "sex": "",
+     "unit": "%",
+     "low": 7.0,
+     "high": 7.0,
+     "population": "Adult diabetes control target \u2014 illustrative, individualise"
+    }
+   ]
+  },
+  {
+   "id": "loinc:46154-1",
+   "loincCode": "46154-1",
+   "displayName": "Trichomonas vaginalis rRNA [Presence] in Specimen by NAA with probe detection",
+   "category": "MICRO",
+   "specimenType": "XXX",
+   "valueType": "CODED",
+   "synonyms": [
+    "T vaginalis rRNA Spec Ql NAA+probe",
+    "Trichomonas vaginalis rRNA",
+    "3 Self-Sustaining Sequence Replication",
+    "3SR SR",
+    "Amplif",
+    "Amplification",
+    "Amplified",
+    "DNA NUCLEIC ACID PROBE",
+    "DNA probe",
+    "Gen-Probe",
+    "Gyn",
+    "Gynecology",
+    "ID",
+    "Infectious Disease",
+    "InfectiousDisease",
+    "LAT",
+    "LCR",
+    "Ligase chain reaction",
+    "Ligation-activated transcription",
+    "Microbiology",
+    "Misc",
+    "Miscellaneous",
+    "NAA+probe",
+    "NAAT",
+    "NASBA",
+    "Nucleic acid sequence based analysis",
+    "OB",
+    "ObGyn",
+    "Obstetrics",
+    "Ordinal",
+    "Other",
+    "PCR",
+    "Point in time",
+    "Polymerase chain reaction",
+    "PR",
+    "Probe amp",
+    "Probe with ampification",
+    "Probe with target amplification",
+    "QBR",
+    "QL",
+    "Qual",
+    "Qualitative",
+    "Random",
+    "ribosomal RNA",
+    "Screen",
+    "SDA",
+    "Spec",
+    "Strand Displacement Amplification",
+    "T vaginalis",
+    "TMA",
+    "To be specified in another part of the message",
+    "Transcription mediated amplification",
+    "Tric",
+    "Trich",
+    "Trichimoniasis",
+    "Trichomonad",
+    "Trichomonads",
+    "Trichomoniasis",
+    "UniversalLabOrders",
+    "Unspecified"
+   ]
   },
   {
    "id": "loinc:47528-5",
@@ -2412,6 +4944,127 @@
     "Vag fluid",
     "Vagina",
     "Vaginal fluid"
+   ]
+  },
+  {
+   "id": "loinc:48065-7",
+   "loincCode": "48065-7",
+   "displayName": "Fibrin D-dimer FEU [Mass/volume] in Platelet poor plasma",
+   "category": "COAG",
+   "specimenType": "PPP",
+   "valueType": "NUMERIC",
+   "synonyms": [
+    "D Dimer PPP FEU-mCnc",
+    "Fibrin D-dimer",
+    "COAGULATION",
+    "D Dimer",
+    "Dextro",
+    "Fragment D-dimer",
+    "Hematology",
+    "Heme",
+    "Level",
+    "Mass concentration",
+    "Plas",
+    "Platelet poor plasma",
+    "Point in time",
+    "QNT",
+    "Quan",
+    "Quant",
+    "Quantitative",
+    "Random",
+    "UniversalLabOrders"
+   ],
+   "defaultUnit": "ug/L FEU"
+  },
+  {
+   "id": "loinc:50044-7",
+   "loincCode": "50044-7",
+   "displayName": "Glomerular filtration rate [Volume Rate/Area] in Serum, Plasma or Blood by Creatinine-based formula (MDRD)/1.73 sq M among female population",
+   "category": "CHEM",
+   "specimenType": "Ser/Plas/Bld",
+   "valueType": "NUMERIC",
+   "synonyms": [
+    "GFR SerPlBld Creatinine-bsd fmla FML",
+    "Glomerular filtration rate",
+    "Blood",
+    "Chemistry",
+    "GFR",
+    "Glom",
+    "Kidney",
+    "Modification of Diet in Renal Disease",
+    "Nephrology",
+    "Pl",
+    "PlasBld",
+    "Plasma",
+    "Plsm",
+    "Point in time",
+    "QNT",
+    "Quan",
+    "Quant",
+    "Quantitative",
+    "Random",
+    "Renal",
+    "SerP",
+    "SerPl",
+    "SerPlas",
+    "SerPlBld",
+    "Serum",
+    "Serum or plasma",
+    "Serum, plasma or whole blood",
+    "Square Meter",
+    "SR",
+    "Volume rate/area",
+    "Volume Rate/Ratio",
+    "WB",
+    "Whole blood"
+   ],
+   "defaultUnit": "mL/min"
+  },
+  {
+   "id": "loinc:50190-8",
+   "loincCode": "50190-8",
+   "displayName": "Iron and Iron binding capacity panel - Serum or Plasma",
+   "category": "PANEL.CHEM",
+   "specimenType": "Ser/Plas",
+   "valueType": "NUMERIC",
+   "synonyms": [
+    "Iron+TIBC Pnl SerPl",
+    "Iron & Iron binding capacity panel",
+    "Bind",
+    "Chemistry",
+    "dTIBC",
+    "Fe",
+    "IBC",
+    "Iron+TIBC Pnl",
+    "Pan",
+    "PANEL.CHEMISTRY",
+    "Panl",
+    "Pl",
+    "Plasma",
+    "Plsm",
+    "Pnl",
+    "Point in time",
+    "QNT",
+    "Quan",
+    "Quant",
+    "Quantitative",
+    "Random",
+    "SerP",
+    "SerPl",
+    "SerPlas",
+    "Serum",
+    "Serum or plasma",
+    "SR",
+    "TIBC",
+    "Total iron binding",
+    "UniversalLabOrders"
+   ],
+   "isPanel": true,
+   "components": [
+    "loinc:2498-4",
+    "loinc:2500-7",
+    "loinc:2501-5",
+    "loinc:2502-3"
    ]
   },
   {
@@ -2688,6 +5341,37 @@
    ]
   },
   {
+   "id": "loinc:5797-6",
+   "loincCode": "5797-6",
+   "displayName": "Ketones [Mass/volume] in Urine by Test strip",
+   "category": "UA",
+   "specimenType": "Urine",
+   "valueType": "TEXT",
+   "synonyms": [
+    "Ketones Ur Strip-mCnc",
+    "Ketones",
+    "Acetest",
+    "Acetoacetate",
+    "Acetoacetates",
+    "Acetone bodies",
+    "Dip stick",
+    "Dipstick",
+    "Ketone",
+    "Ketone bodies",
+    "Level",
+    "Mass concentration",
+    "Point in time",
+    "Random",
+    "SmQn",
+    "UA",
+    "UniversalLabOrders",
+    "UR",
+    "URINALYSIS",
+    "Urn"
+   ],
+   "defaultUnit": "mg/dL"
+  },
+  {
    "id": "loinc:5799-2",
    "loincCode": "5799-2",
    "displayName": "Leukocyte esterase [Presence] in Urine by Test strip",
@@ -2810,9 +5494,42 @@
     "loinc:777-3",
     "loinc:786-4",
     "loinc:785-6",
+    "loinc:787-2",
     "loinc:4544-3",
-    "loinc:718-7"
+    "loinc:718-7",
+    "loinc:789-8"
    ]
+  },
+  {
+   "id": "loinc:5902-2",
+   "loincCode": "5902-2",
+   "displayName": "Prothrombin time (PT)",
+   "category": "COAG",
+   "specimenType": "PPP",
+   "valueType": "NUMERIC",
+   "synonyms": [
+    "Prothrombin time",
+    "Coagulation",
+    "Clot",
+    "Clottable",
+    "Coag",
+    "Coagulation assay",
+    "Fac",
+    "Fact",
+    "Hematology",
+    "Heme",
+    "Plas",
+    "Platelet poor plasma",
+    "Point in time",
+    "QNT",
+    "Quan",
+    "Quant",
+    "Quantitative",
+    "Random",
+    "Tilt tube",
+    "UniversalLabOrders"
+   ],
+   "defaultUnit": "s"
   },
   {
    "id": "loinc:600-7",
@@ -2910,7 +5627,64 @@
     "WB",
     "Whole blood"
    ],
-   "defaultUnit": "mg/dL"
+   "defaultUnit": "mg/dL",
+   "intervals": [
+    {
+     "ageMinMonths": 144,
+     "ageMaxMonths": 9999,
+     "sex": "",
+     "unit": "mg/dL",
+     "low": 7.0,
+     "high": 20.0,
+     "population": "Adult urea nitrogen \u2014 illustrative, validate locally"
+    }
+   ]
+  },
+  {
+   "id": "loinc:6301-6",
+   "loincCode": "6301-6",
+   "displayName": "INR in Platelet poor plasma by Coagulation assay",
+   "category": "COAG",
+   "specimenType": "PPP",
+   "valueType": "NUMERIC",
+   "synonyms": [
+    "INR PPP",
+    "Coagulation",
+    "Clot",
+    "Clottable",
+    "Coag",
+    "Coagulation assay",
+    "Fac",
+    "Fact",
+    "Hematology",
+    "Heme",
+    "Internat norm ratio",
+    "International normal ratio",
+    "International normalization ratio",
+    "International normalized ratio",
+    "Plas",
+    "Platelet poor plasma",
+    "Point in time",
+    "QNT",
+    "Quan",
+    "Quant",
+    "Quantitative",
+    "Random",
+    "RlTm",
+    "Tilt tube"
+   ],
+   "defaultUnit": "INR",
+   "intervals": [
+    {
+     "ageMinMonths": 144,
+     "ageMaxMonths": 9999,
+     "sex": "",
+     "unit": "INR",
+     "low": 0.8,
+     "high": 1.2,
+     "population": "Adult not on warfarin \u2014 illustrative, validate locally"
+    }
+   ]
   },
   {
    "id": "loinc:630-4",
@@ -3113,7 +5887,29 @@
     "White blood cells",
     "Whole blood"
    ],
-   "defaultUnit": "10*9/L"
+   "defaultUnit": "10*9/L",
+   "intervals": [
+    {
+     "ageMinMonths": 144,
+     "ageMaxMonths": 9999,
+     "sex": "",
+     "unit": "10*9/L",
+     "low": 4.0,
+     "high": 11.0,
+     "criticalLow": 2.0,
+     "criticalHigh": 30.0,
+     "population": "Adult \u2014 illustrative, validate locally"
+    },
+    {
+     "ageMinMonths": 6,
+     "ageMaxMonths": 60,
+     "sex": "",
+     "unit": "10*9/L",
+     "low": 5.0,
+     "high": 15.0,
+     "population": "Child 6-60 months \u2014 illustrative, validate locally"
+    }
+   ]
   },
   {
    "id": "loinc:6768-6",
@@ -3188,7 +5984,43 @@
     "WB",
     "Whole blood"
    ],
-   "defaultUnit": "g/dL"
+   "defaultUnit": "g/dL",
+   "intervals": [
+    {
+     "ageMinMonths": 144,
+     "ageMaxMonths": 9999,
+     "sex": "F",
+     "unit": "g/dL",
+     "low": 12.0,
+     "high": 15.5,
+     "criticalLow": 7.0,
+     "criticalHigh": 20.0,
+     "population": "Adult \u2014 illustrative, validate locally",
+     "method": "CBC automated"
+    },
+    {
+     "ageMinMonths": 144,
+     "ageMaxMonths": 9999,
+     "sex": "M",
+     "unit": "g/dL",
+     "low": 13.0,
+     "high": 17.5,
+     "criticalLow": 7.0,
+     "criticalHigh": 20.0,
+     "population": "Adult \u2014 illustrative, validate locally",
+     "method": "CBC automated"
+    },
+    {
+     "ageMinMonths": 6,
+     "ageMaxMonths": 60,
+     "sex": "",
+     "unit": "g/dL",
+     "low": 11.0,
+     "high": 14.0,
+     "population": "Child 6-60 months \u2014 illustrative, validate locally",
+     "method": "CBC automated"
+    }
+   ]
   },
   {
    "id": "loinc:777-3",
@@ -3234,7 +6066,20 @@
     "WB",
     "Whole blood"
    ],
-   "defaultUnit": "10*9/L"
+   "defaultUnit": "10*9/L",
+   "intervals": [
+    {
+     "ageMinMonths": 144,
+     "ageMaxMonths": 9999,
+     "sex": "",
+     "unit": "10*9/L",
+     "low": 150.0,
+     "high": 400.0,
+     "criticalLow": 50.0,
+     "criticalHigh": 1000.0,
+     "population": "Adult \u2014 illustrative, validate locally"
+    }
+   ]
   },
   {
    "id": "loinc:785-6",
@@ -3266,7 +6111,18 @@
     "Red blood cells",
     "Red blood corpusles"
    ],
-   "defaultUnit": "pg"
+   "defaultUnit": "pg",
+   "intervals": [
+    {
+     "ageMinMonths": 144,
+     "ageMaxMonths": 9999,
+     "sex": "",
+     "unit": "pg",
+     "low": 27.0,
+     "high": 33.0,
+     "population": "Adult \u2014 illustrative, validate locally"
+    }
+   ]
   },
   {
    "id": "loinc:786-4",
@@ -3297,7 +6153,127 @@
     "Red blood cells",
     "Red blood corpusles"
    ],
-   "defaultUnit": "g/L"
+   "defaultUnit": "g/L",
+   "intervals": [
+    {
+     "ageMinMonths": 144,
+     "ageMaxMonths": 9999,
+     "sex": "",
+     "unit": "g/dL",
+     "low": 31.0,
+     "high": 36.0,
+     "population": "Adult \u2014 illustrative, validate locally"
+    }
+   ]
+  },
+  {
+   "id": "loinc:787-2",
+   "loincCode": "787-2",
+   "displayName": "MCV [Entitic mean volume] in Red Blood Cells by Automated count",
+   "category": "HEM/BC",
+   "specimenType": "RBC",
+   "valueType": "NUMERIC",
+   "synonyms": [
+    "MCV RBC Auto",
+    "Observation",
+    "Auto",
+    "Automated detection",
+    "Elec",
+    "Elect",
+    "Electr",
+    "Erythrocytes",
+    "HEMATOLOGY/CELL COUNTS",
+    "Point in time",
+    "QNT",
+    "Quan",
+    "Quant",
+    "Quantitative",
+    "Random",
+    "Red blood cells",
+    "Red blood corpusles"
+   ],
+   "defaultUnit": "fL",
+   "intervals": [
+    {
+     "ageMinMonths": 144,
+     "ageMaxMonths": 9999,
+     "sex": "",
+     "unit": "fL",
+     "low": 80.0,
+     "high": 100.0,
+     "population": "Adult \u2014 illustrative, validate locally"
+    }
+   ]
+  },
+  {
+   "id": "loinc:789-8",
+   "loincCode": "789-8",
+   "displayName": "Erythrocytes [#/volume] in Blood by Automated count",
+   "category": "HEM/BC",
+   "specimenType": "Bld",
+   "valueType": "NUMERIC",
+   "synonyms": [
+    "RBC # Bld Auto",
+    "Erythrocytes",
+    "#",
+    "ABS",
+    "absolute",
+    "absolutes",
+    "Auto",
+    "Automated detection",
+    "Blood",
+    "Cnt",
+    "Count",
+    "Count/volume",
+    "CT",
+    "Discocytes",
+    "Elec",
+    "Elect",
+    "Electr",
+    "Erthrocyte",
+    "Erythrocyte",
+    "HEMATOLOGY/CELL COUNTS",
+    "Number concentration",
+    "Number Concentration (count/vol)",
+    "Point in time",
+    "QNT",
+    "Quan",
+    "Quant",
+    "Quantitative",
+    "Random",
+    "RBC",
+    "RBCS",
+    "Red blood cell",
+    "Red blood cells",
+    "Red blood corpuscle",
+    "Red blood corpusles",
+    "Red cell",
+    "Red cells",
+    "UniversalLabOrders",
+    "WB",
+    "Whole blood"
+   ],
+   "defaultUnit": "10*12/L",
+   "intervals": [
+    {
+     "ageMinMonths": 144,
+     "ageMaxMonths": 9999,
+     "sex": "F",
+     "unit": "10*12/L",
+     "low": 3.8,
+     "high": 5.2,
+     "population": "Adult \u2014 illustrative, validate locally"
+    },
+    {
+     "ageMinMonths": 144,
+     "ageMaxMonths": 9999,
+     "sex": "M",
+     "unit": "10*12/L",
+     "low": 4.5,
+     "high": 5.9,
+     "population": "Adult \u2014 illustrative, validate locally"
+    }
+   ]
   },
   {
    "id": "loinc:7918-6",
@@ -3477,93 +6453,431 @@
     "WB",
     "Whole blood"
    ]
+  },
+  {
+   "id": "loinc:883-9",
+   "loincCode": "883-9",
+   "displayName": "ABO group [Type] in Blood",
+   "category": "BLDBK",
+   "specimenType": "Bld",
+   "valueType": "CODED",
+   "synonyms": [
+    "ABO Group Bld",
+    "ABO group",
+    "Blood",
+    "BLOOD BANK",
+    "Hematology",
+    "Heme",
+    "Nominal",
+    "Point in time",
+    "Random",
+    "Typ",
+    "UniversalLabOrders",
+    "WB",
+    "Whole blood"
+   ]
+  },
+  {
+   "id": "loinc:9318-7",
+   "loincCode": "9318-7",
+   "displayName": "Albumin/Creatinine [Mass Ratio] in Urine",
+   "category": "CHEM",
+   "specimenType": "Urine",
+   "valueType": "NUMERIC",
+   "synonyms": [
+    "Albumin/Creat Ur",
+    "Albumin/Creatinine",
+    "Alb",
+    "Chemistry",
+    "CR",
+    "Crea",
+    "Creat",
+    "Kidney",
+    "Mass concentration ratio",
+    "Mass ratio",
+    "MCRto",
+    "Nephrology",
+    "Point in time",
+    "Protein.albumin",
+    "QNT",
+    "Quan",
+    "Quant",
+    "Quantitative",
+    "Random",
+    "Renal",
+    "UA",
+    "UCr",
+    "UR",
+    "Urn"
+   ],
+   "defaultUnit": "ug/mg creatinine"
   }
  ],
  "units": [
   {
    "code": "%",
    "display": "%",
-   "system": "LOCAL"
+   "system": "UCUM"
+  },
+  {
+   "code": "10*12/L",
+   "display": "10*12/L",
+   "system": "UCUM"
+  },
+  {
+   "code": "10*3/uL",
+   "display": "10*3/uL",
+   "system": "UCUM"
+  },
+  {
+   "code": "10*6/uL",
+   "display": "10*6/uL",
+   "system": "UCUM"
   },
   {
    "code": "10*9/L",
    "display": "10*9/L",
-   "system": "LOCAL"
+   "system": "UCUM"
+  },
+  {
+   "code": "INR",
+   "display": "INR",
+   "system": "UCUM"
   },
   {
    "code": "IU/mL",
    "display": "IU/mL",
-   "system": "LOCAL"
+   "system": "UCUM"
   },
   {
    "code": "L/L",
    "display": "L/L",
-   "system": "LOCAL"
+   "system": "UCUM"
+  },
+  {
+   "code": "U/g hb",
+   "display": "U/g hb",
+   "system": "UCUM"
   },
   {
    "code": "arb U/L",
    "display": "arb U/L",
-   "system": "LOCAL"
+   "system": "UCUM"
+  },
+  {
+   "code": "copies/mL",
+   "display": "copies/mL",
+   "system": "UCUM"
+  },
+  {
+   "code": "fL",
+   "display": "fL",
+   "system": "UCUM"
   },
   {
    "code": "g/L",
    "display": "g/L",
-   "system": "LOCAL"
+   "system": "UCUM"
   },
   {
    "code": "g/dL",
    "display": "g/dL",
-   "system": "LOCAL"
+   "system": "UCUM"
+  },
+  {
+   "code": "mIU/L",
+   "display": "mIU/L",
+   "system": "UCUM"
+  },
+  {
+   "code": "mL/min",
+   "display": "mL/min",
+   "system": "UCUM"
   },
   {
    "code": "mg/L",
    "display": "mg/L",
-   "system": "LOCAL"
+   "system": "UCUM"
   },
   {
    "code": "mg/dL",
    "display": "mg/dL",
-   "system": "LOCAL"
+   "system": "UCUM"
   },
   {
    "code": "mg/dl",
    "display": "mg/dl",
-   "system": "LOCAL"
+   "system": "UCUM"
+  },
+  {
+   "code": "mg/g creatinine",
+   "display": "mg/g creatinine",
+   "system": "UCUM"
+  },
+  {
+   "code": "mg/mg creatinine",
+   "display": "mg/mg creatinine",
+   "system": "UCUM"
+  },
+  {
+   "code": "mm Hg",
+   "display": "mm Hg",
+   "system": "UCUM"
   },
   {
    "code": "mm/h",
    "display": "mm/h",
-   "system": "LOCAL"
+   "system": "UCUM"
   },
   {
    "code": "mmol/L",
    "display": "mmol/L",
-   "system": "LOCAL"
+   "system": "UCUM"
+  },
+  {
+   "code": "ng/dL",
+   "display": "ng/dL",
+   "system": "UCUM"
   },
   {
    "code": "ng/mL",
    "display": "ng/mL",
-   "system": "LOCAL"
+   "system": "UCUM"
+  },
+  {
+   "code": "nmol/L",
+   "display": "nmol/L",
+   "system": "UCUM"
   },
   {
    "code": "pH",
    "display": "pH",
-   "system": "LOCAL"
+   "system": "UCUM"
   },
   {
    "code": "pg",
    "display": "pg",
-   "system": "LOCAL"
+   "system": "UCUM"
+  },
+  {
+   "code": "pg/mL",
+   "display": "pg/mL",
+   "system": "UCUM"
+  },
+  {
+   "code": "ratio",
+   "display": "ratio",
+   "system": "UCUM"
+  },
+  {
+   "code": "s",
+   "display": "s",
+   "system": "UCUM"
   },
   {
    "code": "titer",
    "display": "titer",
-   "system": "LOCAL"
+   "system": "UCUM"
+  },
+  {
+   "code": "uIU/mL",
+   "display": "uIU/mL",
+   "system": "UCUM"
   },
   {
    "code": "ug/L",
    "display": "ug/L",
-   "system": "LOCAL"
+   "system": "UCUM"
+  },
+  {
+   "code": "ug/L FEU",
+   "display": "ug/L FEU",
+   "system": "UCUM"
+  },
+  {
+   "code": "ug/dL",
+   "display": "ug/dL",
+   "system": "UCUM"
+  },
+  {
+   "code": "ug/mg creatinine",
+   "display": "ug/mg creatinine",
+   "system": "UCUM"
+  },
+  {
+   "code": "umol/L",
+   "display": "umol/L",
+   "system": "UCUM"
+  }
+ ],
+ "unitConversions": [
+  {
+   "fromUnit": "mg/dL",
+   "toUnit": "mmol/L",
+   "factor": 0.05551,
+   "note": "glucose"
+  },
+  {
+   "fromUnit": "mmol/L",
+   "toUnit": "mg/dL",
+   "factor": 18.0182,
+   "note": "glucose"
+  },
+  {
+   "fromUnit": "mg/dL",
+   "toUnit": "mmol/L",
+   "factor": 0.02586,
+   "note": "total/HDL/LDL cholesterol"
+  },
+  {
+   "fromUnit": "mmol/L",
+   "toUnit": "mg/dL",
+   "factor": 38.67,
+   "note": "total/HDL/LDL cholesterol"
+  },
+  {
+   "fromUnit": "mg/dL",
+   "toUnit": "mmol/L",
+   "factor": 0.01129,
+   "note": "triglycerides"
+  },
+  {
+   "fromUnit": "mmol/L",
+   "toUnit": "mg/dL",
+   "factor": 88.57,
+   "note": "triglycerides"
+  },
+  {
+   "fromUnit": "mg/dL",
+   "toUnit": "umol/L",
+   "factor": 88.4,
+   "note": "creatinine"
+  },
+  {
+   "fromUnit": "umol/L",
+   "toUnit": "mg/dL",
+   "factor": 0.01131,
+   "note": "creatinine"
+  },
+  {
+   "fromUnit": "mg/dL",
+   "toUnit": "mmol/L",
+   "factor": 0.1665,
+   "note": "urea nitrogen (as urea)"
+  },
+  {
+   "fromUnit": "mmol/L",
+   "toUnit": "mg/dL",
+   "factor": 6.006,
+   "note": "urea nitrogen (as urea)"
+  },
+  {
+   "fromUnit": "mg/dL",
+   "toUnit": "umol/L",
+   "factor": 17.104,
+   "note": "bilirubin"
+  },
+  {
+   "fromUnit": "umol/L",
+   "toUnit": "mg/dL",
+   "factor": 0.05847,
+   "note": "bilirubin"
+  },
+  {
+   "fromUnit": "mg/dL",
+   "toUnit": "mmol/L",
+   "factor": 0.2495,
+   "note": "calcium"
+  },
+  {
+   "fromUnit": "mmol/L",
+   "toUnit": "mg/dL",
+   "factor": 4.008,
+   "note": "calcium"
+  },
+  {
+   "fromUnit": "mg/dL",
+   "toUnit": "mmol/L",
+   "factor": 0.111,
+   "note": "lactate"
+  },
+  {
+   "fromUnit": "mmol/L",
+   "toUnit": "mg/dL",
+   "factor": 9.008,
+   "note": "lactate"
+  },
+  {
+   "fromUnit": "ug/dL",
+   "toUnit": "umol/L",
+   "factor": 0.1791,
+   "note": "iron"
+  },
+  {
+   "fromUnit": "umol/L",
+   "toUnit": "ug/dL",
+   "factor": 5.583,
+   "note": "iron"
+  },
+  {
+   "fromUnit": "g/dL",
+   "toUnit": "g/L",
+   "factor": 10.0,
+   "note": "haemoglobin / albumin / total protein"
+  },
+  {
+   "fromUnit": "g/L",
+   "toUnit": "g/dL",
+   "factor": 0.1,
+   "note": "haemoglobin / albumin / total protein"
+  },
+  {
+   "fromUnit": "mg/L",
+   "toUnit": "mg/dL",
+   "factor": 0.1,
+   "note": "CRP"
+  },
+  {
+   "fromUnit": "mg/dL",
+   "toUnit": "mg/L",
+   "factor": 10.0,
+   "note": "CRP"
+  },
+  {
+   "fromUnit": "ng/mL",
+   "toUnit": "ug/L",
+   "factor": 1.0,
+   "note": "ferritin (mass concentration equivalence)"
+  },
+  {
+   "fromUnit": "ng/mL",
+   "toUnit": "nmol/L",
+   "factor": 2.496,
+   "note": "25-hydroxyvitamin D"
+  },
+  {
+   "fromUnit": "nmol/L",
+   "toUnit": "ng/mL",
+   "factor": 0.4006,
+   "note": "25-hydroxyvitamin D"
+  },
+  {
+   "fromUnit": "10*3/uL",
+   "toUnit": "10*9/L",
+   "factor": 1.0,
+   "note": "automated cell counts"
+  },
+  {
+   "fromUnit": "10*6/uL",
+   "toUnit": "10*12/L",
+   "factor": 1.0,
+   "note": "erythrocyte count"
+  },
+  {
+   "fromUnit": "mIU/L",
+   "toUnit": "uIU/mL",
+   "factor": 1.0,
+   "note": "TSH"
   }
  ]
 }

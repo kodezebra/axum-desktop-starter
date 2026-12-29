@@ -118,9 +118,20 @@ impl ReferenceService {
         } else {
             None
         };
+        let dose_template = if kind == "dose_template" {
+            self.standard_dose_template(standard_ref_id)?
+        } else {
+            None
+        };
+        let dose_templates = if medicine.is_some() || dose_template.is_some() {
+            self.all_dose_templates()?
+        } else {
+            Vec::new()
+        };
         if diagnosis.is_none()
             && lab.is_none()
             && medicine.is_none()
+            && dose_template.is_none()
             && !self.standard_exists(kind, standard_ref_id)?
         {
             return Err(AppError::not_found(format!(
@@ -156,7 +167,10 @@ impl ReferenceService {
             mirror_lab(&tx, standard, &stored, actor)?;
         }
         if let Some(standard) = &medicine {
-            mirror_medicine(&tx, standard, &stored)?;
+            mirror_medicine(&tx, standard, &stored, &dose_templates)?;
+        }
+        if let Some(standard) = &dose_template {
+            mirror_dose_template(&tx, standard, &dose_templates, stored.enabled)?;
         }
         let details = serde_json::json!({
             "kind": kind,
@@ -201,6 +215,16 @@ impl ReferenceService {
         } else {
             None
         };
+        let dose_template = if kind == "dose_template" {
+            self.standard_dose_template(standard_ref_id)?
+        } else {
+            None
+        };
+        let dose_templates = if medicine.is_some() || dose_template.is_some() {
+            self.all_dose_templates()?
+        } else {
+            Vec::new()
+        };
         let guard = self.db.lock().expect("db lock poisoned");
         let tx = guard.unchecked_transaction()?;
         let removed = reference_config_repo::delete(&tx, kind, standard_ref_id)?;
@@ -211,7 +235,10 @@ impl ReferenceService {
             restore_lab(&tx, standard)?;
         }
         if let Some(standard) = &medicine {
-            restore_medicine(&tx, standard)?;
+            restore_medicine(&tx, standard, &dose_templates)?;
+        }
+        if let Some(standard) = &dose_template {
+            mirror_dose_template(&tx, standard, &dose_templates, true)?;
         }
         if removed {
             crate::db::support::audit(
@@ -242,7 +269,8 @@ impl ReferenceService {
     /// Link existing seeded local catalogue rows to their standard ids.
     /// Idempotent; run once at startup.
     pub fn sync_local_links(&self) -> Result<usize> {
-        let (codes, labs, ingredients, products, doses) = self.references.with_conn(|conn| {
+        let (codes, labs, ingredients, products, doses, dose_templates) =
+            self.references.with_conn(|conn| {
             let mut out_codes = Vec::new();
             let mut stmt = conn.prepare(
                 "SELECT icd10_code FROM ref_diagnosis
@@ -298,7 +326,16 @@ impl ReferenceService {
             for row in rows {
                 out_doses.push(row?);
             }
-            Ok((out_codes, out_labs, out_ingredients, out_products, out_doses))
+            drop(stmt);
+            let out_templates = load_all_dose_templates(conn)?;
+            Ok((
+                out_codes,
+                out_labs,
+                out_ingredients,
+                out_products,
+                out_doses,
+                out_templates,
+            ))
         })?;
         let guard = self.db.lock().expect("db lock poisoned");
         let tx = guard.unchecked_transaction()?;
@@ -345,6 +382,10 @@ impl ReferenceService {
                 )?;
             }
         }
+        // Materialise imported dose templates for ingredients the clinic
+        // already has; new rules stay inactive until a product or the
+        // template itself is enabled.
+        linked += apply_dose_templates(&tx, &dose_templates, None)?;
         tx.commit()?;
         Ok(linked)
     }
@@ -590,6 +631,16 @@ impl ReferenceService {
             }
             Ok(product)
         })
+    }
+
+    /// Standard dose template used when a facility enables it so the
+    /// dose calculator can pick it up.
+    fn standard_dose_template(&self, id: &str) -> Result<Option<StandardDoseTemplate>> {
+        self.references.with_conn(|conn| load_dose_template(conn, id))
+    }
+
+    fn all_dose_templates(&self) -> Result<Vec<StandardDoseTemplate>> {
+        self.references.with_conn(load_all_dose_templates)
     }
 
     /// Standard diagnosis summary used to keep the local working copy
@@ -1213,6 +1264,7 @@ fn mirror_medicine(
     tx: &Connection,
     standard: &StandardMedicine,
     entry: &FacilityReferenceEntry,
+    dose_templates: &[StandardDoseTemplate],
 ) -> Result<()> {
     let title = entry
         .display_name_override
@@ -1231,6 +1283,13 @@ fn mirror_medicine(
             params![id, title, i64::from(entry.enabled)],
         )?;
         if entry.enabled {
+            let ingredient_ids: Vec<String> = tx
+                .prepare_cached(
+                    "SELECT ingredient_id FROM drug_product_ingredients WHERE product_id = ?1",
+                )?
+                .query_map([&id], |row| row.get(0))?
+                .collect::<std::result::Result<_, _>>()?;
+            apply_dose_templates(tx, dose_templates, Some(&ingredient_ids))?;
             activate_rules_for_product(tx, &id)?;
         }
         return Ok(());
@@ -1285,6 +1344,7 @@ fn mirror_medicine(
             standard.id
         ],
     )?;
+    let mut ingredient_ids = Vec::new();
     for (ingredient, amount, unit) in composition {
         tx.execute(
             "INSERT OR REPLACE INTO drug_product_ingredients
@@ -1292,7 +1352,9 @@ fn mirror_medicine(
              VALUES (?1, ?2, ?3, ?4)",
             params![local_id, ingredient, amount, unit],
         )?;
+        ingredient_ids.push(ingredient);
     }
+    apply_dose_templates(tx, dose_templates, Some(&ingredient_ids))?;
     activate_rules_for_product(tx, &local_id)?;
     Ok(())
 }
@@ -1311,7 +1373,11 @@ fn activate_rules_for_product(tx: &Connection, product_id: &str) -> Result<()> {
     Ok(())
 }
 
-fn restore_medicine(tx: &Connection, standard: &StandardMedicine) -> Result<()> {
+fn restore_medicine(
+    tx: &Connection,
+    standard: &StandardMedicine,
+    dose_templates: &[StandardDoseTemplate],
+) -> Result<()> {
     let existing: Option<String> = tx
         .query_row(
             "SELECT id FROM drug_products WHERE standard_ref_id = ?1",
@@ -1324,7 +1390,396 @@ fn restore_medicine(tx: &Connection, standard: &StandardMedicine) -> Result<()> 
             "UPDATE drug_products SET brand = ?2, is_active = 1 WHERE id = ?1",
             params![id, standard.display_name],
         )?;
+        let ingredient_ids: Vec<String> = tx
+            .prepare_cached(
+                "SELECT ingredient_id FROM drug_product_ingredients WHERE product_id = ?1",
+            )?
+            .query_map([&id], |row| row.get(0))?
+            .collect::<std::result::Result<_, _>>()?;
+        apply_dose_templates(tx, dose_templates, Some(&ingredient_ids))?;
         activate_rules_for_product(tx, &id)?;
     }
     Ok(())
+}
+
+/// One sourced standard dosing template, as loaded from `ref_dose_template`.
+struct StandardDoseTemplate {
+    id: String,
+    ingredient_id: Option<String>,
+    ingredient_inn: Option<String>,
+    ingredient_atc: Option<String>,
+    ingredient_aware: Option<String>,
+    indication: String,
+    icd10_prefix: Option<String>,
+    combo_with_id: Option<String>,
+    combo_inn: Option<String>,
+    age_min_months: Option<i64>,
+    age_max_months: Option<i64>,
+    weight_min_kg: f64,
+    weight_max_kg: f64,
+    fixed_dose: Option<f64>,
+    dose_unit: String,
+    mg_per_kg: Option<f64>,
+    doses_per_day: i64,
+    frequency: String,
+    route: String,
+    duration_days: Option<i64>,
+    max_single_dose: Option<f64>,
+    max_daily_dose: Option<f64>,
+    max_mg_per_kg_day: Option<f64>,
+    min_age_warning_months: Option<i64>,
+    instructions: String,
+    source: String,
+}
+
+fn load_dose_template(conn: &Connection, id: &str) -> Result<Option<StandardDoseTemplate>> {
+    Ok(conn
+        .query_row(
+            "SELECT t.id, t.ingredient_id, i.inn, i.atc, i.aware_class,
+                    t.indication, t.icd10_prefix, t.combo_with_id, ci.inn,
+                    t.age_min_months, t.age_max_months, t.weight_min_kg, t.weight_max_kg,
+                    t.fixed_dose, t.dose_unit, t.mg_per_kg, t.doses_per_day, t.frequency,
+                    t.route, t.duration_days, t.max_single_dose, t.max_daily_dose,
+                    t.max_mg_per_kg_day, t.min_age_warning_months, t.instructions, t.source
+             FROM ref_dose_template t
+             LEFT JOIN ref_ingredient i ON i.id = t.ingredient_id
+             LEFT JOIN ref_ingredient ci ON ci.id = t.combo_with_id
+             WHERE t.id = ?1 AND t.deprecated = 0",
+            [id],
+            |row| {
+                Ok(StandardDoseTemplate {
+                    id: row.get(0)?,
+                    ingredient_id: row.get(1)?,
+                    ingredient_inn: row.get(2)?,
+                    ingredient_atc: row.get(3)?,
+                    ingredient_aware: row.get(4)?,
+                    indication: row.get(5)?,
+                    icd10_prefix: row.get(6)?,
+                    combo_with_id: row.get(7)?,
+                    combo_inn: row.get(8)?,
+                    age_min_months: row.get(9)?,
+                    age_max_months: row.get(10)?,
+                    weight_min_kg: row.get(11)?,
+                    weight_max_kg: row.get(12)?,
+                    fixed_dose: row.get(13)?,
+                    dose_unit: row.get(14)?,
+                    mg_per_kg: row.get(15)?,
+                    doses_per_day: row.get(16)?,
+                    frequency: row.get(17)?,
+                    route: row.get(18)?,
+                    duration_days: row.get(19)?,
+                    max_single_dose: row.get(20)?,
+                    max_daily_dose: row.get(21)?,
+                    max_mg_per_kg_day: row.get(22)?,
+                    min_age_warning_months: row.get(23)?,
+                    instructions: row.get(24)?,
+                    source: row.get(25)?,
+                })
+            },
+        )
+        .optional()?)
+}
+
+/// Find the local `drug_ingredients` row corresponding to a standard
+/// ingredient id, preferring the row explicitly linked by `standard_ref_id`.
+fn local_ingredient_id(
+    tx: &Connection,
+    standard_id: &str,
+    inn: Option<&str>,
+) -> Result<Option<String>> {
+    Ok(tx
+        .query_row(
+            "SELECT id FROM drug_ingredients
+             WHERE standard_ref_id = ?1
+                OR (?2 IS NOT NULL AND lower(inn) = lower(?2))
+             ORDER BY (standard_ref_id = ?1) DESC LIMIT 1",
+            params![standard_id, inn],
+            |row| row.get(0),
+        )
+        .optional()?)
+}
+
+/// All non-deprecated standard dosing templates, read from the reference
+/// library before the operational transaction begins.
+fn load_all_dose_templates(conn: &Connection) -> Result<Vec<StandardDoseTemplate>> {
+    let mut stmt = conn.prepare_cached(
+        "SELECT id FROM ref_dose_template WHERE deprecated = 0 ORDER BY id",
+    )?;
+    let ids: Vec<String> = stmt
+        .query_map([], |row| row.get::<_, String>(0))?
+        .collect::<std::result::Result<_, _>>()?;
+    let mut out = Vec::with_capacity(ids.len());
+    for id in ids {
+        if let Some(template) = load_dose_template(conn, &id)? {
+            out.push(template);
+        }
+    }
+    Ok(out)
+}
+
+/// Copy standard dosing templates into `drug_dose_rules` so the dose
+/// calculator can use them. Existing rules (including hand-edited ones)
+/// are never overwritten; new rules start inactive and are activated
+/// when a product containing their ingredient is enabled. `only_for`
+/// limits the copy to the given local ingredient ids.
+fn apply_dose_templates(
+    tx: &Connection,
+    templates: &[StandardDoseTemplate],
+    only_for: Option<&[String]>,
+) -> Result<usize> {
+    let mut copied = 0;
+    for template in templates {
+        let Some(std_ing) = template.ingredient_id.as_deref() else {
+            continue;
+        };
+        let Some(local_ing) =
+            local_ingredient_id(tx, std_ing, template.ingredient_inn.as_deref())?
+        else {
+            continue;
+        };
+        if let Some(only) = only_for {
+            if !only.contains(&local_ing) {
+                continue;
+            }
+        }
+        let exists: i64 = tx.query_row(
+            "SELECT COUNT(*) FROM drug_dose_rules WHERE standard_ref_id = ?1",
+            [&template.id],
+            |row| row.get(0),
+        )?;
+        if exists > 0 {
+            continue;
+        }
+        let combo = match template.combo_with_id.as_deref() {
+            Some(std_id) => {
+                local_ingredient_id(tx, std_id, template.combo_inn.as_deref())?
+            }
+            None => None,
+        };
+        // `drug_dose_rules.fixed_mg_per_dose` is always mg; only copy
+        // fixed doses expressed in mg (skip IU, mcg, puffs, ...).
+        let fixed_mg = if template.dose_unit.trim().eq_ignore_ascii_case("mg") {
+            template.fixed_dose
+        } else {
+            None
+        };
+        tx.execute(
+            "INSERT OR IGNORE INTO drug_dose_rules
+                 (id, ingredient_id, indication, icd10_prefix, combo_with_id,
+                  age_min_months, age_max_months, weight_min_kg, weight_max_kg,
+                  mg_per_kg_per_dose, fixed_mg_per_dose, doses_per_day, frequency,
+                  route, duration_days, max_mg_per_kg_day, max_fixed_mg_day,
+                  max_fixed_mg_per_dose, min_age_warning_months, instructions,
+                  source, is_seeded, is_active, standard_ref_id)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13,
+                     ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21, 1, 0, ?1)",
+            params![
+                template.id,
+                local_ing,
+                template.indication,
+                template.icd10_prefix,
+                combo,
+                template.age_min_months,
+                template.age_max_months,
+                template.weight_min_kg,
+                template.weight_max_kg,
+                template.mg_per_kg,
+                fixed_mg,
+                template.doses_per_day,
+                template.frequency,
+                template.route,
+                template.duration_days,
+                template.max_mg_per_kg_day,
+                template.max_daily_dose,
+                template.max_single_dose,
+                template.min_age_warning_months,
+                template.instructions,
+                template.source,
+            ],
+        )?;
+        copied += 1;
+    }
+    Ok(copied)
+}
+
+fn ensure_local_ingredient(
+    tx: &Connection,
+    standard_id: &str,
+    inn: Option<&str>,
+    atc: Option<&str>,
+    aware: Option<&str>,
+) -> Result<Option<String>> {
+    if let Some(id) = local_ingredient_id(tx, standard_id, inn)? {
+        return Ok(Some(id));
+    }
+    let Some(inn) = inn else {
+        return Ok(None);
+    };
+    tx.execute(
+        "INSERT INTO drug_ingredients
+             (id, inn, aliases, atc, aware_class, is_seeded, standard_ref_id)
+         VALUES (?1, ?2, '', ?3, ?4, 1, ?1)",
+        params![
+            standard_id,
+            inn,
+            atc.unwrap_or(""),
+            aware.unwrap_or("")
+        ],
+    )?;
+    Ok(Some(standard_id.to_string()))
+}
+
+/// Apply a facility decision on one standard dose template: materialise
+/// its local dosing rule and flip its active flag.
+fn mirror_dose_template(
+    tx: &Connection,
+    standard: &StandardDoseTemplate,
+    templates: &[StandardDoseTemplate],
+    enabled: bool,
+) -> Result<()> {
+    let local_ing = match standard.ingredient_id.as_deref() {
+        Some(id) => ensure_local_ingredient(
+            tx,
+            id,
+            standard.ingredient_inn.as_deref(),
+            standard.ingredient_atc.as_deref(),
+            standard.ingredient_aware.as_deref(),
+        )?,
+        None => None,
+    };
+    if let Some(combo_id) = standard.combo_with_id.as_deref() {
+        ensure_local_ingredient(
+            tx,
+            combo_id,
+            standard.combo_inn.as_deref(),
+            None,
+            None,
+        )?;
+    }
+    if let Some(ids) = local_ing.as_ref().map(std::slice::from_ref) {
+        apply_dose_templates(tx, templates, Some(ids))?;
+    }
+    let exists: i64 = tx.query_row(
+        "SELECT COUNT(*) FROM drug_dose_rules WHERE standard_ref_id = ?1",
+        [&standard.id],
+        |row| row.get(0),
+    )?;
+    if exists > 0 {
+        tx.execute(
+            "UPDATE drug_dose_rules SET is_active = ?2 WHERE standard_ref_id = ?1",
+            params![standard.id, i64::from(enabled)],
+        )?;
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::domain::reference::FacilityReferenceInput;
+
+    fn input(enabled: bool) -> FacilityReferenceInput {
+        FacilityReferenceInput {
+            enabled,
+            display_name_override: None,
+            description_override: None,
+            settings: None,
+        }
+    }
+
+    #[test]
+    fn enabling_medicine_mirrors_and_activates_sourced_dose_rules() {
+        let references = ReferenceStore::in_memory().unwrap();
+        let app = Connection::open_in_memory().unwrap();
+        app.pragma_update(None, "foreign_keys", "ON").unwrap();
+        crate::db::connection::init_schema(&app).unwrap();
+        let db = Arc::new(Mutex::new(app));
+        let svc = ReferenceService::new(references.clone(), db.clone());
+
+        // Curated medicines + builtin seeds + local links, as at startup.
+        assert_eq!(references.import_curated_if_missing().unwrap(), 3);
+        {
+            let app = db.lock().unwrap();
+            references.import_builtin_if_empty(&app).unwrap();
+        }
+        svc.sync_local_links().unwrap();
+
+        // Choose a standard product with a dose template for one of its ingredients.
+        let (product_id, template_id): (String, String) = references
+            .with_conn(|conn| {
+                Ok(conn.query_row(
+                    "SELECT p.id, t.id
+                     FROM ref_medicine_product p
+                     JOIN ref_product_ingredient pi ON pi.product_id = p.id
+                     JOIN ref_dose_template t ON t.ingredient_id = pi.ingredient_id
+                     WHERE t.deprecated = 0 AND t.dose_unit = 'mg'
+                     ORDER BY p.id LIMIT 1",
+                    [],
+                    |row| Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?)),
+                )?)
+            })
+            .unwrap();
+
+        svc.set_facility_entry("medicine", &product_id, input(true), "test")
+            .unwrap();
+        let (active, total): (i64, i64) = db.lock().unwrap().query_row(
+            "SELECT SUM(is_active), COUNT(*) FROM drug_dose_rules
+             WHERE standard_ref_id = ?1",
+            [&template_id],
+            |row| Ok((row.get::<_, Option<i64>>(0)?.unwrap_or(0), row.get(1)?)),
+        ).unwrap();
+        assert_eq!(active, 1);
+        assert_eq!(total, 1);
+
+        // Re-enabling is idempotent: no duplicate rule rows.
+        svc.set_facility_entry("medicine", &product_id, input(true), "test")
+            .unwrap();
+        let total_after: i64 = db.lock().unwrap().query_row(
+            "SELECT COUNT(*) FROM drug_dose_rules WHERE standard_ref_id = ?1",
+            [&template_id],
+            |row| row.get(0),
+        ).unwrap();
+        assert_eq!(total_after, 1);
+
+        // Facility can disable and restore a sourced dose template itself.
+        svc.set_facility_entry("dose_template", &template_id, input(false), "test")
+            .unwrap();
+        let active: i64 = db.lock().unwrap().query_row(
+            "SELECT is_active FROM drug_dose_rules WHERE standard_ref_id = ?1",
+            [&template_id],
+            |row| row.get(0),
+        ).unwrap();
+        assert_eq!(active, 0);
+        assert!(svc.restore_facility_entry("dose_template", &template_id, "test").unwrap());
+        let active: i64 = db.lock().unwrap().query_row(
+            "SELECT is_active FROM drug_dose_rules WHERE standard_ref_id = ?1",
+            [&template_id],
+            |row| row.get(0),
+        ).unwrap();
+        assert_eq!(active, 1);
+    }
+
+    #[test]
+    fn startup_import_order_builtin_then_curated_then_links() {
+        let references = ReferenceStore::in_memory().unwrap();
+        let app = Connection::open_in_memory().unwrap();
+        app.pragma_update(None, "foreign_keys", "ON").unwrap();
+        crate::db::connection::init_schema(&app).unwrap();
+        assert!(references.import_builtin_if_empty(&app).unwrap());
+        assert_eq!(references.import_curated_if_missing().unwrap(), 3);
+        let db = Arc::new(Mutex::new(app));
+        let svc = ReferenceService::new(references.clone(), db.clone());
+        let linked = svc.sync_local_links().unwrap();
+        assert!(linked > 0);
+        let rules: i64 = references
+            .with_conn(|conn| {
+                Ok(conn.query_row(
+                    "SELECT COUNT(*) FROM ref_dose_template WHERE deprecated = 0",
+                    [],
+                    |row| row.get(0),
+                )?)
+            })
+            .unwrap();
+        assert!(rules > 50);
+    }
 }

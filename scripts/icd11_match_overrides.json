@@ -1,0 +1,41 @@
+{
+ "_comment": "Manual curation of WHO ICD-11 MMS matches for common primary-care diagnoses where fuzzy title scoring picked an overly specific or wrong stem, or missed the stem entirely. `query` is the exact WHO search phrase used to locate the stemId for `code`. Only code + title + WHO URI from the API are written to the shipped dataset; no ICD-10 crosswalk is exported.",
+ "overrides": {
+  "J18.0": {"code": "CA40.Z", "query": "Pneumonia, organism unspecified"},
+  "L03.9": {"code": "1B70.Z", "query": "Bacterial cellulitis"},
+  "I48": {"code": "BC81.3Z", "query": "Atrial fibrillation"},
+  "D50.0": {"code": "3A00.Z", "query": "Iron deficiency anaemia"},
+  "L20.9": {"code": "EA80.Z", "query": "Atopic eczema"},
+  "N39.0": {"code": "GC08.Z", "query": "Urinary tract infection"},
+  "K29.0": {"code": "DA42.Z", "query": "Gastritis, unspecified"},
+  "N48.1": {"code": "GB06.0Z", "query": "Balanitis or balanoposthitis unspecified"},
+  "K70.1": {"code": "DB94.1Z", "query": "Alcoholic hepatitis"},
+  "O21.1": {"code": "JA60.1", "query": "Severe hyperemesis gravidarum"},
+  "N92.0": {"code": "GA20.50", "query": "Excessive menstruation"},
+  "B18.1": {"code": "1E51.0Z", "query": "Chronic viral hepatitis B"},
+  "R51": {"code": "MB4D", "query": "Headache"},
+  "J90": {"code": "CB27", "query": "Pleural effusion"},
+  "E28.2": {"code": "5A80.1", "query": "Polycystic ovary syndrome"},
+  "E27.1": {"code": "5A74.0", "query": "Primary adrenocortical insufficiency"},
+  "P59.9": {"code": "KA87.Z", "query": "Neonatal jaundice"},
+  "R63.4": {"code": "MG43.5", "query": "Abnormal weight loss"},
+  "I70.9": {"code": "BD40.Z", "query": "Atherosclerosis unspecified"},
+  "Q21.1": {"code": "LA8E.Z", "query": "Atrial septal defect"},
+  "E46": {"code": "5B7Z", "query": "Protein-energy malnutrition unspecified"},
+  "F10.2": {"code": "6C40.2Z", "query": "Alcohol dependence"},
+  "I63.5": {"code": "8B11.5Z", "query": "Cerebral ischaemic stroke"},
+  "H10.0": {"code": "9A60.Z", "query": "Acute conjunctivitis"},
+  "G64": {"code": "8C0Z", "query": "Peripheral neuropathy unspecified"},
+  "J30.4": {"code": "CA08.0Z", "query": "Allergic rhinitis unspecified"},
+  "K81.0": {"code": "DC12.0Z", "query": "Acute cholecystitis"},
+  "R07.4": {"code": "MD30.Z", "query": "Chest pain"},
+  "T20.0": {"code": "ND90.Z", "query": "Burn of head and neck"}
+ },
+ "reject": [
+  "A56.1",
+  "K05.3",
+  "Q37.9",
+  "F31.6",
+  "F31.7"
+ ]
+}
