@@ -1,0 +1,46 @@
+{
+ "ndrRecords": 4213,
+ "selectedProducts": 429,
+ "selectedIngredients": 175,
+ "doseTemplates": 59,
+ "skipped": {
+  "unmapped_generic_or_strength": 1767,
+  "missing_fields": 3,
+  "unknown_form": 3
+ },
+ "innsWithoutProducts": [
+  "allopurinol",
+  "flupentixol",
+  "fluticasone",
+  "lorazepam",
+  "mesalazine",
+  "naloxone",
+  "prequalified ORS",
+  "procaine penicillin",
+  "raltegravir",
+  "sertraline",
+  "simvastatin",
+  "sucralfate",
+  "water for injection"
+ ],
+ "fdcCounts": {
+  "Amoxicillin + clavulanate": 3,
+  "Co-trimoxazole (sulfamethoxazole + trimethoprim)": 3,
+  "Artemether + lumefantrine": 3,
+  "Artesunate + amodiaquine": 3,
+  "Dihydroartemisinin + piperaquine": 3,
+  "Sulfadoxine + pyrimethamine": 3,
+  "Tenofovir + lamivudine + efavirenz": 3,
+  "Tenofovir + lamivudine + dolutegravir": 3,
+  "Abacavir + lamivudine": 3,
+  "Lopinavir + ritonavir": 3,
+  "Isoniazid + rifampicin + pyrazinamide + ethambutol": 3,
+  "Isoniazid + rifampicin": 3,
+  "Amlodipine + valsartan": 3,
+  "Telmisartan + hydrochlorothiazide": 3,
+  "Glibenclamide + metformin": 3,
+  "Ferrous sulfate + folic acid": 3,
+  "Amoxicillin + cloxacillin": 3,
+  "Ampicillin + cloxacillin": 3
+ }
+}

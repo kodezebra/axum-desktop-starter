@@ -15,6 +15,14 @@
    "score": 100.0
   },
   {
+   "icd10": "R63.4",
+   "description": "Abnormal weight loss",
+   "icd11Code": "MG43.5",
+   "title": "Excessive weight loss",
+   "score": 100.0,
+   "curated": "override"
+  },
+  {
    "icd10": "N75.0",
    "description": "Abscess of Bartholin gland",
    "icd11Code": "GA03.0",
@@ -101,9 +109,10 @@
   {
    "icd10": "K81.0",
    "description": "Acute cholecystitis",
-   "icd11Code": "DC11.0",
-   "title": "Cholelithiasis with acute cholecystitis",
-   "score": 66.7
+   "icd11Code": "DC12.0Z",
+   "title": "Acute cholecystitis, unspecified",
+   "score": 100.0,
+   "curated": "override"
   },
   {
    "icd10": "N30.0",
@@ -136,9 +145,10 @@
   {
    "icd10": "K29.0",
    "description": "Acute gastritis",
-   "icd11Code": "DA42.81",
-   "title": "Radiation gastritis [Acute]",
-   "score": 66.7
+   "icd11Code": "DA42.Z",
+   "title": "Gastritis, unspecified",
+   "score": 100.0,
+   "curated": "override"
   },
   {
    "icd10": "M86.1",
@@ -188,6 +198,14 @@
    "icd11Code": "CA01",
    "title": "Acute maxillary sinusitis",
    "score": 100.0
+  },
+  {
+   "icd10": "H10.0",
+   "description": "Acute mucopurulent conjunctivitis",
+   "icd11Code": "9A60.Z",
+   "title": "Conjunctivitis, unspecified",
+   "score": 100.0,
+   "curated": "override"
   },
   {
    "icd10": "C92.0",
@@ -344,11 +362,20 @@
    "score": 100.0
   },
   {
+   "icd10": "F10.2",
+   "description": "Alcohol dependence syndrome",
+   "icd11Code": "6C40.2Z",
+   "title": "Alcohol dependence, unspecified",
+   "score": 100.0,
+   "curated": "override"
+  },
+  {
    "icd10": "K70.1",
    "description": "Alcoholic hepatitis",
-   "icd11Code": "DB94.10",
-   "title": "Alcoholic hepatitis with cirrhosis",
-   "score": 66.7
+   "icd11Code": "DB94.1Z",
+   "title": "Alcoholic hepatitis, unspecified",
+   "score": 100.0,
+   "curated": "override"
   },
   {
    "icd10": "L23.9",
@@ -360,9 +387,10 @@
   {
    "icd10": "J30.4",
    "description": "Allergic rhinitis",
-   "icd11Code": "CA08.03",
-   "title": "Other allergic rhinitis",
-   "score": 66.7
+   "icd11Code": "CA08.0Z",
+   "title": "Allergic rhinitis, unspecified",
+   "score": 100.0,
+   "curated": "override"
   },
   {
    "icd10": "J30.1",
@@ -493,16 +521,34 @@
   {
    "icd10": "I70.9",
    "description": "Atherosclerosis unspecified",
-   "icd11Code": "BA52.Z",
-   "title": "Coronary atherosclerosis, unspecified site",
-   "score": 55.0
+   "icd11Code": "BD40.Z",
+   "title": "Atherosclerotic chronic arterial occlusive disease, unspecified",
+   "score": 100.0,
+   "curated": "override"
+  },
+  {
+   "icd10": "L20.9",
+   "description": "Atopic dermatitis unspecified",
+   "icd11Code": "EA80.Z",
+   "title": "Atopic eczema, unspecified",
+   "score": 100.0,
+   "curated": "override"
+  },
+  {
+   "icd10": "I48",
+   "description": "Atrial fibrillation and flutter",
+   "icd11Code": "BC81.3Z",
+   "title": "Atrial fibrillation, unspecified",
+   "score": 100.0,
+   "curated": "override"
   },
   {
    "icd10": "Q21.1",
    "description": "Atrial septal defect",
-   "icd11Code": "LA8E.1",
-   "title": "Atrial septal defect within oval fossa",
-   "score": 55.0
+   "icd11Code": "LA8E.Z",
+   "title": "Congenital anomaly of atrial septum, unspecified",
+   "score": 100.0,
+   "curated": "override"
   },
   {
    "icd10": "I44.2",
@@ -535,9 +581,10 @@
   {
    "icd10": "N48.1",
    "description": "Balanitis",
-   "icd11Code": "1A36.1Y",
-   "title": "Amoebic balanitis",
-   "score": 55.0
+   "icd11Code": "GB06.0Z",
+   "title": "Balanitis or balanoposthitis, unspecified",
+   "score": 100.0,
+   "curated": "override"
   },
   {
    "icd10": "G51.0",
@@ -582,20 +629,6 @@
    "score": 76.0
   },
   {
-   "icd10": "F31.6",
-   "description": "Bipolar disorder current episode mixed",
-   "icd11Code": "6A60.A",
-   "title": "Bipolar type I disorder, current episode mixed, with psychotic symptoms",
-   "score": 58.9
-  },
-  {
-   "icd10": "F31.7",
-   "description": "Bipolar disorder currently in remission",
-   "icd11Code": "6A60.F",
-   "title": "Bipolar type I disorder, currently in full remission",
-   "score": 60.0
-  },
-  {
    "icd10": "H01.0",
    "description": "Blepharitis",
    "icd11Code": "9A02.1",
@@ -617,6 +650,14 @@
    "score": 100.0
   },
   {
+   "icd10": "J18.0",
+   "description": "Bronchopneumonia unspecified organism",
+   "icd11Code": "CA40.Z",
+   "title": "Pneumonia, organism unspecified",
+   "score": 100.0,
+   "curated": "override"
+  },
+  {
    "icd10": "A23.9",
    "description": "Brucellosis unspecified",
    "icd11Code": "1B95",
@@ -633,9 +674,10 @@
   {
    "icd10": "T20.0",
    "description": "Burn of head and neck",
-   "icd11Code": "ND90.0",
-   "title": "Burn of head or neck except face, epidermal burn",
-   "score": 55.0
+   "icd11Code": "ND90.Z",
+   "title": "Burn of head or neck except face, depth of burn unspecified",
+   "score": 100.0,
+   "curated": "override"
   },
   {
    "icd10": "T23.0",
@@ -708,11 +750,27 @@
    "score": 100.0
   },
   {
+   "icd10": "L03.9",
+   "description": "Cellulitis unspecified",
+   "icd11Code": "1B70.Z",
+   "title": "Bacterial cellulitis or lymphangitis due to unspecified bacterium",
+   "score": 100.0,
+   "curated": "override"
+  },
+  {
    "icd10": "B45.0",
    "description": "Cerebral cryptococcosis",
    "icd11Code": "1F27.1Z",
    "title": "Cerebral cryptococcosis, unspecified",
    "score": 61.7
+  },
+  {
+   "icd10": "I63.5",
+   "description": "Cerebral infarction due to unspecified occlusion",
+   "icd11Code": "8B11.5Z",
+   "title": "Cerebral ischaemic stroke, unspecified",
+   "score": 100.0,
+   "curated": "override"
   },
   {
    "icd10": "B50.0",
@@ -745,9 +803,10 @@
   {
    "icd10": "R07.4",
    "description": "Chest pain",
-   "icd11Code": "MD30.1",
-   "title": "Other chest pain",
-   "score": 66.7
+   "icd11Code": "MD30.Z",
+   "title": "Chest pain, unspecified",
+   "score": 100.0,
+   "curated": "override"
   },
   {
    "icd10": "A56.0",
@@ -755,13 +814,6 @@
    "icd11Code": "1A81.0",
    "title": "Chlamydial infection of lower genitourinary tract",
    "score": 100.0
-  },
-  {
-   "icd10": "A56.1",
-   "description": "Chlamydial infection upper genitourinary tract",
-   "icd11Code": "1A81.0",
-   "title": "Chlamydial infection of lower genitourinary tract",
-   "score": 46.7
   },
   {
    "icd10": "A00.9",
@@ -883,13 +935,6 @@
    "score": 100.0
   },
   {
-   "icd10": "K05.3",
-   "description": "Chronic periodontitis",
-   "icd11Code": "DA09.71",
-   "title": "Chronic apical periodontitis",
-   "score": 66.7
-  },
-  {
    "icd10": "J96.1",
    "description": "Chronic respiratory failure",
    "icd11Code": "CB41.1Z",
@@ -911,6 +956,14 @@
    "score": 76.0
   },
   {
+   "icd10": "B18.1",
+   "description": "Chronic viral hepatitis B",
+   "icd11Code": "1E51.0Z",
+   "title": "Chronic hepatitis B, unspecified",
+   "score": 100.0,
+   "curated": "override"
+  },
+  {
    "icd10": "B18.2",
    "description": "Chronic viral hepatitis C",
    "icd11Code": "1E51.1",
@@ -923,13 +976,6 @@
    "icd11Code": "LA42.Z",
    "title": "Cleft palate, unspecified",
    "score": 100.0
-  },
-  {
-   "icd10": "Q37.9",
-   "description": "Cleft palate with cleft lip unspecified",
-   "icd11Code": "LA40.Z",
-   "title": "Cleft lip, unspecified",
-   "score": 67.5
   },
   {
    "icd10": "Q25.1",
@@ -1247,6 +1293,14 @@
    "score": 57.7
   },
   {
+   "icd10": "N92.0",
+   "description": "Excessive menstruation with regular cycle",
+   "icd11Code": "GA20.50",
+   "title": "Heavy menstrual bleeding",
+   "score": 100.0,
+   "curated": "override"
+  },
+  {
    "icd10": "B50.9",
    "description": "Falciparum malaria unspecified",
    "icd11Code": "1F40.Z",
@@ -1485,6 +1539,14 @@
    "score": 100.0
   },
   {
+   "icd10": "R51",
+   "description": "Headache",
+   "icd11Code": "MB4D",
+   "title": "Headache, not elsewhere classified",
+   "score": 100.0,
+   "curated": "override"
+  },
+  {
    "icd10": "I50.9",
    "description": "Heart failure unspecified",
    "icd11Code": "BD1Z",
@@ -1700,6 +1762,14 @@
    "icd11Code": "1F20.0Y",
    "title": "Invasive pulmonary aspergillosis",
    "score": 100.0
+  },
+  {
+   "icd10": "D50.0",
+   "description": "Iron deficiency anaemia secondary to chronic blood loss",
+   "icd11Code": "3A00.Z",
+   "title": "Iron deficiency anaemia, unspecified",
+   "score": 100.0,
+   "curated": "override"
   },
   {
    "icd10": "D50.9",
@@ -2150,6 +2220,14 @@
    "score": 100.0
   },
   {
+   "icd10": "P59.9",
+   "description": "Neonatal jaundice unspecified",
+   "icd11Code": "KA87.Z",
+   "title": "Neonatal hyperbilirubinaemia, unspecified",
+   "score": 100.0,
+   "curated": "override"
+  },
+  {
    "icd10": "N04.9",
    "description": "Nephrotic syndrome unspecified",
    "icd11Code": "GB41",
@@ -2388,6 +2466,14 @@
    "score": 100.0
   },
   {
+   "icd10": "G64",
+   "description": "Peripheral neuropathy",
+   "icd11Code": "8C0Z",
+   "title": "Polyneuropathy, unspecified",
+   "score": 100.0,
+   "curated": "override"
+  },
+  {
    "icd10": "L42",
    "description": "Pityriasis rosea",
    "icd11Code": "EA10",
@@ -2414,6 +2500,14 @@
    "icd11Code": "FB40.1",
    "title": "Plantar fasciitis",
    "score": 100.0
+  },
+  {
+   "icd10": "J90",
+   "description": "Pleural effusion not elsewhere classified",
+   "icd11Code": "CB27",
+   "title": "Pleural effusion",
+   "score": 100.0,
+   "curated": "override"
   },
   {
    "icd10": "J61",
@@ -2500,6 +2594,14 @@
    "score": 100.0
   },
   {
+   "icd10": "E28.2",
+   "description": "Polycystic ovarian syndrome",
+   "icd11Code": "5A80.1",
+   "title": "Polycystic ovary syndrome",
+   "score": 100.0,
+   "curated": "override"
+  },
+  {
    "icd10": "D45",
    "description": "Polycythaemia vera",
    "icd11Code": "2A20.4",
@@ -2554,6 +2656,14 @@
    "icd11Code": "EH90.Z",
    "title": "Pressure ulcer of unspecified grade",
    "score": 72.5
+  },
+  {
+   "icd10": "E27.1",
+   "description": "Primary adrenocortical insufficiency",
+   "icd11Code": "5A74.0",
+   "title": "Acquired adrenocortical insufficiency",
+   "score": 100.0,
+   "curated": "override"
   },
   {
    "icd10": "H40.2",
@@ -2855,6 +2965,14 @@
    "icd11Code": "6A70.3",
    "title": "Single episode depressive disorder, severe, without psychotic symptoms",
    "score": 72.5
+  },
+  {
+   "icd10": "O21.1",
+   "description": "Severe hyperemesis gravidarum",
+   "icd11Code": "JA60.1",
+   "title": "Hyperemesis gravidarum with metabolic disturbance",
+   "score": 100.0,
+   "curated": "override"
   },
   {
    "icd10": "O14.1",
@@ -3326,11 +3444,27 @@
    "score": 90.0
   },
   {
+   "icd10": "E46",
+   "description": "Unspecified protein energy malnutrition",
+   "icd11Code": "5B7Z",
+   "title": "Unspecified undernutrition",
+   "score": 100.0,
+   "curated": "override"
+  },
+  {
    "icd10": "I20.0",
    "description": "Unstable angina",
    "icd11Code": "BA40.0",
    "title": "Unstable angina",
    "score": 100.0
+  },
+  {
+   "icd10": "N39.0",
+   "description": "Urinary tract infection site unspecified",
+   "icd11Code": "GC08.Z",
+   "title": "Urinary tract infection, site and agent not specified",
+   "score": 100.0,
+   "curated": "override"
   },
   {
    "icd10": "A59.0",
@@ -3440,13 +3574,6 @@
  ],
  "unmatched": [
   {
-   "icd10": "R63.4",
-   "description": "Abnormal weight loss",
-   "bestCode": "MG43.5",
-   "bestTitle": "Excessive weight loss",
-   "bestScore": 35.0
-  },
-  {
    "icd10": "L70.0",
    "description": "Acne vulgaris",
    "bestCode": "EC20.00",
@@ -3531,13 +3658,6 @@
    "bestScore": 35.0
   },
   {
-   "icd10": "H10.0",
-   "description": "Acute mucopurulent conjunctivitis",
-   "bestCode": "9A60.01",
-   "bestTitle": "Acute atopic conjunctivitis",
-   "bestScore": 35.0
-  },
-  {
    "icd10": "J01.4",
    "description": "Acute pansinusitis",
    "bestCode": "CA01",
@@ -3564,13 +3684,6 @@
    "bestCode": "4B00.00",
    "bestTitle": "Constitutional neutropaenia",
    "bestScore": 0.0
-  },
-  {
-   "icd10": "F10.2",
-   "description": "Alcohol dependence syndrome",
-   "bestCode": "LD2F.00",
-   "bestTitle": "Fetal alcohol syndrome",
-   "bestScore": 35.0
   },
   {
    "icd10": "F10.4",
@@ -3650,20 +3763,6 @@
    "bestScore": 14.0
   },
   {
-   "icd10": "L20.9",
-   "description": "Atopic dermatitis unspecified",
-   "bestCode": "EA80.Z",
-   "bestTitle": "Atopic eczema, unspecified",
-   "bestScore": 35.0
-  },
-  {
-   "icd10": "I48",
-   "description": "Atrial fibrillation and flutter",
-   "bestCode": "BC81.32",
-   "bestTitle": "Permanent atrial fibrillation",
-   "bestScore": 35.0
-  },
-  {
    "icd10": "F84.0",
    "description": "Autistic disorder",
    "bestCode": "6A02.5",
@@ -3685,18 +3784,27 @@
    "bestScore": 35.0
   },
   {
+   "icd10": "F31.6",
+   "description": "Bipolar disorder current episode mixed",
+   "bestCode": null,
+   "bestTitle": null,
+   "bestScore": null,
+   "curated": "rejected"
+  },
+  {
+   "icd10": "F31.7",
+   "description": "Bipolar disorder currently in remission",
+   "bestCode": null,
+   "bestTitle": null,
+   "bestScore": null,
+   "curated": "rejected"
+  },
+  {
    "icd10": "O91.1",
    "description": "Breast abscess after childbirth",
    "bestCode": "JB45.0",
    "bestTitle": "Abscess of breast associated with childbirth",
    "bestScore": 42.0
-  },
-  {
-   "icd10": "J18.0",
-   "description": "Bronchopneumonia unspecified organism",
-   "bestCode": "CA40.Z",
-   "bestTitle": "Pneumonia, organism unspecified",
-   "bestScore": 35.0
   },
   {
    "icd10": "T24.0",
@@ -3776,25 +3884,11 @@
    "bestScore": 15.6
   },
   {
-   "icd10": "L03.9",
-   "description": "Cellulitis unspecified",
-   "bestCode": "1B70.Z",
-   "bestTitle": "Bacterial cellulitis or lymphangitis due to unspecified bacterium",
-   "bestScore": 43.3
-  },
-  {
    "icd10": "I63.4",
    "description": "Cerebral infarction due to embolism",
    "bestCode": "8B11.20",
    "bestTitle": "Cerebral ischaemic stroke due to cardiac embolism",
    "bestScore": 30.0
-  },
-  {
-   "icd10": "I63.5",
-   "description": "Cerebral infarction due to unspecified occlusion",
-   "bestCode": "8B11.2Z",
-   "bestTitle": "Cerebral ischaemic stroke due to embolic occlusion, unspecified",
-   "bestScore": 35.0
   },
   {
    "icd10": "M50.1",
@@ -3811,6 +3905,14 @@
    "bestScore": 0.0
   },
   {
+   "icd10": "A56.1",
+   "description": "Chlamydial infection upper genitourinary tract",
+   "bestCode": null,
+   "bestTitle": null,
+   "bestScore": null,
+   "curated": "rejected"
+  },
+  {
    "icd10": "K05.1",
    "description": "Chronic gingivitis",
    "bestCode": "DA0B.2",
@@ -3823,6 +3925,14 @@
    "bestCode": "CA22.1",
    "bestTitle": "Certain specified chronic obstructive pulmonary disease",
    "bestScore": 28.0
+  },
+  {
+   "icd10": "K05.3",
+   "description": "Chronic periodontitis",
+   "bestCode": null,
+   "bestTitle": null,
+   "bestScore": null,
+   "curated": "rejected"
   },
   {
    "icd10": "N11.9",
@@ -3846,11 +3956,12 @@
    "bestScore": 23.3
   },
   {
-   "icd10": "B18.1",
-   "description": "Chronic viral hepatitis B",
-   "bestCode": "1E51.0Z",
-   "bestTitle": "Chronic hepatitis B, unspecified",
-   "bestScore": 37.0
+   "icd10": "Q37.9",
+   "description": "Cleft palate with cleft lip unspecified",
+   "bestCode": null,
+   "bestTitle": null,
+   "bestScore": null,
+   "curated": "rejected"
   },
   {
    "icd10": "G44.0",
@@ -3970,13 +4081,6 @@
    "bestCode": "GB02.Z",
    "bestTitle": "Orchitis or epididymitis, unspecified",
    "bestScore": 34.3
-  },
-  {
-   "icd10": "N92.0",
-   "description": "Excessive menstruation with regular cycle",
-   "bestCode": "GA22",
-   "bestTitle": "Excessive menstruation with irregular cycle",
-   "bestScore": 42.0
   },
   {
    "icd10": "R62.8",
@@ -4126,13 +4230,6 @@
    "bestScore": 20.0
   },
   {
-   "icd10": "R51",
-   "description": "Headache",
-   "bestCode": "8A8Z",
-   "bestTitle": "Headache disorders, unspecified",
-   "bestScore": 38.3
-  },
-  {
    "icd10": "H91.9",
    "description": "Hearing loss unspecified",
    "bestCode": "AB56",
@@ -4215,13 +4312,6 @@
    "bestCode": "DA20.0",
    "bestTitle": "Oesophageal obstruction",
    "bestScore": 11.7
-  },
-  {
-   "icd10": "D50.0",
-   "description": "Iron deficiency anaemia secondary to chronic blood loss",
-   "bestCode": "5B5K.0",
-   "bestTitle": "Iron deficiency",
-   "bestScore": 35.0
   },
   {
    "icd10": "A30.5",
@@ -4369,13 +4459,6 @@
    "bestCode": "LD24.20",
    "bestTitle": "Multiple osteochondromas",
    "bestScore": 23.3
-  },
-  {
-   "icd10": "P59.9",
-   "description": "Neonatal jaundice unspecified",
-   "bestCode": "KA87.Z",
-   "bestTitle": "Neonatal hyperbilirubinaemia, unspecified",
-   "bestScore": 35.0
   },
   {
    "icd10": "N04.1",
@@ -4560,13 +4643,6 @@
    "bestScore": 43.0
   },
   {
-   "icd10": "G64",
-   "description": "Peripheral neuropathy",
-   "bestCode": "8D41.0",
-   "bestTitle": "Peripheral neuropathy due to vitamin B6 hyperalimentation",
-   "bestScore": 43.3
-  },
-  {
    "icd10": "I73.9",
    "description": "Peripheral vascular disease unspecified",
    "bestCode": "9B7Z&XA4YS8",
@@ -4586,13 +4662,6 @@
    "bestCode": "EG63.2",
    "bestTitle": "Sacrococcygeal pilonidal abscess",
    "bestScore": 28.0
-  },
-  {
-   "icd10": "J90",
-   "description": "Pleural effusion not elsewhere classified",
-   "bestCode": "AB1Y&XA08X4",
-   "bestTitle": "Myringitis, not elsewhere classified",
-   "bestScore": 35.0
   },
   {
    "icd10": "G00.1",
@@ -4616,25 +4685,11 @@
    "bestScore": 11.7
   },
   {
-   "icd10": "E28.2",
-   "description": "Polycystic ovarian syndrome",
-   "bestCode": "5A80.1",
-   "bestTitle": "Polycystic ovary syndrome",
-   "bestScore": 35.0
-  },
-  {
    "icd10": "I45.6",
    "description": "Pre-excitation syndrome",
    "bestCode": "GA34.40",
    "bestTitle": "Premenstrual tension syndrome",
    "bestScore": 14.0
-  },
-  {
-   "icd10": "E27.1",
-   "description": "Primary adrenocortical insufficiency",
-   "bestCode": "5A74.0",
-   "bestTitle": "Acquired adrenocortical insufficiency",
-   "bestScore": 35.0
   },
   {
    "icd10": "L40.0",
@@ -4747,13 +4802,6 @@
    "bestCode": "DB98.0",
    "bestTitle": "Infarction of liver",
    "bestScore": 17.5
-  },
-  {
-   "icd10": "O21.1",
-   "description": "Severe hyperemesis gravidarum",
-   "bestCode": "JA60.0",
-   "bestTitle": "Mild hyperemesis gravidarum",
-   "bestScore": 35.0
   },
   {
    "icd10": "R65.1",
@@ -5015,13 +5063,6 @@
    "bestScore": 40.0
   },
   {
-   "icd10": "E46",
-   "description": "Unspecified protein energy malnutrition",
-   "bestCode": "5B60",
-   "bestTitle": "Sequelae of protein-energy malnutrition",
-   "bestScore": 37.0
-  },
-  {
    "icd10": "E43",
    "description": "Unspecified severe protein energy malnutrition",
    "bestCode": "5B60",
@@ -5034,13 +5075,6 @@
    "bestCode": "1F2C",
    "bestTitle": "Mucormycosis",
    "bestScore": -5.0
-  },
-  {
-   "icd10": "N39.0",
-   "description": "Urinary tract infection site unspecified",
-   "bestCode": "JA62.Z",
-   "bestTitle": "Infection of genitourinary tract in pregnancy, site unspecified",
-   "bestScore": 40.0
   },
   {
    "icd10": "D25.9",

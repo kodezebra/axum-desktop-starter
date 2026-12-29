@@ -61,6 +61,8 @@ pub struct ReferenceDataset {
     #[serde(default)]
     pub units: Option<Vec<UnitRecord>>,
     #[serde(default)]
+    pub unit_conversions: Option<Vec<UnitConversionRecord>>,
+    #[serde(default)]
     pub ingredients: Option<Vec<IngredientRecord>>,
     #[serde(default)]
     pub medicine_products: Option<Vec<MedicineProductRecord>>,
@@ -186,6 +188,16 @@ pub struct UnitRecord {
     pub dimension: Option<String>,
     #[serde(default)]
     pub system: Option<String>,
+}
+
+#[derive(Debug, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct UnitConversionRecord {
+    pub from_unit: String,
+    pub to_unit: String,
+    pub factor: f64,
+    #[serde(default)]
+    pub offset: f64,
 }
 
 #[derive(Debug, serde::Deserialize)]
@@ -615,6 +627,26 @@ fn apply(
         record_count += 1;
     }
 
+    for rec in list(&dataset.unit_conversions) {
+        require(&rec.from_unit, "unit conversion fromUnit")?;
+        require(&rec.to_unit, "unit conversion toUnit")?;
+        if !rec.factor.is_finite() || rec.factor <= 0.0 || !rec.offset.is_finite() {
+            return Err(AppError::validation(format!(
+                "invalid factor/offset for unit conversion {} -> {}",
+                rec.from_unit, rec.to_unit
+            )));
+        }
+        tx.execute(
+            "INSERT INTO ref_unit_conversion (from_unit, to_unit, factor, offset)
+             VALUES (?1, ?2, ?3, ?4)
+             ON CONFLICT(from_unit, to_unit) DO UPDATE SET
+                 factor = excluded.factor,
+                 offset = excluded.offset",
+            params![rec.from_unit, rec.to_unit, rec.factor, rec.offset],
+        )?;
+        record_count += 1;
+    }
+
     for rec in list(&dataset.ingredients) {
         require(&rec.id, "ingredient id")?;
         require(&rec.inn, "ingredient INN")?;
@@ -986,4 +1018,39 @@ fn record_failure(conn: &Connection, dataset: &str, version: &str, error: &AppEr
             now
         ],
     );
+}
+
+#[cfg(test)]
+mod tests {
+    use super::import_dataset_json;
+    use crate::references::store::ReferenceStore;
+
+    #[test]
+    fn imports_unit_conversions_from_manifest() {
+        let store = ReferenceStore::in_memory().unwrap();
+        let json = r#"{
+            "format": "droryx-reference-dataset",
+            "formatVersion": 1,
+            "dataset": "unit_test",
+            "version": "1.0",
+            "unitConversions": [
+                {"fromUnit": "mg/dL", "toUnit": "mmol/L", "factor": 0.05551},
+                {"fromUnit": "g/dL", "toUnit": "g/L", "factor": 10.0}
+            ]
+        }"#;
+        let outcome = store.with_conn(|conn| import_dataset_json(conn, json.as_bytes())).unwrap();
+        assert_eq!(outcome.record_count, 2);
+        store
+            .with_conn(|conn| {
+                let factor: f64 = conn.query_row(
+                    "SELECT factor FROM ref_unit_conversion
+                     WHERE from_unit = 'mg/dL' AND to_unit = 'mmol/L'",
+                    [],
+                    |row| row.get(0),
+                )?;
+                assert!((factor - 0.05551).abs() < 1e-9);
+                Ok(())
+            })
+            .unwrap();
+    }
 }

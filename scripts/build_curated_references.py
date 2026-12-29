@@ -48,9 +48,9 @@ SEED_TO_LOINC = {
     "LAB-HB": ["718-7"],
     "LAB-WBC": ["6690-2"],
     "LAB-PLT": ["777-3"],
-    "LAB-RBC": ["26450-7"],
+    "LAB-RBC": ["789-8"],
     "LAB-PCV": ["4544-3"],
-    "LAB-MCV": ["787-8"],
+    "LAB-MCV": ["787-2"],
     "LAB-MCH": ["785-6"],
     "LAB-MCHC": ["786-4"],
     "LAB-ESR": ["30341-2"],
@@ -128,6 +128,7 @@ SEED_TO_LOINC = {
 # Common clinic terms with no seed-test counterpart (or panel children
 # worth keeping alongside their panel).
 ADDITIONS = {
+    # Original common additions
     "4548-4": "Hemoglobin A1c/Hemoglobin.total in Blood (HbA1c)",
     "1988-5": "C reactive protein [Mass/volume] in Serum or Plasma (CRP)",
     "14135-8": "CD3+CD8+ (T8 suppressor) cells [#/volume] in Blood (CD8)",
@@ -140,6 +141,76 @@ ADDITIONS = {
     "18262-6": "Cholesterol in LDL by direct assay (panel child)",
     "13457-7": "Cholesterol in LDL by calculation (panel child)",
     "1558-6": "Fasting glucose [Mass/volume] in Serum or Plasma",
+    # Chemistry, electrolytes, renal and endocrine
+    "1963-8": "Bicarbonate [Moles/volume] in Serum or Plasma",
+    "1994-3": "Calcium.ionized [Moles/volume] in Blood",
+    "2601-3": "Magnesium [Moles/volume] in Serum or Plasma",
+    "2777-1": "Phosphate [Mass/volume] in Serum or Plasma",
+    "2498-4": "Iron [Mass/volume] in Serum or Plasma",
+    "2276-4": "Ferritin [Mass/volume] in Serum or Plasma",
+    "2500-7": "Iron binding capacity [Mass/volume] in Serum or Plasma",
+    "2502-3": "Iron saturation [Mass Fraction] in Serum or Plasma",
+    "3034-6": "Transferrin [Mass/volume] in Serum or Plasma",
+    "2132-9": "Cobalamin (Vitamin B12) [Mass/volume] in Serum or Plasma",
+    "2284-8": "Folate [Mass/volume] in Serum or Plasma",
+    "1989-3": "25-hydroxyvitamin D3 [Mass/volume] in Serum or Plasma",
+    "3016-3": "Thyrotropin [Units/volume] in Serum or Plasma (TSH)",
+    "3024-7": "Thyroxine (T4) free [Mass/volume] in Serum or Plasma",
+    "2143-6": "Cortisol [Mass/volume] in Serum or Plasma",
+    "3040-3": "Lipase [Enzymatic activity/volume] in Serum or Plasma",
+    "10834-0": "Globulin [Mass/volume] in Serum by calculation",
+    "1759-0": "Albumin/Globulin [Mass Ratio] in Serum or Plasma",
+    "1920-8": "Aspartate aminotransferase [Enzymatic activity/volume] in Serum or Plasma (AST)",
+    "2524-7": "Lactate [Moles/volume] in Serum or Plasma",
+    "16362-6": "Ammonia [Moles/volume] in Plasma",
+    "33959-8": "Procalcitonin [Mass/volume] in Serum or Plasma",
+    "2345-7": "Glucose [Mass/volume] in Serum or Plasma",
+    "3094-0": "Urea nitrogen [Mass/volume] in Serum or Plasma",
+    "3097-3": "Urea nitrogen/Creatinine [Mass Ratio] in Serum or Plasma",
+    "50044-7": "Glomerular filtration rate (eGFR) by creatinine-based formula",
+    # Blood gas and coagulation
+    "2744-1": "pH of Arterial blood",
+    "2019-8": "Carbon dioxide [Partial pressure] in Arterial blood (pCO2)",
+    "2703-7": "Oxygen [Partial pressure] in Arterial blood (pO2)",
+    "6301-6": "INR in Platelet poor plasma by Coagulation assay",
+    "5902-2": "Prothrombin time (PT)",
+    "14979-9": "aPTT in Platelet poor plasma by Coagulation assay",
+    "3255-7": "Fibrinogen [Mass/volume] in Platelet poor plasma",
+    "48065-7": "Fibrin D-dimer FEU [Mass/volume] in Platelet poor plasma",
+    # Urine and haematology extras
+    "9318-7": "Albumin/Creatinine [Mass Ratio] in Urine",
+    "14959-1": "Microalbumin/Creatinine [Mass Ratio] in Urine",
+    "2890-2": "Protein/Creatinine [Mass Ratio] in Urine",
+    "20505-4": "Bilirubin.total [Mass/volume] in Urine by Test strip",
+    "20405-7": "Urobilinogen [Mass/volume] in Urine by Test strip",
+    "5797-6": "Ketones [Mass/volume] in Urine by Test strip",
+    "789-8": "Erythrocytes [#/volume] in Blood by Automated count",
+    "787-2": "MCV [Entitic mean volume] in Red Blood Cells",
+    "32546-4": "Glucose-6-Phosphate dehydrogenase in Red Blood Cells",
+    "1007-4": "Direct antiglobulin test.polyspecific reagent [Presence] on Red Blood Cells",
+    # Microbiology, virology, oncology
+    "25836-8": "HIV 1 RNA [#/volume] (viral load) by NAA with probe detection",
+    "11258-1": "Hepatitis B virus DNA [Units/volume] in Serum",
+    "10676-5": "Hepatitis C virus RNA [Units/volume] (viral load) in Serum or Plasma",
+    "43304-5": "Chlamydia trachomatis rRNA [Presence] in Specimen by NAA",
+    "43305-2": "Neisseria gonorrhoeae rRNA [Presence] in Specimen by NAA",
+    "46154-1": "Trichomonas vaginalis rRNA [Presence] in Specimen by NAA",
+    "22312-3": "Hepatitis A virus Ab [Units/volume] in Serum",
+    "24116-6": "Rubella virus IgM Ab [Presence] in Serum or Plasma by Immunoassay",
+    "1834-1": "Alpha-1-Fetoprotein [Mass/volume] in Serum or Plasma",
+    "2039-6": "Carcinoembryonic Ag [Mass/volume] in Serum or Plasma",
+    # Additional panels and their key components
+    "24323-8": "Comprehensive metabolic 2000 panel - Serum or Plasma",
+    "24362-6": "Renal function 2000 panel - Serum or Plasma",
+    "24321-2": "Basic metabolic 2000 panel - Serum or Plasma",
+    "24356-8": "Urinalysis complete panel - Urine",
+    "24365-9": "Urinalysis microscopic panel - Urine sediment",
+    "50190-8": "Iron and Iron binding capacity panel - Serum or Plasma",
+    "2501-5": "Iron binding capacity.unsaturated [Mass/volume] in Serum or Plasma",
+    "34530-6": "ABO and Rh group panel - Blood",
+    "883-9": "ABO group [Type] in Blood",
+    "10331-7": "Rh [Type] in Blood",
+    "101172-5": "Chlamydia/Gonorrhoea/Trichomonas rRNA panel - Specimen",
 }
 
 # Seed entries deliberately left unmapped (no clean LOINC laboratory term).
@@ -195,6 +266,8 @@ def main() -> int:
     parser.add_argument("--icd-db", default="~/.local/share/droryx/app.sqlite",
                         help="app.sqlite whose seeded diagnosis catalogue is matched to ICD-11")
     parser.add_argument("--workers", type=int, default=10)
+    parser.add_argument("--loinc-extras", default="scripts/loinc_reference_extras.json")
+    parser.add_argument("--icd-overrides", default="scripts/icd11_match_overrides.json")
     parser.add_argument("--out-dir", default="references/curated")
     parser.add_argument("--skip-loinc", action="store_true")
     parser.add_argument("--skip-icd", action="store_true")
@@ -218,8 +291,16 @@ def main() -> int:
         run = [sys.executable, str(REPO / "scripts/loinc_to_dataset.py"),
                str(Path(args.loinc_zip).expanduser()), str(out),
                "--version", args.loinc_version, "--codes", ",".join(codes)]
+        extras_path = REPO / args.loinc_extras if not Path(args.loinc_extras).is_absolute() else Path(args.loinc_extras)
+        if extras_path.exists():
+            run += ["--extras", str(extras_path)]
         subprocess.run(run, check=True)
-        manifest["loinc"] = describe(out, "labTests") | {"units": len(json.loads(out.read_text())["units"])}
+        generated = json.loads(out.read_text(encoding="utf-8"))
+        manifest["loinc"] = describe(out, "labTests") | {
+            "units": len(generated["units"]),
+            "intervals": sum(len(t.get("intervals", [])) for t in generated["labTests"]),
+            "unitConversions": len(generated.get("unitConversions", [])),
+        }
 
     if not args.skip_icd:
         env = dict(os.environ)
@@ -233,12 +314,26 @@ def main() -> int:
         run = [sys.executable, "-u", str(REPO / "scripts/fetch_icd11_common.py"), str(out),
                "--release", args.icd_release, "--db", args.icd_db,
                "--workers", str(args.workers), "--report", str(report_path)]
+        ov_path = REPO / args.icd_overrides if not Path(args.icd_overrides).is_absolute() else Path(args.icd_overrides)
+        if ov_path.exists():
+            run += ["--overrides", str(ov_path)]
         subprocess.run(run, check=True, env=env)
         report = json.loads(report_path.read_text(encoding="utf-8"))
         manifest["icd11"] = describe(out, "diagnoses") | {
             "matched": len(report["matched"]),
             "unmatched": len(report["unmatched"]),
             "matchReport": report_path.name,
+        }
+
+    uganda = out_dir / "uganda-medicines-2024-curated.json"
+    if uganda.exists():
+        uganda_data = json.loads(uganda.read_text(encoding="utf-8"))
+        manifest["ugandaMedicines"] = describe(uganda, "medicineProducts") | {
+            "dataset": uganda_data.get("dataset"),
+            "version": uganda_data.get("version"),
+            "ingredients": len(uganda_data.get("ingredients", [])),
+            "doseTemplates": len(uganda_data.get("doseTemplates", [])),
+            "report": "uganda-medicines-report.json",
         }
 
     manifest_path = out_dir / "MANIFEST.json"

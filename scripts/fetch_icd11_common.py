@@ -154,7 +154,7 @@ def load_titles(args) -> list[tuple[str, str]]:
     try:
         rows = conn.execute(
             "SELECT icd10_code, description FROM diagnosis_catalogue "
-            "WHERE is_seeded = 1 AND is_active = 1 ORDER BY description"
+            "WHERE is_seeded = 1 ORDER BY description"
         ).fetchall()
     finally:
         conn.close()
@@ -170,6 +170,10 @@ def main() -> int:
     parser.add_argument("--workers", type=int, default=6)
     parser.add_argument("--min-score", type=float, default=45)
     parser.add_argument("--report", default="", help="match-report JSON to write")
+    parser.add_argument(
+        "--overrides", default="",
+        help="JSON with manual code overrides and rejections (scripts/icd11_match_overrides.json)",
+    )
     parser.add_argument("--limit", type=int, default=0, help="only N titles (smoke test)")
     args = parser.parse_args()
 
@@ -182,6 +186,13 @@ def main() -> int:
     titles = load_titles(args)
     if args.limit:
         titles = titles[: args.limit]
+    overrides_cfg = {}
+    if args.overrides:
+        with open(args.overrides, encoding="utf-8") as handle:
+            overrides_cfg = json.load(handle)
+    curated_overrides = overrides_cfg.get("overrides", {})
+    curated_rejects = set(overrides_cfg.get("reject", []))
+
     client = Client(client_id, client_secret)
     root_url = API_ROOT.format(release=args.release)
     search_url = root_url + "/search"
@@ -211,6 +222,30 @@ def main() -> int:
 
     def match(item: tuple[str, str]) -> dict:
         icd10, description = item
+        if icd10 in curated_rejects:
+            return {
+                "icd10": icd10, "description": description, "score": None,
+                "code": None, "title": None, "uri": None, "curated": "rejected",
+            }
+        override = curated_overrides.get(icd10)
+        if override:
+            want_code = override["code"] if isinstance(override, dict) else override
+            phrase = override.get("query", description) if isinstance(override, dict) else description
+            for hit in search_variant(phrase):
+                if str(hit.get("theCode") or "") != want_code:
+                    continue
+                uri = hit_uri(hit)
+                if not uri:
+                    continue
+                clean = re.sub(r"<[^>]+>", "", str(hit.get("title") or ""))
+                return {
+                    "icd10": icd10, "description": description, "score": 100.0,
+                    "code": want_code, "title": clean, "uri": uri,
+                    "curated": "override",
+                }
+            raise RuntimeError(
+                f"curated ICD-11 override for {icd10} ({want_code}) not found via '{phrase}'"
+            )
         query = tokens(description)
         best = None
         seen_hits: set[str] = set()
@@ -367,11 +402,13 @@ def main() -> int:
                 {"icd10": m["icd10"], "description": m["description"],
                  "icd11Code": code_by_uri.get(m["uri"]) or m["code"],
                  "title": m["title"], "score": m["score"]}
+                | ({"curated": m["curated"]} if m.get("curated") else {})
                 for m in accepted
             ],
             "unmatched": [
                 {"icd10": m["icd10"], "description": m["description"],
                  "bestCode": m["code"], "bestTitle": m["title"], "bestScore": m["score"]}
+                | ({"curated": m["curated"]} if m.get("curated") else {})
                 for m in rejected
             ],
         }

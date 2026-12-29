@@ -76,6 +76,36 @@ fn split_terms(text: &str) -> impl Iterator<Item = &str> {
     text.split(';').map(str::trim).filter(|t| !t.is_empty())
 }
 
+/// Diagnosis keywords are stored as space-separated phrases with no
+/// delimiter between one keyword and the next (e.g.
+/// "high bp htn blood pressure raised bp hypertension"), while other
+/// synonym columns use semicolons. Break the phrase stream into single
+/// words and adjacent two-word pairs so synonyms are individually
+/// addressable rather than one unsearchable blob.
+fn keyword_terms(text: &str) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    let mut seen = std::collections::HashSet::new();
+    let mut push = |term: String| {
+        if term.len() >= 2 && seen.insert(term.to_lowercase()) {
+            out.push(term);
+        }
+    };
+    for group in text.split(';') {
+        let words: Vec<&str> = group.split_whitespace().collect();
+        if words.len() <= 3 {
+            push(group.trim().to_string());
+        } else {
+            for word in &words {
+                push((*word).to_string());
+            }
+            for pair in words.windows(2) {
+                push(format!("{} {}", pair[0], pair[1]));
+            }
+        }
+    }
+    out
+}
+
 fn import_diagnoses(tx: &Connection, app: &Connection, now: &str) -> Result<i64> {
     let mut stmt = app.prepare_cached(
         "SELECT icd10_code, description, category, subcategory, keywords, is_active
@@ -112,7 +142,7 @@ fn import_diagnoses(tx: &Connection, app: &Connection, now: &str) -> Result<i64>
                 now
             ],
         )?;
-        for term in split_terms(&keywords) {
+        for term in keyword_terms(&keywords) {
             tx.execute(
                 "INSERT OR IGNORE INTO ref_diagnosis_synonym (diagnosis_id, term, kind)
                  VALUES (?1, ?2, 'keyword')",
@@ -384,7 +414,7 @@ fn import_medicines(tx: &Connection, app: &Connection, now: &str) -> Result<i64>
         let (inn, aliases, atc, aware) = row?;
         let id = format!("ing:{}", slug(&inn));
         tx.execute(
-            "INSERT INTO ref_ingredient (id, inn, atc, aware_class)
+            "INSERT OR IGNORE INTO ref_ingredient (id, inn, atc, aware_class)
              VALUES (?1, ?2, ?3, ?4)",
             params![id, inn, atc, aware],
         )?;
@@ -621,4 +651,27 @@ pub fn rebuild_search(conn: &Connection) -> Result<()> {
         [],
     )?;
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::keyword_terms;
+
+    #[test]
+    fn diagnosis_keywords_split_into_words_and_phrases() {
+        let terms = keyword_terms("high bp htn blood pressure raised bp hypertension");
+        assert!(terms.iter().any(|t| t == "high bp"));
+        assert!(terms.iter().any(|t| t == "blood pressure"));
+        assert!(terms.iter().any(|t| t == "raised bp"));
+        assert!(terms.iter().any(|t| t == "htn"));
+        assert!(terms.iter().any(|t| t == "hypertension"));
+        assert_eq!(terms.iter().filter(|t| *t == "bp").count(), 1);
+    }
+
+    #[test]
+    fn diagnosis_keywords_keep_short_phrases_and_semicolon_groups() {
+        let terms = keyword_terms("chest pain; heart attack");
+        assert!(terms.contains(&"chest pain".to_string()));
+        assert!(terms.contains(&"heart attack".to_string()));
+    }
 }

@@ -101,6 +101,11 @@ def main() -> int:
         default="",
         help="app.sqlite path: keep the LOINC codes already on local lab tests",
     )
+    parser.add_argument(
+        "--extras",
+        default="",
+        help="optional JSON with illustrative reference intervals and UCUM unitConversions",
+    )
     args = parser.parse_args()
 
     wanted: set[str] = {c.strip() for c in args.codes.split(",") if c.strip()}
@@ -196,6 +201,19 @@ def main() -> int:
                 test.pop("components")
                 test.pop("isPanel", None)
 
+    extras = {}
+    if args.extras:
+        with open(args.extras, encoding="utf-8") as handle:
+            extras = json.load(handle)
+        intervals_by_code = extras.get("intervals", {})
+        for test in tests:
+            intervals = intervals_by_code.get(test["loincCode"])
+            if intervals:
+                test["intervals"] = intervals
+        for conv in extras.get("unitConversions", []):
+            for unit in (conv["fromUnit"], conv["toUnit"]):
+                units.setdefault(unit, unit)
+
     dataset = {
         "format": "droryx-reference-dataset",
         "formatVersion": 1,
@@ -205,10 +223,12 @@ def main() -> int:
         "license": "LOINC licence — see loinc.org/license",
         "labTests": tests,
         "units": [
-            {"code": code, "display": display, "system": "LOCAL"}
+            {"code": code, "display": display, "system": "UCUM"}
             for code, display in sorted(units.items())
         ],
     }
+    if extras.get("unitConversions"):
+        dataset["unitConversions"] = extras["unitConversions"]
     with open(args.output, "w", encoding="utf-8") as handle:
         json.dump(dataset, handle, indent=1)
     print(
