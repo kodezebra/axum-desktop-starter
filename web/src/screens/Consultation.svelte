@@ -16,7 +16,6 @@
     listMedicines,
     removeDiagnosis,
     signClinicalNote,
-    suggestDose,
     updateClinicalNote,
     fmtDate,
     ugx,
@@ -28,7 +27,6 @@
     type LabResult,
     type LabTest,
     type MedicineStock,
-    type DoseSuggestion,
     type FacilityProfile,
     type PrescriptionView,
   } from '../lib/api';
@@ -41,7 +39,6 @@
   import { Button } from '../lib/components/ui/button/index.js';
   import Field from '../lib/components/ui/Field.svelte';
   import EncounterPicker from '../lib/components/EncounterPicker.svelte';
-  import * as Select from '../lib/components/ui/select/index.js';
   import * as ToggleGroup from '../lib/components/ui/toggle-group/index.js';
   import * as Tabs from '../lib/components/ui/tabs/index.js';
   import { go, roleCan, selectPatient, showToast, store } from '../lib/store.svelte';
@@ -52,7 +49,7 @@ import { Badge } from '../lib/components/ui/badge/index.js';
   import PrintPreview from '../lib/components/PrintPreview.svelte';
   import { loadFacility, prescriptionBody } from '../lib/printReport';
   import { createQuery, createMutation, useQueryClient } from '@tanstack/svelte-query';
-  import { matchOrderSets, resolveOrderSetLab, resolveOrderSetMed } from '../lib/orderSetMatch';
+  import { matchOrderSets, resolveOrderSetLab } from '../lib/orderSetMatch';
   import { Input } from '../lib/components/ui/input/index.js';
   import { Textarea } from '../lib/components/ui/textarea/index.js';
 
@@ -97,44 +94,9 @@ import { Badge } from '../lib/components/ui/badge/index.js';
   let error = $state('');
 
   const blankNote = () => ({ subjective: '', objective: '', assessment: '', plan: '' });
-  const blankRx = () => ({ medicine_id: '', dose: '', doseUnit: 'tablet', route: 'oral', frequency: '', duration: '', quantity: '1', instructions: '', maxPerDay: '' });
-  const DOSE_UNITS = ['tablet', 'capsule', 'ml', 'mg', 'sachet', 'puff', 'drop', 'unit'] as const;
-  const unitForMed = (m: { unit?: string; dosage_form?: string | null }): string => {
-    // The dosage form wins over the stock unit: a capsule medicine must
-    // never read "tablets" just because its unit field says tablet.
-    const f = (m.dosage_form ?? '').toLowerCase();
-    if (f.includes('tablet')) return 'tablet';
-    if (f.includes('capsule')) return 'capsule';
-    if (f.includes('sachet')) return 'sachet';
-    if (f.includes('inhal')) return 'puff';
-    if (f.includes('drop')) return 'drop';
-    const u = (m.unit ?? '').toLowerCase();
-    if ((DOSE_UNITS as readonly string[]).includes(u)) return u;
-    if (f.includes('syrup') || f.includes('liquid') || f.includes('susp')) return 'ml';
-    return 'unit';
-  };
-  const pluralUnit = (u: string) => (u === 'ml' || u === 'mg' ? u : u === 'unit' ? 'units' : `${u}s`);
-  const parseDose = (s: string): { amount: string; unit: string } => {
-    const m = s.trim().match(/^([\d.]+)\s*(.*)$/);
-    if (!m) return { amount: '', unit: 'tablet' };
-    const rest = m[2].toLowerCase();
-    const unit = rest.startsWith('tab')
-      ? 'tablet'
-      : rest.startsWith('cap')
-        ? 'capsule'
-        : rest.startsWith('sachet')
-          ? 'sachet'
-          : rest.startsWith('puff')
-            ? 'puff'
-            : rest.startsWith('drop')
-              ? 'drop'
-              : rest.startsWith('ml')
-                ? 'ml'
-                : rest.startsWith('mg')
-                  ? 'mg'
-                  : (DOSE_UNITS as readonly string[]).find((u) => rest.startsWith(u)) ?? 'unit';
-    return { amount: m[1], unit };
-  };
+  // Prescription line: only the fields the server requires. The doctor
+  // types dose/frequency/duration freely (e.g. "500 mg", "BD after food").
+  const blankRx = () => ({ medicine_id: '', dose: '', route: 'oral', frequency: '', duration: '', quantity: '1' });
   let savingNote = $state(false);
   let note = $state(blankNote());
   let editingNoteId = $state('');
@@ -144,9 +106,6 @@ import { Badge } from '../lib/components/ui/badge/index.js';
   const noteDirty = $derived(Boolean(note.subjective || note.objective || note.assessment || note.plan));
   let diagnosis = $state({ icd10_code: '', description: '', diagnosis_type: 'PROVISIONAL', catalogue_id: '' });
   let rx = $state(blankRx());
-  // Key of the sourced dose suggestion currently applied to the Rx form.
-  // Changing the medicine clears it so "Use this" is always offered again.
-  let appliedDoseKey = $state('');
   const rxMutation = createMutation(() => ({
     mutationFn: (input: Parameters<typeof createPrescription>[1]) =>
       createPrescription(store.encounterId, input),
@@ -167,10 +126,8 @@ import { Badge } from '../lib/components/ui/badge/index.js';
     frequency: string;
     duration: string;
     quantity: string;
-    instructions: string;
   };
   let stagedRxLines = $state<RxLine[]>([]);
-  let editingRxIndex = $state<number | null>(null);
   let printOpen = $state(false);
   let printTitle = $state('');
   let printBody = $state('');
@@ -199,7 +156,7 @@ import { Badge } from '../lib/components/ui/badge/index.js';
     printFacility = facility;
     printOpen = true;
   }
-  const rxDirty = $derived(Boolean(rx.medicine_id || rx.dose || rx.frequency || rx.duration || rx.instructions));
+  const rxDirty = $derived(Boolean(rx.medicine_id || rx.dose || rx.frequency || rx.duration));
 
   // Lab ordering from the consultation (clinician workspace).
   // Ordering itself is gated server-side by the laboratory area,
@@ -384,7 +341,6 @@ import { Badge } from '../lib/components/ui/badge/index.js';
     } catch {
       // ignore corrupt draft
     }
-    editingRxIndex = null;
     try {
       const raw = localStorage.getItem(`rx-lines-draft-${id}`);
       const parsed = raw ? (JSON.parse(raw) as unknown) : null;
@@ -678,116 +634,8 @@ import { Badge } from '../lib/components/ui/badge/index.js';
       ...blankRx(),
       medicine_id: option.id,
       route: med ? routeForForm(med.dosage_form) ?? 'oral' : 'oral',
-      doseUnit: med ? unitForMed(med) : 'tablet',
     };
-    appliedDoseKey = '';
-    qtyPinned = false;
-    qtyEditable = false;
   }
-
-  // Quantity maths: frequency text → doses per day, duration text →
-  // days, then qty = units per dose × doses/day × days (PRN uses the
-  // stated daily maximum). Anything unparsed yields no suggestion
-  // instead of a wrong one.
-  function dosesPerDay(freq: string): number | null {
-    const f = freq.trim().toLowerCase();
-    if (!f || /prn|as needed/.test(f)) return null;
-    const direct: Record<string, number> = {
-      od: 1, 'once daily': 1, bd: 2, bid: 2, 'twice daily': 2,
-      tds: 3, tid: 3, 'three times daily': 3, qds: 4, qid: 4, 'four times daily': 4,
-      nocte: 1, qhs: 1, hs: 1, stat: 1,
-    };
-    if (direct[f]) return direct[f];
-    const qh = f.match(/q\s*(\d+)\s*h/);
-    if (qh) return 24 / Number(qh[1]);
-    const every = f.match(/every\s*(\d+)\s*(?:h|hr|hrs|hours?)/);
-    if (every) return 24 / Number(every[1]);
-    const times = f.match(/(\d+)\s*(?:x|times)\s*(?:a\s*)?(?:day|daily)/);
-    if (times) return Number(times[1]);
-    return null;
-  }
-  function durationDays(text: string): number | null {
-    const m = text.trim().match(/^(?:x\s*)?(\d+(?:\.\d+)?)\s*(day|days|d|week|weeks|wk|w|month|months|mo)?$/i);
-    if (!m) return null;
-    const n = Number(m[1]);
-    if (!Number.isFinite(n) || n <= 0) return null;
-    const u = (m[2] ?? 'day').toLowerCase();
-    return u.startsWith('w') ? n * 7 : u.startsWith('mo') ? n * 30 : n;
-  }
-  const isPrn = $derived(/prn|as needed/i.test(rx.frequency));
-  // Normalize the dose to dispensable units: a mg dose on a medicine
-  // with a known strength converts to tablets ("1,000 mg → 2 tablets"),
-  // so quantity maths and the printed slip agree.
-  const normalizedDose = $derived.by(() => {
-    const raw = rx.dose.trim();
-    if (!raw) return { amount: '', unit: rx.doseUnit };
-    const mgInText = raw.match(/^([\d.]+)\s*mg$/i);
-    if (mgInText && selectedMed?.strength_mg) {
-      const units = Math.round((Number(mgInText[1]) / selectedMed.strength_mg) * 100) / 100;
-      return { amount: String(units), unit: unitForMed(selectedMed) };
-    }
-    if (!Number.isFinite(Number(raw))) return { amount: raw, unit: '' };
-    if (rx.doseUnit === 'mg' && selectedMed?.strength_mg) {
-      const units = Math.round((Number(raw) / selectedMed.strength_mg) * 100) / 100;
-      return { amount: String(units), unit: unitForMed(selectedMed) };
-    }
-    return { amount: raw, unit: rx.doseUnit };
-  });
-  // "1,000 mg" typed in the dose box (or unit mg) reads back as tablets.
-  const doseConversionHint = $derived.by(() => {
-    if (!selectedMed?.strength_mg) return null;
-    const raw = rx.dose.trim();
-    const m = raw.match(/^([\d.]+)\s*mg$/i);
-    const mg = m ? Number(m[1]) : rx.doseUnit === 'mg' ? Number(raw) : null;
-    if (mg == null || !Number.isFinite(mg) || mg <= 0) return null;
-    const units = Math.round((mg / selectedMed.strength_mg) * 100) / 100;
-    return `= ${units} ${pluralUnit(unitForMed(selectedMed))} (${mg.toLocaleString('en-US')} mg)`;
-  });
-  const qtyUnit = $derived(normalizedDose.unit || rx.doseUnit);
-  const suggestedQty = $derived.by(() => {
-    const days = durationDays(rx.duration);
-    const perDose = Number(normalizedDose.amount) || 1;
-    const perDay = isPrn ? Number(rx.maxPerDay) || null : dosesPerDay(rx.frequency);
-    if (!days || !perDay) return null;
-    return Math.ceil(perDose * perDay * days);
-  });
-  // Quantity is never silently overwritten: the clinician explicitly
-  // applies a sourced dose or the calculated dispense quantity via the
-  // "Use this" control, so a medicine change cannot lose a typed value
-  // or make the suggestion button vanish.
-  let qtyPinned = $state(false);
-  let qtyEditable = $state(false);
-
-  // Friendly single-select chips over the free-text Rx fields: clicking
-  // a chip fills the input, but the input (and datalists) stay editable
-  // for anything the chips don't cover ("BD after food", "every 4h").
-  const FREQ_CHIPS = [
-    { value: 'OD', label: 'Once daily' },
-    { value: 'BD', label: 'Twice daily' },
-    { value: 'TDS', label: 'Three times daily' },
-    { value: 'QDS', label: 'Four times daily' },
-    { value: 'q6h', label: 'Every 6 hours' },
-    { value: 'q8h', label: 'Every 8 hours' },
-    { value: 'Nocte', label: 'At night' },
-    { value: 'STAT', label: 'Stat' },
-    { value: 'PRN', label: 'As needed' },
-  ];
-  const ROUTE_CHIPS = [
-    { value: 'oral', label: 'Oral' },
-    { value: 'IV', label: 'IV' },
-    { value: 'IM', label: 'IM' },
-    { value: 'SC', label: 'SC' },
-    { value: 'topical', label: 'Topical' },
-  ];
-  const DURATION_CHIPS = ['1 day', '3 days', '5 days', '7 days', '2 weeks', '1 month'];
-  const INSTRUCTION_CHIPS = ['After food', 'Before food', 'At night', 'When in pain'];
-  // Custom (non-chip) frequency/duration/route values live in "More
-  // details" — open it automatically when any are present.
-  const rxHasCustomDetails = $derived(Boolean(
-    (rx.frequency && !FREQ_CHIPS.some((f) => f.value === rx.frequency)) ||
-    (rx.duration && !DURATION_CHIPS.includes(rx.duration)) ||
-    (rx.route && !ROUTE_CHIPS.some((r) => r.value === rx.route)),
-  ));
 
   // Diagnosis-driven suggestions come from curated order sets grounded in
   // ICD-11/ICD-10, LOINC and sourced dose templates. Unpriced entries are
@@ -795,66 +643,11 @@ import { Badge } from '../lib/components/ui/badge/index.js';
   // facility prices or stocks them; submission still warns on zero stock.
   const activeSets = $derived(detail ? matchOrderSets(detail.diagnoses) : []);
   const resolveLab = (loinc: string) => resolveOrderSetLab(loinc, labTests);
-  const resolveMed = (spec: Parameters<typeof resolveOrderSetMed>[0]) => resolveOrderSetMed(spec, medicines);
-
   let dismissedSets = $state<string[]>([]);
   $effect(() => {
     void store.encounterId;
     dismissedSets = [];
   });
-
-  // Sourced dose suggestion for the currently selected medicine. The
-  // query key includes the whole clinical context so switching medicine,
-  // age, weight or diagnoses can never paint a stale suggestion.
-  const latestWeightKg = $derived(detail?.vitals.at(-1)?.weight ?? null);
-  const patientAgeMonths = $derived.by(() => {
-    const dob = store.patient?.date_of_birth;
-    if (!dob) return null;
-    const ms = Date.now() - new Date(dob).getTime();
-    return Number.isFinite(ms) ? Math.max(0, Math.floor(ms / (30.4375 * 86_400_000))) : null;
-  });
-  const diagnosisCodes = $derived(
-    (detail?.diagnoses ?? []).map((d) => d.icd10_code ?? '').filter(Boolean),
-  );
-  const doseQuery = createQuery(() => ({
-    queryKey: ['dose-suggest', rx.medicine_id, latestWeightKg, patientAgeMonths, diagnosisCodes.join(',')],
-    queryFn: () => suggestDose({
-      medicineId: rx.medicine_id,
-      weightKg: latestWeightKg,
-      ageMonths: patientAgeMonths,
-      icd10: diagnosisCodes,
-    }),
-    enabled: !!rx.medicine_id,
-    staleTime: 60_000,
-  }));
-  const doseSuggestion = $derived<DoseSuggestion | null>(doseQuery.data ?? null);
-  const doseKey = $derived(doseSuggestion
-    ? `${rx.medicine_id}|${doseSuggestion.dose_text}|${doseSuggestion.frequency}|${doseSuggestion.duration_text}|${doseSuggestion.quantity ?? ''}`
-    : '');
-
-  function applyDoseSuggestion(s: DoseSuggestion) {
-    const doseAmount = s.dose_amount != null
-      ? String(s.dose_amount)
-      : (s.dose_text.match(/^([\d.]+)/)?.[1] ?? '');
-    const suggestedUnit = s.dose_unit ?? '';
-    const doseUnit = (DOSE_UNITS as readonly string[]).includes(suggestedUnit)
-      ? suggestedUnit
-      : unitForMed(selectedMed ?? { unit: '', dosage_form: null });
-    rx = {
-      ...rx,
-      dose: doseAmount,
-      doseUnit,
-      route: s.route || rx.route,
-      frequency: s.frequency || rx.frequency,
-      duration: s.duration_text || rx.duration,
-      quantity: s.quantity != null ? String(s.quantity) : rx.quantity,
-      instructions: s.instructions || rx.instructions,
-    };
-    appliedDoseKey = doseKey;
-    qtyPinned = true;
-    qtyEditable = false;
-    requestAnimationFrame(() => document.getElementById('co-dose')?.focus());
-  }
 
   // Soft safety nudges for the prescription form.
   const allergyMatch = $derived.by(() => {
@@ -867,19 +660,9 @@ import { Badge } from '../lib/components/ui/badge/index.js';
     return hit ? allergies : null;
   });
 
-  function appendInstruction(text: string) {
-    const cur = rx.instructions.trim();
-    const sep = !cur ? '' : /[.,;]\s*$/.test(cur) ? ' ' : ', ';
-    rx = { ...rx, instructions: cur + sep + text };
-  }
-
-
   function clearMed() {
     medSearch.invalidate();
     rx = { ...blankRx() };
-    appliedDoseKey = '';
-    qtyPinned = false;
-    qtyEditable = false;
     requestAnimationFrame(() => document.getElementById('co-medicine')?.focus());
   }
 
@@ -893,14 +676,17 @@ import { Badge } from '../lib/components/ui/badge/index.js';
     });
   }
 
-  // Stage the form line into the basket (or save it back over the line
-  // being edited). The basket is then sent to pharmacy as one prescription.
+  // Add the filled line to the basket; the basket is then sent to
+  // pharmacy as one prescription. To fix a staged line, remove it and
+  // add it again.
   function submitPrescription(ev: SubmitEvent) {
     ev.preventDefault();
     if (detail && detail.encounter.status !== 'IN_PROGRESS') return showToast('Encounter is closed', 'err');
     if (!rx.medicine_id) return showToast('Pick a medicine', 'err');
-    if (!rx.frequency.trim()) return showToast('Pick how often it is taken', 'err');
-    if (!rx.duration.trim()) return showToast('Pick how long it is taken', 'err');
+    if (!rx.dose.trim()) return showToast('Enter the dose', 'err');
+    if (!rx.route.trim()) return showToast('Enter the route', 'err');
+    if (!rx.frequency.trim()) return showToast('Enter how often it is taken', 'err');
+    if (!rx.duration.trim()) return showToast('Enter how long it is taken', 'err');
     const qty = Number(rx.quantity);
     if (!Number.isInteger(qty) || qty <= 0) return showToast('Quantity must be a whole number above 0', 'err');
     if (selectedMed?.quantity_remaining === 0) {
@@ -909,60 +695,19 @@ import { Badge } from '../lib/components/ui/badge/index.js';
     const line: RxLine = {
       medicine_id: rx.medicine_id,
       medicine_name: selectedMed?.name ?? medName(rx.medicine_id),
-      dose: rx.dose.trim() ? `${normalizedDose.amount} ${normalizedDose.unit}`.trim() : '',
-      route: rx.route,
-      frequency: rx.frequency,
-      duration: rx.duration,
+      dose: rx.dose.trim(),
+      route: rx.route.trim(),
+      frequency: rx.frequency.trim(),
+      duration: rx.duration.trim(),
       quantity: rx.quantity,
-      instructions: rx.instructions,
     };
-    stagedRxLines =
-      editingRxIndex === null ? [...stagedRxLines, line] : stagedRxLines.map((l, i) => (i === editingRxIndex ? line : l));
-    editingRxIndex = null;
+    stagedRxLines = [...stagedRxLines, line];
     rx = blankRx();
-    appliedDoseKey = '';
-    qtyPinned = false;
-    qtyEditable = false;
-    requestAnimationFrame(() => document.getElementById('co-medicine')?.focus());
-  }
-
-  function editRxLine(idx: number) {
-    const line = stagedRxLines[idx];
-    if (!line || editingRxIndex !== null) return;
-    editingRxIndex = idx;
-    const parsedDose = parseDose(line.dose);
-    rx = {
-      medicine_id: line.medicine_id,
-      dose: parsedDose.amount,
-      doseUnit: parsedDose.unit,
-      route: line.route,
-      frequency: line.frequency,
-      duration: line.duration,
-      quantity: line.quantity,
-      instructions: line.instructions,
-      maxPerDay: '',
-    };
-    appliedDoseKey = '';
-    qtyPinned = true;
-    qtyEditable = true;
-    requestAnimationFrame(() => document.getElementById('co-dose')?.focus());
-  }
-
-  function cancelEditRxLine() {
-    editingRxIndex = null;
-    rx = blankRx();
-    qtyPinned = false;
     requestAnimationFrame(() => document.getElementById('co-medicine')?.focus());
   }
 
   function removeRxLine(idx: number) {
     stagedRxLines = stagedRxLines.filter((_, i) => i !== idx);
-    if (editingRxIndex === idx) {
-      editingRxIndex = null;
-      rx = blankRx();
-    } else if (editingRxIndex !== null && idx < editingRxIndex) {
-      editingRxIndex -= 1;
-    }
   }
 
   // Send the whole basket as ONE multi-item prescription. Printing is
@@ -979,14 +724,13 @@ import { Badge } from '../lib/components/ui/badge/index.js';
           frequency: l.frequency,
           duration: l.duration,
           quantity: Number(l.quantity),
-          instructions: l.instructions || null,
+          instructions: null,
         })),
       });
       showToast(
         `Prescription ${created.prescription_number} sent to pharmacy (${lines.length} medicine${lines.length === 1 ? '' : 's'})`,
       );
       stagedRxLines = [];
-      editingRxIndex = null;
       rx = blankRx();
       await loadDetail(store.encounterId);
     } catch (e) {
@@ -1425,14 +1169,11 @@ import { Badge } from '../lib/components/ui/badge/index.js';
             </div>
             <ul class="space-y-1.5 text-sm">
               {#each stagedRxLines as line, i (i)}
-                <li class="flex flex-wrap items-center gap-2 {i === editingRxIndex ? 'rounded bg-accent px-1' : ''}">
+                <li class="flex flex-wrap items-center gap-2">
                   <span class="min-w-0 flex-1">
-                    <strong>{line.medicine_name}</strong> {line.dose} · {line.frequency} · {line.duration} · qty {line.quantity}
-                    {#if line.instructions}<span class="text-muted-foreground block text-xs">{line.instructions}</span>{/if}
+                    <strong>{line.medicine_name}</strong> {line.dose} · {line.route} · {line.frequency} · {line.duration} · qty {line.quantity}
                   </span>
-                  {#if i === editingRxIndex}<Badge variant="outline">Editing</Badge>{/if}
-                  <Button variant="secondary" class="min-h-8" disabled={editingRxIndex !== null || readOnly} onclick={() => editRxLine(i)}>Edit</Button>
-                  <Button variant="secondary" type="button" class="min-h-8 min-w-8 px-2" aria-label={`Remove ${line.medicine_name}`} disabled={editingRxIndex !== null || readOnly} onclick={() => removeRxLine(i)}><X size={16} aria-hidden="true" /></Button>
+                  <Button variant="secondary" type="button" class="min-h-8 min-w-8 px-2" aria-label={`Remove ${line.medicine_name}`} disabled={readOnly} onclick={() => removeRxLine(i)}><X size={16} aria-hidden="true" /></Button>
                 </li>
               {/each}
             </ul>
@@ -1440,43 +1181,6 @@ import { Badge } from '../lib/components/ui/badge/index.js';
               <Pill size={14} aria-hidden="true" /> Send to pharmacy ({stagedRxLines.length} medicine{stagedRxLines.length === 1 ? '' : 's'})
             </Button>
           </div>
-        {/if}
-        {#if editingRxIndex !== null}
-          <p class="mb-2 text-sm" role="status">Editing line {editingRxIndex + 1} in the basket above — Save line changes below, or Cancel editing.</p>
-        {/if}
-        {#if !readOnly && activeSets.some((s) => !dismissedSets.includes(s.id) && s.meds.some((m) => resolveMed(m)))}
-          <div class="mb-3 rounded-lg border border-border p-2">
-            <p class="mb-1 block text-[11px] font-semibold uppercase tracking-[0.04em] text-muted-foreground">Suggested for your diagnoses — tap a medicine, then Use this below</p>
-            {#each activeSets.filter((s) => !dismissedSets.includes(s.id)) as set (set.id)}
-              <div class="mt-1.5 flex flex-wrap items-center gap-1.5">
-                <span class="text-sm font-medium">{set.label}:</span>
-                {#each set.meds as spec (spec.ingredientId)}
-                  {@const med = resolveMed(spec)}
-                  {#if med}
-                    <button
-                      type="button"
-                      title={spec.note ?? set.source}
-                      class="rounded-full border border-border min-h-7 px-3 text-xs hover:bg-secondary {rx.medicine_id === med.id ? 'bg-accent font-semibold' : ''}"
-                      aria-label={`Select ${med.name} from ${set.label} order set`}
-                      onclick={() => chooseMedWithDefaults({ id: med.id })}
-                    >
-                      {med.name}{#if !(med.selling_price > 0)} <span class="text-muted-foreground">(no price)</span>{/if}
-                    </button>
-                  {/if}
-                {/each}
-                <Button variant="secondary" type="button" class="min-h-8 min-w-8 ml-auto px-2" aria-label={`Hide ${set.label} suggestions`} onclick={() => (dismissedSets = [...dismissedSets, set.id])}>
-                  <X size={13} aria-hidden="true" />
-                </Button>
-              </div>
-            {/each}
-          </div>
-        {/if}
-        {#if !readOnly && dismissedSets.filter((id) => activeSets.some((s) => s.id === id)).length}
-          <p class="text-muted-foreground mb-2 text-xs">
-            Hidden: {#each dismissedSets.filter((id) => activeSets.some((s) => s.id === id)) as id (id)}
-              <button type="button" class="mr-2 underline" onclick={() => (dismissedSets = dismissedSets.filter((x) => x !== id))}>Show {activeSets.find((s) => s.id === id)?.label}</button>
-            {/each}
-          </p>
         {/if}
         {#if !readOnly}
         <form class="space-y-2" onsubmit={submitPrescription}>
@@ -1509,138 +1213,24 @@ import { Badge } from '../lib/components/ui/badge/index.js';
               <TriangleAlert size={14} aria-hidden="true" /> Possible allergy match ({allergyMatch}) — check before prescribing {selectedMed?.name}.
             </p>
           {/if}
-          {#if rx.medicine_id && detail && detail.diagnoses.length === 0}
-            <p class="flex items-center gap-1 text-sm text-warning" role="status">
-              <TriangleAlert size={14} aria-hidden="true" /> No diagnosis captured yet for this visit.
-            </p>
-          {/if}
-          {#if doseSuggestion}
-            <div class="rounded-lg border border-primary/30 bg-accent/20 p-2 text-xs" aria-label="Suggested dose">
-              <div class="flex flex-wrap items-center gap-2">
-                <span class="font-semibold">Suggested for {selectedMed?.name ?? 'this medicine'}</span>
-                {#if doseSuggestion.aware_class}<Badge variant="outline">{doseSuggestion.aware_class}</Badge>{/if}
-                <Button type="button" size="sm" class="min-h-7 ml-auto" onclick={() => doseSuggestion && applyDoseSuggestion(doseSuggestion)}>
-                  {appliedDoseKey === doseKey ? 'Applied ✓ · Use this again' : 'Use this'}
-                </Button>
-              </div>
-              <p class="mt-1 font-medium">{doseSuggestion.dose_text} · {doseSuggestion.frequency} · {doseSuggestion.duration_text}{doseSuggestion.quantity != null ? ` · qty ${doseSuggestion.quantity}` : ''}</p>
-              <p class="text-muted-foreground">{doseSuggestion.indication}{doseSuggestion.calculation ? ` · ${doseSuggestion.calculation}` : ''}</p>
-              {#if doseSuggestion.warnings.length}
-                <p class="mt-1 flex items-center gap-1 font-semibold text-destructive"><TriangleAlert size={13} aria-hidden="true" /> {doseSuggestion.warnings.join(' · ')}</p>
-              {/if}
-              <details class="mt-1">
-                <summary class="text-muted-foreground cursor-pointer">Why this suggestion?</summary>
-                <p class="mt-0.5">Source: {doseSuggestion.source || 'Sourced dose rule'}{latestWeightKg != null ? ` · weight ${latestWeightKg} kg` : ''}{patientAgeMonths != null ? ` · age ${patientAgeMonths} mo` : ''}</p>
-              </details>
-            </div>
-          {/if}
           <div class="grid grid-cols-1 @md:grid-cols-3 gap-2">
             <Field label="Dose" forId="co-dose" required>
-              <div class="flex items-center gap-1.5">
-                <Input id="co-dose" class="min-h-8 min-w-0 flex-1" required inputmode="decimal" bind:value={rx.dose} placeholder="1" />
-                <span class="text-muted-foreground shrink-0 text-sm">{pluralUnit(rx.doseUnit)}</span>
-              </div>
-              {#if doseConversionHint}
-                <span class="text-muted-foreground mt-1 block text-xs">{doseConversionHint}</span>
-              {:else if selectedMed?.strength}
-                <span class="text-muted-foreground mt-1 block text-xs">{selectedMed.strength} each</span>
-              {/if}
-              {#if selectedMed?.strength_mg && rx.doseUnit !== 'mg' && !/mg$/i.test(rx.dose.trim()) && Number(rx.dose) >= 20}
-                <span class="mt-1 block text-xs text-warning">That's {rx.dose} {pluralUnit(rx.doseUnit)} per dose — if you meant mg, set the dose unit to mg under More details.</span>
-              {/if}
+              <Input id="co-dose" class="min-h-8" required bind:value={rx.dose} placeholder="e.g. 1 tablet, 500 mg" />
             </Field>
-            <Field label="How often" required>
-              <div class="flex flex-wrap gap-1">
-                {#each FREQ_CHIPS as f (f.value)}
-                  <button type="button" class="rounded-full border border-border min-h-7 px-3 text-xs hover:bg-secondary {rx.frequency === f.value ? 'bg-accent font-semibold' : ''}" onclick={() => (rx.frequency = f.value)}>{f.label}</button>
-                {/each}
-              </div>
-              {#if rx.frequency && !FREQ_CHIPS.some((f) => f.value === rx.frequency)}
-                <span class="text-muted-foreground mt-1 block text-xs">Using “{rx.frequency}”</span>
-              {/if}
+            <Field label="Route" forId="co-route" required>
+              <Input id="co-route" class="min-h-8" required bind:value={rx.route} placeholder="oral" />
             </Field>
-            {#if isPrn}
-              <Field label="Max doses per day" forId="co-max-per-day" hint="Sizes the dispense for as-needed medicines.">
-                <Input id="co-max-per-day" class="min-h-8" inputmode="numeric" bind:value={rx.maxPerDay} placeholder="4" />
-              </Field>
-            {/if}
-            <Field label="For how long" required>
-              <div class="flex flex-wrap gap-1">
-                {#each DURATION_CHIPS as d (d)}
-                  <button type="button" class="rounded-full border border-border min-h-7 px-3 text-xs hover:bg-secondary {rx.duration === d ? 'bg-accent font-semibold' : ''}" onclick={() => (rx.duration = d)}>{d}</button>
-                {/each}
-              </div>
-              {#if rx.duration && !DURATION_CHIPS.includes(rx.duration)}
-                <span class="text-muted-foreground mt-1 block text-xs">Using “{rx.duration}”</span>
-              {/if}
+            <Field label="How often" forId="co-frequency" required>
+              <Input id="co-frequency" class="min-h-8" required bind:value={rx.frequency} placeholder="e.g. BD, TDS, every 6 hours" />
             </Field>
-            <Field label="Quantity to dispense" forId="co-quantity" required hint="Auto-calculated — edit if needed">
-              <div class="flex items-center gap-1">
-                <Input id="co-quantity" class="min-h-8 font-mono" type="text" inputmode="numeric" required bind:value={rx.quantity} oninput={() => (qtyPinned = true)} />
-                <span class="text-muted-foreground shrink-0 text-xs">{pluralUnit(qtyUnit)}</span>
-              </div>
-              {#if suggestedQty != null && Number(rx.quantity) !== suggestedQty}
-                <button type="button" class="mt-1 rounded-full border border-border min-h-7 px-3 text-xs hover:bg-secondary" onclick={() => { qtyPinned = true; qtyEditable = false; rx.quantity = String(suggestedQty); }}>
-                  Use calculated {suggestedQty}
-                </button>
-              {:else if suggestedQty != null}
-                <p class="text-muted-foreground mt-1 text-xs">Calculated: {suggestedQty}</p>
-              {/if}
+            <Field label="For how long" forId="co-duration" required>
+              <Input id="co-duration" class="min-h-8" required bind:value={rx.duration} placeholder="e.g. 3 days" />
+            </Field>
+            <Field label="Quantity" forId="co-quantity" required>
+              <Input id="co-quantity" class="min-h-8 font-mono" type="text" inputmode="numeric" required bind:value={rx.quantity} />
             </Field>
           </div>
-          <details class="mt-1" open={Boolean(editingRxIndex) || rxHasCustomDetails}>
-            <summary class="text-muted-foreground cursor-pointer text-xs">More details (custom frequency or duration, dose unit, route, instructions)</summary>
-            <div class="mt-2 grid grid-cols-1 @md:grid-cols-3 gap-2">
-              <Field label="Frequency (custom)" forId="co-frequency">
-                <Input id="co-frequency" class="min-h-8" list="rx-freq-list" bind:value={rx.frequency} placeholder="BD" />
-              </Field>
-              <Field label="Duration (custom)" forId="co-duration">
-                <Input id="co-duration" class="min-h-8" bind:value={rx.duration} placeholder="3 days" />
-              </Field>
-              <Field label="Dose unit">
-                <Select.Root type="single" bind:value={rx.doseUnit}>
-                  <Select.Trigger aria-label="Dose unit" class="w-full">
-                    <Select.Value placeholder="— select —" />
-                  </Select.Trigger>
-                  <Select.Portal>
-                    <Select.Content>
-                      <Select.Group>
-                        {#each DOSE_UNITS.map((u) => ({ value: u, label: pluralUnit(u) })) as opt (opt.value)}
-                          <Select.Item value={opt.value} label={opt.label}>{opt.label}</Select.Item>
-                        {/each}
-                      </Select.Group>
-                    </Select.Content>
-                  </Select.Portal>
-                </Select.Root>
-              </Field>
-              <datalist id="rx-freq-list">
-                {#each FREQ_CHIPS as f (f.value)}<option value={f.value}>{f.label}</option>{/each}
-              </datalist>
-              <Field label="Route" forId="co-route">
-                <Input id="co-route" class="min-h-8" list="rx-route-list" bind:value={rx.route} />
-                <div class="mt-1 flex flex-wrap gap-1">
-                  {#each ROUTE_CHIPS as r (r.value)}
-                    <button type="button" class="rounded-full border border-border min-h-7 px-3 text-xs hover:bg-secondary {rx.route === r.value ? 'bg-accent font-semibold' : ''}" onclick={() => (rx.route = r.value)}>{r.label}</button>
-                  {/each}
-                </div>
-              </Field>
-              <datalist id="rx-route-list">
-                {#each ROUTE_CHIPS as r (r.value)}<option value={r.value}></option>{/each}
-              </datalist>
-              <Field label="Instructions" forId="co-instructions">
-                <Input id="co-instructions" class="min-h-8" bind:value={rx.instructions} />
-                <div class="mt-1 flex flex-wrap gap-1">
-                  {#each INSTRUCTION_CHIPS as chip (chip)}
-                    <button type="button" class="rounded-full border border-border min-h-7 px-3 text-xs hover:bg-secondary" onclick={() => appendInstruction(chip)}>{chip}</button>
-                  {/each}
-                </div>
-              </Field>
-            </div>
-          </details>
-          <div class="flex flex-wrap gap-2">
-            <Button type="submit" value="add" variant="default" class="min-h-8"><Pill size={14} aria-hidden="true" /> {editingRxIndex !== null ? 'Save line changes' : 'Add to prescription'}</Button>
-            {#if editingRxIndex !== null}<Button variant="secondary" type="button" class="min-h-8" onclick={cancelEditRxLine}>Cancel editing</Button>{/if}
-          </div>
+          <Button type="submit" variant="default" class="min-h-8"><Pill size={14} aria-hidden="true" /> Add to prescription</Button>
         </form>
         {:else}
           <p class="text-muted-foreground text-sm" role="status">Encounter closed — prescriptions are read-only.</p>
@@ -1811,10 +1401,7 @@ import { Badge } from '../lib/components/ui/badge/index.js';
             variant="destructive"
             onclick={() => {
               stagedRxLines = [];
-              editingRxIndex = null;
               rx = blankRx();
-              qtyPinned = false;
-              qtyEditable = false;
               if (store.encounterId) localStorage.removeItem(`rx-lines-draft-${store.encounterId}`);
               clearRxConfirmOpen = false;
             }}>Clear basket</AlertDialog.Action
