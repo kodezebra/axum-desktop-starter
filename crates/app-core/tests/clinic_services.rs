@@ -1590,15 +1590,7 @@ fn undated_and_auto_batch_receipts_follow_fefo_and_reference_search_works() {
         }
     };
 
-    // Undated receipt for a tracked medicine needs the explicit flag.
-    assert!(c
-        .pharmacy
-        .receive_stock(
-            recv(tracked.id, "B1", false, None, false, 100, 301, 10),
-            &actor
-        )
-        .is_err());
-    // Neither batch nor auto-batch is an error too.
+    // Neither batch nor auto-batch is still an error.
     assert!(c
         .pharmacy
         .receive_stock(
@@ -1616,16 +1608,28 @@ fn undated_and_auto_batch_receipts_follow_fefo_and_reference_search_works() {
         )
         .is_err());
 
-    // Auto batches: short internal numbers, unique and sequential.
+    // Undated receipts for a tracked medicine need no explicit flag;
+    // auto batches are short internal numbers, unique and sequential.
     let auto1 = c
         .pharmacy
-        .receive_stock(recv(tracked.id, "", true, None, true, 100, 301, 10), &actor)
+        .receive_stock(recv(tracked.id, "", true, None, false, 100, 301, 10), &actor)
         .unwrap();
     let auto2 = c
         .pharmacy
-        .receive_stock(recv(tracked.id, "", true, None, true, 110, 302, 5), &actor)
+        .receive_stock(recv(tracked.id, "", true, None, false, 110, 302, 5), &actor)
         .unwrap();
     assert_eq!(auto1.expiry_date, None);
+    let db = svc.db();
+    let conn = db.lock().unwrap();
+    let reason: Option<String> = conn
+        .query_row(
+            "SELECT reason FROM stock_movements WHERE batch_id = ?1",
+            [auto1.id.to_string()],
+            |row| row.get(0),
+        )
+        .unwrap();
+    assert_eq!(reason.as_deref(), Some("NO_EXPIRY_DATE_GIVEN"));
+    drop(conn);
     let seq = |b: &str| b.strip_prefix("RCV").unwrap().parse::<i64>().unwrap();
     assert_eq!(auto1.batch_number.len(), 7);
     assert_eq!(seq(&auto2.batch_number), seq(&auto1.batch_number) + 1);
@@ -1763,14 +1767,14 @@ fn bulk_receipt_is_atomic_and_idempotent() {
         .receive_stock_bulk(bulk(vec![]), &actor, None)
         .is_err());
 
-    // One bad line (line 2: tracked medicine, no expiry, no flag)
+    // One bad line (line 2: zero quantity, and no batch number)
     // rolls the whole receipt back — line 1 must not land.
     let err = c
         .pharmacy
         .receive_stock_bulk(
             bulk(vec![
                 line("B1", false, Some("2028-01-01"), false, 10),
-                line("B2", false, None, false, 5),
+                line("", false, None, false, 0),
             ]),
             &actor,
             None,

@@ -29,12 +29,10 @@
   let discardEdit = $state(false);
   let discardImport = $state(false);
   import * as ToggleGroup from '../../lib/components/ui/toggle-group/index.js';
-  import * as Select from '../../lib/components/ui/select/index.js';
   import CommandPicker, { type CommandOption } from '../../lib/components/CommandPicker.svelte';
   import { createPickerSearch } from '../../lib/pickerSearch.svelte';
   import { Badge } from '../../lib/components/ui/badge/index.js';
   import { createMutation } from '@tanstack/svelte-query';
-  import { EXP_MONTHS, EXP_YEARS, expiryDateFromMonthYear } from './pharmacyHelpers';
   import { Textarea } from '../../lib/components/ui/textarea/index.js';
   import { Checkbox } from '../../lib/components/ui/checkbox/index.js';
 
@@ -171,8 +169,7 @@
   let restockQty = $state('1');
   let restockSelling = $state('');
   let restockPurchase = $state('0');
-  let restockMonth = $state('');
-  let restockYear = $state('');
+  let restockExpiry = $state('');
   let restockMoreOpen = $state(false);
   let restockKey = $state(uuid());
 
@@ -181,8 +178,7 @@
     restockQty = '1';
     restockSelling = String(m.selling_price);
     restockPurchase = m.last_purchase_price != null ? String(m.last_purchase_price) : '0';
-    restockMonth = '';
-    restockYear = '';
+    restockExpiry = '';
     restockMoreOpen = false;
     restockKey = uuid();
     restockOpen = true;
@@ -198,10 +194,7 @@
     if (!Number.isInteger(qty) || qty <= 0) return showToast('Quantity must be a whole number above 0', 'err');
     if (!Number.isInteger(selling) || selling <= 0) return showToast('Selling price must be above UGX 0', 'err');
     if (!Number.isInteger(purchase) || purchase < 0) return showToast('Purchase price must be 0 or more', 'err');
-    const expiryDate = m.track_expiry ? expiryDateFromMonthYear(restockMonth, restockYear) : '';
-    if (m.track_expiry && !expiryDate) {
-      return showToast('Enter the expiry month and year printed on the pack', 'err');
-    }
+    const expiryDate = restockExpiry.trim();
     restocking = true;
     try {
       if (selling !== m.selling_price) {
@@ -215,7 +208,6 @@
               batch_number: '',
               auto_batch_number: true,
               expiry_date: expiryDate || null,
-              no_expiry_on_pack: false,
               purchase_price: purchase,
               selling_price: selling,
               quantity: qty,
@@ -744,54 +736,9 @@
       </p>
       <Field label="Quantity" forId="qr-quantity" required><Input id="qr-quantity" class="min-h-8" type="text" inputmode="numeric" required bind:value={restockQty} /></Field>
       <Field label="Selling price (UGX)" forId="qr-selling" required hint="Also updates the medicine's catalogue price"><Input id="qr-selling" class="min-h-8" type="text" inputmode="numeric" required bind:value={restockSelling} /></Field>
-      {#if restockFor.track_expiry}
-        <div class="@sm:col-span-2">
-          <p class="mb-1 block text-[11px] font-semibold uppercase tracking-[0.04em] text-muted-foreground">Expiry (month &amp; year on the pack)</p>
-          <div class="grid grid-cols-2 gap-2">
-            <Select.Root
-              type="single"
-              value={restockMonth === '' ? '__empty__' : restockMonth}
-              onValueChange={(v) => {
-                restockMonth = v === '__empty__' ? '' : v;
-              }}
-            >
-              <Select.Trigger aria-label="Restock expiry month" class="min-h-8 w-full">
-                <Select.Value placeholder="Month" />
-              </Select.Trigger>
-              <Select.Portal>
-                <Select.Content>
-                  <Select.Group>
-                    {#each [{ value: '', label: 'Month' }, ...EXP_MONTHS] as opt (opt.value)}
-                      <Select.Item value={opt.value === '' ? '__empty__' : opt.value} label={opt.label}>{opt.label}</Select.Item>
-                    {/each}
-                  </Select.Group>
-                </Select.Content>
-              </Select.Portal>
-            </Select.Root>
-            <Select.Root
-              type="single"
-              value={restockYear === '' ? '__empty__' : restockYear}
-              onValueChange={(v) => {
-                restockYear = v === '__empty__' ? '' : v;
-              }}
-            >
-              <Select.Trigger aria-label="Restock expiry year" class="min-h-8 w-full">
-                <Select.Value placeholder="Year" />
-              </Select.Trigger>
-              <Select.Portal>
-                <Select.Content>
-                  <Select.Group>
-                    {#each [{ value: '', label: 'Year' }, ...EXP_YEARS] as opt (opt.value)}
-                      <Select.Item value={opt.value === '' ? '__empty__' : opt.value} label={opt.label}>{opt.label}</Select.Item>
-                    {/each}
-                  </Select.Group>
-                </Select.Content>
-              </Select.Portal>
-            </Select.Root>
-          </div>
-          {#if expiryDateFromMonthYear(restockMonth, restockYear)}<p class="mt-1 text-sm">Records <strong>{expiryDateFromMonthYear(restockMonth, restockYear)}</strong> (last day of the month)</p>{/if}
-        </div>
-      {/if}
+      <Field label="Expiry (optional)" forId="qr-expiry" hint="As printed on the pack: 12/2027 or 2027-12-31. Leave blank if there is no date." class="@sm:col-span-2">
+        <Input id="qr-expiry" class="min-h-8" type="text" placeholder="e.g. 12/2027" bind:value={restockExpiry} />
+      </Field>
       <details
         class="rounded-lg border border-border @sm:col-span-2"
         open={restockMoreOpen}
@@ -804,7 +751,6 @@
           </div>
         {/if}
       </details>
-      <p class="text-muted-foreground text-xs @sm:col-span-2">Packs with no expiry date, a printed batch number, or a delivery note: use the <strong>Receive stock</strong> tab instead.</p>
     </form>
   {/if}
       </div>
