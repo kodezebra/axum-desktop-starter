@@ -563,12 +563,13 @@ fn triage_vitals_are_adopted_when_the_clinician_starts_the_encounter() {
     assert!(row.vitals_summary.as_deref().unwrap().contains("Temp 38.5"));
     assert!(row.vitals_summary.as_deref().unwrap().contains("Pulse 110"));
 
-    // Re-triage appends a reading; it does not replace the first.
+    // Re-triage updates the untransferred reading in place (no
+    // duplicate rows adopted on start).
     c.visits
         .record_triage_vitals(
             queue.id,
             TriageVitalsInput {
-                chief_complaint: None,
+                chief_complaint: Some("fever two days".into()),
                 vitals: VitalsInput {
                     temperature: Some(37.0),
                     pulse: Some(80),
@@ -580,12 +581,13 @@ fn triage_vitals_are_adopted_when_the_clinician_starts_the_encounter() {
         .unwrap();
 
     // The clinician starts the visit: encounter born now, adopting
-    // both triage readings with their original times/recorder.
+    // the triage reading with its original identity.
     let encounter = c.visits.start_queue(queue.id, &actor).unwrap();
     let detail = c.clinical.detail(encounter.id).unwrap();
-    assert_eq!(detail.vitals.len(), 2);
+    assert_eq!(detail.vitals.len(), 1);
     assert_eq!(detail.vitals[0].id, first.id);
-    assert_eq!(detail.vitals[0].temperature, Some(38.5));
+    assert_eq!(detail.vitals[0].temperature, Some(37.0));
+    assert_eq!(detail.vitals[0].pulse, Some(80));
     assert_eq!(
         detail.vitals[0].recorded_by.as_deref(),
         Some(actor.as_str())
@@ -595,7 +597,7 @@ fn triage_vitals_are_adopted_when_the_clinician_starts_the_encounter() {
     // Start is one-shot: a retry cannot duplicate the adopted rows,
     // and triage is closed once the visit is with the clinician.
     assert!(c.visits.start_queue(queue.id, &actor).is_err());
-    assert_eq!(c.clinical.detail(encounter.id).unwrap().vitals.len(), 2);
+    assert_eq!(c.clinical.detail(encounter.id).unwrap().vitals.len(), 1);
     assert!(c
         .visits
         .record_triage_vitals(

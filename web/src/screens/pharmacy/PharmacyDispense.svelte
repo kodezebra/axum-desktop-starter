@@ -256,7 +256,11 @@ import { Badge } from '../../lib/components/ui/badge/index.js';
         <Badge variant={badgeVariant(selected.prescription.status)}>{selected.prescription.status}</Badge>
       </span>
     </div>
-    <div class="mb-2"><PatientVitalsStrip vitals={selectedVitals} /></div>
+    {#if selectedEncounterId}
+      <div class="mb-3">
+        <PatientVitalsStrip vitals={selectedVitals} loading={encounterQuery.isPending} />
+      </div>
+    {/if}
     {#if selected.allergies}
       <p class="mb-2 flex items-center gap-1.5 rounded-lg border border-destructive bg-accent px-3 py-2 text-sm font-semibold text-destructive"><TriangleAlert size={16} aria-hidden="true" /> Allergy: {selected.allergies} — check before dispensing</p>
     {/if}

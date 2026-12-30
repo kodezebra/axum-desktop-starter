@@ -591,12 +591,14 @@ import { Badge } from '../../lib/components/ui/badge/index.js';
     </span>
   </div>
 
-  <div class="mb-3 flex flex-wrap items-center gap-2">
+  <div class="mb-3 space-y-2">
     {#if encounterQuery.data?.patient}
       {@const p = encounterQuery.data.patient}
-      <span class="text-sm text-muted-foreground">{[patientAge(p.date_of_birth, p.dob_estimated), p.sex].filter(Boolean).join(' · ')}</span>
+      <p class="text-sm text-muted-foreground">{[patientAge(p.date_of_birth, p.dob_estimated), p.sex].filter(Boolean).join(' · ')}</p>
     {/if}
-    <PatientVitalsStrip vitals={patientVitals} />
+    {#if view.order.encounter_id}
+      <PatientVitalsStrip vitals={patientVitals} loading={encounterQuery.isPending} />
+    {/if}
   </div>
 
   {#if view.order.status === 'CANCELLED'}

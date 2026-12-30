@@ -241,6 +241,43 @@ pub fn insert_triage_vitals(conn: &Connection, v: &TriageVitals) -> Result<()> {
     Ok(())
 }
 
+pub fn update_triage_vitals(conn: &Connection, v: &TriageVitals) -> Result<()> {
+    conn.execute(
+        "UPDATE triage_vitals
+         SET chief_complaint = ?2,
+             recorded_by = ?3,
+             temperature = ?4,
+             blood_pressure_systolic = ?5,
+             blood_pressure_diastolic = ?6,
+             pulse = ?7,
+             respiratory_rate = ?8,
+             spo2 = ?9,
+             weight = ?10,
+             height = ?11,
+             blood_glucose = ?12,
+             pain_score = ?13,
+             recorded_at = ?14
+         WHERE id = ?1 AND encounter_id IS NULL",
+        params![
+            v.id.to_string(),
+            v.chief_complaint,
+            v.recorded_by,
+            v.temperature,
+            v.blood_pressure_systolic,
+            v.blood_pressure_diastolic,
+            v.pulse,
+            v.respiratory_rate,
+            v.spo2,
+            v.weight,
+            v.height,
+            v.blood_glucose,
+            v.pain_score,
+            v.recorded_at.to_rfc3339()
+        ],
+    )?;
+    Ok(())
+}
+
 pub fn list_triage_vitals(conn: &Connection, queue_id: Uuid) -> Result<Vec<TriageVitals>> {
     let mut stmt = conn.prepare_cached(&format!(
         "SELECT {TRIAGE_COLUMNS} FROM triage_vitals WHERE queue_id = ?1 ORDER BY recorded_at"
