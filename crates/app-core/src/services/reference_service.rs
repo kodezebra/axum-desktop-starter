@@ -1178,6 +1178,17 @@ fn local_code_for(standard: &StandardLab) -> String {
     standard.id.clone()
 }
 
+/// A component materialised for an enabled standard panel must be active,
+/// otherwise the panel cannot be ordered, edited, or saved again. Reused
+/// local rows are reactivated only in `reuse_existing` mode (panel parts).
+fn active_component(tx: &Connection, local: LabTest) -> Result<LabTest> {
+    if !local.is_active {
+        lab_repo::set_test_active(tx, local.id, true)?;
+        return lab_repo::require_test(tx, local.id);
+    }
+    Ok(local)
+}
+
 fn ensure_standard_lab_row(
     tx: &Connection,
     standard: &StandardLab,
@@ -1185,12 +1196,16 @@ fn ensure_standard_lab_row(
     reuse_existing: bool,
 ) -> Result<LabTest> {
     if let Some(local) = lab_repo::get_by_standard_ref(tx, &standard.id)? {
-        return Ok(local);
+        return if reuse_existing {
+            active_component(tx, local)
+        } else {
+            Ok(local)
+        };
     }
     let local_code = local_code_for(standard);
     if let Some(existing) = lab_repo::get_test_by_code(tx, &local_code)? {
         if reuse_existing {
-            return Ok(existing);
+            return active_component(tx, existing);
         }
         return Err(AppError::conflict(format!(
             "a local lab test already uses code '{local_code}'; rename or link it first"
@@ -1212,7 +1227,7 @@ fn ensure_standard_lab_row(
         {
             if reuse_existing {
                 if let Ok(uid) = uuid::Uuid::parse_str(&existing_id) {
-                    return lab_repo::require_test(tx, uid);
+                    return active_component(tx, lab_repo::require_test(tx, uid)?);
                 }
             }
             return Err(AppError::conflict(format!(

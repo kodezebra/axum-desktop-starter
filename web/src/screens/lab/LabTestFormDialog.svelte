@@ -129,7 +129,8 @@
         codedText = d.allowed_values.join('\n');
         codedNormal = [...d.normal_values];
         comment = d.plain_explanation ?? '';
-        parts = d.components.map((c) => ({
+        const archivedParts = d.components.filter((c) => !c.is_active);
+        parts = d.components.filter((c) => c.is_active).map((c) => ({
           key: c.id,
           name: c.display_name,
           existingId: c.id,
@@ -141,6 +142,9 @@
           codedText: c.allowed_values.join('\n'),
         }));
         partNameInput = '';
+        if (archivedParts.length) {
+          showToast(`${archivedParts.length} archived part${archivedParts.length > 1 ? 's' : ''} omitted — add active replacements before saving`, 'err');
+        }
         detailsOpen = Boolean(d.category || d.specimen_type || d.tube_type);
         preserved = {
           synonyms: d.synonyms,
@@ -177,6 +181,7 @@
       ? tests
           .filter(
             (t) =>
+              t.is_active &&
               !t.is_panel &&
               !parts.some((p) => p.existingId === t.id || p.name.toLowerCase() === t.display_name.toLowerCase()) &&
               t.display_name.toLowerCase().includes(partNameInput.trim().toLowerCase()),
@@ -186,6 +191,7 @@
   );
 
   function addPartFromTest(t: LabTest) {
+    if (!t.is_active || t.is_panel) return;
     if (parts.some((p) => p.existingId === t.id)) return;
     parts = [
       ...parts,
@@ -207,7 +213,7 @@
   function addTypedPart() {
     const name = partNameInput.trim();
     if (!name) return;
-    const ex = tests.find((t) => !t.is_panel && t.display_name.toLowerCase() === name.toLowerCase());
+    const ex = tests.find((t) => t.is_active && !t.is_panel && t.display_name.toLowerCase() === name.toLowerCase());
     if (ex) return addPartFromTest(ex);
     if (parts.some((p) => p.name.toLowerCase() === name.toLowerCase())) {
       partNameInput = '';
@@ -221,10 +227,14 @@
     const ids: string[] = [];
     for (const part of parts) {
       if (part.existingId) {
+        const current = tests.find((t) => t.id === part.existingId);
+        if (current && !current.is_active) {
+          throw new Error(`Part "${part.name}" is archived — remove it or choose an active test`);
+        }
         if (!ids.includes(part.existingId)) ids.push(part.existingId);
         continue;
       }
-      const existing = tests.find((t) => !t.is_panel && t.display_name.toLowerCase() === part.name.toLowerCase());
+      const existing = tests.find((t) => t.is_active && !t.is_panel && t.display_name.toLowerCase() === part.name.toLowerCase());
       if (existing) {
         if (!ids.includes(existing.id)) ids.push(existing.id);
         continue;

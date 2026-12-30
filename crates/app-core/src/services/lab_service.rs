@@ -79,7 +79,7 @@ impl LaboratoryService {
             let comp = lab_repo::require_test(conn, *id)?;
             if !comp.is_active {
                 return Err(AppError::validation(format!(
-                    "component test {} is inactive",
+                    "component test {} is archived — restore it or choose another part",
                     comp.display_name
                 )));
             }
