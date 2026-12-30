@@ -11,9 +11,9 @@ async function api(page: Page, method: string, path: string, body?: unknown) {
 }
 
 // Runs after smoke.spec.ts (shared throwaway DB). Verifies the curated
-// diagnosis-driven suggestions and the prescription "Use this" contract:
-// changing medicine must always offer a fresh, explicitly applied control
-// and never carry over dose/frequency from the previous drug.
+// diagnosis-driven medicine chips and the transparent quantity proposal:
+// chips fill editable fields, the proposal shows its formula, and
+// changing medicine never carries dose/frequency from the previous drug.
 test('prescription suggestions stay reactive when the medicine changes', async ({ page }) => {
   await page.goto('/');
   await page.setDefaultTimeout(20_000);
@@ -80,8 +80,9 @@ test('prescription suggestions stay reactive when the medicine changes', async (
   await page.getByRole('button', { name: '5 days' }).click();
   const useQty = page.getByRole('button', { name: /^Use \d+$/ });
   await expect(useQty).toBeVisible();
+  await expect(page.getByText(/Quantity calculation: 1 × 2\/day × 5 days = 10/)).toBeVisible();
   await useQty.click();
-  await expect(page.getByRole('button', { name: /Applied ✓ · Use \d+ again/ })).toBeVisible();
+  await expect(page.locator('#co-quantity')).toHaveValue('10');
 
   // Changing the medicine must reset carried-over fields and offer a
   // fresh "Use this" on the 2nd selection (never stuck in "Applied").
@@ -94,5 +95,5 @@ test('prescription suggestions stay reactive when the medicine changes', async (
   await page.getByRole('button', { name: '5 days' }).click();
   await expect(page.getByRole('button', { name: 'Use 10', exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Use 10', exact: true }).click();
-  await expect(page.getByRole('button', { name: 'Applied ✓ · Use 10 again' })).toBeVisible();
+  await expect(page.locator('#co-quantity')).toHaveValue('10');
 });
