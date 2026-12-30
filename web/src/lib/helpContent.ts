@@ -384,7 +384,7 @@ export const ARTICLES: HelpArticle[] = [
     roles: ['Reception', 'Clinician', 'Pharmacy', 'Billing', 'Laboratory', 'Administrator'],
     areas: ['patients'],
     intro: [
-      'Patients is the master list. Search by name or patient number at the top; the list shows sex, date of birth, phone and blood group. Selecting a patient pins them in the top bar for the other screens.',
+      'Patients is the master list. Search by name or patient number at the top; the list shows sex, age, phone and blood group. Selecting a patient pins them in the top bar for the other screens.',
       'Archiving hides a record from everyday lists without deleting it (history is preserved). Use "Show archived" to find and Restore archived patients.',
     ],
     steps: [

@@ -3,6 +3,7 @@
 // untouched; printing is the browser's own dialog (Save as PDF works
 // from there too).
 import { fmtDate, fmtDateOnly, getFacility, type FacilityProfile, type Patient } from './api';
+import { patientAge } from './patientAge';
 
 let facilityCache: FacilityProfile | null = null;
 
@@ -221,20 +222,6 @@ export function letterhead(rightLine: string, facility?: FacilityProfile | null)
     <div class="contacts">${contactLines.join('<br/>')}</div></div>
     <div class="sub">${escapeHtml(rightLine)}</div>
   </div>`;
-}
-
-/** Compact age for printed documents, derived from the date of birth
- * (age is never stored): months under 2 years, whole years after that,
- * prefixed with "~" when the date was estimated from a stated age. */
-export function patientAge(dateOfBirth: string | null | undefined, estimated?: boolean): string {
-  if (!dateOfBirth) return '';
-  const [year, month, day] = dateOfBirth.slice(0, 10).split('-').map(Number);
-  if (!year || !month || !day) return '';
-  const now = new Date();
-  let months = (now.getFullYear() - year) * 12 + (now.getMonth() + 1 - month);
-  if (now.getDate() < day) months -= 1;
-  if (months < 0) return '';
-  return `${estimated ? '~' : ''}${months < 24 ? `${months} mo` : `${Math.floor(months / 12)} yr`}`;
 }
 
 /** Long date on A4/A5, compact d/m/yyyy on thermal paper. Returns

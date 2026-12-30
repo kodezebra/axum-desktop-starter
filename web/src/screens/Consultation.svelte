@@ -48,6 +48,7 @@
 import { Badge } from '../lib/components/ui/badge/index.js';
   import PrintPreview from '../lib/components/PrintPreview.svelte';
   import { loadFacility, prescriptionBody } from '../lib/printReport';
+  import { patientAge } from '../lib/patientAge';
   import { createQuery, createMutation, useQueryClient } from '@tanstack/svelte-query';
   import { matchOrderSets, resolveOrderSetLab } from '../lib/orderSetMatch';
   import { Input } from '../lib/components/ui/input/index.js';
@@ -68,6 +69,7 @@ import { Badge } from '../lib/components/ui/badge/index.js';
     staleTime: 120_000,
   }));
   const detail = $derived(detailQuery.data ?? null);
+  const selectedPatientAge = $derived(patientAge(store.patient?.date_of_birth, store.patient?.dob_estimated));
   // Read-only visit-bill pill (cashier collects; this screen never does).
   const billQuery = createQuery(() => ({
     queryKey: ['encounter-bill', store.encounterId],
@@ -804,7 +806,7 @@ import { Badge } from '../lib/components/ui/badge/index.js';
           name={`${store.patient.first_name} ${store.patient.last_name}`}
           id={store.patient.patient_number}
           facts={[
-            `${store.patient.sex}${store.patient.date_of_birth ? ` · DOB ${store.patient.date_of_birth}` : ''}`,
+            `${store.patient.sex}${selectedPatientAge ? ` · Age ${selectedPatientAge}` : ''}`,
             store.patient.blood_group ? `Blood group ${store.patient.blood_group}` : null,
             store.patient.allergies ? `Allergy: ${store.patient.allergies}` : null,
             store.patient.chronic_conditions,
@@ -812,7 +814,7 @@ import { Badge } from '../lib/components/ui/badge/index.js';
         />
       </p>
       <p class="text-muted-foreground text-sm">
-        {store.patient.sex} · {store.patient.date_of_birth ?? 'DOB —'} · {store.patient.blood_group ?? 'Blood group —'}
+        {store.patient.sex} · {selectedPatientAge || 'Age —'} · {store.patient.blood_group ?? 'Blood group —'}
 
         {#if store.patient.chronic_conditions} · {store.patient.chronic_conditions}{/if}
       </p>

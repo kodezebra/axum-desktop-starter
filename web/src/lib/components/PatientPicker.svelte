@@ -5,6 +5,7 @@
   import CommandPicker, { type CommandOption } from './CommandPicker.svelte';
   import { createPickerSearch } from '../pickerSearch.svelte';
   import { TriangleAlert, X } from '@lucide/svelte';
+  import { patientAge } from '../patientAge';
 
   let {
     onselect,
@@ -47,15 +48,19 @@
   }
 
   const options = $derived<CommandOption[]>(
-    results.map((p) => ({
-      id: p.id,
-      label: `${p.first_name} ${p.middle_name ?? ''} ${p.last_name}`,
-      detail: `${p.patient_number} · ${p.sex}${p.date_of_birth ? ` · ${p.date_of_birth}` : ''}`,
-      keywords: [p.patient_number, p.phone ?? ''],
-      patient: p,
-      allergies: p.allergies,
-    })),
+    results.map((p) => {
+      const age = patientAge(p.date_of_birth, p.dob_estimated);
+      return {
+        id: p.id,
+        label: `${p.first_name} ${p.middle_name ?? ''} ${p.last_name}`,
+        detail: `${p.patient_number} · ${p.sex}${age ? ` · ${age}` : ''}`,
+        keywords: [p.patient_number, p.phone ?? ''],
+        patient: p,
+        allergies: p.allergies,
+      };
+    }),
   );
+  const selectedAge = $derived(patientAge(selected?.date_of_birth, selected?.dob_estimated));
 </script>
 
 {#snippet allergyExtra({ option }: { option: CommandOption })}
@@ -71,7 +76,7 @@
     <div class="input flex items-center gap-2">
       <span class="min-w-0 truncate">
         <span class="font-semibold">{selected.first_name} {selected.last_name}</span>
-        <span class="text-muted-foreground"> · {selected.patient_number} · {selected.sex}{#if selected.date_of_birth} · {selected.date_of_birth}{/if}</span>
+        <span class="text-muted-foreground"> · {selected.patient_number} · {selected.sex}{#if selectedAge} · {selectedAge}{/if}</span>
       </span>
       {#if selected.allergies}
         <span class="flex shrink-0 items-center gap-1 rounded-full border border-destructive px-1.5 py-0.5 text-[11px] font-semibold text-destructive">

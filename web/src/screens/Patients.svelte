@@ -15,6 +15,7 @@
     type Patient,
   } from '../lib/api';
   import { go, roleCan, selectPatient, showToast, store } from '../lib/store.svelte';
+  import { patientAge } from '../lib/patientAge';
 import { Input } from '../lib/components/ui/input/index.js';
 let searchRef = $state<HTMLInputElement | null>(null);
   import { createQuery, keepPreviousData, useQueryClient } from '@tanstack/svelte-query';
@@ -344,7 +345,7 @@ let searchRef = $state<HTMLInputElement | null>(null);
     </div>
     <div class="table-wrap table-wrap-sticky max-h-[60vh] overflow-auto">
       <Table>
-        <TableHeader><TableRow><TableHead>Name</TableHead><TableHead>Sex</TableHead><TableHead>DOB</TableHead><TableHead>Phone</TableHead><TableHead>Blood</TableHead><TableHead></TableHead></TableRow></TableHeader>
+        <TableHeader><TableRow><TableHead>Name</TableHead><TableHead>Sex</TableHead><TableHead>Age</TableHead><TableHead>Phone</TableHead><TableHead>Blood</TableHead><TableHead></TableHead></TableRow></TableHeader>
         <TableBody>
           {#each patients as p (p.id)}
             <TableRow class={cn(store.patient?.id === p.id && 'font-semibold', Boolean(p.archived_at) && 'opacity-60')}>
@@ -355,7 +356,7 @@ let searchRef = $state<HTMLInputElement | null>(null);
                     id={p.patient_number}
                     facts={[
                       sexLabel(p.sex),
-                      p.date_of_birth ? `DOB ${p.dob_estimated ? 'approx. ' : ''}${p.date_of_birth}` : null,
+                      patientAge(p.date_of_birth, p.dob_estimated) ? `Age ${patientAge(p.date_of_birth, p.dob_estimated)}` : null,
                       p.phone ? `Phone ${p.phone}` : null,
                       p.blood_group ? `Blood group ${p.blood_group}` : null,
                       p.allergies ? `Allergy: ${p.allergies}` : null,
@@ -369,7 +370,7 @@ let searchRef = $state<HTMLInputElement | null>(null);
                 </span>
               </TableCell>
               <TableCell>{sexLabel(p.sex)}</TableCell>
-              <TableCell>{p.date_of_birth ? `${p.dob_estimated ? 'approx. ' : ''}${p.date_of_birth}` : '—'}</TableCell>
+              <TableCell>{patientAge(p.date_of_birth, p.dob_estimated) || '—'}</TableCell>
               <TableCell>{p.phone ?? '—'}</TableCell>
               <TableCell>{p.blood_group ?? '—'}</TableCell>
               <TableCell class="whitespace-nowrap">

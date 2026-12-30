@@ -16,7 +16,7 @@
     name: string;
     /** Long business number shown at the top of the popover. */
     id: string;
-    /** Extra popover lines (sex/DOB/phone/allergy…); empties dropped. */
+    /** Extra popover lines (sex/age/phone/allergy…); empties dropped. */
     facts?: (string | null | undefined)[];
     children?: Snippet;
   } = $props();
