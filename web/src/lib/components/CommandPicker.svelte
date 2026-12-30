@@ -218,6 +218,9 @@
     if (!open) {
       open = true;
       onFocusInput?.();
+      // Opening must not steal keystrokes from the field (see
+      // onOpenAutoFocus below); keep focus in the input.
+      requestAnimationFrame(() => inputEl?.focus());
     }
   }
 
@@ -226,7 +229,10 @@
     const v = (e.currentTarget as HTMLInputElement).value;
     query = v;
     // Typing after a pick (list closed, focus still in field) reopens it.
-    if (!open) open = true;
+    if (!open) {
+      open = true;
+      requestAnimationFrame(() => inputEl?.focus());
+    }
     onQueryChange?.(v);
   }
 
@@ -329,6 +335,7 @@
       <Popover.Portal>
         <Popover.Content
           customAnchor={anchorEl}
+          onOpenAutoFocus={(e) => e.preventDefault()}
           side={popSide}
           align="start"
           sideOffset={6}
