@@ -349,15 +349,6 @@ impl PharmacyService {
     ) -> Result<StockBatch> {
         let expiry_date = validate_receive(input)?;
         let medicine = pharmacy_repo::require_medicine(tx, input.medicine_id)?;
-        // Undated stock is the exception, never the silent default:
-        // allowed when the medicine does not track expiry, or when
-        // the receiver explicitly confirms the pack shows no date.
-        if expiry_date.is_none() && medicine.track_expiry && !input.no_expiry_on_pack {
-            return Err(AppError::validation(
-                "expiry date is required — enter the date printed on the pack, \
-                 or tick \"no expiry date on pack\" if it truly has none",
-            ));
-        }
         // Internal lot for packs with no printed batch. The RCV
         // prefix keeps it unmistakable next to manufacturer lots.
         let batch_number = if input.auto_batch_number && input.batch_number.trim().is_empty() {
@@ -365,10 +356,14 @@ impl PharmacyService {
         } else {
             input.batch_number.trim().to_string()
         };
+        // An empty expiry records NULL stock, never an invented date.
+        // The movement reason keeps undated receipts explainable;
+        // FEFO dispenses dated stock first and undated stock last.
         let undated_reason = match expiry_date {
             Some(_) => None,
+            None if !medicine.track_expiry => Some("EXPIRY_NOT_TRACKED".to_string()),
             None if input.no_expiry_on_pack => Some("NO_EXPIRY_ON_PACK".to_string()),
-            None => Some("EXPIRY_NOT_TRACKED".to_string()),
+            None => Some("NO_EXPIRY_DATE_GIVEN".to_string()),
         };
         let batch = StockBatch {
             id: Uuid::new_v4(),

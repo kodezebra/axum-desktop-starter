@@ -14,15 +14,11 @@
   import Field from '../../lib/components/ui/Field.svelte';
   import { Plus, X, LoaderCircle } from '@lucide/svelte';
   import * as AlertDialog from '../../lib/components/ui/alert-dialog/index.js';
-  import DatePicker from '../../lib/components/ui/DatePicker.svelte';
-  import * as Select from '../../lib/components/ui/select/index.js';
   import CommandPicker, { type CommandOption } from '../../lib/components/CommandPicker.svelte';
   import { createPickerSearch } from '../../lib/pickerSearch.svelte';
   import { Badge } from '../../lib/components/ui/badge/index.js';
   import { createMutation } from '@tanstack/svelte-query';
-  import { EXP_MONTHS, EXP_YEARS, expiryDateFromMonthYear, monthYearFromDate } from './pharmacyHelpers';
   import { Input } from '../../lib/components/ui/input/index.js';
-  import { Checkbox } from '../../lib/components/ui/checkbox/index.js';
 
   let {
     medicines,
@@ -43,9 +39,9 @@
     receiveResults.map((m) => ({ id: m.id, label: m.name, detail: m.code, keywords: [m.name, m.code, m.generic_name ?? '', m.strength ?? ''] })),
   );
 
-  // Batch numbers are auto-generated (RCV…) unless the receiver opens
-  // More details and types the pack batch.
-  let stock = $state({ medicine_id: '', batch_number: '', expiry_date: '', purchase_price: '0', selling_price: '0', quantity: '1', auto_batch_number: true, no_expiry_on_pack: false });
+  // Expiry is one optional text field; an internal RCV batch is
+  // populated by default unless the receiver switches to a pack batch.
+  let stock = $state({ medicine_id: '', batch_number: '', expiry_date: '', purchase_price: '0', selling_price: '0', quantity: '1', auto_batch_number: true });
   // Staged bulk-receipt lines (one per batch on the delivery note),
   // posted atomically as a single goods-receipt note.
   interface ReceiptLine {
@@ -54,7 +50,6 @@
     batch_number: string;
     auto_batch_number: boolean;
     expiry_date: string | null;
-    no_expiry_on_pack: boolean;
     purchase_price: number;
     selling_price: number;
     quantity: number;
@@ -63,34 +58,22 @@
   let receiptRef = $state('');
   let receiptSupplier = $state('');
   let receiptKey = $state(uuid());
-  // Expiry entry: most packs print month/year only — tap month + year and
-  // the last day is recorded; “exact day” reveals the calendar picker.
-  let expMonth = $state('');
-  let expYear = $state('');
-  let exactExpiry = $state(false);
-  // Collapsed optional fields; auto-opens whenever hidden state is in
-  // play (editing a line, exact date, no-expiry) so nothing filled is
-  // ever invisible at submit time.
+  // Collapsed optional fields; auto-opens while editing a line so
+  // nothing filled is ever invisible at submit time.
   let moreOpen = $state(false);
-  function setExpiryMonthYear(m: string, y: string) {
-    expMonth = m;
-    expYear = y;
-    stock = { ...stock, expiry_date: expiryDateFromMonthYear(m, y) };
-  }
   // Line being edited in place (stays in the staged table while editing).
   let editingIndex = $state<number | null>(null);
   let clearLinesOpen = $state(false);
   let postConfirmOpen = $state(false);
   const receiptTotalQty = $derived(receiptLines.reduce((s, l) => s + l.quantity, 0));
   const receiptTotalCost = $derived(receiptLines.reduce((s, l) => s + l.quantity * l.purchase_price, 0));
-  // Generate-button preview: server peek of the next RCV number
-  // (not allocated — posting assigns authoritatively), advanced by
-  // the auto lines already staged so previews stay sequential.
+  // Preview of the next RCV number (not allocated — posting assigns
+  // authoritatively), advanced by auto lines already staged so the
+  // populated number stays sequential.
   let batchSeqBase = $state<number | null>(null);
   const autoStagedCount = $derived(receiptLines.filter((l) => l.auto_batch_number).length);
   const currentBatchPreview = $derived(batchSeqBase != null ? `RCV${String(batchSeqBase + autoStagedCount).padStart(4, '0')}` : '');
   const selectedReceiveMed = $derived(medicines.find((m) => m.id === stock.medicine_id) ?? receiveResults.find((m) => m.id === stock.medicine_id) ?? null);
-  const expiryOptional = $derived(selectedReceiveMed?.track_expiry === false || stock.no_expiry_on_pack);
   const sellingNeedsPrice = $derived(!!stock.medicine_id && !(Number(stock.selling_price) > 0));
 
   $effect(() => {
@@ -109,29 +92,8 @@
   }));
   const savingStock = $derived(bulkMutation.isPending);
 
-  async function generateBatch() {
-    if (batchSeqBase == null) {
-      try {
-        const r = await nextBatchNumber();
-        batchSeqBase = Number(r.batch_number.replace(/\D/g, '')) || 1;
-      } catch (e) {
-        return showToast(e instanceof Error ? e.message : 'Could not generate a batch number', 'err');
-      }
-    }
-    const preview = `RCV${String(batchSeqBase + autoStagedCount).padStart(4, '0')}`;
-    stock = { ...stock, auto_batch_number: true, batch_number: preview };
-  }
-
-  function clearAutoBatch() {
-    stock = { ...stock, auto_batch_number: false, batch_number: '' };
-    document.getElementById('ph-batch')?.focus();
-  }
-
   function resetLineFields() {
-    stock = { ...stock, batch_number: '', expiry_date: '', quantity: '1', auto_batch_number: true, no_expiry_on_pack: false };
-    expMonth = '';
-    expYear = '';
-    exactExpiry = false;
+    stock = { ...stock, batch_number: '', expiry_date: '', quantity: '1', auto_batch_number: true };
     moreOpen = false;
   }
 
@@ -140,9 +102,6 @@
   function addLine(ev: SubmitEvent) {
     ev.preventDefault();
     if (!stock.medicine_id) return showToast('Pick a medicine', 'err');
-    if (!expiryOptional && !stock.expiry_date) {
-      return showToast('Enter the expiry date printed on the pack — or tick “no expiry date on pack” if it has none', 'err');
-    }
     const qty = Number(stock.quantity);
     const purchase = Number(stock.purchase_price);
     const selling = Number(stock.selling_price);
@@ -169,8 +128,7 @@
       medicine_name: selectedReceiveMed?.name ?? 'Medicine',
       batch_number: batch,
       auto_batch_number: autoBatch,
-      expiry_date: stock.no_expiry_on_pack ? null : stock.expiry_date || null,
-      no_expiry_on_pack: stock.no_expiry_on_pack,
+      expiry_date: stock.expiry_date.trim() || null,
       purchase_price: purchase,
       selling_price: selling,
       quantity: qty,
@@ -194,18 +152,13 @@
     stock = {
       ...stock,
       medicine_id: l.medicine_id,
-      batch_number: l.batch_number,
+      batch_number: l.auto_batch_number ? '' : l.batch_number,
       auto_batch_number: l.auto_batch_number,
       expiry_date: l.expiry_date ?? '',
-      no_expiry_on_pack: l.no_expiry_on_pack,
       purchase_price: String(l.purchase_price),
       selling_price: String(l.selling_price),
       quantity: String(l.quantity),
     };
-    const { month, year } = monthYearFromDate(l.expiry_date);
-    expMonth = month;
-    expYear = year;
-    exactExpiry = false;
     // Every staged value is visible while editing — nothing hidden.
     moreOpen = true;
     document.getElementById('ph-medicine')?.focus();
@@ -235,7 +188,6 @@
             batch_number: l.auto_batch_number ? '' : l.batch_number,
             auto_batch_number: l.auto_batch_number,
             expiry_date: l.expiry_date,
-            no_expiry_on_pack: l.no_expiry_on_pack,
             purchase_price: l.purchase_price,
             selling_price: l.selling_price,
             quantity: l.quantity,
@@ -298,68 +250,9 @@
           <p class="mt-1 text-xs font-semibold text-warning" role="alert">Set a price above UGX 0 before staging this line.</p>
         {/if}
       </div>
-      {#if selectedReceiveMed && !selectedReceiveMed.track_expiry}
-        <Field label="Expiry" class="@sm:col-span-2"><p class="text-muted-foreground text-sm">Expiry is not tracked for this medicine.</p></Field>
-      {:else if stock.no_expiry_on_pack}
-        <Field label="Expiry" class="@sm:col-span-2"><p class="text-muted-foreground text-sm">No expiry date will be recorded for this batch.</p></Field>
-      {:else if exactExpiry}
-        <div class="@sm:col-span-2">
-          <Field label="Expiry" required hint="Pick the exact date printed on the pack">
-            <DatePicker bind:value={stock.expiry_date} label="Expiry date" />
-          </Field>
-        </div>
-      {:else}
-        <div class="@sm:col-span-2">
-          <p class="mb-1 block text-[11px] font-semibold uppercase tracking-[0.04em] text-muted-foreground">Expiry (month &amp; year on the pack)</p>
-          <div class="grid grid-cols-2 gap-2">
-            <Select.Root
-              type="single"
-              value={expMonth === '' ? '__empty__' : expMonth}
-              onValueChange={(v) => {
-                const next = v === '__empty__' ? '' : v;
-                expMonth = next;
-                setExpiryMonthYear(next, expYear);
-              }}
-            >
-              <Select.Trigger aria-label="Expiry month" class="min-h-8 w-full">
-                <Select.Value placeholder="Month" />
-              </Select.Trigger>
-              <Select.Portal>
-                <Select.Content>
-                  <Select.Group>
-                    {#each [{ value: '', label: 'Month' }, ...EXP_MONTHS] as opt (opt.value)}
-                      <Select.Item value={opt.value === '' ? '__empty__' : opt.value} label={opt.label}>{opt.label}</Select.Item>
-                    {/each}
-                  </Select.Group>
-                </Select.Content>
-              </Select.Portal>
-            </Select.Root>
-            <Select.Root
-              type="single"
-              value={expYear === '' ? '__empty__' : expYear}
-              onValueChange={(v) => {
-                const next = v === '__empty__' ? '' : v;
-                expYear = next;
-                setExpiryMonthYear(expMonth, next);
-              }}
-            >
-              <Select.Trigger aria-label="Expiry year" class="min-h-8 w-full">
-                <Select.Value placeholder="Year" />
-              </Select.Trigger>
-              <Select.Portal>
-                <Select.Content>
-                  <Select.Group>
-                    {#each [{ value: '', label: 'Year' }, ...EXP_YEARS] as opt (opt.value)}
-                      <Select.Item value={opt.value === '' ? '__empty__' : opt.value} label={opt.label}>{opt.label}</Select.Item>
-                    {/each}
-                  </Select.Group>
-                </Select.Content>
-              </Select.Portal>
-            </Select.Root>
-          </div>
-          {#if stock.expiry_date}<p class="mt-1 text-sm">Records <strong>{stock.expiry_date}</strong> (last day of the month)</p>{/if}
-        </div>
-      {/if}
+      <Field label="Expiry (optional)" forId="ph-expiry" class="@sm:col-span-2" hint="As printed on the pack: 12/2027 or 2027-12-31. Leave blank if there is no date.">
+        <Input id="ph-expiry" class="min-h-8" type="text" placeholder="e.g. 12/2027" bind:value={stock.expiry_date} />
+      </Field>
       <details
         class="rounded-lg border border-border @sm:col-span-2"
         open={moreOpen}
@@ -370,32 +263,28 @@
         <div class="grid grid-cols-1 gap-2 border-t border-border p-3 @sm:grid-cols-2">
           <Field label="Delivery note ref (optional)" forId="ph-receipt-ref"><Input id="ph-receipt-ref" placeholder="e.g. DN-1042" bind:value={receiptRef} /></Field>
           <Field label="Supplier (optional)" forId="ph-receipt-supplier"><Input id="ph-receipt-supplier" placeholder="Who delivered it" bind:value={receiptSupplier} /></Field>
-          <Field label="Batch" forId="ph-batch" hint={stock.auto_batch_number ? 'Auto-generated — the final RCV number is confirmed when the receipt posts' : 'Type the batch printed on the pack, or leave blank for an internal RCV number'}>
+          <Field label="Batch" forId="ph-batch" hint={stock.auto_batch_number ? 'Internal RCV number — assigned when the receipt posts' : 'Type the batch printed on the pack'}>
             <div class="flex items-center gap-1.5">
-              <Input id="ph-batch" class="min-h-8 flex-1" disabled={stock.auto_batch_number} placeholder={stock.auto_batch_number ? currentBatchPreview : 'Pack batch (optional)'} bind:value={stock.batch_number} />
-              {#if stock.auto_batch_number}
-                <Button variant="secondary" type="button" class="min-h-8 min-w-8 shrink-0 px-2" aria-label="Clear generated batch number" onclick={clearAutoBatch}><X size={16} aria-hidden="true" /></Button>
-              {:else}
-                <Button type="button" class="min-h-8" variant="ghost" onclick={generateBatch}>Generate</Button>
-              {/if}
+              <Input
+                id="ph-batch"
+                class="min-h-8 flex-1"
+                disabled={stock.auto_batch_number}
+                placeholder={stock.auto_batch_number ? currentBatchPreview : 'Pack batch'}
+                value={stock.auto_batch_number ? currentBatchPreview : stock.batch_number}
+                oninput={(e) => (stock = { ...stock, batch_number: e.currentTarget.value })}
+              />
+              <Button
+                type="button"
+                variant="ghost"
+                class="min-h-8"
+                onclick={() => {
+                  stock = { ...stock, auto_batch_number: !stock.auto_batch_number, batch_number: '' };
+                  if (!stock.auto_batch_number) document.getElementById('ph-batch')?.focus();
+                }}
+              >{stock.auto_batch_number ? 'Use pack batch' : 'Use auto batch'}</Button>
             </div>
           </Field>
           <Field label="Purchase UGX" forId="ph-purchase-ugx" hint={selectedReceiveMed?.last_purchase_price != null ? 'Prefilled with the last purchase price — edit if the invoice differs' : undefined}><Input id="ph-purchase-ugx" class="min-h-8" type="text" inputmode="numeric" bind:value={stock.purchase_price} /></Field>
-          <div class="flex flex-wrap items-center gap-2 @sm:col-span-2">
-            {#if exactExpiry}
-              <Button type="button" variant="ghost" class="min-h-8" onclick={() => { exactExpiry = false; if (stock.expiry_date) { const { month, year } = monthYearFromDate(stock.expiry_date); expMonth = month; expYear = year; } }}>Use month &amp; year instead</Button>
-            {:else if !expiryOptional}
-              <Button type="button" variant="ghost" class="min-h-8" onclick={() => { exactExpiry = true; moreOpen = true; }}>Use exact day instead</Button>
-            {/if}
-            <label class="flex min-h-8 items-center gap-2 text-sm">
-              <Checkbox
-                class="h-5 w-5 shrink-0"
-                bind:checked={stock.no_expiry_on_pack}
-                onCheckedChange={(v) => { if (v) moreOpen = true; }}
-              />
-              <span>No expiry date on pack <span class="text-muted-foreground text-xs">(only when the pack truly shows none — never invent a date)</span></span>
-            </label>
-          </div>
         </div>
         {/if}
       </details>
@@ -414,7 +303,7 @@
               <TableRow class={i === editingIndex ? 'bg-accent' : ''}>
                 <TableCell>{l.medicine_name}{#if i === editingIndex} <Badge variant="outline">Editing</Badge>{/if}</TableCell>
                 <TableCell>{l.auto_batch_number ? `${l.batch_number || 'RCV####'} (suggested)` : l.batch_number}</TableCell>
-                <TableCell>{l.no_expiry_on_pack || !l.expiry_date ? 'no date' : l.expiry_date}</TableCell>
+                <TableCell>{l.expiry_date ?? 'no date'}</TableCell>
                 <TableCell>{l.quantity}</TableCell>
                 <TableCell>{ugx(l.purchase_price)}</TableCell>
                 <TableCell>{ugx(l.selling_price)}</TableCell>

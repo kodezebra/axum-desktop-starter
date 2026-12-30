@@ -43,9 +43,9 @@ pub struct Medicine {
     /// Extra search terms (brands/aliases), `;`-separated like lab synonyms.
     #[serde(default)]
     pub aliases: Option<String>,
-    /// Whether stock of this medicine must carry an expiry date at
-    /// receipt. On for real medicines; off only for non-perishables
-    /// stocked through this catalogue.
+    /// Whether this medicine normally carries an expiry date (a hint at
+    /// receipt). Expiry is optional on every receipt: blank records
+    /// undated stock, dispensed last under FEFO.
     #[serde(default = "default_true")]
     pub track_expiry: bool,
 }
@@ -143,12 +143,12 @@ pub struct ReceiveStockInput {
     #[serde(default)]
     pub auto_batch_number: bool,
     /// ISO date `YYYY-MM-DD`, or `MM/YYYY` as printed (last day of
-    /// that month). `None`/empty only when `no_expiry_on_pack` is set
-    /// or the medicine does not track expiry.
+    /// that month). `None`/empty records undated stock; no date is
+    /// ever invented.
     #[serde(default)]
     pub expiry_date: Option<String>,
-    /// The pack shows no expiry date. Recorded on the stock movement
-    /// so undated stock stays explainable; never invent a date instead.
+    /// Legacy flag from forms that explicitly confirmed no expiry on
+    /// the pack; recorded on the stock movement when set.
     #[serde(default)]
     pub no_expiry_on_pack: bool,
     pub purchase_price: i64,
@@ -450,9 +450,8 @@ pub fn parse_expiry(input: &str) -> Result<String> {
 }
 
 /// Validates receive-stock input; returns the canonical expiry date
-/// (`None` = undated receipt, accepted only under the rules in
-/// `receive_stock`). The batch may be empty only when an internal
-/// batch number was requested.
+/// (`None` = undated receipt). The batch may be empty only when an
+/// internal batch number was requested.
 pub fn validate_receive(input: &ReceiveStockInput) -> Result<Option<String>> {
     if input.batch_number.trim().is_empty() && !input.auto_batch_number {
         return Err(AppError::validation(

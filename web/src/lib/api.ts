@@ -280,7 +280,7 @@ export interface ReceiveStockLine {
   batch_number: string;
   auto_batch_number: boolean;
   expiry_date: string | null;
-  no_expiry_on_pack: boolean;
+  no_expiry_on_pack?: boolean;
   purchase_price: number;
   selling_price: number;
   quantity: number;

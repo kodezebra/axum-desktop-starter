@@ -465,7 +465,7 @@ export const ARTICLES: HelpArticle[] = [
     steps: [
       'Pending prescriptions: search by patient or prescription number, open one, check allergies and identity, set quantities to dispense, then Dispense (and Print prescription if needed).',
       'Medicines & stock: search by name, code or generic name. Add medicine with name, strength, generic name, dosage form, unit, selling price and code.',
-      'Restock / Receive stock: enter the delivery note reference and supplier (optional), then per line: medicine, batch (or Generate), expiry as printed on the pack (month & year, or exact day), quantity, purchase and selling prices. Post receipt to add the stock.',
+      'Restock / Receive stock: an internal RCV batch number is populated automatically; switch to "Use pack batch" if the pack prints one. Expiry is one optional field (e.g. 12/2027 or 2027-12-31) — leave it blank when the pack shows no date. Enter quantity and prices, then Post receipt to add the stock.',
       'Edit prices in the table and press "Save all prices". Archive a discontinued medicine (Restore brings it back) — archived medicines cannot be prescribed or dispensed.',
       'Import loads a catalogue file prepared by your administrator (preview first, then confirm).',
     ],
