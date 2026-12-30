@@ -32,9 +32,9 @@ describe('patientAge', () => {
     expect(patientAge('2024-06-15')).toBe('2 yr');
   });
 
-  it('prefixes an estimated date with ~', () => {
-    expect(patientAge('1992-06-15', true)).toBe('~34 yr');
-    expect(patientAge('2025-07-15', true)).toBe('~11 mo');
+  it('never prefixes an estimated date', () => {
+    expect(patientAge('1992-06-15', true)).toBe('34 yr');
+    expect(patientAge('2025-07-15', true)).toBe('11 mo');
     expect(patientAge('1992-06-15', false)).toBe('34 yr');
   });
 });
