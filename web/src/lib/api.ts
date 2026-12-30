@@ -158,6 +158,11 @@ export interface ClinicalNote {
   objective: string;
   assessment: string;
   plan: string;
+  chief_complaint: string;
+  hpi: string;
+  ros: string;
+  exam_general: string;
+  exam_local: string;
   status: string;
   created_at: string;
   updated_at: string;
