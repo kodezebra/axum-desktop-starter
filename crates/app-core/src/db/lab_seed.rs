@@ -46,6 +46,7 @@ fn seeded_test(seed: &crate::domain::lab_catalog::SeedTest, index: usize, now: D
             .unwrap_or_default(),
         price_ugx: 0,
         is_panel: seed.value_type == "PANEL",
+        is_component_only: false,
         is_active: true,
         is_seeded: true,
         created_at: now,

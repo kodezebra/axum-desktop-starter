@@ -88,6 +88,8 @@ pub struct LabTest {
     pub quick_comments: Vec<String>,
     pub price_ugx: i64,
     pub is_panel: bool,
+    #[serde(default)]
+    pub is_component_only: bool,
     pub is_active: bool,
     pub is_seeded: bool,
     pub created_at: DateTime<Utc>,

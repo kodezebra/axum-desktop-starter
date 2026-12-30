@@ -19,7 +19,6 @@
     suggestDose,
     updateClinicalNote,
     fmtDate,
-    getFacility,
     ugx,
     uuid,
     type DiagnosisCatalogueEntry,
@@ -87,8 +86,7 @@ import { Badge } from '../lib/components/ui/badge/index.js';
     staleTime: 120_000,
   }));
   const medicines = $derived(medicinesQuery.data ?? []);
-  // Diagnosis catalogue typeaheads (diagnosis field + assessment
-  // insert): shared debounced query search, inert below 2 chars.
+  // Diagnosis catalogue typeahead: shared debounced query search, inert below 2 chars.
   const catalogueSearch = createPickerSearch<DiagnosisCatalogueEntry>(
     'diagnosis-catalogue-search',
     (q) => listDiagnosisCatalogue(q),
@@ -96,13 +94,6 @@ import { Badge } from '../lib/components/ui/badge/index.js';
     { minLength: 2 },
   );
   const catalogueHits = $derived(catalogueSearch.results);
-  const assessSearch = createPickerSearch<DiagnosisCatalogueEntry>(
-    'diagnosis-catalogue-search',
-    (q) => listDiagnosisCatalogue(q),
-    150,
-    { minLength: 2 },
-  );
-  const assessHits = $derived(assessSearch.results);
   let error = $state('');
 
   const blankNote = () => ({ subjective: '', objective: '', assessment: '', plan: '' });
@@ -237,7 +228,6 @@ import { Badge } from '../lib/components/ui/badge/index.js';
   // the clinician picks a tab manually (per encounter).
   const SECTIONS = [
     { id: 'note', label: 'Note' },
-    { id: 'diagnoses', label: 'Diagnoses' },
     { id: 'lab', label: 'Lab orders' },
     { id: 'rx', label: 'Prescriptions' },
     { id: 'review', label: 'Review' },
@@ -255,13 +245,11 @@ import { Badge } from '../lib/components/ui/badge/index.js';
     if (!detail || sectionManual) return;
     section = !detail.notes.some((n) => n.status === 'SIGNED')
       ? 'note'
-      : !detail.diagnoses.length
-        ? 'diagnoses'
-        : !detail.lab_orders.length
-          ? 'lab'
-          : !detail.prescriptions.length
-            ? 'rx'
-            : 'review';
+      : !detail.lab_orders.length
+        ? 'lab'
+        : !detail.prescriptions.length
+          ? 'rx'
+          : 'review';
   });
 
   $effect(() => {
@@ -429,15 +417,21 @@ import { Badge } from '../lib/components/ui/badge/index.js';
     savingNote = true;
     const wasEditing = Boolean(editingNoteId);
     try {
+      const payload = {
+        ...note,
+        assessment: note.assessment.trim()
+          ? note.assessment
+          : (detail?.diagnoses.map((d) => d.description).join('\n') ?? ''),
+      };
       let noteId: string;
       if (editingNoteId) {
         noteId = editingNoteId;
-        await updateClinicalNote(noteId, note);
+        await updateClinicalNote(noteId, payload);
         editingNoteId = '';
         note = noteBackup ?? blankNote();
         noteBackup = null;
       } else {
-        const created = await createClinicalNote(store.encounterId, note);
+        const created = await createClinicalNote(store.encounterId, payload);
         noteId = created.id;
         localStorage.removeItem(`soap-draft-${store.encounterId}`);
         note = blankNote();
@@ -446,7 +440,7 @@ import { Badge } from '../lib/components/ui/badge/index.js';
         await signClinicalNote(noteId);
         showToast('Note signed');
         await loadDetail(store.encounterId);
-        goSection('diagnoses');
+        goSection('lab');
         return;
       }
       showToast(wasEditing ? 'Note updated' : 'Note added');
@@ -474,12 +468,41 @@ import { Badge } from '../lib/components/ui/badge/index.js';
     }
   });
 
+  async function addDiagnosisEntry(entry: {
+    icd10_code: string | null;
+    description: string;
+    diagnosis_type: string | null;
+    catalogue_id: string | null;
+  }) {
+    if (!store.encounterId) return;
+    if (detail && detail.encounter.status !== 'IN_PROGRESS') return showToast('Encounter is closed', 'err');
+    const text = entry.description.trim();
+    if (!text) return;
+    try {
+      await diagnosisMutation.mutateAsync({
+        icd10_code: entry.icd10_code,
+        description: text,
+        diagnosis_type: entry.diagnosis_type || 'PROVISIONAL',
+        catalogue_id: entry.catalogue_id,
+        save_to_catalogue: false,
+        category: null,
+      });
+      showToast('Diagnosis added');
+      diagnosis = { icd10_code: '', description: '', diagnosis_type: 'PROVISIONAL', catalogue_id: '' };
+      catalogueSearch.invalidate();
+      await loadDetail(store.encounterId);
+    } catch (e) {
+      showToast(e instanceof Error ? e.message : 'Diagnosis failed', 'err');
+    }
+  }
+
   function pickCatalogue(h: DiagnosisCatalogueEntry) {
-    diagnosis.description = h.description;
-    diagnosis.icd10_code = h.icd10_code ?? '';
-    diagnosis.catalogue_id = h.id;
-    lastPickedText = h.description;
-    catalogueSearch.invalidate();
+    void addDiagnosisEntry({
+      icd10_code: h.icd10_code ?? null,
+      description: h.description,
+      diagnosis_type: 'PROVISIONAL',
+      catalogue_id: h.id,
+    });
   }
 
   function onDiagKeydown(e: KeyboardEvent) {
@@ -490,18 +513,21 @@ import { Badge } from '../lib/components/ui/badge/index.js';
     } else if (e.key === 'ArrowUp' && hits.length) {
       e.preventDefault();
       diagHighlight = Math.max(diagHighlight - 1, 0);
-    } else if (e.key === 'Enter' && hits[diagHighlight]) {
+    } else if (e.key === 'Enter') {
       e.preventDefault();
-      pickCatalogue(hits[diagHighlight]);
+      if (hits[diagHighlight]) {
+        pickCatalogue(hits[diagHighlight]);
+      } else if (diagnosis.description.trim()) {
+        void submitDiagnosis();
+      }
     } else if (e.key === 'Escape') {
       catalogueSearch.invalidate();
     }
   }
 
-  // --- SOAP insert helpers: chips + catalogue search-insert, insert-only ---
+  // --- SOAP insert helpers: chips, insert-only ---
   const SUBJECTIVE_CHIPS = ['Fever', 'Headache', 'Cough', 'Body weakness', 'Vomiting', 'Abdominal pain', 'No appetite'];
   const PLAN_CHIPS = ['Continue current medication', 'Review in 3 days', 'Return if worsening', 'Rest and fluids'];
-  let assessQuery = $state('');
 
   // SmartPhrase-lite: ".abbr" + Space/Enter expands in any SOAP field.
   const phrasesQuery = createQuery(() => ({
@@ -550,64 +576,20 @@ import { Badge } from '../lib/components/ui/badge/index.js';
     });
   }
 
-  function searchAssess(q: string) {
-    assessSearch.search(q);
-  }
-
-  // Inserting a catalogue diagnosis into Assessment also records it
-  // structured — one pick, one action (no duplicate entry on the
-  // Diagnoses tab). Free-text assessment mentions stay text-only.
-  async function insertAssessment(h: DiagnosisCatalogueEntry) {
-    appendNote('assessment', showIcdRefs && h.icd10_code ? `${h.description} (${h.icd10_code})` : h.description);
-    assessQuery = '';
-    assessSearch.invalidate();
-    if (!store.encounterId || detail?.diagnoses.some((d) => d.description.toLowerCase() === h.description.toLowerCase())) return;
-    try {
-      await diagnosisMutation.mutateAsync({
-        icd10_code: h.icd10_code ?? null,
-        description: h.description,
-        diagnosis_type: 'PROVISIONAL',
-        catalogue_id: h.id,
-        save_to_catalogue: false,
-        category: null,
-      });
-      await loadDetail(store.encounterId);
-    } catch (e) {
-      showToast(e instanceof Error ? e.message : 'Diagnosis failed', 'err');
-    }
-  }
-
   function canRemoveDiagnosis(d: { catalogue_id: string | null; diagnosis_type: string }) {
     return d.catalogue_id == null && d.diagnosis_type === 'PROVISIONAL';
-  }
-
-  // The draft note's assessment lines are the ones insertAssessment appends
-  // (plain description, or "description (icd10)" when showIcdRefs) — strip
-  // those. Saved notes are not rewritten.
-  function stripAssessmentLinesForDescription(description: string, icd10_code: string | null) {
-    const wanted = new Set<string>([description]);
-    if (showIcdRefs && icd10_code) wanted.add(`${description} (${icd10_code})`);
-    note = { ...note, assessment: note.assessment.split('\n').filter((l) => !wanted.has(l.trim())).join('\n') };
   }
 
   async function confirmRemoveDiagnosis() {
     if (!store.encounterId || !diagRemoveTarget) return;
     try {
       await removeDiagnosis(store.encounterId, diagRemoveTarget.id);
-      stripAssessmentLinesForDescription(diagRemoveTarget.description, diagRemoveTarget.icd10_code);
       diagRemoveTarget = null;
       await loadDetail(store.encounterId);
     } catch (e) {
       showToast(e instanceof Error ? e.message : 'Remove failed', 'err');
     }
   }
-
-  const facilityQuery = createQuery(() => ({
-    queryKey: ['facility'],
-    queryFn: () => getFacility(),
-    staleTime: 120_000,
-  }));
-  const showIcdRefs = $derived(facilityQuery.data?.show_icd_refs ?? true);
 
   const signedNote = $derived(detail?.notes.some((n) => n.status === 'SIGNED') ?? false);
   const unsignedNote = $derived(detail?.notes.find((n) => n.status !== 'SIGNED') ?? null);
@@ -902,26 +884,13 @@ import { Badge } from '../lib/components/ui/badge/index.js';
   }
 
 
-  async function submitDiagnosis(ev: SubmitEvent) {
-    ev.preventDefault();
-    if (!store.encounterId) return;
-    if (detail && detail.encounter.status !== 'IN_PROGRESS') return showToast('Encounter is closed', 'err');
-    try {
-      await diagnosisMutation.mutateAsync({
-        icd10_code: diagnosis.icd10_code.trim() || null,
-        description: diagnosis.description,
-        diagnosis_type: diagnosis.diagnosis_type || null,
-        catalogue_id: diagnosis.catalogue_id || null,
-        save_to_catalogue: false,
-        category: null,
-      });
-      showToast('Diagnosis added');
-      diagnosis = { icd10_code: '', description: '', diagnosis_type: 'PROVISIONAL', catalogue_id: '' };
-      catalogueSearch.invalidate();
-      await loadDetail(store.encounterId);
-    } catch (e) {
-      showToast(e instanceof Error ? e.message : 'Diagnosis failed', 'err');
-    }
+  async function submitDiagnosis() {
+    await addDiagnosisEntry({
+      icd10_code: diagnosis.icd10_code.trim() || null,
+      description: diagnosis.description,
+      diagnosis_type: diagnosis.diagnosis_type || 'PROVISIONAL',
+      catalogue_id: diagnosis.catalogue_id || null,
+    });
   }
 
   // Stage the form line into the basket (or save it back over the line
@@ -1171,21 +1140,16 @@ import { Badge } from '../lib/components/ui/badge/index.js';
         {@const done =
           s.id === 'note'
             ? detail.notes.some((n) => n.status === 'SIGNED')
-            : s.id === 'diagnoses'
-              ? detail.diagnoses.length > 0
-              : s.id === 'lab'
-                ? detail.lab_orders.length > 0
-                : s.id === 'rx'
-                  ? detail.prescriptions.length > 0
-                  : false}
+            : s.id === 'lab'
+              ? detail.lab_orders.length > 0
+              : s.id === 'rx'
+                ? detail.prescriptions.length > 0
+                : false}
         <Tabs.Trigger value={s.id} class="shrink-0">
           {#if s.id !== 'review'}
-            <span class="h-2 w-2 shrink-0 rounded-full {done ? 'bg-success' : s.id === 'note' || s.id === 'diagnoses' ? 'bg-warning' : 'bg-secondary'}" aria-hidden="true"></span>
+            <span class="h-2 w-2 shrink-0 rounded-full {done ? 'bg-success' : s.id === 'note' ? 'bg-warning' : 'bg-secondary'}" aria-hidden="true"></span>
           {/if}
           {#if done}<span aria-hidden="true">✓</span>{/if}{i + 1}. {s.label}
-          {#if s.id === 'diagnoses' && detail.diagnoses.length}
-            <span class="text-xs opacity-75">{detail.diagnoses.length}</span>
-          {/if}
           {#if s.id === 'lab' && detail.lab_orders.length > 0}
             <span class="text-xs opacity-75">{detail.lab_orders.length}</span>
           {/if}
@@ -1196,70 +1160,6 @@ import { Badge } from '../lib/components/ui/badge/index.js';
       {/each}
     </Tabs.List>
   <div class="pb-16">
-    <Tabs.Content value="diagnoses">
-      <Card class="gap-0 p-4">
-        <h4 class="mb-2 font-semibold">Diagnoses</h4>
-        {#if detail.diagnoses.length}
-          <ul class="mb-3 space-y-1 text-sm">
-            {#each detail.diagnoses as d (d.id)}
-              <li><span class="font-medium">{d.description}</span>{#if showIcdRefs} <span class="text-muted-foreground font-mono text-xs">{d.icd10_code ?? 'uncoded'}</span>{/if} <span class="text-muted-foreground">({d.diagnosis_type})</span>{#if canRemoveDiagnosis(d) && !readOnly}<Button size="sm" variant="ghost" onclick={() => { diagRemoveTarget = { id: d.id, description: d.description, icd10_code: d.icd10_code }; diagRemoveConfirmOpen = true; }}>Remove</Button>{/if}</li>
-            {/each}
-          </ul>
-        {:else}
-          <p class="text-muted-foreground mb-3 text-sm">No diagnoses recorded yet.</p>
-        {/if}
-        {#if !readOnly}
-        <form onsubmit={submitDiagnosis} class="space-y-2">
-          <Field label="Diagnosis" forId="co-description" required>
-            <Input id="co-description" class="min-h-8" required bind:value={diagnosis.description} placeholder="Search or type e.g. malaria…" oninput={() => { if (diagnosis.catalogue_id && diagnosis.description !== lastPickedText) diagnosis.catalogue_id = ''; searchCatalogue(diagnosis.description); }} onkeydown={onDiagKeydown} />
-          </Field>
-          {#if diagnosis.description.trim().length === 1}
-            <p class="text-muted-foreground text-xs">Type at least 2 characters to search the catalogue — or just type the wording and add it as-is.</p>
-          {:else if catalogueSearch.loading}
-            <p class="text-muted-foreground text-xs" role="status">Searching catalogue…</p>
-          {:else if catalogueSearch.error}
-            <p class="flex flex-wrap items-center gap-2 text-xs text-destructive" role="alert">{catalogueSearch.error} <Button size="sm" variant="ghost" onclick={() => catalogueSearch.retry()}>Retry</Button></p>
-          {:else if diagnosis.description.trim().length >= 2 && !catalogueHits.length}
-            <p class="text-muted-foreground text-xs">No catalogue matches — “Add diagnosis” saves the wording as typed.</p>
-          {/if}
-          {#if catalogueHits.length}
-            <div class="max-h-40 overflow-auto rounded-lg border border-border" role="listbox" aria-label="Diagnosis catalogue">
-              {#each catalogueHits.slice(0, 8) as h, i (h.id)}
-                <button type="button" class="block min-h-8 w-full px-3 py-2 text-left hover:opacity-80 {i === diagHighlight ? 'bg-accent' : ''}" onmouseenter={() => (diagHighlight = i)} onclick={() => pickCatalogue(h)}>
-                  <span class="font-medium">{h.description}</span>{#if showIcdRefs} <span class="text-muted-foreground font-mono text-xs">{h.icd10_code ?? '—'}</span>{/if} <span class="text-muted-foreground">{h.category}</span>
-                </button>
-              {/each}
-            </div>
-          {/if}
-          <div class="grid grid-cols-1 @sm:grid-cols-2 gap-2">
-            {#if showIcdRefs}
-              <Field label="ICD-10 code" forId="co-icd-10-code" hint={diagnosis.catalogue_id ? 'Auto-filled from catalogue — wording above stays editable' : 'Optional — fills in when you pick a catalogue match'}><Input id="co-icd-10-code" class="min-h-8 font-mono" bind:value={diagnosis.icd10_code} /></Field>
-            {/if}
-            <Field label="Type">
-              <Select.Root type="single" bind:value={diagnosis.diagnosis_type}>
-                <Select.Trigger aria-label="Type" class="w-full">
-                  <Select.Value placeholder="— select —" />
-                </Select.Trigger>
-                <Select.Portal>
-                  <Select.Content>
-                    <Select.Group>
-                      {#each ['PROVISIONAL', 'CONFIRMED', 'DIFFERENTIAL'].map((v) => ({ value: v, label: v })) as opt (opt.value)}
-                        <Select.Item value={opt.value} label={opt.label}>{opt.label}</Select.Item>
-                      {/each}
-                    </Select.Group>
-                  </Select.Content>
-                </Select.Portal>
-              </Select.Root>
-            </Field>
-          </div>
-          <Button variant="secondary" type="submit"><Plus size={14} aria-hidden="true" /> Add diagnosis</Button>
-        </form>
-        {:else}
-          <p class="text-muted-foreground text-sm" role="status">Encounter closed — diagnoses are read-only.</p>
-        {/if}
-      </Card>
-    </Tabs.Content>
-
     <Tabs.Content value="note">
       <Card class="gap-0 p-4">
         <h4 class="mb-2 font-semibold">SOAP note {editingNoteId ? '(editing)' : ''}</h4>
@@ -1300,21 +1200,63 @@ import { Badge } from '../lib/components/ui/badge/index.js';
           </Field>
             </div>
           </details>
-          <Field label="Assessment" forId="co-assessment">
-            <Textarea id="co-assessment" class="min-h-8" rows={2} placeholder="Your impression — most likely diagnoses, differentials…" bind:value={note.assessment} onkeydown={(e) => onNoteKeydown(e, 'assessment')} />
-            <Input class="min-h-8 mt-1" placeholder="Search catalogue to insert…" aria-label="Search diagnosis catalogue to insert into assessment" bind:value={assessQuery} oninput={() => searchAssess(assessQuery)} />
-            {#if assessQuery.trim().length >= 2 && assessSearch.loading}
-              <p class="text-muted-foreground mt-1 text-xs" role="status">Searching catalogue…</p>
-            {:else if assessSearch.error}
-              <p class="mt-1 flex flex-wrap items-center gap-2 text-xs text-destructive" role="alert">{assessSearch.error} <Button size="sm" variant="ghost" onclick={() => assessSearch.retry()}>Retry</Button></p>
-            {/if}
-            {#if assessHits.length}
-              <div class="mt-1 flex flex-wrap gap-1">
-                {#each assessHits.slice(0, 6) as h (h.id)}
-                  <button type="button" class="rounded-full border border-border min-h-7 px-3 text-xs hover:bg-secondary" onclick={() => void insertAssessment(h)}>{h.description}{showIcdRefs && h.icd10_code ? ` (${h.icd10_code})` : ''}</button>
+          <div class="space-y-2 rounded-lg border border-border px-3 py-2.5">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-sm font-semibold">Diagnoses</span>
+              {#if !detail.diagnoses.length}<span class="text-muted-foreground text-xs">None recorded yet</span>{/if}
+            </div>
+            {#if detail.diagnoses.length}
+              <div class="flex flex-wrap gap-1.5">
+                {#each detail.diagnoses as d (d.id)}
+                  <span class="inline-flex items-center gap-1.5 rounded-full border border-border bg-secondary px-2.5 py-1 text-xs">
+                    <span class="font-medium">{d.description}</span>
+                    {#if canRemoveDiagnosis(d)}
+                      <button
+                        type="button"
+                        class="text-muted-foreground hover:text-foreground cursor-pointer"
+                        aria-label={`Remove ${d.description}`}
+                        onclick={() => { diagRemoveTarget = { id: d.id, description: d.description, icd10_code: d.icd10_code }; diagRemoveConfirmOpen = true; }}
+                      >×</button>
+                    {/if}
+                  </span>
                 {/each}
               </div>
             {/if}
+            <div class="flex flex-wrap items-center gap-2">
+              <Input
+                id="co-description"
+                class="min-h-8 min-w-[200px] flex-1"
+                bind:value={diagnosis.description}
+                placeholder="Search diagnosis or type custom (Enter to add)…"
+                aria-label="Diagnosis"
+                oninput={() => { if (diagnosis.catalogue_id && diagnosis.description !== lastPickedText) diagnosis.catalogue_id = ''; searchCatalogue(diagnosis.description); }}
+                onkeydown={onDiagKeydown}
+              />
+              {#if diagnosis.description.trim()}
+                <Button variant="secondary" size="sm" type="button" onclick={() => void submitDiagnosis()}>
+                  <Plus size={14} aria-hidden="true" /> Add
+                </Button>
+              {/if}
+            </div>
+            {#if catalogueSearch.loading}
+              <p class="text-muted-foreground text-xs" role="status">Searching catalogue…</p>
+            {:else if catalogueSearch.error}
+              <p class="flex flex-wrap items-center gap-2 text-xs text-destructive" role="alert">{catalogueSearch.error} <Button size="sm" variant="ghost" onclick={() => catalogueSearch.retry()}>Retry</Button></p>
+            {:else if diagnosis.description.trim().length >= 2 && !catalogueHits.length}
+              <p class="text-muted-foreground text-xs">No catalogue match — press Enter or click Add to save as typed.</p>
+            {/if}
+            {#if catalogueHits.length}
+              <div class="max-h-40 overflow-auto rounded-lg border border-border" role="listbox" aria-label="Diagnosis catalogue">
+                {#each catalogueHits.slice(0, 8) as h, i (h.id)}
+                  <button type="button" class="block min-h-8 w-full px-3 py-2 text-left text-sm hover:opacity-80 {i === diagHighlight ? 'bg-accent' : ''}" onmouseenter={() => (diagHighlight = i)} onclick={() => pickCatalogue(h)}>
+                    <span class="font-medium">{h.description}</span> <span class="text-muted-foreground text-xs">{h.category}</span>
+                  </button>
+                {/each}
+              </div>
+            {/if}
+          </div>
+          <Field label="Clinical impression / notes (optional)" forId="co-assessment">
+            <Textarea id="co-assessment" class="min-h-8" rows={2} placeholder="Optional reasoning or differentials beyond the diagnoses above…" bind:value={note.assessment} onkeydown={(e) => onNoteKeydown(e, 'assessment')} />
           </Field>
           <Field label="Plan" forId="co-plan">
             <Textarea id="co-plan" class="min-h-8" rows={2} placeholder="Treatment, tests ordered, follow-up and safety-net advice…" bind:value={note.plan} onkeydown={(e) => onNoteKeydown(e, 'plan')} />
@@ -1333,6 +1275,13 @@ import { Badge } from '../lib/components/ui/badge/index.js';
         </form>
         {:else}
           <p class="text-muted-foreground text-sm" role="status">Encounter closed — notes are read-only.</p>
+          {#if detail.diagnoses.length}
+            <div class="mt-2 flex flex-wrap gap-1.5">
+              {#each detail.diagnoses as d (d.id)}
+                <span class="inline-flex items-center rounded-full border border-border bg-secondary px-2.5 py-1 text-xs font-medium">{d.description}</span>
+              {/each}
+            </div>
+          {/if}
         {/if}
         {#each (allNotesShown ? detail.notes : detail.notes.slice(-1)) as n (n.id)}
           <div class="mt-3 border-t pt-2 border-border">
@@ -1731,7 +1680,7 @@ import { Badge } from '../lib/components/ui/badge/index.js';
                 {#each detail.diagnoses as d, i (d.id)}{#if i > 0}, {/if}{d.description} <span class="text-muted-foreground">({d.diagnosis_type})</span>{/each}
               {:else}None recorded{/if}
             </span>
-            <Button class="min-h-8" variant="ghost" onclick={() => goSection('diagnoses')}>Open</Button>
+            <Button class="min-h-8" variant="ghost" onclick={() => goSection('note')}>Open</Button>
           </div>
           <div class="flex flex-wrap items-center gap-2">
             <strong class="w-28 shrink-0">Lab orders</strong>
@@ -1786,20 +1735,17 @@ import { Badge } from '../lib/components/ui/badge/index.js';
   {#if detail.encounter.status === 'IN_PROGRESS'}
     <div class="sticky bottom-0 z-10 mt-3 flex items-center gap-2 rounded-lg border border-border bg-card px-3 py-2 shadow-[0_-2px_8px_rgba(0,0,0,0.06)]" role="region" aria-label="Next step">
       <span class="min-w-0 flex-1 truncate text-sm">
-        {#if section === 'note'}{#if signedNote}<strong>Note signed ✓</strong> <span class="text-muted-foreground">· next: diagnoses</span>{:else if unsignedNote}<strong>Note saved — unsigned</strong> <span class="text-muted-foreground">· sign it to continue</span>{:else}<strong>Step 1 of 5 · Note</strong> <span class="text-muted-foreground">· assessment &amp; plan, history from triage</span>{/if}
-        {:else if section === 'diagnoses'}<strong>Step 2 of 5 · Diagnoses</strong> <span class="text-muted-foreground">· {detail.diagnoses.length} recorded</span>
-        {:else if section === 'lab'}<strong>Step 3 of 5 · Lab orders</strong> <span class="text-muted-foreground">· {detail.lab_orders.length ? `${detail.lab_orders.length} placed` : 'optional, order tests for this visit'}</span>
-        {:else if section === 'rx'}<strong>Step 4 of 5 · Prescriptions</strong> <span class="text-muted-foreground">· {detail.prescriptions.length ? `${detail.prescriptions.length} sent` : 'optional, prescribe medicines for this visit'}</span>
-        {:else}<strong>Step 5 of 5 · Review &amp; close</strong> <span class="text-muted-foreground">· {signedNote ? 'ready to close when you are' : 'sign a note before closing'}</span>{/if}
+        {#if section === 'note'}{#if signedNote}<strong>Note signed ✓</strong> <span class="text-muted-foreground">· next: lab orders</span>{:else if unsignedNote}<strong>Note saved — unsigned</strong> <span class="text-muted-foreground">· sign it to continue</span>{:else}<strong>Step 1 of 4 · Note</strong> <span class="text-muted-foreground">· assessment, diagnoses &amp; plan</span>{/if}
+        {:else if section === 'lab'}<strong>Step 2 of 4 · Lab orders</strong> <span class="text-muted-foreground">· {detail.lab_orders.length ? `${detail.lab_orders.length} placed` : 'optional, order tests for this visit'}</span>
+        {:else if section === 'rx'}<strong>Step 3 of 4 · Prescriptions</strong> <span class="text-muted-foreground">· {detail.prescriptions.length ? `${detail.prescriptions.length} sent` : 'optional, prescribe medicines for this visit'}</span>
+        {:else}<strong>Step 4 of 4 · Review &amp; close</strong> <span class="text-muted-foreground">· {signedNote ? 'ready to close when you are' : 'sign a note before closing'}</span>{/if}
       </span>
       {#if section === 'note'}
         {#if unsignedNote && !signedNote}
           <Button variant="default" class="min-h-8 shrink-0" onclick={() => void signUnsignedNote()} disabled={signingNote} aria-busy={signingNote || undefined}>{#if signingNote}<LoaderCircle class="animate-spin" />{/if}Sign note</Button>
         {:else}
-          <Button variant="default" class="min-h-8 shrink-0" onclick={() => goSection('diagnoses')}>Next: Diagnoses</Button>
+          <Button variant="default" class="min-h-8 shrink-0" onclick={() => goSection('lab')}>Next: Lab orders</Button>
         {/if}
-      {:else if section === 'diagnoses'}
-        <Button variant="secondary" class="min-h-8 shrink-0" onclick={() => goSection('lab')}>Next: Lab orders</Button>
       {:else if section === 'lab'}
         <Button variant="secondary" class="min-h-8 shrink-0" onclick={() => goSection('rx')}>Next: Prescriptions</Button>
       {:else if section === 'rx'}

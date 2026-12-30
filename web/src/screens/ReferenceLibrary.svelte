@@ -197,44 +197,51 @@ import { LoaderCircle, X } from '@lucide/svelte';
     <div class="table-wrap">
       <Table>
         <TableHeader>
-          <TableRow><TableHead>Name</TableHead><TableHead>Code</TableHead><TableHead>Source</TableHead><TableHead>Status</TableHead><TableHead></TableHead></TableRow>
+          <TableRow>
+            <TableHead>Name</TableHead>
+            <TableHead class="text-right">Status &amp; actions</TableHead>
+          </TableRow>
         </TableHeader>
         <TableBody>
           {#each visibleHits as hit (hit.kind + ':' + hit.id)}
             <TableRow>
-              <TableCell>
-                {hit.title}
-                {#if hit.subtitle}<br /><span class="text-muted-foreground text-xs">{hit.subtitle}</span>{/if}
-              </TableCell>
-              <TableCell class="text-muted-foreground">{hit.code ?? '—'}</TableCell>
-              <TableCell>
-                {#if hit.origin === 'custom'}
-                  <Badge variant="outline">Custom</Badge>
-                {:else if hit.overridden}
-                  <Badge variant="warning">Customised</Badge>
-                {:else}
-                  <Badge variant="success">Standard</Badge>
-                {/if}
-              </TableCell>
-              <TableCell>
-                <Badge variant={hit.enabled ? 'success' : 'destructive'}>{hit.enabled ? 'Enabled' : 'Disabled'}</Badge>
-              </TableCell>
-              <TableCell>
-                {#if canWrite && hit.origin === 'standard'}
-                  <div class="flex justify-end gap-1">
-                    <Button variant="secondary" size="sm" onclick={() => openEntry(hit)}>Configure</Button>
-                    <Button size="sm" variant="ghost" onclick={() => toggle(hit)}>
-                      {hit.enabled ? 'Disable' : 'Enable'}
-                    </Button>
+              <TableCell class="whitespace-normal break-words">
+                <div class="font-medium">{hit.title}</div>
+                {#if hit.subtitle || hit.code}
+                  <div class="text-muted-foreground text-xs">
+                    {#if hit.code}<span class="font-mono">{hit.code}</span>{#if hit.subtitle} · {/if}{/if}{hit.subtitle ?? ''}
                   </div>
-                {:else if hit.origin === 'custom'}
-                  <span class="text-muted-foreground text-xs">Managed in its workspace</span>
                 {/if}
+              </TableCell>
+              <TableCell>
+                <div class="flex flex-wrap items-center justify-end gap-1.5">
+                  {#if canWrite && hit.origin === 'standard'}
+                    <button
+                      type="button"
+                      class="cursor-pointer rounded-full focus-visible:outline-2 focus-visible:outline-offset-2"
+                      onclick={() => toggle(hit)}
+                      title={hit.enabled ? 'Click to disable' : 'Click to enable'}
+                      aria-label={hit.enabled ? `Disable ${hit.title}` : `Enable ${hit.title}`}
+                    >
+                      <Badge variant={hit.enabled ? 'success' : 'destructive'}>
+                        {hit.enabled ? 'Enabled' : 'Disabled'}
+                      </Badge>
+                    </button>
+                    <Button variant="secondary" size="sm" onclick={() => openEntry(hit)}>Configure</Button>
+                  {:else}
+                    <Badge variant={hit.enabled ? 'success' : 'destructive'}>
+                      {hit.enabled ? 'Enabled' : 'Disabled'}
+                    </Badge>
+                    {#if hit.origin === 'custom'}
+                      <span class="text-muted-foreground whitespace-normal text-xs">Managed in its workspace</span>
+                    {/if}
+                  {/if}
+                </div>
               </TableCell>
             </TableRow>
           {/each}
           {#if !visibleHits.length}
-            <TableRow><TableCell colspan={5} class="text-muted-foreground">
+            <TableRow><TableCell colspan={2} class="text-muted-foreground">
               {searchQuery.isLoading ? 'Loading…' : 'No references match this view.'}
             </TableCell></TableRow>
           {/if}
@@ -261,14 +268,28 @@ import { LoaderCircle, X } from '@lucide/svelte';
     </div>
     <div class="table-wrap">
       <Table>
-        <TableHeader><TableRow><TableHead>Dataset</TableHead><TableHead>Version</TableHead><TableHead>Records</TableHead><TableHead>Imported</TableHead></TableRow></TableHeader>
+        <TableHeader>
+          <TableRow>
+            <TableHead>Dataset</TableHead>
+            <TableHead class="hidden sm:table-cell">Version</TableHead>
+            <TableHead>Records</TableHead>
+            <TableHead class="hidden md:table-cell">Imported</TableHead>
+          </TableRow>
+        </TableHeader>
         <TableBody>
           {#each datasetsQuery.data?.datasets ?? [] as d (d.dataset)}
             <TableRow>
-              <TableCell>{d.dataset}<br /><span class="text-muted-foreground text-xs">{d.source}</span></TableCell>
-              <TableCell>{d.version}</TableCell>
+              <TableCell class="whitespace-normal break-words">
+                <div>{d.dataset}</div>
+                <div class="text-muted-foreground text-xs">{d.source}</div>
+                <div class="text-muted-foreground mt-0.5 flex flex-wrap gap-x-2 text-xs md:hidden">
+                  <span class="sm:hidden">v{d.version}</span>
+                  <span>{when(d.importedAt)}</span>
+                </div>
+              </TableCell>
+              <TableCell class="hidden sm:table-cell">{d.version}</TableCell>
               <TableCell>{d.recordCount}</TableCell>
-              <TableCell class="text-muted-foreground">{when(d.importedAt)}</TableCell>
+              <TableCell class="text-muted-foreground hidden whitespace-normal md:table-cell">{when(d.importedAt)}</TableCell>
             </TableRow>
           {/each}
           {#if !(datasetsQuery.data?.datasets ?? []).length}

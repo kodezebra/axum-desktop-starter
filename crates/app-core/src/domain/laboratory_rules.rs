@@ -301,6 +301,7 @@ mod tests {
             quick_comments: vec![],
             price_ugx: 0,
             is_panel: false,
+            is_component_only: false,
             is_active: true,
             is_seeded: true,
             created_at: Utc::now(),

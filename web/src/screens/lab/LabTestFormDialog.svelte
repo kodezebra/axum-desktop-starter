@@ -365,36 +365,36 @@
     <Field label="Name" forId="la-display-name" required class="@sm:col-span-2">
       <Input id="la-display-name" required placeholder="e.g. Urinalysis, Hemoglobin, Malaria slide" bind:value={form.display_name} />
     </Field>
-    <Field label="Price (UGX)" forId="la-price-ugx" required hint="Must be greater than 0 to appear in ordering">
+    <Field label="Price (UGX)" forId="la-price-ugx" required hint="Set > 0 to enable ordering">
       <Input id="la-price-ugx" class="font-mono" type="text" inputmode="numeric" required placeholder="e.g. 10000" bind:value={form.price_ugx} />
     </Field>
-    <Field label="Note for lab (optional)" forId="la-test-comment" hint="Shown under the test name when entering results." class="@sm:col-span-2">
-      <Input id="la-test-comment" placeholder="e.g. Analyse within 2 hours, keep refrigerated" bind:value={comment} />
+    <Field label="Result type">
+      <Select.Root
+        type="single"
+        value={form.value_type}
+        onValueChange={(v) => {
+          if (v) form.value_type = v;
+        }}
+      >
+        <Select.Trigger aria-label="Result type" class="w-full">
+          <Select.Value placeholder="Select type" />
+        </Select.Trigger>
+        <Select.Portal>
+          <Select.Content>
+            <Select.Group>
+              {#each [
+                { value: 'NUMERIC', label: 'Number (e.g. 13.5)' },
+                { value: 'TEXT', label: 'Words / Text' },
+                { value: 'CODED', label: 'Pick from choices' },
+                { value: 'PANEL', label: 'Group / Panel (e.g. Urinalysis)' },
+              ] as opt (opt.value)}
+                <Select.Item value={opt.value} label={opt.label}>{opt.label}</Select.Item>
+              {/each}
+            </Select.Group>
+          </Select.Content>
+        </Select.Portal>
+      </Select.Root>
     </Field>
-
-    <div class="@sm:col-span-2">
-      <p class="mb-1 block text-[11px] font-semibold uppercase tracking-[0.04em] text-muted-foreground">Is this…</p>
-      <div class="grid grid-cols-2 gap-2" role="group" aria-label="Single test or group">
-        <button
-          type="button"
-          aria-pressed={form.value_type !== 'PANEL'}
-          class="min-h-[64px] rounded-lg border p-3 text-left {form.value_type !== 'PANEL' ? 'border-primary bg-accent' : 'border-border'}"
-          onclick={() => { if (form.value_type === 'PANEL') form.value_type = 'NUMERIC'; }}
-        >
-          <span class="flex items-center gap-2 font-semibold"><FlaskConical size={16} aria-hidden="true" /> One result</span>
-          <span class="text-muted-foreground mt-1 block text-xs">Lab types ONE answer (Hb, Malaria slide)</span>
-        </button>
-        <button
-          type="button"
-          aria-pressed={form.value_type === 'PANEL'}
-          class="min-h-[64px] rounded-lg border p-3 text-left {form.value_type === 'PANEL' ? 'border-primary bg-accent' : 'border-border'}"
-          onclick={() => (form.value_type = 'PANEL')}
-        >
-          <span class="flex items-center gap-2 font-semibold"><Layers size={16} aria-hidden="true" /> Group of results</span>
-          <span class="text-muted-foreground mt-1 block text-xs">Many answers, one price (Urinalysis)</span>
-        </button>
-      </div>
-    </div>
 
     {#if form.value_type === 'PANEL'}
       {#if !isEdit}
@@ -461,71 +461,7 @@
           <Button variant="secondary" class="min-h-8 shrink-0" disabled={partNameInput.trim() === ''} onclick={addTypedPart}>Add part</Button>
         </div>
       </div>
-      <div class="@sm:col-span-2">
-        <p class="mb-1 block text-[11px] font-semibold uppercase tracking-[0.04em] text-muted-foreground">Preview — how lab will enter it</p>
-        <div class="space-y-1 rounded-lg border border-border bg-secondary p-3">
-          <p class="text-sm font-semibold">{form.display_name.trim() || 'Group'} · {ugx(Number(form.price_ugx) || 0)} <span class="text-muted-foreground font-normal">(charged once)</span></p>
-          {#each parts as part (part.key)}
-            <div class="flex items-center gap-2 text-sm">
-              <span class="min-w-0 flex-1 truncate">{part.name}</span>
-              {#if part.valueType === 'NUMERIC'}
-                <span class="inline-block min-w-28 rounded border border-border bg-card px-2 py-1 text-right font-mono text-xs">12.5{part.unit ? ` ${part.unit}` : ''}</span>
-              {:else if part.valueType === 'CODED'}
-                <span class="inline-block min-w-28 rounded border border-border bg-card px-2 py-1 text-xs">{parseLineList(part.codedText)[0] ?? 'Pick…'}</span>
-              {:else}
-                <span class="inline-block min-w-28 rounded border border-border bg-card px-2 py-1 text-xs">Type…</span>
-              {/if}
-            </div>
-          {/each}
-          {#if !parts.length}<p class="text-muted-foreground text-xs">No parts yet.</p>{/if}
-        </div>
-      </div>
-    {:else}
-      <div class="@sm:col-span-2">
-        <p class="mb-1 block text-[11px] font-semibold uppercase tracking-[0.04em] text-muted-foreground">How will lab type the answer?</p>
-        <div class="grid grid-cols-3 gap-2" role="group" aria-label="Result type">
-          <button type="button" aria-pressed={form.value_type === 'NUMERIC'} class="min-h-[76px] rounded-lg border p-3 text-center {form.value_type === 'NUMERIC' ? 'border-primary bg-accent' : 'border-border'}" onclick={() => (form.value_type = 'NUMERIC')}>
-            <span class="inline-block rounded border border-border-strong bg-secondary px-2 py-1 font-mono text-sm">13.5</span>
-            <span class="mt-1 block font-semibold">A number</span>
-          </button>
-          <button type="button" aria-pressed={form.value_type === 'TEXT'} class="min-h-[76px] rounded-lg border p-3 text-center {form.value_type === 'TEXT' ? 'border-primary bg-accent' : 'border-border'}" onclick={() => (form.value_type = 'TEXT')}>
-            <span class="inline-block rounded border border-border-strong bg-secondary px-2 py-1 text-sm">Positive</span>
-            <span class="mt-1 block font-semibold">Words</span>
-          </button>
-          <button type="button" aria-pressed={form.value_type === 'CODED'} class="min-h-[76px] rounded-lg border p-3 text-center {form.value_type === 'CODED' ? 'border-primary bg-accent' : 'border-border'}" onclick={() => (form.value_type = 'CODED')}>
-            <span class="inline-block rounded border border-border-strong bg-secondary px-2 py-1 text-sm">Positive ▾</span>
-            <span class="mt-1 block font-semibold">Pick one</span>
-          </button>
-        </div>
-      </div>
-
-      {#if form.value_type === 'NUMERIC'}
-        <div class="@sm:col-span-2">
-          <p class="mb-1 block text-[11px] font-semibold uppercase tracking-[0.04em] text-muted-foreground">Unit</p>
-          <div class="flex flex-wrap gap-1">
-            {#each UNIT_CHIPS as u (u)}
-              <button type="button" aria-pressed={form.unit === u} class="min-h-7 rounded-full border border-border px-3 text-xs {form.unit === u ? 'border-primary bg-primary text-primary-foreground' : ''}" onclick={() => (form.unit = u)}>{u}</button>
-            {/each}
-            <button type="button" aria-pressed={form.unit === ''} class="min-h-7 rounded-full border border-border px-3 text-xs {form.unit === '' ? 'border-primary bg-primary text-primary-foreground' : ''}" onclick={() => (form.unit = '')}>none</button>
-          </div>
-        </div>
-        <Field label="Unit (or type your own)" forId="la-unit" class="@sm:col-span-2"><Input id="la-unit" list="la-unit-list" bind:value={form.unit} /></Field>
-        <datalist id="la-unit-list">{#each unitOptions as u (u)}<option value={u}></option>{/each}</datalist>
-        <Field label="Normal from (optional)" forId="la-ref-low"><Input id="la-ref-low" class="font-mono" type="text" inputmode="decimal" placeholder="Leave blank if unsure" bind:value={form.ref_low} /></Field>
-        <Field label="Normal to (optional)" forId="la-ref-high"><Input id="la-ref-high" class="font-mono" type="text" inputmode="decimal" placeholder="Leave blank if unsure" bind:value={form.ref_high} /></Field>
-      {:else if form.value_type === 'TEXT'}
-        <div class="@sm:col-span-2">
-          <p class="mb-1 block text-[11px] font-semibold uppercase tracking-[0.04em] text-muted-foreground">Quick words lab can tap (optional)</p>
-          <div class="flex flex-wrap gap-1">
-            {#each QUICK_PRESETS as q (q)}
-              <button type="button" aria-pressed={parseLineList(quickText).includes(q)} class="min-h-7 rounded-full border border-border px-3 text-xs {parseLineList(quickText).includes(q) ? 'border-primary bg-primary text-primary-foreground' : ''}" onclick={() => (quickText = toggleQuickIn(quickText, q))}>{q}</button>
-            {/each}
-          </div>
-        </div>
-        <Field label="Or type your own, one per line" forId="la-quick-phrases" class="@sm:col-span-2">
-          <Textarea id="la-quick-phrases" rows={2} bind:value={quickText} placeholder={"Positive\nmps seen\nDone"} />
-        </Field>
-      {:else}
+      {#if form.value_type === 'CODED'}
         <div class="@sm:col-span-2">
           <p class="mb-1 block text-[11px] font-semibold uppercase tracking-[0.04em] text-muted-foreground">Choices lab can pick</p>
           <div class="mb-2 flex flex-wrap gap-2">
@@ -542,35 +478,35 @@
               {/each}
             </div>
           {/if}
-          <Field label="Quick detail phrases (optional)" forId="la-coded-quick" class="mt-2">
-            <Textarea id="la-coded-quick" rows={2} bind:value={quickText} placeholder={"2-3 mps\nPf trophozoites"} />
-          </Field>
         </div>
       {/if}
-      <div class="@sm:col-span-2">
-        <p class="mb-1 block text-[11px] font-semibold uppercase tracking-[0.04em] text-muted-foreground">Preview — how lab will enter it</p>
-        <div class="flex items-center gap-2 rounded-lg border border-border bg-secondary p-3 text-sm">
-          <span class="min-w-0 flex-1 truncate font-semibold">{form.display_name.trim() || 'New test'}</span>
-          {#if form.value_type === 'NUMERIC'}
-            <span class="inline-block min-w-28 rounded border border-border bg-card px-2 py-1 text-right font-mono text-xs">12.5{form.unit ? ` ${form.unit}` : ''}</span>
-          {:else if form.value_type === 'CODED'}
-            <span class="inline-block min-w-28 rounded border border-border bg-card px-2 py-1 text-xs">{parseLineList(codedText)[0] ?? 'Pick…'}</span>
-          {:else}
-            <span class="inline-block min-w-28 rounded border border-border bg-card px-2 py-1 text-xs">Type…</span>
-          {/if}
-          <span class="text-muted-foreground text-xs">{ugx(Number(form.price_ugx) || 0)}</span>
-        </div>
-      </div>
     {/if}
 
     <div class="@sm:col-span-2">
       <button type="button" class="min-h-8 text-sm font-semibold text-accent-foreground" aria-expanded={detailsOpen} onclick={() => (detailsOpen = !detailsOpen)}>
-        {detailsOpen ? 'Hide details' : 'More details'} (optional): specimen &amp; tube
+        {detailsOpen ? 'Hide options' : 'More options'} (optional): units, ranges, specimen &amp; notes
       </button>
       <datalist id="la-category-list">{#each categoryOptions as c (c)}<option value={c}></option>{/each}</datalist>
       <datalist id="la-custom-specimen-list">{#each specimenOptions as s (s)}<option value={s}></option>{/each}</datalist>
+      <datalist id="la-unit-list">{#each unitOptions as u (u)}<option value={u}></option>{/each}</datalist>
       {#if detailsOpen}
         <div class="mt-2 grid grid-cols-1 gap-2 @sm:grid-cols-2">
+          <Field label="Note for lab" forId="la-test-comment" hint="Shown under the test name when entering results." class="@sm:col-span-2">
+            <Input id="la-test-comment" placeholder="e.g. Analyse within 2 hours, keep refrigerated" bind:value={comment} />
+          </Field>
+          {#if form.value_type === 'NUMERIC'}
+            <Field label="Unit" forId="la-unit" class="@sm:col-span-2"><Input id="la-unit" list="la-unit-list" placeholder="e.g. g/dL, mg/dL, %" bind:value={form.unit} /></Field>
+            <Field label="Normal from" forId="la-ref-low"><Input id="la-ref-low" class="font-mono" type="text" inputmode="decimal" placeholder="Optional" bind:value={form.ref_low} /></Field>
+            <Field label="Normal to" forId="la-ref-high"><Input id="la-ref-high" class="font-mono" type="text" inputmode="decimal" placeholder="Optional" bind:value={form.ref_high} /></Field>
+          {:else if form.value_type === 'TEXT'}
+            <Field label="Quick phrases (one per line)" forId="la-quick-phrases" class="@sm:col-span-2">
+              <Textarea id="la-quick-phrases" rows={2} bind:value={quickText} placeholder={"Positive\nmps seen\nDone"} />
+            </Field>
+          {:else if form.value_type === 'CODED'}
+            <Field label="Quick detail phrases (optional)" forId="la-coded-quick" class="@sm:col-span-2">
+              <Textarea id="la-coded-quick" rows={2} bind:value={quickText} placeholder={"2-3 mps\nPf trophozoites"} />
+            </Field>
+          {/if}
           <Field label="Category" forId="la-category"><Input id="la-category" list="la-category-list" bind:value={form.category} /></Field>
           <Field label="Specimen" forId="la-specimen"><Input id="la-specimen" list="la-custom-specimen-list" bind:value={form.specimen_type} placeholder="Serum, Whole blood…" /></Field>
           <Field label="Tube" class="@sm:col-span-2">
