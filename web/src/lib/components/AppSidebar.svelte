@@ -149,11 +149,11 @@
           tooltipContentProps={{ hidden: sidebar.isMobile }}
           aria-label={entry.label}
           title={entry.label}
-          class="!h-9 !w-9 justify-center px-0"
+          class="!h-10 !w-10 justify-center px-0"
           onclick={() => pickRail(entry)}
         >
           <span class="relative flex items-center justify-center">
-            <entry.icon size={18} aria-hidden="true" />
+            <entry.icon size={21} aria-hidden="true" />
             {#if entry.badge && entry.badge > 0}
               <span class="absolute -top-1.5 -right-2 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-semibold text-primary-foreground" aria-hidden="true">{entry.badge > 99 ? '99+' : entry.badge}</span>
             {/if}
