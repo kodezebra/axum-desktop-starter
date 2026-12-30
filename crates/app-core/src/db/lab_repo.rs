@@ -54,6 +54,7 @@ fn row_to_test(row: &rusqlite::Row<'_>) -> rusqlite::Result<LabTest> {
         plain_explanation: row.get(17)?,
         price_ugx: row.get(18)?,
         is_panel: row.get::<_, i64>(19)? != 0,
+        is_component_only: false,
         is_active: row.get::<_, i64>(20)? != 0,
         is_seeded: row.get::<_, i64>(21)? != 0,
         created_at: parse_time(row.get(22)?),
@@ -238,6 +239,16 @@ pub fn list_tests(
     let mut out = Vec::new();
     for row in rows {
         out.push(row?);
+    }
+    if !out.is_empty() {
+        let mut comp_stmt =
+            conn.prepare_cached("SELECT DISTINCT component_test_id FROM lab_panel_items")?;
+        let comp_ids: std::collections::HashSet<Uuid> = comp_stmt
+            .query_map([], |r| Ok(parse_uuid(r.get(0)?)))?
+            .collect::<std::result::Result<_, _>>()?;
+        for t in &mut out {
+            t.is_component_only = !t.is_panel && t.price_ugx == 0 && comp_ids.contains(&t.id);
+        }
     }
     Ok(out)
 }

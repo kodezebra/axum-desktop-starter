@@ -295,7 +295,7 @@ Nothing that has been used in an order or result is ever deleted.
 |---|---|
 | "a local lab test already uses code …" | A local test owns the code. Rename/archive it, then enable the standard entry |
 | "a local lab test already carries LOINC …" | The LOINC is already mapped; use the existing test instead of enabling a duplicate |
-| Panel edit refuses a part | Panels cannot contain panels; add the inner parts directly |
+| Panel edit refuses a part | Panels cannot contain panels, and archived parts are rejected; add the inner active parts directly or restore the archived one |
 | Test missing from the order picker | It is inactive/archived, or has no price when the picker is in priced-only mode |
 | CODED result cannot be saved | The value is not in the allowed list; edit the test definition or pick an allowed value |
 | Verification blocked | A critical result needs "notified to" before verifying |

@@ -670,63 +670,85 @@ impl ReferenceService {
     /// enables it.
     fn standard_lab(&self, id: &str) -> Result<Option<StandardLab>> {
         self.references.with_conn(|conn| {
-            let mut out = conn
-                .query_row(
-                    "SELECT id, display_name, category, specimen_type, value_type,
-                            default_unit, is_panel, loinc_code
-                     FROM ref_lab_test WHERE id = ?1 AND deprecated = 0",
-                    [id],
-                    |row| {
-                        Ok(StandardLab {
-                            id: row.get(0)?,
-                            display_name: row.get(1)?,
-                            category: row.get(2)?,
-                            specimen_type: row.get(3)?,
-                            value_type: row.get(4)?,
-                            unit: row.get(5)?,
-                            is_panel: row.get::<_, i64>(6)? != 0,
-                            loinc_code: row.get(7)?,
-                            low: None,
-                            high: None,
-                            ref_text: None,
-                            critical_low: None,
-                            critical_high: None,
-                        })
-                    },
-                )
-                .optional()?;
+            let mut out = load_one_standard_lab(conn, id)?;
             if let Some(standard) = out.as_mut() {
-                let interval = conn
-                    .query_row(
-                        "SELECT unit, low, high, text, critical_low, critical_high
-                         FROM ref_lab_interval
-                         WHERE test_id = ?1 AND sex = '' AND age_min_months IS NULL
-                         ORDER BY id LIMIT 1",
-                        [id],
-                        |row| {
-                            Ok((
-                                row.get::<_, Option<String>>(0)?,
-                                row.get::<_, Option<f64>>(1)?,
-                                row.get::<_, Option<f64>>(2)?,
-                                row.get::<_, Option<String>>(3)?,
-                                row.get::<_, Option<f64>>(4)?,
-                                row.get::<_, Option<f64>>(5)?,
-                            ))
-                        },
-                    )
-                    .optional()?;
-                if let Some((unit, low, high, text, critical_low, critical_high)) = interval {
-                    standard.unit = unit.or_else(|| standard.unit.clone());
-                    standard.low = low;
-                    standard.high = high;
-                    standard.ref_text = text;
-                    standard.critical_low = critical_low;
-                    standard.critical_high = critical_high;
+                if standard.is_panel {
+                    let mut stmt = conn.prepare(
+                        "SELECT component_id FROM ref_lab_panel_item
+                         WHERE panel_id = ?1 ORDER BY sort_order",
+                    )?;
+                    let comp_ids: Vec<String> = stmt
+                        .query_map([id], |r| r.get(0))?
+                        .collect::<std::result::Result<_, _>>()?;
+                    for comp_id in comp_ids {
+                        if let Some(comp) = load_one_standard_lab(conn, &comp_id)? {
+                            standard.components.push(comp);
+                        }
+                    }
                 }
             }
             Ok(out)
         })
     }
+}
+
+fn load_one_standard_lab(conn: &Connection, id: &str) -> Result<Option<StandardLab>> {
+    let mut out = conn
+        .query_row(
+            "SELECT id, display_name, category, specimen_type, value_type,
+                    default_unit, is_panel, loinc_code
+             FROM ref_lab_test WHERE id = ?1 AND deprecated = 0",
+            [id],
+            |row| {
+                Ok(StandardLab {
+                    id: row.get(0)?,
+                    display_name: row.get(1)?,
+                    category: row.get(2)?,
+                    specimen_type: row.get(3)?,
+                    value_type: row.get(4)?,
+                    unit: row.get(5)?,
+                    is_panel: row.get::<_, i64>(6)? != 0,
+                    loinc_code: row.get(7)?,
+                    low: None,
+                    high: None,
+                    ref_text: None,
+                    critical_low: None,
+                    critical_high: None,
+                    components: Vec::new(),
+                })
+            },
+        )
+        .optional()?;
+    if let Some(standard) = out.as_mut() {
+        let interval = conn
+            .query_row(
+                "SELECT unit, low, high, text, critical_low, critical_high
+                 FROM ref_lab_interval
+                 WHERE test_id = ?1 AND sex = '' AND age_min_months IS NULL
+                 ORDER BY id LIMIT 1",
+                [id],
+                |row| {
+                    Ok((
+                        row.get::<_, Option<String>>(0)?,
+                        row.get::<_, Option<f64>>(1)?,
+                        row.get::<_, Option<f64>>(2)?,
+                        row.get::<_, Option<String>>(3)?,
+                        row.get::<_, Option<f64>>(4)?,
+                        row.get::<_, Option<f64>>(5)?,
+                    ))
+                },
+            )
+            .optional()?;
+        if let Some((unit, low, high, text, critical_low, critical_high)) = interval {
+            standard.unit = unit.or_else(|| standard.unit.clone());
+            standard.low = low;
+            standard.high = high;
+            standard.ref_text = text;
+            standard.critical_low = critical_low;
+            standard.critical_high = critical_high;
+        }
+    }
+    Ok(out)
 }
 
 fn clean(value: Option<String>) -> Option<String> {
@@ -1136,6 +1158,7 @@ struct StandardLab {
     ref_text: Option<String>,
     critical_low: Option<f64>,
     critical_high: Option<f64>,
+    components: Vec<StandardLab>,
 }
 
 /// Local code for a standard test that is not mirrored yet: the built-in
@@ -1155,31 +1178,35 @@ fn local_code_for(standard: &StandardLab) -> String {
     standard.id.clone()
 }
 
-/// Keep the local laboratory catalogue in step with a facility decision:
-/// enable/disable and display-name override. Existing order/result
-/// snapshots are never touched.
-fn mirror_lab(
+/// A component materialised for an enabled standard panel must be active,
+/// otherwise the panel cannot be ordered, edited, or saved again. Reused
+/// local rows are reactivated only in `reuse_existing` mode (panel parts).
+fn active_component(tx: &Connection, local: LabTest) -> Result<LabTest> {
+    if !local.is_active {
+        lab_repo::set_test_active(tx, local.id, true)?;
+        return lab_repo::require_test(tx, local.id);
+    }
+    Ok(local)
+}
+
+fn ensure_standard_lab_row(
     tx: &Connection,
     standard: &StandardLab,
-    entry: &FacilityReferenceEntry,
-    _actor: &str,
-) -> Result<()> {
-    let title = entry
-        .display_name_override
-        .clone()
-        .unwrap_or_else(|| standard.display_name.clone());
+    title: &str,
+    reuse_existing: bool,
+) -> Result<LabTest> {
     if let Some(local) = lab_repo::get_by_standard_ref(tx, &standard.id)? {
-        tx.execute(
-            "UPDATE lab_tests SET display_name = ?2, is_active = ?3 WHERE id = ?1",
-            params![local.id.to_string(), title, i64::from(entry.enabled)],
-        )?;
-        return Ok(());
-    }
-    if !entry.enabled {
-        return Ok(());
+        return if reuse_existing {
+            active_component(tx, local)
+        } else {
+            Ok(local)
+        };
     }
     let local_code = local_code_for(standard);
-    if lab_repo::get_test_by_code(tx, &local_code)?.is_some() {
+    if let Some(existing) = lab_repo::get_test_by_code(tx, &local_code)? {
+        if reuse_existing {
+            return active_component(tx, existing);
+        }
         return Err(AppError::conflict(format!(
             "a local lab test already uses code '{local_code}'; rename or link it first"
         )));
@@ -1190,12 +1217,19 @@ fn mirror_lab(
         .map(str::trim)
         .filter(|code| !code.is_empty())
     {
-        let existing: i64 = tx.query_row(
-            "SELECT COUNT(*) FROM lab_tests WHERE loinc_code = ?1",
-            [loinc],
-            |row| row.get(0),
-        )?;
-        if existing > 0 {
+        if let Some(existing_id) = tx
+            .query_row(
+                "SELECT id FROM lab_tests WHERE loinc_code = ?1 LIMIT 1",
+                [loinc],
+                |row| row.get::<_, String>(0),
+            )
+            .optional()?
+        {
+            if reuse_existing {
+                if let Ok(uid) = uuid::Uuid::parse_str(&existing_id) {
+                    return active_component(tx, lab_repo::require_test(tx, uid)?);
+                }
+            }
             return Err(AppError::conflict(format!(
                 "a local lab test already carries LOINC {loinc}"
             )));
@@ -1204,7 +1238,7 @@ fn mirror_lab(
     let test = LabTest {
         id: uuid::Uuid::new_v4(),
         local_code,
-        display_name: title,
+        display_name: title.to_string(),
         synonyms: None,
         category: standard.category.clone(),
         specimen_type: standard.specimen_type.clone(),
@@ -1223,6 +1257,7 @@ fn mirror_lab(
         quick_comments: Vec::new(),
         price_ugx: 0,
         is_panel: standard.is_panel,
+        is_component_only: false,
         is_active: true,
         is_seeded: true,
         created_at: chrono::Utc::now(),
@@ -1232,6 +1267,45 @@ fn mirror_lab(
         "UPDATE lab_tests SET standard_ref_id = ?2 WHERE id = ?1",
         params![test.id.to_string(), standard.id],
     )?;
+    Ok(test)
+}
+
+/// Keep the local laboratory catalogue in step with a facility decision:
+/// enable/disable and display-name override. Existing order/result
+/// snapshots are never touched.
+fn mirror_lab(
+    tx: &Connection,
+    standard: &StandardLab,
+    entry: &FacilityReferenceEntry,
+    _actor: &str,
+) -> Result<()> {
+    let title = entry
+        .display_name_override
+        .clone()
+        .unwrap_or_else(|| standard.display_name.clone());
+    let panel_id = if let Some(local) = lab_repo::get_by_standard_ref(tx, &standard.id)? {
+        tx.execute(
+            "UPDATE lab_tests SET display_name = ?2, is_active = ?3 WHERE id = ?1",
+            params![local.id.to_string(), title, i64::from(entry.enabled)],
+        )?;
+        local.id
+    } else {
+        if !entry.enabled {
+            return Ok(());
+        }
+        ensure_standard_lab_row(tx, standard, &title, false)?.id
+    };
+    if entry.enabled
+        && standard.is_panel
+        && !standard.components.is_empty()
+        && lab_repo::list_panel_components(tx, panel_id)?.is_empty()
+    {
+        let mut resolved = Vec::with_capacity(standard.components.len());
+        for comp in &standard.components {
+            resolved.push(ensure_standard_lab_row(tx, comp, &comp.display_name, true)?);
+        }
+        lab_repo::insert_panel_items(tx, panel_id, &resolved)?;
+    }
     Ok(())
 }
 

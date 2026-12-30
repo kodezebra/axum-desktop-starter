@@ -25,6 +25,7 @@
   } = $props();
 
   let priceQuery = $state('');
+  let showComponentOnly = $state(false);
   let priceDrafts = $state<Record<string, string>>({});
 
   const testPriceMutation = createMutation(() => ({
@@ -34,6 +35,7 @@
   const priceMatches = $derived.by(() => {
     const q = priceQuery.trim().toLowerCase();
     return tests.filter((t) => {
+      if (!showComponentOnly && t.is_component_only) return false;
       if (catalogueFilter === 'unpriced' && t.price_ugx > 0) return false;
       if (!q) return true;
       return [t.display_name, t.local_code, t.category].join(' ').toLowerCase().includes(q);
@@ -169,6 +171,10 @@
         <ToggleGroup.Item value={opt.value}>{opt.label}</ToggleGroup.Item>
       {/each}
     </ToggleGroup.Root>
+    <label class="text-muted-foreground flex cursor-pointer items-center gap-1.5 text-xs">
+      <input type="checkbox" bind:checked={showComponentOnly} />
+      Show panel sub-tests
+    </label>
   </div>
   <div class="table-wrap">
     <Table>

@@ -455,6 +455,7 @@ export interface LabTest {
   quick_comments: string[];
   price_ugx: number;
   is_panel: boolean;
+  is_component_only?: boolean;
   is_active: boolean;
   is_seeded: boolean;
   created_at: string;

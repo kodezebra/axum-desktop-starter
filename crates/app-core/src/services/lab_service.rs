@@ -79,7 +79,7 @@ impl LaboratoryService {
             let comp = lab_repo::require_test(conn, *id)?;
             if !comp.is_active {
                 return Err(AppError::validation(format!(
-                    "component test {} is inactive",
+                    "component test {} is archived — restore it or choose another part",
                     comp.display_name
                 )));
             }
@@ -135,6 +135,7 @@ impl LaboratoryService {
             quick_comments: cleaned.quick_comments.clone(),
             price_ugx: cleaned.price_ugx,
             is_panel,
+            is_component_only: false,
             is_active: true,
             is_seeded: false,
             created_at: Utc::now(),
@@ -203,6 +204,7 @@ impl LaboratoryService {
             quick_comments: cleaned.quick_comments.clone(),
             price_ugx: cleaned.price_ugx,
             is_panel,
+            is_component_only: false,
             is_active: existing.is_active,
             is_seeded: existing.is_seeded,
             created_at: existing.created_at,
