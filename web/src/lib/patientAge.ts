@@ -1,7 +1,8 @@
-/** Compact age for screens and printed documents, derived from the
- * date of birth (age is never stored): months under 2 years, whole
- * years after that, prefixed with "~" when the date was estimated
- * from a stated age. Returns '' when there is no usable date. */
+/** Compact age for screens and printed documents, calculated from the
+ * date of birth whenever one is given (age is never stored): months
+ * under 2 years, whole years after that. Returns '' when there is no
+ * usable date. The `estimated` flag is accepted for call-site
+ * compatibility but never shown — estimated and exact ages look alike. */
 /** Whole months from a date of birth to `now` (null when unusable or in the future). */
 export function ageMonthsFromDob(dateOfBirth: string | null | undefined, now: Date = new Date()): number | null {
   if (!dateOfBirth) return null;
@@ -12,8 +13,8 @@ export function ageMonthsFromDob(dateOfBirth: string | null | undefined, now: Da
   return months < 0 ? null : months;
 }
 
-export function patientAge(dateOfBirth: string | null | undefined, estimated?: boolean): string {
+export function patientAge(dateOfBirth: string | null | undefined, _estimated?: boolean): string {
   const months = ageMonthsFromDob(dateOfBirth);
   if (months == null) return '';
-  return `${estimated ? '~' : ''}${months < 24 ? `${months} mo` : `${Math.floor(months / 12)} yr`}`;
+  return months < 24 ? `${months} mo` : `${Math.floor(months / 12)} yr`;
 }
