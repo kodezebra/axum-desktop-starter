@@ -152,7 +152,7 @@ import { Badge } from '../lib/components/ui/badge/index.js';
   const triageVitalsQuery = createQuery(() => ({
     queryKey: ['triage-vitals', triageId],
     queryFn: () => getTriageVitals(triageId),
-    enabled: !!triageId && triageEntry?.status !== 'IN_PROGRESS',
+    enabled: !!triageId,
   }));
   let triageHeading = $state<HTMLHeadingElement | null>(null);
   let listEl = $state<HTMLElement | null>(null);
@@ -365,14 +365,20 @@ import { Badge } from '../lib/components/ui/badge/index.js';
   // the visit, which adopts these readings.
   async function submitTriage(values: Record<string, unknown>) {
     if (!triageEntry || savingTriage) return;
-    if (!isActive(triageEntry)) {
-      showToast('Triage can only be edited while the patient is in the queue', 'err');
+    if (!canRecordVitals(triageEntry)) {
+      showToast('This visit is closed — vitals can no longer be edited', 'err');
       return;
     }
     savingTriage = true;
     try {
-      await recordTriageVitals(triageEntry.id, values);
-      showToast(canOpenConsultation ? 'Triage saved — ready. Next: Start encounter' : 'Triage saved — ready for the clinician');
+      const saved = await recordTriageVitals(triageEntry.id, values);
+      showToast(
+        saved.encounter_id
+          ? 'Vitals recorded — the clinician sees them now'
+          : canOpenConsultation
+            ? 'Triage saved — ready. Next: Start encounter'
+            : 'Triage saved — ready for the clinician',
+      );
       await qc.invalidateQueries({ queryKey: ['triage-vitals', triageEntry.id] });
       await load();
     } catch (e) {
@@ -415,6 +421,9 @@ import { Badge } from '../lib/components/ui/badge/index.js';
   }
 
   const isActive = (q: QueueEntryView) => q.status === 'WAITING' || q.status === 'TRIAGED' || q.status === 'CALLED';
+  // Vitals stay recordable for reception/nurse after the encounter
+  // starts, until the visit is closed (entry leaves today's list).
+  const canRecordVitals = (q: QueueEntryView) => isActive(q) || q.status === 'IN_PROGRESS';
 
   // Edit priority / department while a patient is still in the queue.
   let editQueueFor = $state<QueueEntryView | null>(null);
@@ -523,9 +532,6 @@ import { Badge } from '../lib/components/ui/badge/index.js';
             <Button variant="default" class="ml-auto min-h-8" onclick={() => { if (triageEntry.encounter_id) { store.encounterId = triageEntry.encounter_id; store.screen = 'consultation'; } }}>Open encounter</Button>
           {/if}
         </div>
-        <p class="text-muted-foreground mt-2 text-sm">
-          {#if triageEntry.vitals_summary}Vitals recorded at triage are shown above and handed to the clinician.{:else}No vitals were recorded for this visit.{/if}
-        </p>
       {:else}
         <div class="mt-3 flex flex-wrap items-center gap-2 rounded-lg border border-border px-3 py-2">
           <span class="text-sm">
@@ -544,9 +550,12 @@ import { Badge } from '../lib/components/ui/badge/index.js';
             {/if}
           </span>
         </div>
-        <section class="mt-3 rounded-lg border border-border">
+      {/if}
+      <section class="mt-3 rounded-lg border border-border">
           <h3 class="border-b border-border px-3 py-2 text-sm font-semibold">
-            {#if triageEntry.vitals_summary || triageEntry.chief_complaint}
+            {#if triageEntry.status === 'IN_PROGRESS'}
+              Vitals <span class="text-muted-foreground font-normal">· recorded in this encounter</span>
+            {:else if triageEntry.vitals_summary || triageEntry.chief_complaint}
               Triage vitals <span class="text-muted-foreground font-normal">· recorded for this visit</span>
             {:else}
               Triage vitals <span class="text-muted-foreground font-normal">(optional)</span>
@@ -559,7 +568,7 @@ import { Badge } from '../lib/components/ui/badge/index.js';
                   idPrefix="tr"
                   showComplaint
                   draftKey={`triage-draft-${triageEntry.id}`}
-                  submitLabel={triageVitalsQuery.data ? 'Update triage vitals' : 'Save triage vitals'}
+                  submitLabel={triageEntry.status === 'IN_PROGRESS' ? 'Record vitals' : triageVitalsQuery.data ? 'Update triage vitals' : 'Save triage vitals'}
                   saving={savingTriage}
                   initial={triageVitalsQuery.data ?? null}
                   keepValuesAfterSubmit
@@ -569,10 +578,9 @@ import { Badge } from '../lib/components/ui/badge/index.js';
             {:else}
               <p class="text-muted-foreground text-sm">Loading recorded vitals…</p>
             {/if}
-            <p class="text-muted-foreground mt-2 text-xs">The clinician receives these vitals when they start the encounter. Leave anything you did not measure blank.</p>
+            <p class="text-muted-foreground mt-2 text-xs">{triageEntry.status === 'IN_PROGRESS' ? 'Saved straight into the open encounter — the clinician sees new readings right away. Leave anything you did not measure blank.' : 'The clinician receives these vitals when they start the encounter. Leave anything you did not measure blank.'}</p>
           </div>
         </section>
-      {/if}
       {#if isActive(triageEntry)}
         {#if confirmQueue?.id === triageEntry.id}
           <div class="mt-3 rounded-lg border border-destructive/50 bg-accent p-2">
@@ -724,8 +732,8 @@ import { Badge } from '../lib/components/ui/badge/index.js';
               </div>
             {:else}
               <span class="flex shrink-0 flex-wrap items-center gap-1.5">
-                {#if isActive(q)}
-                  <Button variant="secondary" class="min-h-8" aria-label={`Triage ${who(q)}`} onclick={(e) => openTriage(q, e)}>Triage</Button>
+                {#if canRecordVitals(q)}
+                  <Button variant="secondary" class="min-h-8" aria-label={q.status === 'IN_PROGRESS' ? `Record vitals for ${who(q)}` : `Triage ${who(q)}`} onclick={(e) => openTriage(q, e)}>{q.status === 'IN_PROGRESS' ? 'Vitals' : 'Triage'}</Button>
                 {/if}
                 {#if canCollectPayment && q.invoice_id && (q.invoice_balance ?? 0) > 0 && !q.has_billing_account}
                   <Button variant="secondary" class="min-h-8" onclick={() => openCollectPayment(q)}>Collect payment</Button>

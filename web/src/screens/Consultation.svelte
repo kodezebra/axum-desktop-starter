@@ -3,6 +3,7 @@
   import { Label } from '../lib/components/ui/label/index.js';
   import {
     addDiagnosis,
+    addVitals,
     closeEncounter,
     createClinicalNote,
     listNotePhrases,
@@ -41,6 +42,7 @@
   import { buildPhraseMap, expandPhraseToken } from '../lib/phrases';
   import NameId from '../lib/components/NameId.svelte';
   import PatientVitalsStrip from '../lib/components/PatientVitalsStrip.svelte';
+  import VitalsForm from '../lib/components/VitalsForm.svelte';
   import { Button } from '../lib/components/ui/button/index.js';
   import Field from '../lib/components/ui/Field.svelte';
   import EncounterPicker from '../lib/components/EncounterPicker.svelte';
@@ -87,6 +89,13 @@ import { Badge } from '../lib/components/ui/badge/index.js';
   const selectedPatientAge = $derived(patientAge(store.patient?.date_of_birth, store.patient?.dob_estimated));
   const selectedPatientAgeMonths = $derived(ageMonthsFromDob(store.patient?.date_of_birth));
   const latestWeightKg = $derived(detail?.vitals.at(-1)?.weight ?? null);
+  const latestVitals = $derived(detail?.vitals.at(-1) ?? null);
+  let showVitalsForm = $state(false);
+  let savingVitals = $state(false);
+  $effect(() => {
+    void store.encounterId;
+    showVitalsForm = false;
+  });
   // Read-only visit-bill pill (cashier collects; this screen never does).
   const billQuery = createQuery(() => ({
     queryKey: ['encounter-bill', store.encounterId],
@@ -516,8 +525,30 @@ import { Badge } from '../lib/components/ui/badge/index.js';
     }
   }
 
-  // Vitals are captured at triage (Queue); the consultation page only
-  // displays them.
+  // Vitals are captured at triage (Queue) and can be appended here
+  // while the encounter is open; the strip above shows the latest.
+  async function submitEncounterVitals(values: Record<string, unknown>) {
+    if (!store.encounterId || savingVitals) return;
+    if (detail && detail.encounter.status !== 'IN_PROGRESS') {
+      showToast('Encounter is closed', 'err');
+      throw new Error('Encounter is closed');
+    }
+    savingVitals = true;
+    try {
+      const vitals = { ...values };
+      delete vitals.chief_complaint;
+      await addVitals(store.encounterId, vitals);
+      showToast('Vitals recorded');
+      showVitalsForm = false;
+      await qc.invalidateQueries({ queryKey: ['encounter-detail', store.encounterId] });
+      await qc.invalidateQueries({ queryKey: ['queue'] });
+    } catch (e) {
+      showToast(e instanceof Error ? e.message : 'Recording vitals failed', 'err');
+      throw e;
+    } finally {
+      savingVitals = false;
+    }
+  }
 
   function startEditNote(n: ClinicalNote) {
     // Preserve any in-progress new-note draft while editing a saved note.
@@ -1334,7 +1365,30 @@ import { Badge } from '../lib/components/ui/badge/index.js';
         {#if store.patient.chronic_conditions} · {store.patient.chronic_conditions}{/if}
       </p>
       {#if detail}
-        <div class="mt-2"><PatientVitalsStrip vitals={detail.vitals} /></div>
+        <div class="mt-2"><PatientVitalsStrip vitals={detail.vitals} onRecordVitals={() => (showVitalsForm = true)} /></div>
+      {/if}
+      {#if detail?.encounter.status === 'IN_PROGRESS'}
+        <div class="mt-2">
+          <Button variant="secondary" class="min-h-8" aria-expanded={showVitalsForm} onclick={() => (showVitalsForm = !showVitalsForm)}>
+            {showVitalsForm ? 'Close vitals form' : 'Record vitals'}
+          </Button>
+        </div>
+        {#if showVitalsForm}
+          <div class="mt-2 rounded-lg border border-border p-3">
+            {#key store.encounterId}
+              <VitalsForm
+                idPrefix="co"
+                draftKey={`encounter-vitals-draft-${store.encounterId}`}
+                submitLabel="Record vitals"
+                saving={savingVitals}
+                initial={latestVitals}
+                copyForward={{ weight: latestVitals?.weight ?? null, height: latestVitals?.height ?? null }}
+                onsubmit={submitEncounterVitals}
+              />
+            {/key}
+            <p class="text-muted-foreground mt-2 text-xs">Saved into this encounter straight away — the latest readings are prefilled, so edit or add what changed.</p>
+          </div>
+        {/if}
       {/if}
       {#if detail}
         <p class="text-muted-foreground text-sm">

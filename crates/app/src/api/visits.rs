@@ -183,7 +183,8 @@ async fn get_triage_vitals(
 
 /// Triage vitals against the queue entry (reception/nurse station).
 /// Gated by the queue area, so Reception and Nurse can record them;
-/// the clinician adopts them when starting the encounter.
+/// the clinician adopts them when starting the encounter, and saves
+/// after Start append to the open encounter until it is closed.
 async fn record_triage_vitals(
     State(state): State<AppState>,
     Extension(user): Extension<CurrentUser>,

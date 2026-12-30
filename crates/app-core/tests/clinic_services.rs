@@ -111,6 +111,7 @@ fn full_clinic_workflow_and_idempotency() {
                 objective: String::new(),
                 assessment: "migraine".into(),
                 plan: "analgesia".into(),
+                ..Default::default()
             },
             &actor,
         )
@@ -594,10 +595,105 @@ fn triage_vitals_are_adopted_when_the_clinician_starts_the_encounter() {
     );
     assert_eq!(detail.triage_complaint.as_deref(), Some("fever two days"));
 
-    // Start is one-shot: a retry cannot duplicate the adopted rows,
-    // and triage is closed once the visit is with the clinician.
+    // Start is one-shot: a retry cannot duplicate the adopted rows.
     assert!(c.visits.start_queue(queue.id, &actor).is_err());
     assert_eq!(c.clinical.detail(encounter.id).unwrap().vitals.len(), 1);
+
+    // After Start, reception/nurse can still record: the save appends
+    // a new reading to the open encounter (first row untouched) and
+    // the queue summary follows the latest reading.
+    let appended = c
+        .visits
+        .record_triage_vitals(
+            queue.id,
+            TriageVitalsInput {
+                chief_complaint: Some("fever two days".into()),
+                vitals: VitalsInput {
+                    temperature: Some(36.6),
+                    blood_pressure_systolic: Some(118),
+                    blood_pressure_diastolic: Some(76),
+                    pulse: Some(74),
+                    ..Default::default()
+                },
+            },
+            &actor,
+        )
+        .unwrap();
+    assert_eq!(appended.encounter_id, Some(encounter.id));
+    let detail = c.clinical.detail(encounter.id).unwrap();
+    assert_eq!(detail.vitals.len(), 2);
+    assert_eq!(detail.vitals[0].temperature, Some(37.0));
+    assert_eq!(detail.vitals[1].id, appended.id);
+    assert_eq!(detail.vitals[1].temperature, Some(36.6));
+    assert_eq!(detail.vitals[1].blood_pressure_systolic, Some(118));
+    assert_eq!(
+        c.visits.latest_triage_vitals(queue.id).unwrap().unwrap().id,
+        appended.id
+    );
+
+    // A complaint-only save after Start adds no vitals row but updates
+    // the complaint breadcrumb; an empty save is rejected.
+    c.visits
+        .record_triage_vitals(
+            queue.id,
+            TriageVitalsInput {
+                chief_complaint: Some("now with a cough".into()),
+                vitals: VitalsInput::default(),
+            },
+            &actor,
+        )
+        .unwrap();
+    let detail = c.clinical.detail(encounter.id).unwrap();
+    assert_eq!(detail.vitals.len(), 2);
+    assert_eq!(detail.triage_complaint.as_deref(), Some("now with a cough"));
+    assert!(c
+        .visits
+        .record_triage_vitals(
+            queue.id,
+            TriageVitalsInput {
+                chief_complaint: None,
+                vitals: VitalsInput::default(),
+            },
+            &actor,
+        )
+        .is_err());
+
+    // Vitals recorded from Consultation mirror into the queue summary.
+    let consulted = c
+        .clinical
+        .add_vitals(
+            encounter.id,
+            VitalsInput {
+                spo2: Some(97),
+                pulse: Some(88),
+                ..Default::default()
+            },
+            &actor,
+        )
+        .unwrap();
+    assert_eq!(
+        c.visits.latest_triage_vitals(queue.id).unwrap().unwrap().id,
+        consulted.id
+    );
+    let listed = c.visits.list_queue(None).unwrap();
+    let row = listed.iter().find(|q| q.entry.id == queue.id).unwrap();
+    assert!(row.vitals_summary.as_deref().unwrap().contains("SpO2 97%"));
+
+    // Once the encounter is closed the visit is locked: no more
+    // vitals from either surface.
+    c.clinical
+        .create_note(
+            encounter.id,
+            ClinicalNoteInput {
+                subjective: "review".into(),
+                ..Default::default()
+            },
+            &actor,
+        )
+        .unwrap();
+    let note = c.clinical.detail(encounter.id).unwrap().notes[0].clone();
+    c.clinical.sign_note(note.id, &actor).unwrap();
+    c.clinical.close_encounter(encounter.id, &actor).unwrap();
     assert!(c
         .visits
         .record_triage_vitals(
@@ -608,6 +704,17 @@ fn triage_vitals_are_adopted_when_the_clinician_starts_the_encounter() {
                     temperature: Some(36.6),
                     ..Default::default()
                 },
+            },
+            &actor,
+        )
+        .is_err());
+    assert!(c
+        .clinical
+        .add_vitals(
+            encounter.id,
+            VitalsInput {
+                temperature: Some(36.6),
+                ..Default::default()
             },
             &actor,
         )

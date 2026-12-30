@@ -258,8 +258,12 @@ impl VisitsService {
     }
 
     /// Record vitals (+ optional chief complaint) at triage against
-    /// the queue entry. No encounter exists yet: the clinician's
-    /// Start creates it and adopts these rows (see `start_queue`).
+    /// the queue entry. Before Start, no encounter exists yet: the
+    /// clinician's Start creates it and adopts these rows (see
+    /// `start_queue`). After Start (entry `IN_PROGRESS`), each save
+    /// appends a new reading straight into the open encounter and a
+    /// matching triage breadcrumb so the queue summary stays fresh;
+    /// once the encounter is closed this is rejected.
     pub fn record_triage_vitals(
         &self,
         queue_id: Uuid,
@@ -288,6 +292,82 @@ impl VisitsService {
         let mut db = self.db.lock().expect("db lock poisoned");
         let tx = db.transaction()?;
         let entry = queue_repo::require_queue(&tx, queue_id)?;
+        if entry.status == QUEUE_IN_PROGRESS {
+            // The encounter has started: append a new reading to it
+            // (reception/nurse may still need to add or re-take a
+            // vital mid-visit) until the clinician closes the visit.
+            let encounter_id = entry.encounter_id.ok_or_else(|| {
+                AppError::validation("queue entry is in progress without an encounter")
+            })?;
+            let encounter = visits_repo::require_encounter(&tx, encounter_id)?;
+            if encounter.status != ENCOUNTER_IN_PROGRESS {
+                return Err(AppError::validation(
+                    "encounter is closed — vitals can no longer be recorded",
+                ));
+            }
+            let now = Utc::now();
+            let id = Uuid::new_v4();
+            let any_vitals = input.vitals.temperature.is_some()
+                || input.vitals.blood_pressure_systolic.is_some()
+                || input.vitals.blood_pressure_diastolic.is_some()
+                || input.vitals.pulse.is_some()
+                || input.vitals.respiratory_rate.is_some()
+                || input.vitals.spo2.is_some()
+                || input.vitals.weight.is_some()
+                || input.vitals.height.is_some()
+                || input.vitals.blood_glucose.is_some()
+                || input.vitals.pain_score.is_some();
+            if any_vitals {
+                visits_repo::insert_vitals(
+                    &tx,
+                    &Vitals {
+                        id,
+                        encounter_id,
+                        recorded_by: Some(actor.to_string()),
+                        temperature: input.vitals.temperature,
+                        blood_pressure_systolic: input.vitals.blood_pressure_systolic,
+                        blood_pressure_diastolic: input.vitals.blood_pressure_diastolic,
+                        pulse: input.vitals.pulse,
+                        respiratory_rate: input.vitals.respiratory_rate,
+                        spo2: input.vitals.spo2,
+                        weight: input.vitals.weight,
+                        height: input.vitals.height,
+                        blood_glucose: input.vitals.blood_glucose,
+                        pain_score: input.vitals.pain_score,
+                        recorded_at: now,
+                    },
+                )?;
+            }
+            let row = TriageVitals {
+                id,
+                queue_id,
+                encounter_id: Some(encounter_id),
+                chief_complaint: complaint.clone(),
+                recorded_by: Some(actor.to_string()),
+                temperature: input.vitals.temperature,
+                blood_pressure_systolic: input.vitals.blood_pressure_systolic,
+                blood_pressure_diastolic: input.vitals.blood_pressure_diastolic,
+                pulse: input.vitals.pulse,
+                respiratory_rate: input.vitals.respiratory_rate,
+                spo2: input.vitals.spo2,
+                weight: input.vitals.weight,
+                height: input.vitals.height,
+                blood_glucose: input.vitals.blood_glucose,
+                pain_score: input.vitals.pain_score,
+                recorded_at: now,
+            };
+            visits_repo::insert_triage_vitals(&tx, &row)?;
+            support::audit(
+                &tx,
+                actor,
+                "TRIAGE_VITALS_RECORDED",
+                "queue_entry",
+                &queue_id.to_string(),
+                Some(complaint.as_deref().unwrap_or("vitals").to_string()),
+            )?;
+            tx.commit()?;
+            return Ok(row);
+        }
         if !matches!(
             entry.status.as_str(),
             QUEUE_WAITING | QUEUE_TRIAGED | QUEUE_CALLED

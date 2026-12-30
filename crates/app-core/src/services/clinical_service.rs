@@ -245,6 +245,32 @@ impl ClinicalService {
             recorded_at: Utc::now(),
         };
         visits_repo::insert_vitals(&db, &vitals)?;
+        // Mirror into triage_vitals when this encounter came from a
+        // queue entry, so the queue summary (which reads that table)
+        // stays in step with readings recorded from Consultation.
+        if let Some(entry) = queue_repo::find_queue_by_encounter(&db, encounter_id)? {
+            visits_repo::insert_triage_vitals(
+                &db,
+                &TriageVitals {
+                    id: vitals.id,
+                    queue_id: entry.id,
+                    encounter_id: Some(encounter_id),
+                    chief_complaint: None,
+                    recorded_by: vitals.recorded_by.clone(),
+                    temperature: vitals.temperature,
+                    blood_pressure_systolic: vitals.blood_pressure_systolic,
+                    blood_pressure_diastolic: vitals.blood_pressure_diastolic,
+                    pulse: vitals.pulse,
+                    respiratory_rate: vitals.respiratory_rate,
+                    spo2: vitals.spo2,
+                    weight: vitals.weight,
+                    height: vitals.height,
+                    blood_glucose: vitals.blood_glucose,
+                    pain_score: vitals.pain_score,
+                    recorded_at: vitals.recorded_at,
+                },
+            )?;
+        }
         support::audit(
             &db,
             actor,
