@@ -377,8 +377,7 @@ async fn delete_note_phrase(
 async fn remove_diagnosis(
     State(state): State<AppState>,
     Extension(user): Extension<CurrentUser>,
-    Path(id): Path<Uuid>,
-    Path(diagnosis_id): Path<Uuid>,
+    Path((id, diagnosis_id)): Path<(Uuid, Uuid)>,
 ) -> ApiResult<Json<serde_json::Value>> {
     let uid = user.user_id.to_string();
     crate::api::blocking(state.clinic.clone(), move |c| {

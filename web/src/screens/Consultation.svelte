@@ -894,7 +894,7 @@ import { Badge } from '../lib/components/ui/badge/index.js';
   }
 
   // Stage the form line into the basket (or save it back over the line
-  // being edited). "Add & send" skips the basket hop for single lines.
+  // being edited). The basket is then sent to pharmacy as one prescription.
   function submitPrescription(ev: SubmitEvent) {
     ev.preventDefault();
     if (detail && detail.encounter.status !== 'IN_PROGRESS') return showToast('Encounter is closed', 'err');
@@ -916,18 +916,13 @@ import { Badge } from '../lib/components/ui/badge/index.js';
       quantity: rx.quantity,
       instructions: rx.instructions,
     };
-    const nextLines =
+    stagedRxLines =
       editingRxIndex === null ? [...stagedRxLines, line] : stagedRxLines.map((l, i) => (i === editingRxIndex ? line : l));
-    stagedRxLines = nextLines;
     editingRxIndex = null;
     rx = blankRx();
     appliedDoseKey = '';
     qtyPinned = false;
     qtyEditable = false;
-    if ((ev.submitter as HTMLButtonElement | null)?.value === 'send') {
-      void sendPrescription(nextLines);
-      return;
-    }
     requestAnimationFrame(() => document.getElementById('co-medicine')?.focus());
   }
 
@@ -1579,20 +1574,17 @@ import { Badge } from '../lib/components/ui/badge/index.js';
                 <span class="text-muted-foreground mt-1 block text-xs">Using “{rx.duration}”</span>
               {/if}
             </Field>
-            <Field label="Dispense" forId="co-quantity" required hint="Calculated from dose × frequency × duration — edit to override">
+            <Field label="Quantity to dispense" forId="co-quantity" required hint="Auto-calculated — edit if needed">
               <div class="flex items-center gap-1">
                 <Input id="co-quantity" class="min-h-8 font-mono" type="text" inputmode="numeric" required bind:value={rx.quantity} oninput={() => (qtyPinned = true)} />
                 <span class="text-muted-foreground shrink-0 text-xs">{pluralUnit(qtyUnit)}</span>
               </div>
-              {#if suggestedQty != null}
-                <p class="text-muted-foreground mt-1 text-xs">
-                  {normalizedDose.amount || 1} × {isPrn ? `max ${rx.maxPerDay || '?'}/day` : `${dosesPerDay(rx.frequency) ?? '?'}/day`} × {durationDays(rx.duration) ?? '?'} days = {suggestedQty}
-                </p>
+              {#if suggestedQty != null && Number(rx.quantity) !== suggestedQty}
                 <button type="button" class="mt-1 rounded-full border border-border min-h-7 px-3 text-xs hover:bg-secondary" onclick={() => { qtyPinned = true; qtyEditable = false; rx.quantity = String(suggestedQty); }}>
-                  {Number(rx.quantity) === suggestedQty ? `Applied ✓ · Use ${suggestedQty} again` : `Use ${suggestedQty}`}
+                  Use calculated {suggestedQty}
                 </button>
-              {:else if rx.frequency || rx.duration}
-                <p class="text-muted-foreground mt-1 text-xs">Can't calculate from “{normalizedDose.amount || 1} · {rx.frequency || '?'} · {rx.duration || '?'}”{isPrn ? ' without a max/day' : ''}.</p>
+              {:else if suggestedQty != null}
+                <p class="text-muted-foreground mt-1 text-xs">Calculated: {suggestedQty}</p>
               {/if}
             </Field>
           </div>
@@ -1647,7 +1639,6 @@ import { Badge } from '../lib/components/ui/badge/index.js';
           </details>
           <div class="flex flex-wrap gap-2">
             <Button type="submit" value="add" variant="default" class="min-h-8"><Pill size={14} aria-hidden="true" /> {editingRxIndex !== null ? 'Save line changes' : 'Add to prescription'}</Button>
-            {#if editingRxIndex === null}<Button variant="secondary" type="submit" value="send" class="min-h-8">Add &amp; send</Button>{/if}
             {#if editingRxIndex !== null}<Button variant="secondary" type="button" class="min-h-8" onclick={cancelEditRxLine}>Cancel editing</Button>{/if}
           </div>
         </form>

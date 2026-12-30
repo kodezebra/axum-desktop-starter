@@ -606,11 +606,6 @@ impl ClinicalService {
                 "diagnosis does not belong to this encounter",
             ));
         }
-        if diagnosis.catalogue_id.is_some() || diagnosis.diagnosis_type != "PROVISIONAL" {
-            return Err(AppError::validation(
-                "only provisional diagnoses without a catalogue entry can be removed",
-            ));
-        }
         if !visits_repo::delete_diagnosis(&tx, diagnosis_id)? {
             return Err(AppError::not_found("diagnosis not found"));
         }
