@@ -21,7 +21,8 @@
   import { loadFacility, prescriptionBody } from '../../lib/printReport';
   import { badgeVariant, type BadgeVariant } from '../../lib/statusBadge.js';
 import { Badge } from '../../lib/components/ui/badge/index.js';
-  import { createMutation } from '@tanstack/svelte-query';
+  import { createMutation, createQuery } from '@tanstack/svelte-query';
+  import PatientVitalsStrip from '../../lib/components/PatientVitalsStrip.svelte';
 
   let {
     medicines,
@@ -47,6 +48,15 @@ import { Badge } from '../../lib/components/ui/badge/index.js';
   } = $props();
 
   const medById = (id: string) => medicines.find((m) => m.id === id);
+
+  // Linked encounter vitals for the header strip (shared cache key).
+  const selectedEncounterId = $derived(selected?.prescription.encounter_id ?? '');
+  const encounterQuery = createQuery(() => ({
+    queryKey: ['encounter-detail', selectedEncounterId],
+    queryFn: () => encounterDetail(selectedEncounterId),
+    enabled: !!selectedEncounterId,
+  }));
+  const selectedVitals = $derived(encounterQuery.data?.vitals ?? []);
 
   // Visit-bill state, mirroring the lab worklist badges.
   function billBadge(v: PrescriptionView): { label: string; variant: BadgeVariant } | null {
@@ -246,6 +256,7 @@ import { Badge } from '../../lib/components/ui/badge/index.js';
         <Badge variant={badgeVariant(selected.prescription.status)}>{selected.prescription.status}</Badge>
       </span>
     </div>
+    <div class="mb-2"><PatientVitalsStrip vitals={selectedVitals} /></div>
     {#if selected.allergies}
       <p class="mb-2 flex items-center gap-1.5 rounded-lg border border-destructive bg-accent px-3 py-2 text-sm font-semibold text-destructive"><TriangleAlert size={16} aria-hidden="true" /> Allergy: {selected.allergies} — check before dispensing</p>
     {/if}

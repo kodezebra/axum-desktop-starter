@@ -39,6 +39,7 @@
   import { createPickerSearch } from '../lib/pickerSearch.svelte';
   import { buildPhraseMap, expandPhraseToken } from '../lib/phrases';
   import NameId from '../lib/components/NameId.svelte';
+  import PatientVitalsStrip from '../lib/components/PatientVitalsStrip.svelte';
   import { Button } from '../lib/components/ui/button/index.js';
   import Field from '../lib/components/ui/Field.svelte';
   import EncounterPicker from '../lib/components/EncounterPicker.svelte';
@@ -1197,6 +1198,9 @@ import { Badge } from '../lib/components/ui/badge/index.js';
 
         {#if store.patient.chronic_conditions} · {store.patient.chronic_conditions}{/if}
       </p>
+      {#if detail}
+        <div class="mt-2"><PatientVitalsStrip vitals={detail.vitals} /></div>
+      {/if}
       {#if detail}
         <p class="text-muted-foreground text-sm">
           {detail.encounter.status} · {fmtDate(detail.encounter.started_at)} · <span class="font-mono text-xs" title="Encounter number">{detail.encounter.encounter_number}</span>
