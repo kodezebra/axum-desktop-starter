@@ -166,6 +166,8 @@ import { Badge } from '../lib/components/ui/badge/index.js';
   let rxStruct = $state<RxStruct>(blankStruct());
   let appliedSuggestionFor = $state('');
   let guide = $state<{ medicineId: string; suggestion: DoseSuggestion | null } | null>(null);
+  // Pre-suggestion form snapshot so "Clear suggestion" is a true undo.
+  let preGuideSnapshot = $state<{ rx: typeof rx; struct: RxStruct } | null>(null);
   let guideLoading = $state(false);
   let editLineIdx = $state<number | null>(null);
   let repeatLoading = $state(false);
@@ -810,8 +812,8 @@ import { Badge } from '../lib/components/ui/badge/index.js';
     rx.dose = strength ? `${u} × ${strength}` : `${u} ${unitLabelForMed(selectedMed).toLowerCase()}`;
   }
 
-  // On-demand sourced dose guide: fetched only when asked, applied only
-  // on an explicit tap, and shown with its calculation and source.
+  // On-demand sourced dose guide: fetched only when asked; that one tap
+  // applies it (one click total), shown with calculation/source, undoable.
   async function requestGuide() {
     if (!rx.medicine_id || guideLoading) return;
     guideLoading = true;
@@ -823,6 +825,9 @@ import { Badge } from '../lib/components/ui/badge/index.js';
         icd10: (detail?.diagnoses ?? []).map((d) => d.icd10_code).filter((c): c is string => !!c),
       });
       guide = { medicineId: rx.medicine_id, suggestion };
+      // One tap total: asking for the guide applies it (working shown,
+      // undo available) — no second "Use this" click.
+      if (suggestion) applyGuide();
     } catch (e) {
       guide = { medicineId: rx.medicine_id, suggestion: null };
       showToast(e instanceof Error ? e.message : 'Dose guide unavailable', 'err');
@@ -837,6 +842,7 @@ import { Badge } from '../lib/components/ui/badge/index.js';
   function applyGuide() {
     const s = guide?.suggestion;
     if (!s || !guide || guide.medicineId !== rx.medicine_id) return;
+    preGuideSnapshot = { rx: { ...rx }, struct: { ...rxStruct } };
     rx = {
       ...rx,
       dose: s.dose_text,
@@ -861,6 +867,15 @@ import { Badge } from '../lib/components/ui/badge/index.js';
       suggested_quantity: s.quantity,
     };
     appliedSuggestionFor = rx.medicine_id;
+  }
+
+  function clearSuggestion() {
+    if (preGuideSnapshot) {
+      rx = { ...preGuideSnapshot.rx };
+      rxStruct = { ...preGuideSnapshot.struct };
+    }
+    preGuideSnapshot = null;
+    appliedSuggestionFor = '';
   }
 
   // Chips fill the editable text fields (and their structured shadow);
@@ -1693,10 +1708,10 @@ import { Badge } from '../lib/components/ui/badge/index.js';
           {/if}
           {#if rx.medicine_id}
             <div class="flex flex-wrap items-center gap-2">
-              <Button variant="secondary" type="button" class="min-h-8" disabled={guideLoading} onclick={() => void requestGuide()} aria-busy={guideLoading || undefined}>
-                <Sparkles size={14} aria-hidden="true" /> {guideLoading ? 'Checking guide…' : 'Suggest dose'}
+              <Button variant="secondary" type="button" class="min-h-8" disabled={guideLoading || appliedSuggestionFor === rx.medicine_id} onclick={() => void requestGuide()} aria-busy={guideLoading || undefined}>
+                <Sparkles size={14} aria-hidden="true" /> {guideLoading ? 'Checking guide…' : appliedSuggestionFor === rx.medicine_id ? 'Suggestion applied' : 'Suggest dose'}
               </Button>
-              <span class="text-muted-foreground text-xs">Sourced guide for this patient — shown with its working, applied only when you tap.</span>
+              <span class="text-muted-foreground text-xs">Sourced guide for this patient — one tap fills the dose below, with its working shown.</span>
             </div>
           {/if}
           {#if guide && guide.medicineId === rx.medicine_id}
@@ -1716,9 +1731,9 @@ import { Badge } from '../lib/components/ui/badge/index.js';
                 {/if}
                 <p class="text-muted-foreground text-xs">Source: {s.source}</p>
                 <div class="mt-1 flex flex-wrap items-center gap-2">
-                  <Button variant="secondary" type="button" class="min-h-8" onclick={applyGuide}>Use this suggestion</Button>
                   {#if appliedSuggestionFor === rx.medicine_id}
-                    <span class="text-xs font-semibold">Applied — edit any field; typing over dose/frequency/duration clears the suggestion link.</span>
+                    <span class="text-xs font-semibold">Applied to the form — edit any field; typing over dose/frequency/duration clears the suggestion link.</span>
+                    <Button variant="ghost" type="button" class="min-h-7 px-2 text-xs" onclick={clearSuggestion}>Clear suggestion</Button>
                   {/if}
                 </div>
               </div>
@@ -1727,11 +1742,12 @@ import { Badge } from '../lib/components/ui/badge/index.js';
             {/if}
           {/if}
           <div class="grid grid-cols-1 @md:grid-cols-3 gap-2">
-            <Field label={unitsLabel} forId="co-units">
-              <Input id="co-units" class="min-h-8 font-mono" type="text" inputmode="decimal" bind:value={rx.units} placeholder="e.g. 2 or 0.5" oninput={() => composeDoseFromUnits()} />
-            </Field>
             <Field label="Dose" forId="co-dose" required>
-              <Input id="co-dose" class="min-h-8" required bind:value={rx.dose} placeholder="e.g. 1 tablet, 500 mg" oninput={() => clearStructOnManualEdit()} />
+              <div class="flex items-center gap-1.5">
+                <Input id="co-units" class="min-h-8 w-16 shrink-0 text-center font-mono" type="text" inputmode="decimal" bind:value={rx.units} placeholder="2" aria-label={unitsLabel} oninput={() => composeDoseFromUnits()} />
+                <span aria-hidden="true" class="text-muted-foreground">×</span>
+                <Input id="co-dose" class="min-h-8 flex-1" required bind:value={rx.dose} placeholder="e.g. 1 tablet, 500 mg" oninput={() => clearStructOnManualEdit()} />
+              </div>
               {#if rxCapMessage}
                 <p class="mt-1 flex items-center gap-1 text-xs font-semibold text-warning" role="alert"><TriangleAlert size={13} aria-hidden="true" /> {rxCapMessage} — a reason will be asked at Send.</p>
               {/if}
