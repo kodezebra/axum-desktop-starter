@@ -33,6 +33,20 @@ export const NAV: NavItem[] = [
 
 export const NAV_GROUPS = ['Front desk', 'Clinical', 'Finance', 'Administration'];
 
+/** The screen a role reaches first when opening the app (one-click rail shortcut). */
+export function primaryScreenForRole(role: string | undefined): Screen | undefined {
+  switch (role) {
+    case 'RECEPTION': return 'queue';
+    case 'CLINICIAN':
+    case 'NURSE': return 'consultation';
+    case 'PHARMACY': return 'pharmacy';
+    case 'BILLING': return 'billing';
+    case 'LABORATORY': return 'laboratory';
+    case 'ADMIN': return 'dashboard';
+    default: return undefined;
+  }
+}
+
 export const TITLES: Record<Screen, string> = {
   dashboard: 'Overview', patients: 'Patients', queue: 'Appointments & Queue',
   consultation: 'Consultation', pharmacy: 'Pharmacy', laboratory: 'Laboratory & Imaging',
