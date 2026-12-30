@@ -154,9 +154,6 @@
         >
           <span class="relative flex items-center justify-center">
             <entry.icon size={21} aria-hidden="true" />
-            {#if entry.badge && entry.badge > 0}
-              <span class="absolute -top-1.5 -right-2 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-semibold text-primary-foreground" aria-hidden="true">{entry.badge > 99 ? '99+' : entry.badge}</span>
-            {/if}
           </span>
         </Sidebar.MenuButton>
       </Sidebar.MenuItem>
@@ -239,7 +236,6 @@
               {#if group.label}<Sidebar.GroupLabel class="px-1.5 text-[11px] uppercase tracking-wide">{group.label}</Sidebar.GroupLabel>{/if}
               <Sidebar.Menu>
                 {#each shown as item (item.screen)}
-                  {@const badge = badgeFor(item)}
                   {@const locked = !onlyMyRole && !canSee(item)}
                   <Sidebar.MenuItem>
                     <Sidebar.MenuButton
@@ -254,8 +250,6 @@
                       <span class="min-w-0 flex-1 truncate">{item.label}</span>
                       {#if locked}
                         <span class="text-muted-foreground text-[10px]" aria-hidden="true">Locked</span>
-                      {:else if badge != null && badge > 0}
-                        <Sidebar.MenuBadge aria-hidden="true">{badge}</Sidebar.MenuBadge>
                       {/if}
                     </Sidebar.MenuButton>
                   </Sidebar.MenuItem>
