@@ -114,7 +114,7 @@ import { Badge } from '../lib/components/ui/badge/index.js';
   const blankNote = () => ({ subjective: '', objective: '', assessment: '', plan: '' });
   // Prescription line: the doctor's words stay editable text ("500 mg",
   // "BD after food"); chips and the on-demand dose guide only fill them.
-  const blankRx = () => ({ medicine_id: '', dose: '', route: 'oral', frequency: '', duration: '', quantity: '1', instructions: '' });
+  const blankRx = () => ({ medicine_id: '', dose: '', route: 'oral', frequency: '', duration: '', quantity: '1', instructions: '', units: '' });
   let savingNote = $state(false);
   let note = $state(blankNote());
   let editingNoteId = $state('');
@@ -145,6 +145,7 @@ import { Badge } from '../lib/components/ui/badge/index.js';
     duration: string;
     quantity: string;
     instructions?: string;
+    units_per_dose?: number | null;
     // Structured dosing from an applied suggestion / chips (optional;
     // server re-validates caps). Manual text edits clear these.
     dose_amount?: number | null;
@@ -179,8 +180,12 @@ import { Badge } from '../lib/components/ui/badge/index.js';
   const safetyReasonRequired = $derived(safetyIssues.some((i) => i.kind === 'allergy-exact' || i.kind === 'over-max'));
   // Transparent quantity proposal: sourced guide quantity when a guide
   // was applied, else units × doses/day × days from the chips/typed dose.
+  const parsedUnits = $derived.by(() => {
+    const n = Number(rx.units);
+    return rx.units.trim() !== '' && Number.isFinite(n) && n > 0 ? n : null;
+  });
   const rxProposal = $derived.by(() => {
-    const units = rxStruct.units_per_dose ?? parseLeadingUnits(rx.dose);
+    const units = parsedUnits ?? rxStruct.units_per_dose ?? parseLeadingUnits(rx.dose);
     const perDay = dosesPerDay(rxStruct.interval_hours, rxStruct.frequency_code);
     const computed = proposedQuantity(units, perDay, rxStruct.duration_days);
     const qty = rxStruct.suggested_quantity ?? computed;
@@ -191,6 +196,23 @@ import { Badge } from '../lib/components/ui/badge/index.js';
         : `guide quantity = ${qty}`;
     return { qty, formula };
   });
+  // Dose in mg for cap checks: units field × stocked strength when known.
+  const rxDoseMg = $derived.by(() => {
+    if (rxStruct.dose_unit?.trim().toLowerCase() === 'mg' && rxStruct.dose_amount != null) return rxStruct.dose_amount;
+    const u = parsedUnits ?? rxStruct.units_per_dose;
+    const strengthMg = selectedMed?.strength_mg ?? null;
+    return u != null && strengthMg != null && strengthMg > 0 ? u * strengthMg : null;
+  });
+  const rxCapMessage = $derived(
+    doseCapMessage({
+      dose_amount: rxDoseMg,
+      dose_unit: rxDoseMg != null ? 'mg' : rxStruct.dose_unit,
+      interval_hours: rxStruct.interval_hours,
+      frequency_code: rxStruct.frequency_code,
+      max_single_dose_mg: rxStruct.max_single_dose_mg,
+      max_daily_dose_mg: rxStruct.max_daily_dose_mg,
+    }),
+  );
   // Estimated basket total at current prices (billed at dispense time).
   const basketTotal = $derived.by(() => {
     let total = 0;
@@ -761,6 +783,31 @@ import { Badge } from '../lib/components/ui/badge/index.js';
   function clearStructOnManualEdit() {
     rxStruct = blankStruct();
     appliedSuggestionFor = '';
+    rx.units = '';
+  }
+
+  // "Tablets per dose" label from the medicine form/unit (0.5 steps allowed).
+  function unitLabelForMed(m: { dosage_form?: string | null; unit?: string | null } | null | undefined): string {
+    const f = (m?.dosage_form ?? '').toLowerCase();
+    if (f.includes('tab')) return 'Tablets';
+    if (f.includes('cap')) return 'Capsules';
+    if (f.includes('syrup') || f.includes('liquid') || f.includes('suspension') || f.includes('solution')) return 'ml';
+    if (f.includes('inhal') || f.includes('puff')) return 'Puffs';
+    const u = (m?.unit ?? '').trim();
+    return u ? `${u.charAt(0).toUpperCase()}${u.slice(1)}s` : 'Units';
+  }
+  const unitsLabel = $derived(`${unitLabelForMed(selectedMed)} per dose`);
+
+  // Typing units composes the dose text ("2 × 500mg"); the text stays editable.
+  function composeDoseFromUnits() {
+    const u = Number(rx.units);
+    if (rx.units.trim() === '' || !Number.isFinite(u) || u <= 0) {
+      rxStruct = { ...rxStruct, units_per_dose: null };
+      return;
+    }
+    rxStruct = { ...rxStruct, units_per_dose: u };
+    const strength = selectedMed?.strength_mg ? `${selectedMed.strength_mg}mg` : (selectedMed?.strength ?? '').trim();
+    rx.dose = strength ? `${u} × ${strength}` : `${u} ${unitLabelForMed(selectedMed).toLowerCase()}`;
   }
 
   // On-demand sourced dose guide: fetched only when asked, applied only
@@ -798,6 +845,7 @@ import { Badge } from '../lib/components/ui/badge/index.js';
       duration: s.duration_text,
       quantity: s.quantity != null ? String(s.quantity) : rx.quantity,
       instructions: s.instructions || rx.instructions,
+      units: s.units_per_dose != null ? String(s.units_per_dose) : rx.units,
     };
     rxStruct = {
       dose_amount: s.dose_amount,
@@ -877,8 +925,9 @@ import { Badge } from '../lib/components/ui/badge/index.js';
       duration: rx.duration.trim(),
       quantity: rx.quantity,
       instructions: rx.instructions.trim() || undefined,
-      dose_amount: rxStruct.dose_amount,
-      dose_unit: rxStruct.dose_unit,
+      units_per_dose: parsedUnits ?? rxStruct.units_per_dose ?? null,
+      dose_amount: rxDoseMg,
+      dose_unit: rxDoseMg != null ? 'mg' : rxStruct.dose_unit,
       frequency_code: rxStruct.frequency_code,
       interval_hours: rxStruct.interval_hours,
       duration_days: rxStruct.duration_days,
@@ -930,6 +979,7 @@ import { Badge } from '../lib/components/ui/badge/index.js';
       duration: l.duration,
       quantity: l.quantity,
       instructions: l.instructions ?? '',
+      units: l.units_per_dose != null ? String(l.units_per_dose) : parseLeadingUnits(l.dose) != null ? String(parseLeadingUnits(l.dose)) : '',
     };
     rxStruct = {
       dose_amount: l.dose_amount ?? null,
@@ -984,6 +1034,7 @@ import { Badge } from '../lib/components/ui/badge/index.js';
             duration: it.duration,
             quantity: String(it.quantity),
             instructions: it.instructions ?? undefined,
+            units_per_dose: parseLeadingUnits(it.dose),
             dose_amount: it.dose_amount ?? null,
             dose_unit: it.dose_unit ?? null,
             frequency_code: it.frequency_code ?? null,
@@ -1676,10 +1727,13 @@ import { Badge } from '../lib/components/ui/badge/index.js';
             {/if}
           {/if}
           <div class="grid grid-cols-1 @md:grid-cols-3 gap-2">
+            <Field label={unitsLabel} forId="co-units">
+              <Input id="co-units" class="min-h-8 font-mono" type="text" inputmode="decimal" bind:value={rx.units} placeholder="e.g. 2 or 0.5" oninput={() => composeDoseFromUnits()} />
+            </Field>
             <Field label="Dose" forId="co-dose" required>
               <Input id="co-dose" class="min-h-8" required bind:value={rx.dose} placeholder="e.g. 1 tablet, 500 mg" oninput={() => clearStructOnManualEdit()} />
-              {#if doseCapMessage(rxStruct)}
-                <p class="mt-1 flex items-center gap-1 text-xs font-semibold text-warning" role="alert"><TriangleAlert size={13} aria-hidden="true" /> {doseCapMessage(rxStruct)} — a reason will be asked at Send.</p>
+              {#if rxCapMessage}
+                <p class="mt-1 flex items-center gap-1 text-xs font-semibold text-warning" role="alert"><TriangleAlert size={13} aria-hidden="true" /> {rxCapMessage} — a reason will be asked at Send.</p>
               {/if}
             </Field>
             <Field label="Route" forId="co-route" required>
