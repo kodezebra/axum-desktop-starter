@@ -5,6 +5,7 @@
   import {
     amendLabResult,
     cancelLabOrder,
+    encounterDetail,
     enterLabResult,
     getBillingMode,
     getEncounterBill,
@@ -19,6 +20,7 @@
     type LabTest,
   } from '../../lib/api';
   import PrintPreview from '../../lib/components/PrintPreview.svelte';
+  import PatientVitalsStrip from '../../lib/components/PatientVitalsStrip.svelte';
   import * as AlertDialog from '../../lib/components/ui/alert-dialog/index.js';
   import { badgeVariant, type BadgeVariant } from '../../lib/statusBadge.js';
 import { Badge } from '../../lib/components/ui/badge/index.js';
@@ -61,6 +63,13 @@ import { Badge } from '../../lib/components/ui/badge/index.js';
     enabled: !!view.order.encounter_id,
   }));
   const visitBill = $derived(billQuery.data ?? null);
+  // Linked encounter, for the vitals strip and the weight on prints.
+  const encounterQuery = createQuery(() => ({
+    queryKey: ['encounter-detail', view.order.encounter_id ?? ''],
+    queryFn: () => encounterDetail(view.order.encounter_id!),
+    enabled: !!view.order.encounter_id,
+  }));
+  const patientVitals = $derived(encounterQuery.data?.vitals ?? []);
 
   let sample = $state({ specimen_type: '', tube_type: '', condition: 'ACCEPTABLE' });
   let sampleOtherTube = $state('');
@@ -471,10 +480,12 @@ import { Badge } from '../../lib/components/ui/badge/index.js';
 
   async function printLabResult() {
     const v = view;
-    const [patient, facility] = await Promise.all([
+    const [patient, facility, enc] = await Promise.all([
       getPatient(v.order.patient_id).catch(() => null),
       loadFacility(),
+      v.order.encounter_id ? encounterDetail(v.order.encounter_id).catch(() => null) : null,
     ]);
+    const weightKg = enc?.vitals.at(-1)?.weight ?? null;
     const preliminary = v.order.status !== 'COMPLETED' || v.results.some((r) => r.status !== 'VERIFIED');
     const sortedItems = [...v.items].sort((a, b) => a.sort_order - b.sort_order);
     const panelDetails = new Map<string, LabTest[]>();
@@ -544,6 +555,7 @@ import { Badge } from '../../lib/components/ui/badge/index.js';
       metaStrip([
         ['Patient', v.patient_name],
         ['Age / Sex', patient ? [patientAge(patient.date_of_birth, patient.dob_estimated), patient.sex].filter(Boolean).join(' · ') : ''],
+        ['Weight', weightKg != null ? `${weightKg} kg` : ''],
         ['Phone', patient?.phone ?? ''],
         ['Blood group', patient?.blood_group ?? '', false, true],
         ['Order', v.order.order_number, true],
@@ -574,6 +586,14 @@ import { Badge } from '../../lib/components/ui/badge/index.js';
       <Badge variant={badgeVariant(view.order.status)}>{view.order.status}</Badge>
       <span class="text-muted-foreground hidden text-sm sm:inline">{view.order.priority}</span>
     </span>
+  </div>
+
+  <div class="mb-3 flex flex-wrap items-center gap-2">
+    {#if encounterQuery.data?.patient}
+      {@const p = encounterQuery.data.patient}
+      <span class="text-sm text-muted-foreground">{[patientAge(p.date_of_birth, p.dob_estimated), p.sex].filter(Boolean).join(' · ')}</span>
+    {/if}
+    <PatientVitalsStrip vitals={patientVitals} />
   </div>
 
   {#if view.order.status === 'CANCELLED'}
