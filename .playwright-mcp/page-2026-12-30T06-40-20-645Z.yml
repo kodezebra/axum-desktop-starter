@@ -1,0 +1,21 @@
+- generic [ref=e2]:
+  - generic [ref=e5]:
+    - generic [ref=e8]:
+      - paragraph [ref=e9]: Dr Oryx
+      - paragraph [ref=e10]: Clinic
+    - generic [ref=e11]:
+      - heading "Welcome back" [level=1] [ref=e12]
+      - paragraph [ref=e13]: Sign in with your username and password or PIN.
+      - generic [ref=e14]:
+        - group [ref=e15]:
+          - generic [ref=e16]: Username *
+          - textbox "Username *" [ref=e17]:
+            - /placeholder: e.g. reception1
+        - group [ref=e18]:
+          - generic [ref=e19]: Password / PIN *
+          - textbox "Password / PIN *" [ref=e20]:
+            - /placeholder: Your password or PIN
+        - button "Sign in" [disabled]
+    - button "Need help signing in? Open the help guide" [ref=e22]
+    - paragraph [ref=e23]: Dr Oryx Clinic · Local-first — your data stays on this network.
+  - region "Notifications alt+T"

@@ -9,7 +9,7 @@
   import { Switch } from '$lib/components/ui/switch/index.js';
   import { Input } from '$lib/components/ui/input/index.js';
   let searchRef = $state<HTMLInputElement | null>(null);
-  import { NAV, NAV_GROUPS, type NavItem } from '$lib/nav';
+  import { NAV, NAV_GROUPS, primaryScreenForRole, type NavItem } from '$lib/nav';
   import { go, roleCan, roleLabel, store, type Screen } from '$lib/store.svelte';
   import type { CurrentUser, DashboardSummary } from '$lib/api';
 
@@ -63,6 +63,39 @@
     RAIL.filter((r) => r.id === '' || r.id === 'help' || NAV.some((n) => n.group === r.id && (onlyMyRole ? canSee(n) : true))),
   );
 
+  // Roles whose main workspace sits in the Clinical group get a direct
+  // one-click rail button (lab flask, pharmacy pill, consultation scope)
+  // instead of a generic "Clinical" group button that opens another menu.
+  const primaryItem = $derived.by(() => {
+    if (!onlyMyRole) return undefined;
+    const primary = primaryScreenForRole(user.role);
+    if (!primary || primary === 'dashboard') return undefined;
+    const item = NAV.find((n) => n.screen === primary);
+    return item?.group === 'Clinical' ? item : undefined;
+  });
+
+  interface RailEntry {
+    id: string;
+    label: string;
+    icon: typeof LayoutGrid;
+    screen?: Screen;
+    badge?: number | null;
+  }
+
+  const railEntries = $derived<RailEntry[]>(
+    visibleRail.map((r) =>
+      primaryItem && r.id === primaryItem.group
+        ? {
+            id: `primary:${primaryItem.screen}`,
+            label: primaryItem.label,
+            icon: primaryItem.icon,
+            screen: primaryItem.screen,
+            badge: badgeFor(primaryItem),
+          }
+        : r,
+    ),
+  );
+
   function badgeFor(item: NavItem): number | null {
     if (!summary) return null;
     switch (item.screen) {
@@ -75,12 +108,17 @@
     }
   }
 
-  function pickRail(id: string) {
-    activeGroup = id;
-    if (id === 'help') {
+  function pickRail(entry: RailEntry) {
+    if (entry.screen) {
+      if (sidebar.isMobile) sidebar.setOpenMobile(false);
+      onNavigate(entry.screen);
+      return;
+    }
+    activeGroup = entry.id;
+    if (entry.id === 'help') {
       if (sidebar.isMobile) sidebar.setOpenMobile(false);
       onHelp();
-    } else if (id === '') {
+    } else if (entry.id === '') {
       if (sidebar.isMobile) sidebar.setOpenMobile(false);
       onNavigate('dashboard');
     } else {
@@ -101,18 +139,25 @@
 
 {#snippet railButtons()}
   <Sidebar.Menu>
-    {#each visibleRail as r (r.label)}
+    {#each railEntries as entry (entry.id)}
       <Sidebar.MenuItem>
         <Sidebar.MenuButton
-          isActive={activeGroup === r.id || (r.id === '' && store.screen === 'dashboard') || (r.id === 'help' && store.screen === 'help')}
-          tooltipContent={r.label}
+          isActive={entry.screen
+            ? store.screen === entry.screen
+            : activeGroup === entry.id || (entry.id === '' && store.screen === 'dashboard') || (entry.id === 'help' && store.screen === 'help')}
+          tooltipContent={entry.label}
           tooltipContentProps={{ hidden: sidebar.isMobile }}
-          aria-label={r.label}
-          title={r.label}
+          aria-label={entry.label}
+          title={entry.label}
           class="!h-9 !w-9 justify-center px-0"
-          onclick={() => pickRail(r.id)}
+          onclick={() => pickRail(entry)}
         >
-          <r.icon size={18} aria-hidden="true" />
+          <span class="relative flex items-center justify-center">
+            <entry.icon size={18} aria-hidden="true" />
+            {#if entry.badge && entry.badge > 0}
+              <span class="absolute -top-1.5 -right-2 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-semibold text-primary-foreground" aria-hidden="true">{entry.badge > 99 ? '99+' : entry.badge}</span>
+            {/if}
+          </span>
         </Sidebar.MenuButton>
       </Sidebar.MenuItem>
     {/each}
@@ -124,11 +169,15 @@
     <Sidebar.Header class="gap-2 border-b px-3 py-2.5 border-sidebar-border">
       <div class="flex items-center justify-between gap-2">
         <p class="truncate text-sm font-semibold">
-          {activeGroup === 'help' ? 'Help & manual' : activeGroup || 'Overview'}
+          {activeGroup === 'help'
+            ? 'Help & manual'
+            : onlyMyRole && primaryItem && activeGroup === primaryItem.group
+              ? 'My workspaces'
+              : activeGroup || 'Overview'}
         </p>
-        <label class="flex shrink-0 items-center gap-1.5 text-[11px] text-muted-foreground" title="Show workspaces for other roles (greyed out)">
-          <Switch bind:checked={onlyMyRole} aria-label="Show only my workspaces" class="shadow-none" />
-          <span>My role</span>
+        <label class="flex shrink-0 items-center gap-1.5 text-[11px] text-muted-foreground" title={`Show only ${roleLabel(user.role)} workspaces — turn off to preview other roles`}>
+          <Switch bind:checked={onlyMyRole} aria-label={`Show only ${roleLabel(user.role)} workspaces`} class="shadow-none" />
+          <span class="max-w-24 truncate">{roleLabel(user.role)}</span>
         </label>
       </div>
       <div class="relative flex items-center">
