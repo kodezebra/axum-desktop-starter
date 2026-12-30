@@ -283,6 +283,8 @@ export interface PrescriptionPrintData {
     quantity: number;
     quantity_dispensed: number;
     instructions: string | null;
+    /** Frozen at prescribing time; preferred over the live catalogue name. */
+    medicine_name_snapshot?: string | null;
   }[];
 }
 
@@ -300,7 +302,7 @@ export function prescriptionBody(args: {
   const cell = (v: string | null | undefined) => (v?.trim() ? escapeHtml(v) : '—');
   const rows = rx.items
     .map((it, i) => {
-      return `<tr><td>${i + 1}</td><td><strong>${escapeHtml(medicineName(it.medicine_id))}</strong>${it.instructions ? `<span class="muted block">${escapeHtml(it.instructions)}</span>` : ''}</td><td>${cell(it.dose)}</td><td>${cell(it.frequency)}</td><td>${cell(it.duration)}</td><td>${cell(it.route)}</td><td class="num">${it.quantity}</td></tr>`;
+      return `<tr><td>${i + 1}</td><td><strong>${escapeHtml(it.medicine_name_snapshot ?? medicineName(it.medicine_id))}</strong>${it.instructions ? `<span class="muted block">${escapeHtml(it.instructions)}</span>` : ''}</td><td>${cell(it.dose)}</td><td>${cell(it.frequency)}</td><td>${cell(it.duration)}</td><td>${cell(it.route)}</td><td class="num">${it.quantity}</td></tr>`;
     })
     .join('');
   return (

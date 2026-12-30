@@ -260,7 +260,7 @@ import { Badge } from '../../lib/components/ui/badge/index.js';
             {@const invalidMsg = dispenseInvalidMsg(it)}
             <TableRow>
               <TableCell>
-                <span class="font-semibold">{med?.name ?? 'Unknown medicine'}</span>
+                <span class="font-semibold">{it.medicine_name_snapshot ?? med?.name ?? 'Unknown medicine'}</span>
                 {#if med && med.quantity_remaining === 0}
                   <Badge variant="destructive" class="ml-2">Out of stock</Badge>
                 {:else if med && med.quantity_remaining < left}

@@ -307,6 +307,25 @@ export interface PrescriptionItem {
   quantity: number;
   instructions: string | null;
   quantity_dispensed: number;
+  // Frozen medicine identity + structured dosing (server snapshots).
+  medicine_name_snapshot?: string | null;
+  medicine_code_snapshot?: string | null;
+  medicine_strength_snapshot?: string | null;
+  medicine_form_snapshot?: string | null;
+  medicine_generic_snapshot?: string | null;
+  dose_amount?: number | null;
+  dose_unit?: string | null;
+  frequency_code?: string | null;
+  interval_hours?: number | null;
+  duration_days?: number | null;
+  route_code?: string | null;
+  prn?: boolean;
+  max_single_dose_mg?: number | null;
+  max_daily_dose_mg?: number | null;
+  dose_template_id?: string | null;
+  dose_calculation?: string | null;
+  dose_warnings?: string[];
+  override_reason?: string | null;
 }
 
 export interface PrescriptionView {
