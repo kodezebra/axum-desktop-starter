@@ -277,6 +277,18 @@ pub struct ClinicalNote {
     pub objective: String,
     pub assessment: String,
     pub plan: String,
+    /// Structured note sections (client's note book headings), kept
+    /// alongside the composed subjective/objective text above.
+    #[serde(default)]
+    pub chief_complaint: String,
+    #[serde(default)]
+    pub hpi: String,
+    #[serde(default)]
+    pub ros: String,
+    #[serde(default)]
+    pub exam_general: String,
+    #[serde(default)]
+    pub exam_local: String,
     pub status: String,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
@@ -356,6 +368,16 @@ pub struct ClinicalNoteInput {
     pub assessment: String,
     #[serde(default)]
     pub plan: String,
+    #[serde(default)]
+    pub chief_complaint: String,
+    #[serde(default)]
+    pub hpi: String,
+    #[serde(default)]
+    pub ros: String,
+    #[serde(default)]
+    pub exam_general: String,
+    #[serde(default)]
+    pub exam_local: String,
 }
 
 impl ClinicalNoteInput {
@@ -365,6 +387,11 @@ impl ClinicalNoteInput {
             (&self.objective, "objective"),
             (&self.assessment, "assessment"),
             (&self.plan, "plan"),
+            (&self.chief_complaint, "chief complaint"),
+            (&self.hpi, "hpi"),
+            (&self.ros, "review of systems"),
+            (&self.exam_general, "general examination"),
+            (&self.exam_local, "local examination"),
         ] {
             if value.chars().count() > 20_000 {
                 return Err(AppError::validation(format!(

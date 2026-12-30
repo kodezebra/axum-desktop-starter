@@ -22,6 +22,7 @@
     fmtDate,
     ugx,
     uuid,
+    type ClinicalNote,
     type DiagnosisCatalogueEntry,
     type NotePhrase,
     type DoseSuggestion,
@@ -51,7 +52,7 @@
   import { badgeVariant } from '../lib/statusBadge.js';
 import { Badge } from '../lib/components/ui/badge/index.js';
   import PrintPreview from '../lib/components/PrintPreview.svelte';
-  import { loadFacility, prescriptionBody } from '../lib/printReport';
+  import { loadFacility, prescriptionBody, clinicalNoteBody } from '../lib/printReport';
   import { ageMonthsFromDob, patientAge } from '../lib/patientAge';
   import {
     allergyTier,
@@ -111,17 +112,60 @@ import { Badge } from '../lib/components/ui/badge/index.js';
   const catalogueHits = $derived(catalogueSearch.results);
   let error = $state('');
 
-  const blankNote = () => ({ subjective: '', objective: '', assessment: '', plan: '' });
+  const blankNote = () => ({
+    chief_complaint: '',
+    hpi: '',
+    ros: '',
+    exam_general: '',
+    exam_local: '',
+    assessment: '',
+    plan: '',
+  });
+  type NoteForm = ReturnType<typeof blankNote>;
+  // Compose structured sections into legacy subjective/objective so old
+  // readers/exports keep working. Only filled sections are included.
+  function composeNote(n: NoteForm) {
+    const parts = (rows: [string, string][]) =>
+      rows.filter(([, v]) => v.trim()).map(([label, v]) => `${label}:\n${v.trim()}`).join('\n\n');
+    const subjective = parts([["Chief complaint", n.chief_complaint], ['History of presenting complaints (HPI)', n.hpi], ['Review of systems (ROS)', n.ros]]);
+    const objective = parts([['General examination', n.exam_general], ['Local examination', n.exam_local]]);
+    return { ...n, subjective, objective };
+  }
+  // Load a saved note into the form: prefer structured fields; fall back to
+  // the legacy composed text so old notes remain editable/printable.
+  function noteToForm(n: ClinicalNote): NoteForm {
+    const hasStructured = [n.chief_complaint, n.hpi, n.ros, n.exam_general, n.exam_local].some((v) => (v ?? '').trim());
+    if (hasStructured) {
+      return {
+        chief_complaint: n.chief_complaint ?? '',
+        hpi: n.hpi ?? '',
+        ros: n.ros ?? '',
+        exam_general: n.exam_general ?? '',
+        exam_local: n.exam_local ?? '',
+        assessment: n.assessment ?? '',
+        plan: n.plan ?? '',
+      };
+    }
+    return {
+      chief_complaint: '',
+      hpi: n.subjective ?? '',
+      ros: '',
+      exam_general: n.objective ?? '',
+      exam_local: '',
+      assessment: n.assessment ?? '',
+      plan: n.plan ?? '',
+    };
+  }
   // Prescription line: the doctor's words stay editable text ("500 mg",
   // "BD after food"); chips and the on-demand dose guide only fill them.
   const blankRx = () => ({ medicine_id: '', dose: '', route: 'oral', frequency: '', duration: '', quantity: '1', instructions: '', units: '' });
   let savingNote = $state(false);
-  let note = $state(blankNote());
+  let note = $state<NoteForm>(blankNote());
   let editingNoteId = $state('');
-  let noteBackup = $state<{ subjective: string; objective: string; assessment: string; plan: string } | null>(null);
+  let noteBackup = $state<NoteForm | null>(null);
   let draftSavedAt = $state('');
   let allNotesShown = $state(false);
-  const noteDirty = $derived(Boolean(note.subjective || note.objective || note.assessment || note.plan));
+  const noteDirty = $derived(Boolean(note.chief_complaint || note.hpi || note.ros || note.exam_general || note.exam_local || note.assessment || note.plan));
   let diagnosis = $state({ icd10_code: '', description: '', diagnosis_type: 'PROVISIONAL', catalogue_id: '' });
   let rx = $state(blankRx());
   const rxMutation = createMutation(() => ({
@@ -256,6 +300,21 @@ import { Badge } from '../lib/components/ui/badge/index.js';
     printFacility = facility;
     printOpen = true;
   }
+
+  async function printNote(n: ClinicalNote) {
+    const facility = await loadFacility().catch(() => null);
+    printBody = clinicalNoteBody({
+      patient: store.patient,
+      encounterNumber: detail?.encounter.encounter_number ?? '',
+      note: n,
+      diagnoses: detail?.diagnoses.map((d) => d.description) ?? [],
+      clinicianName: null,
+      facility,
+    });
+    printTitle = `Clinical note ${detail?.encounter.encounter_number ?? ''}`;
+    printFacility = facility;
+    printOpen = true;
+  }
   const rxDirty = $derived(Boolean(rx.medicine_id || rx.dose || rx.frequency || rx.duration || rx.instructions));
 
   // Lab ordering from the consultation (clinician workspace).
@@ -342,10 +401,9 @@ import { Badge } from '../lib/components/ui/badge/index.js';
     }
   });
   $effect(() => {
-    // Autosave the in-progress SOAP draft per encounter.
+    // Autosave the in-progress note draft per encounter.
     if (store.encounterId && !editingNoteId && draftsLoadedFor === store.encounterId) {
-      const empty = !note.subjective && !note.objective && !note.assessment && !note.plan;
-      if (empty) {
+      if (!noteDirty) {
         localStorage.removeItem(`soap-draft-${store.encounterId}`);
         draftSavedAt = '';
       } else {
@@ -418,9 +476,9 @@ import { Badge } from '../lib/components/ui/badge/index.js';
     const encId = d?.encounter.id;
     if (!d || !encId || prefilledFor === encId || editingNoteId) return;
     prefilledFor = encId;
-    const patch: Partial<typeof note> = {};
-    if (!note.subjective && d.triage_complaint) patch.subjective = d.triage_complaint;
-    if (!note.objective && latestVitalsText) patch.objective = latestVitalsText;
+    const patch: Partial<NoteForm> = {};
+    if (!note.chief_complaint && !note.hpi && d.triage_complaint) patch.chief_complaint = d.triage_complaint;
+    if (!note.exam_general && latestVitalsText) patch.exam_general = latestVitalsText;
     if (!note.assessment && d.diagnoses.length) {
       patch.assessment = d.diagnoses.map((x) => x.description).join('\n');
     }
@@ -431,7 +489,15 @@ import { Badge } from '../lib/components/ui/badge/index.js';
     draftsLoadedFor = id;
     try {
       const raw = localStorage.getItem(`soap-draft-${id}`);
-      if (raw && !editingNoteId) note = { ...note, ...(JSON.parse(raw) as typeof note) };
+      if (raw && !editingNoteId) {
+        const parsed = JSON.parse(raw) as Record<string, string>;
+        // Migrate old SOAP-shaped drafts into the structured form.
+        if ('subjective' in parsed && !('chief_complaint' in parsed)) {
+          note = { ...blankNote(), hpi: parsed.subjective ?? '', exam_general: parsed.objective ?? '', assessment: parsed.assessment ?? '', plan: parsed.plan ?? '' };
+        } else {
+          note = { ...blankNote(), ...parsed } as NoteForm;
+        }
+      }
     } catch {
       // ignore corrupt draft
     }
@@ -453,11 +519,11 @@ import { Badge } from '../lib/components/ui/badge/index.js';
   // Vitals are captured at triage (Queue); the consultation page only
   // displays them.
 
-  function startEditNote(n: { id: string; subjective: string; objective: string; assessment: string; plan: string }) {
+  function startEditNote(n: ClinicalNote) {
     // Preserve any in-progress new-note draft while editing a saved note.
     if (!editingNoteId && noteDirty) noteBackup = { ...note };
     editingNoteId = n.id;
-    note = { subjective: n.subjective, objective: n.objective, assessment: n.assessment, plan: n.plan };
+    note = noteToForm(n);
   }
 
   function cancelEditNote() {
@@ -473,12 +539,13 @@ import { Badge } from '../lib/components/ui/badge/index.js';
     savingNote = true;
     const wasEditing = Boolean(editingNoteId);
     try {
-      const payload = {
+      const base = {
         ...note,
         assessment: note.assessment.trim()
           ? note.assessment
           : (detail?.diagnoses.map((d) => d.description).join('\n') ?? ''),
       };
+      const payload = composeNote(base);
       let noteId: string;
       if (editingNoteId) {
         noteId = editingNoteId;
@@ -581,11 +648,11 @@ import { Badge } from '../lib/components/ui/badge/index.js';
     }
   }
 
-  // --- SOAP insert helpers: chips, insert-only ---
-  const SUBJECTIVE_CHIPS = ['Fever', 'Headache', 'Cough', 'Body weakness', 'Vomiting', 'Abdominal pain', 'No appetite'];
+  // --- Note insert helpers: chips, insert-only ---
+  const COMPLAINT_CHIPS = ['Fever', 'Headache', 'Cough', 'Body weakness', 'Vomiting', 'Abdominal pain', 'No appetite'];
   const PLAN_CHIPS = ['Continue current medication', 'Review in 3 days', 'Return if worsening', 'Rest and fluids'];
 
-  // SmartPhrase-lite: ".abbr" + Space/Enter expands in any SOAP field.
+  // SmartPhrase-lite: ".abbr" + Space/Enter expands in any note field.
   const phrasesQuery = createQuery(() => ({
     queryKey: ['note-phrases', store.user?.user_id ?? ''],
     queryFn: () => listNotePhrases(),
@@ -595,11 +662,13 @@ import { Badge } from '../lib/components/ui/badge/index.js';
   const personalPhrases = $derived(phrasesQuery.data ?? []);
   const phraseMap = $derived(buildPhraseMap(personalPhrases));
 
-  function onNoteKeydown(e: KeyboardEvent, field: 'subjective' | 'objective' | 'assessment' | 'plan') {
+  type NoteField = keyof NoteForm;
+
+  function onNoteKeydown(e: KeyboardEvent, field: NoteField) {
     if (e.key !== ' ' && e.key !== 'Enter') return;
     const el = e.currentTarget as HTMLTextAreaElement;
-    const pos = el.selectionStart ?? note[field].length;
-    const res = expandPhraseToken(note[field], pos, phraseMap);
+    const pos = el.selectionStart ?? (note[field] as string).length;
+    const res = expandPhraseToken(note[field] as string, pos, phraseMap);
     if (!res) return;
     e.preventDefault();
     let text = res.text;
@@ -615,13 +684,13 @@ import { Badge } from '../lib/components/ui/badge/index.js';
     });
   }
 
-  function appendNote(field: 'subjective' | 'objective' | 'assessment' | 'plan', text: string) {
-    const cur = note[field] ?? '';
+  function appendNote(field: NoteField, text: string) {
+    const cur = (note[field] as string) ?? '';
     const el = document.getElementById(`co-${field}`) as HTMLTextAreaElement | null;
     const pos = el?.selectionStart ?? cur.length;
     const before = cur.slice(0, pos);
     const after = cur.slice(pos);
-    const listField = field === 'subjective' || field === 'assessment';
+    const listField = field === 'chief_complaint' || field === 'hpi' || field === 'assessment';
     const joinBefore = !before || /\s$/.test(before) ? '' : /[,.;]$/.test(before) ? ' ' : listField ? ', ' : '\n';
     const joinAfter = after && !/^\s/.test(after) ? ' ' : '';
     const inserted = joinBefore + text + joinAfter;
@@ -1352,7 +1421,7 @@ import { Badge } from '../lib/components/ui/badge/index.js';
   <div class="pb-16">
     <Tabs.Content value="note">
       <Card class="gap-0 p-4">
-        <h4 class="mb-2 font-semibold">SOAP note {editingNoteId ? '(editing)' : ''}</h4>
+        <h4 class="mb-2 font-semibold">Clinical note {editingNoteId ? '(editing)' : ''}</h4>
         <div class="mb-2 rounded-lg border border-border bg-secondary px-3 py-2 text-xs">
           {#if latestVitalsText}<span class="text-muted-foreground">Triage vitals:</span> {latestVitalsText}{:else}<span class="text-muted-foreground">No vitals recorded at triage.</span>{/if}
         </div>
@@ -1370,29 +1439,38 @@ import { Badge } from '../lib/components/ui/badge/index.js';
           <p class="text-muted-foreground mb-2 text-xs">Draft saved locally{draftSavedAt ? ` · ${draftSavedAt}` : ''} — restored if you leave and return.</p>
         {/if}
         {#if !readOnly}
-        <form class="space-y-2" onsubmit={(e) => void submitNote(e, (e.submitter as HTMLButtonElement | null)?.value === 'sign')} onkeydown={(e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); void submitNote(null, true); } }}>
-          <details class="rounded-lg border border-border px-3 py-2" open>
-            <summary class="cursor-pointer text-sm font-semibold">History &amp; examination <span class="text-muted-foreground font-normal">(from triage)</span></summary>
-            <div class="mt-2 space-y-2">
-          <Field label="Subjective" forId="co-subjective" hint="Tap a chip below, or type .code + space to insert a phrase.">
-            <Textarea id="co-subjective" class="min-h-8" rows={2} placeholder="Patient's story — symptoms, duration, what helps or worsens…" bind:value={note.subjective} onkeydown={(e) => onNoteKeydown(e, 'subjective')} />
+        <form class="space-y-3" onsubmit={(e) => void submitNote(e, (e.submitter as HTMLButtonElement | null)?.value === 'sign')} onkeydown={(e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); void submitNote(null, true); } }}>
+          <Field label="Pt's complaints (Chief complaint)" forId="co-chief_complaint" hint="Tap a chip or type .code + space.">
+            <Textarea id="co-chief_complaint" class="min-h-8" rows={2} placeholder="Main complaint(s) and duration…" bind:value={note.chief_complaint} onkeydown={(e) => onNoteKeydown(e, 'chief_complaint')} />
             <div class="mt-1 flex flex-wrap gap-1">
-              {#each SUBJECTIVE_CHIPS as chip (chip)}
-                <button type="button" class="rounded-full border border-border min-h-7 px-3 text-xs hover:bg-secondary" onclick={() => appendNote('subjective', chip)}>{chip}</button>
+              {#each COMPLAINT_CHIPS as chip (chip)}
+                <button type="button" class="rounded-full border border-border min-h-7 px-3 text-xs hover:bg-secondary" onclick={() => appendNote('chief_complaint', chip)}>{chip}</button>
               {/each}
             </div>
           </Field>
-          <Field label="Objective" forId="co-objective">
-            <Textarea id="co-objective" class="min-h-8" rows={2} placeholder="Examination findings — vitals are pre-filled where recorded…" bind:value={note.objective} onkeydown={(e) => onNoteKeydown(e, 'objective')} />
-            <div class="mt-1">
-              <button type="button" class="rounded-full border border-border min-h-7 px-3 text-xs hover:bg-secondary disabled:opacity-50" disabled={!latestVitalsText} onclick={() => appendNote('objective', latestVitalsText)}>Insert latest vitals</button>
-            </div>
+          <Field label="History of presenting complaints (HPI)" forId="co-hpi">
+            <Textarea id="co-hpi" class="min-h-8" rows={3} placeholder="Onset, course, severity, associated symptoms, what helps or worsens…" bind:value={note.hpi} onkeydown={(e) => onNoteKeydown(e, 'hpi')} />
           </Field>
-            </div>
-          </details>
+          <Field label="Review of other systems (ROS)" forId="co-ros">
+            <Textarea id="co-ros" class="min-h-8" rows={2} placeholder="Relevant positives/negatives from other systems…" bind:value={note.ros} onkeydown={(e) => onNoteKeydown(e, 'ros')} />
+          </Field>
+
+          <div class="space-y-2 rounded-lg border border-border px-3 py-2.5">
+            <p class="text-sm font-semibold">On examination</p>
+            <Field label="General" forId="co-exam_general">
+              <Textarea id="co-exam_general" class="min-h-8" rows={2} placeholder="General appearance, vitals, condition…" bind:value={note.exam_general} onkeydown={(e) => onNoteKeydown(e, 'exam_general')} />
+              <div class="mt-1">
+                <button type="button" class="rounded-full border border-border min-h-7 px-3 text-xs hover:bg-secondary disabled:opacity-50" disabled={!latestVitalsText} onclick={() => appendNote('exam_general', latestVitalsText)}>Insert latest vitals</button>
+              </div>
+            </Field>
+            <Field label="Local examination" forId="co-exam_local">
+              <Textarea id="co-exam_local" class="min-h-8" rows={2} placeholder="System/local findings…" bind:value={note.exam_local} onkeydown={(e) => onNoteKeydown(e, 'exam_local')} />
+            </Field>
+          </div>
+
           <div class="space-y-2 rounded-lg border border-border px-3 py-2.5">
             <div class="flex items-center justify-between gap-2">
-              <span class="text-sm font-semibold">Diagnoses</span>
+              <span class="text-sm font-semibold">Diagnosis</span>
               {#if !detail.diagnoses.length}<span class="text-muted-foreground text-xs">None recorded yet</span>{/if}
             </div>
             {#if detail.diagnoses.length}
@@ -1442,11 +1520,12 @@ import { Badge } from '../lib/components/ui/badge/index.js';
                 {/each}
               </div>
             {/if}
+            <Field label="Clinical impression / notes (optional)" forId="co-assessment">
+              <Textarea id="co-assessment" class="min-h-8" rows={2} placeholder="Optional reasoning or differentials beyond the diagnoses above…" bind:value={note.assessment} onkeydown={(e) => onNoteKeydown(e, 'assessment')} />
+            </Field>
           </div>
-          <Field label="Clinical impression / notes (optional)" forId="co-assessment">
-            <Textarea id="co-assessment" class="min-h-8" rows={2} placeholder="Optional reasoning or differentials beyond the diagnoses above…" bind:value={note.assessment} onkeydown={(e) => onNoteKeydown(e, 'assessment')} />
-          </Field>
-          <Field label="Plan" forId="co-plan">
+
+          <Field label="Plan (start treatment)" forId="co-plan">
             <Textarea id="co-plan" class="min-h-8" rows={2} placeholder="Treatment, tests ordered, follow-up and safety-net advice…" bind:value={note.plan} onkeydown={(e) => onNoteKeydown(e, 'plan')} />
             <div class="mt-1 flex flex-wrap gap-1">
               {#each PLAN_CHIPS as chip (chip)}
@@ -1472,15 +1551,28 @@ import { Badge } from '../lib/components/ui/badge/index.js';
           {/if}
         {/if}
         {#each (allNotesShown ? detail.notes : detail.notes.slice(-1)) as n (n.id)}
+          {@const structured = [n.chief_complaint, n.hpi, n.ros, n.exam_general, n.exam_local].some((v) => (v ?? '').trim())}
           <div class="mt-3 border-t pt-2 border-border">
-            <p class="text-sm">
+            <div class="flex flex-wrap items-center gap-2 text-sm">
               <Badge variant={badgeVariant(n.status)}>{n.status}</Badge>
               <span class="text-muted-foreground">{fmtDate(n.created_at)}</span>
-            </p>
-            {#if n.subjective}<p class="text-sm"><strong>S:</strong> {n.subjective}</p>{/if}
-            {#if n.objective}<p class="text-sm"><strong>O:</strong> {n.objective}</p>{/if}
-            {#if n.assessment}<p class="text-sm"><strong>A:</strong> {n.assessment}</p>{/if}
-            {#if n.plan}<p class="text-sm"><strong>P:</strong> {n.plan}</p>{/if}
+              <Button variant="ghost" class="ml-auto min-h-7 px-2 text-xs" onclick={() => void printNote(n)}>Print</Button>
+            </div>
+            {#if structured}
+              {#if n.chief_complaint}<p class="text-sm whitespace-pre-wrap"><strong>Chief complaint:</strong> {n.chief_complaint}</p>{/if}
+              {#if n.hpi}<p class="text-sm whitespace-pre-wrap"><strong>HPI:</strong> {n.hpi}</p>{/if}
+              {#if n.ros}<p class="text-sm whitespace-pre-wrap"><strong>ROS:</strong> {n.ros}</p>{/if}
+              {#if n.exam_general || n.exam_local}
+                <p class="text-sm font-semibold mt-1">On examination</p>
+                {#if n.exam_general}<p class="text-sm whitespace-pre-wrap"><strong>General:</strong> {n.exam_general}</p>{/if}
+                {#if n.exam_local}<p class="text-sm whitespace-pre-wrap"><strong>Local:</strong> {n.exam_local}</p>{/if}
+              {/if}
+            {:else}
+              {#if n.subjective}<p class="text-sm whitespace-pre-wrap"><strong>History / complaints:</strong> {n.subjective}</p>{/if}
+              {#if n.objective}<p class="text-sm whitespace-pre-wrap"><strong>Examination:</strong> {n.objective}</p>{/if}
+            {/if}
+            {#if n.assessment}<p class="text-sm whitespace-pre-wrap"><strong>Impression:</strong> {n.assessment}</p>{/if}
+            {#if n.plan}<p class="text-sm whitespace-pre-wrap"><strong>Plan:</strong> {n.plan}</p>{/if}
             {#if n.status !== 'SIGNED' && !readOnly}
               <div class="mt-1 flex gap-2">
                 <Button variant="secondary" class="min-h-8" onclick={() => startEditNote(n)}><SettingsIcon size={13} aria-hidden="true" /> Edit</Button>

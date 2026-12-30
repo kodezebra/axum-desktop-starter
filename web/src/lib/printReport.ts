@@ -328,6 +328,73 @@ export function prescriptionBody(args: {
   );
 }
 
+/** Render one clinical note as a printable A4 body (letterhead + headed sections). */
+export function clinicalNoteBody(args: {
+  patient: Patient | null;
+  encounterNumber: string;
+  note: {
+    chief_complaint?: string;
+    hpi?: string;
+    ros?: string;
+    exam_general?: string;
+    exam_local?: string;
+    assessment?: string;
+    plan?: string;
+    subjective?: string;
+    objective?: string;
+    created_at: string;
+    status: string;
+  };
+  diagnoses: string[];
+  clinicianName?: string | null;
+  facility?: FacilityProfile | null;
+}): string {
+  const { patient, encounterNumber, note, diagnoses, clinicianName, facility } = args;
+  const section = (label: string, value: string | undefined | null) => {
+    const v = (value ?? '').trim();
+    if (!v) return '';
+    return `<h3 class="section">${escapeHtml(label)}</h3><p>${escapeHtml(v).replaceAll('\n', '<br/>')}</p>`;
+  };
+  const hasStructured = [note.chief_complaint, note.hpi, note.ros, note.exam_general, note.exam_local].some((v) => (v ?? '').trim());
+  const history = hasStructured
+    ? section("Pt's complaints (Chief complaint)", note.chief_complaint) +
+      section('History of presenting complaints (HPI)', note.hpi) +
+      section('Review of systems (ROS)', note.ros)
+    : section('History / complaints', note.subjective);
+  const examGeneral = section('General examination', note.exam_general);
+  const examLocal = section('Local examination', note.exam_local);
+  const exam = hasStructured
+    ? (examGeneral || examLocal ? `<h3 class="section">On examination</h3>${examGeneral}${examLocal}` : '')
+    : section('Examination / findings', note.objective);
+  const diag = diagnoses.length
+    ? `<h3 class="section">Diagnosis</h3><ul style="margin:4px 0 0 18px;padding:0;">${diagnoses.map((d) => `<li>${escapeHtml(d)}</li>`).join('')}</ul>`
+    : '';
+  const impression = section('Clinical impression / notes', note.assessment);
+  const plan = section('Plan (start treatment)', note.plan);
+  const sig = clinicianName?.trim()
+    ? `<div class="sig"><div class="line">${escapeHtml(clinicianName)}</div><div class="muted">Clinician</div></div>`
+    : '';
+  return (
+    letterhead(`Encounter ${encounterNumber}`, facility) +
+    `<div class="doc-title">Clinical Note</div>` +
+    `<p class="doc-sub">${paperDate(note.created_at)}${note.status === 'SIGNED' ? ' · Signed' : ' · Draft'}</p>` +
+    metaStrip([
+      ['Patient', [patient?.first_name, patient?.last_name].filter(Boolean).join(' ') || '—'],
+      ['Age / Sex', [patientAge(patient?.date_of_birth, patient?.dob_estimated), patient?.sex].filter(Boolean).join(' · ')],
+      ['Phone', patient?.phone ?? ''],
+      ['Address', patient?.address ?? ''],
+      ['Encounter', encounterNumber, true, true],
+    ]) +
+    history +
+    exam +
+    diag +
+    impression +
+    plan +
+    sig +
+    `<div class="footer"><span>Clinical record — ${escapeHtml(encounterNumber)}</span></div>`
+  );
+}
+
 /** Build a complete self-contained printable document (head + styles + sheet). */
 export function buildPrintDocument(
   title: string,

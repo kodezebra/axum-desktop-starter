@@ -14,7 +14,8 @@ const TRIAGE_COLUMNS: &str = "id, queue_id, encounter_id, chief_complaint, recor
     temperature, blood_pressure_systolic, blood_pressure_diastolic, pulse, \
     respiratory_rate, spo2, weight, height, blood_glucose, pain_score, recorded_at";
 const NOTE_COLUMNS: &str = "id, encounter_id, author_id, subjective, objective, assessment, \
-    plan, status, created_at, updated_at, signed_at";
+    plan, status, created_at, updated_at, signed_at, chief_complaint, hpi, ros, exam_general, \
+    exam_local";
 const DIAGNOSIS_COLUMNS: &str =
     "id, encounter_id, icd10_code, description, diagnosis_type, created_by, created_at, catalogue_id";
 
@@ -90,6 +91,11 @@ fn row_to_note(row: &rusqlite::Row<'_>) -> rusqlite::Result<ClinicalNote> {
         created_at: parse_time(row.get(8)?),
         updated_at: parse_time(row.get(9)?),
         signed_at: row.get::<_, Option<String>>(10)?.map(parse_time),
+        chief_complaint: row.get::<_, Option<String>>(11)?.unwrap_or_default(),
+        hpi: row.get::<_, Option<String>>(12)?.unwrap_or_default(),
+        ros: row.get::<_, Option<String>>(13)?.unwrap_or_default(),
+        exam_general: row.get::<_, Option<String>>(14)?.unwrap_or_default(),
+        exam_local: row.get::<_, Option<String>>(15)?.unwrap_or_default(),
     })
 }
 
@@ -275,7 +281,7 @@ pub fn latest_triage_complaint(conn: &Connection, encounter_id: Uuid) -> Result<
 
 pub fn insert_note(conn: &Connection, note: &ClinicalNote) -> Result<()> {
     conn.execute(
-        &format!("INSERT INTO clinical_notes ({NOTE_COLUMNS}) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)"),
+        &format!("INSERT INTO clinical_notes ({NOTE_COLUMNS}) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16)"),
         params![
             note.id.to_string(),
             note.encounter_id.to_string(),
@@ -287,7 +293,12 @@ pub fn insert_note(conn: &Connection, note: &ClinicalNote) -> Result<()> {
             note.status,
             note.created_at.to_rfc3339(),
             note.updated_at.to_rfc3339(),
-            note.signed_at.map(|t| t.to_rfc3339())
+            note.signed_at.map(|t| t.to_rfc3339()),
+            note.chief_complaint,
+            note.hpi,
+            note.ros,
+            note.exam_general,
+            note.exam_local
         ],
     )?;
     Ok(())
@@ -322,14 +333,20 @@ pub fn list_notes(conn: &Connection, encounter_id: Uuid) -> Result<Vec<ClinicalN
 pub fn update_note(conn: &Connection, note: &ClinicalNote) -> Result<()> {
     conn.execute(
         "UPDATE clinical_notes SET subjective = ?2, objective = ?3, assessment = ?4, \
-         plan = ?5, updated_at = ?6 WHERE id = ?1 AND status = 'DRAFT'",
+         plan = ?5, updated_at = ?6, chief_complaint = ?7, hpi = ?8, ros = ?9, \
+         exam_general = ?10, exam_local = ?11 WHERE id = ?1 AND status = 'DRAFT'",
         params![
             note.id.to_string(),
             note.subjective,
             note.objective,
             note.assessment,
             note.plan,
-            note.updated_at.to_rfc3339()
+            note.updated_at.to_rfc3339(),
+            note.chief_complaint,
+            note.hpi,
+            note.ros,
+            note.exam_general,
+            note.exam_local
         ],
     )?;
     Ok(())

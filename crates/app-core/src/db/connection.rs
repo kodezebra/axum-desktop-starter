@@ -28,7 +28,7 @@ pub fn open(path: &Path) -> Result<Connection> {
 /// Highest clinic schema this build knows. `PRAGMA user_version` is
 /// stamped after `init_schema` so the backup in `open_ready` runs only
 /// once per upgrade, not on every startup.
-pub const SCHEMA_VERSION: i64 = 25;
+pub const SCHEMA_VERSION: i64 = 26;
 
 pub fn now_ms() -> i64 {
     std::time::SystemTime::now()
@@ -195,6 +195,11 @@ fn ensure_columns(conn: &Connection) -> Result<()> {
     add_column_if_missing(conn, "invoices", "billing_account_id")?;
     add_column_if_missing(conn, "invoices", "due_date")?;
     add_column_if_missing(conn, "payments", "account_payment_id")?;
+    // Structured note sections (client's note book headings); the legacy
+    // subjective/objective text stays populated alongside for old readers.
+    for column in ["chief_complaint", "hpi", "ros", "exam_general", "exam_local"] {
+        add_column_if_missing(conn, "clinical_notes", column)?;
+    }
     conn.execute_batch(
         "CREATE INDEX IF NOT EXISTS idx_invoices_account
              ON invoices (billing_account_id, created_at);

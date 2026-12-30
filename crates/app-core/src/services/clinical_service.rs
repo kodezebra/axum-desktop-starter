@@ -274,6 +274,11 @@ impl ClinicalService {
             objective: input.objective,
             assessment: input.assessment,
             plan: input.plan,
+            chief_complaint: input.chief_complaint,
+            hpi: input.hpi,
+            ros: input.ros,
+            exam_general: input.exam_general,
+            exam_local: input.exam_local,
             status: NOTE_DRAFT.to_string(),
             created_at: now,
             updated_at: now,
@@ -310,6 +315,11 @@ impl ClinicalService {
         note.objective = input.objective;
         note.assessment = input.assessment;
         note.plan = input.plan;
+        note.chief_complaint = input.chief_complaint;
+        note.hpi = input.hpi;
+        note.ros = input.ros;
+        note.exam_general = input.exam_general;
+        note.exam_local = input.exam_local;
         note.updated_at = Utc::now();
         visits_repo::update_note(&db, &note)?;
         support::audit(
