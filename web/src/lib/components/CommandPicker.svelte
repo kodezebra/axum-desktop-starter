@@ -203,12 +203,18 @@
     if (inputEl.value !== lbl) syncInputText(lbl);
   });
 
+  // Focus alone (after a pick, or when a closing popover restores focus)
+  // must not reopen the list; an explicit click or keystroke does.
   function handleComboFocus(e: Event) {
     const el = e.currentTarget as HTMLInputElement;
     // Editing a committed value starts a fresh search: select-all so the
     // first keystroke replaces the label instead of appending to it.
     if (value) el.select();
     popSide = preferredSide(el);
+  }
+
+  function handleComboClick(e: Event) {
+    popSide = preferredSide(e.currentTarget as HTMLInputElement);
     if (!open) {
       open = true;
       onFocusInput?.();
@@ -219,6 +225,8 @@
     if (reverting) return;
     const v = (e.currentTarget as HTMLInputElement).value;
     query = v;
+    // Typing after a pick (list closed, focus still in field) reopens it.
+    if (!open) open = true;
     onQueryChange?.(v);
   }
 
@@ -228,6 +236,8 @@
       return;
     }
     popSide = preferredSide(inputEl);
+    open = true;
+    onFocusInput?.();
     inputEl?.focus();
   }
 
@@ -289,6 +299,7 @@
         aria-label={ariaLabel}
         autocomplete="off"
         onfocus={handleComboFocus}
+        onclick={handleComboClick}
         oninput={handleComboInput}
       />
       <div class="pointer-events-none absolute top-[calc(50%+2px)] right-2 flex -translate-y-1/2 items-center gap-1">
