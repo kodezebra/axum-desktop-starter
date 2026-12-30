@@ -557,6 +557,7 @@ import { Badge } from '../../lib/components/ui/badge/index.js';
         ['Age / Sex', patient ? [patientAge(patient.date_of_birth, patient.dob_estimated), patient.sex].filter(Boolean).join(' · ') : ''],
         ['Weight', weightKg != null ? `${weightKg} kg` : ''],
         ['Phone', patient?.phone ?? ''],
+        ['Address', patient?.address ?? ''],
         ['Blood group', patient?.blood_group ?? '', false, true],
         ['Order', v.order.order_number, true],
         ['Ordered', { html: paperDate(v.order.created_at) }],

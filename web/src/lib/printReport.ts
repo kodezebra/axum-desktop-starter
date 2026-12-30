@@ -313,6 +313,7 @@ export function prescriptionBody(args: {
       ['Patient', rx.patient_name],
       ['Age / Sex', [patientAge(rx.patient?.date_of_birth, rx.patient?.dob_estimated), rx.patient?.sex].filter(Boolean).join(' · ')],
       ['Phone', rx.patient?.phone ?? ''],
+      ['Address', rx.patient?.address ?? ''],
       ['Encounter', rx.encounter_number, true, true],
     ]) +
     (rx.allergies

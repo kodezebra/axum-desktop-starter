@@ -369,6 +369,7 @@ import { Badge } from '../lib/components/ui/badge/index.js';
         ['Patient', patient ? `${patient.first_name} ${patient.last_name}` : ''],
         ['Age / Sex', patient ? [patientAge(patient.date_of_birth, patient.dob_estimated), patient.sex].filter(Boolean).join(' · ') : ''],
         ['Phone', patient?.phone ?? ''],
+        ['Address', patient?.address ?? ''],
         ['Blood group', patient?.blood_group ?? '', false, true],
         ['Issued', { html: paperDate(inv.created_at) }],
         ['Due date', { html: paperDate(inv.due_date) }, false, true],
