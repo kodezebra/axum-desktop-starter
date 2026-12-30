@@ -530,14 +530,16 @@ import { Badge } from '../../lib/components/ui/badge/index.js';
               : entered && ['H', 'L', 'A'].includes(entered.flag)
                 ? ' class="row-abnormal"'
                 : '';
-          return `<tr${rowClass}><TableCell><strong>${escapeHtml(t.display_name)}</strong>${t.unit ? ` <span class="text-muted-foreground">(${escapeHtml(t.unit)})</span>` : ''}</TableCell><TableCell class="mono">${escapeHtml(value)}</TableCell>${hasRef ? `<TableCell class="mono">${escapeHtml(refOf(t))}</TableCell>` : ''}${hasFlag ? `<TableCell>${flag}</TableCell>` : ''}</TableRow>`;
+          return `<tr${rowClass}><td><strong>${escapeHtml(t.display_name)}</strong>${t.unit ? ` <span class="text-muted-foreground">(${escapeHtml(t.unit)})</span>` : ''}</td><td class="mono">${escapeHtml(value)}</td>${hasRef ? `<td class="mono">${escapeHtml(refOf(t))}</td>` : ''}${hasFlag ? `<td>${flag}</td>` : ''}</tr>`;
         })
         .join('');
       const itemComment = itemTest?.plain_explanation;
       blocks.push(
+        `<div style="break-inside:avoid;page-break-inside:avoid;">` +
         `<h3 class="section">${escapeHtml(item.display_name_snapshot)}</h3>` +
         (itemComment ? `<p class="text-muted-foreground" style="margin:0 0 4px;">${escapeHtml(itemComment)}</p>` : '') +
-        `<table class="report"><TableHeader><TableRow><TableHead>Test</TableHead><TableHead>Result</TableHead>${hasRef ? '<TableHead>Reference</TableHead>' : ''}${hasFlag ? '<TableHead>Flag</TableHead>' : ''}</TableRow></TableHeader><TableBody>${compRows || `<TableRow><TableCell colspan="${2 + (hasRef ? 1 : 0) + (hasFlag ? 1 : 0)}" class="text-muted-foreground">No components</TableCell></TableRow>`}</TableBody></Table>`,
+        `<table class="report"><thead><tr><th>Test</th><th>Result</th>${hasRef ? '<th>Reference</th>' : ''}${hasFlag ? '<th>Flag</th>' : ''}</tr></thead><tbody>${compRows || `<tr><td colspan="${2 + (hasRef ? 1 : 0) + (hasFlag ? 1 : 0)}" class="text-muted-foreground">No components</td></tr>`}</tbody></table>` +
+        `</div>`,
       );
     }
 
