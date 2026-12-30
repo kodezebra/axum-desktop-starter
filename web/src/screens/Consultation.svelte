@@ -1210,14 +1210,12 @@ import { Badge } from '../lib/components/ui/badge/index.js';
                 {#each detail.diagnoses as d (d.id)}
                   <span class="inline-flex items-center gap-1.5 rounded-full border border-border bg-secondary px-2.5 py-1 text-xs">
                     <span class="font-medium">{d.description}</span>
-                    {#if canRemoveDiagnosis(d)}
-                      <button
-                        type="button"
-                        class="text-muted-foreground hover:text-foreground cursor-pointer"
-                        aria-label={`Remove ${d.description}`}
-                        onclick={() => { diagRemoveTarget = { id: d.id, description: d.description, icd10_code: d.icd10_code }; diagRemoveConfirmOpen = true; }}
+                    <button
+                      type="button"
+                      class="text-muted-foreground hover:text-foreground cursor-pointer"
+                      aria-label={`Remove ${d.description}`}
+                      onclick={() => { diagRemoveTarget = { id: d.id, description: d.description, icd10_code: d.icd10_code }; diagRemoveConfirmOpen = true; }}
                       >×</button>
-                    {/if}
                   </span>
                 {/each}
               </div>

@@ -25,3 +25,5 @@ __pycache__/
 
 # Reference-library build intermediates
 references/curated/uganda-ndr-extracted.json
+playwright-mcp/
+playwright-mcp/
