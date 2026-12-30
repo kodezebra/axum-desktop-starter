@@ -174,6 +174,11 @@
     receiptLines = receiptLines.filter((_, i) => i !== idx);
   }
 
+  function clearReceiveMed() {
+    stock = { ...stock, medicine_id: '' };
+    requestAnimationFrame(() => document.getElementById('ph-medicine')?.focus());
+  }
+
   async function postReceipt() {
     if (savingStock || !receiptLines.length) return;
     try {
@@ -220,28 +225,33 @@
     <form class="grid grid-cols-1 @sm:grid-cols-2 gap-2" onsubmit={addLine}>
       <div class="@sm:col-span-2">
         <Field label="Medicine" required>
-          <CommandPicker
-            options={medicineOptions}
-            bind:value={stock.medicine_id}
-            inputId="ph-medicine"
-            placeholder="Search medicine or code…"
-            ariaLabel="Medicine"
-            asyncSearch
-            loading={receiveLoading}
-            error={receiveError}
-            onRetry={() => receiveSearch.retry()}
-            emptyText="No medicines match your search."
-            onQueryChange={(q) => searchReceiveMedicines(q)}
-            onFocusInput={() => searchReceiveMedicines('')}
-            onSelectOption={(o) => { const m = receiveResults.find((x) => x.id === o.id) ?? medicines.find((x) => x.id === o.id); if (m) stock = { ...stock, selling_price: String(m.selling_price), purchase_price: m.last_purchase_price != null ? String(m.last_purchase_price) : stock.purchase_price }; }}
-          />
+          {#if selectedReceiveMed}
+            <div class="input flex items-center gap-2">
+              <span class="min-w-0 truncate font-medium">{selectedReceiveMed.name}</span>
+              <span class="text-muted-foreground hidden shrink-0 font-mono text-xs @sm:inline">{selectedReceiveMed.code}</span>
+              <span class="text-muted-foreground ml-auto shrink-0 text-xs">
+                stock {selectedReceiveMed.quantity_remaining}{#if selectedReceiveMed.undated_quantity > 0} ({selectedReceiveMed.undated_quantity} no date){/if}{#if selectedReceiveMed.nearest_expiry} · nearest expiry {selectedReceiveMed.nearest_expiry}{/if}
+              </span>
+              <Button variant="secondary" type="button" class="min-h-8 min-w-8 shrink-0 px-2" aria-label="Clear medicine" onclick={clearReceiveMed}><X size={14} /></Button>
+            </div>
+          {:else}
+            <CommandPicker
+              options={medicineOptions}
+              bind:value={stock.medicine_id}
+              inputId="ph-medicine"
+              placeholder="Search medicine or code…"
+              ariaLabel="Medicine"
+              asyncSearch
+              loading={receiveLoading}
+              error={receiveError}
+              onRetry={() => receiveSearch.retry()}
+              emptyText="No medicines match your search."
+              onQueryChange={(q) => searchReceiveMedicines(q)}
+              onFocusInput={() => searchReceiveMedicines('')}
+              onSelectOption={(o) => { const m = receiveResults.find((x) => x.id === o.id) ?? medicines.find((x) => x.id === o.id); if (m) { stock = { ...stock, selling_price: String(m.selling_price), purchase_price: m.last_purchase_price != null ? String(m.last_purchase_price) : stock.purchase_price }; requestAnimationFrame(() => document.getElementById('ph-quantity')?.focus()); } }}
+            />
+          {/if}
         </Field>
-        {#if selectedReceiveMed}
-          <p class="text-muted-foreground mt-1 text-xs">
-            Stock {selectedReceiveMed.quantity_remaining}{#if selectedReceiveMed.undated_quantity > 0} ({selectedReceiveMed.undated_quantity} with no expiry date){/if}
-            · nearest expiry {selectedReceiveMed.nearest_expiry ?? '—'}
-          </p>
-        {/if}
       </div>
       <Field label="Quantity" forId="ph-quantity" required><Input id="ph-quantity" class="min-h-8" type="text" inputmode="numeric" required bind:value={stock.quantity} /></Field>
       <div>
