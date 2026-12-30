@@ -1,0 +1,372 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Dr Oryx Clinic Guide</title>
+<style>
+  @font-face { font-family: 'Plus Jakarta Sans'; src: url('../web/public/fonts/PlusJakartaSans-Regular.ttf') format('truetype'); font-weight: 400; }
+  @font-face { font-family: 'Plus Jakarta Sans'; src: url('../web/public/fonts/PlusJakartaSans-Medium.ttf') format('truetype'); font-weight: 500; }
+  @font-face { font-family: 'Plus Jakarta Sans'; src: url('../web/public/fonts/PlusJakartaSans-SemiBold.ttf') format('truetype'); font-weight: 600; }
+  @font-face { font-family: 'IBM Plex Mono'; src: url('../web/public/fonts/IBMPlexMono-Regular.ttf') format('truetype'); font-weight: 400; }
+  @font-face { font-family: 'IBM Plex Mono'; src: url('../web/public/fonts/IBMPlexMono-Medium.ttf') format('truetype'); font-weight: 500; }
+
+  @page { size: A4; margin: 16mm 15mm 18mm 15mm;
+    @bottom-center { content: "Dr Oryx Clinic Guide — page " counter(page) " of " counter(pages); font-family: 'IBM Plex Mono', monospace; font-size: 8pt; color: #8a8f98; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: 'Plus Jakarta Sans', Arial, sans-serif; color: #23252b; font-size: 10.5pt; line-height: 1.55; }
+  h1, h2, h3 { color: #171a21; line-height: 1.2; }
+  h2 { font-size: 20pt; margin: 0 0 4pt; border-bottom: 3px solid #c75109; padding-bottom: 6pt; }
+  h3 { font-size: 12.5pt; margin: 16pt 0 4pt; }
+  p { margin: 4pt 0 8pt; }
+  ul, ol { margin: 4pt 0 10pt; padding-left: 16pt; }
+  li { margin-bottom: 3pt; }
+  .mono, code { font-family: 'IBM Plex Mono', ui-monospace, monospace; }
+  .muted { color: #5b6068; }
+  .small { font-size: 9pt; }
+  section { page-break-before: always; }
+  section.cover { page-break-before: avoid; }
+  table { width: 100%; border-collapse: collapse; margin: 8pt 0 14pt; font-size: 9.5pt; }
+  th { text-align: left; background: #f2ede6; border: 1px solid #ddd5c7; padding: 5pt 7pt; font-size: 8.5pt; text-transform: uppercase; letter-spacing: .04em; }
+  td { border: 1px solid #ddd5c7; padding: 5pt 7pt; vertical-align: top; }
+  .tip, .warn, .note { border-radius: 6pt; padding: 8pt 11pt; margin: 10pt 0; font-size: 9.5pt; }
+  .tip { background: #eef6ef; border: 1px solid #bcd8c0; }
+  .warn { background: #fdf3e7; border: 1px solid #f0d3ac; }
+  .note { background: #eef1f8; border: 1px solid #c3cfe6; }
+  .tip b, .warn b, .note b { display: block; margin-bottom: 2pt; }
+  .role { display: inline-block; font-family: 'IBM Plex Mono', monospace; font-size: 7.5pt; font-weight: 600; border: 1px solid #c75109; color: #a94508; border-radius: 99pt; padding: 1pt 6pt; margin-right: 3pt; vertical-align: middle; }
+  .step-num { display: inline-block; width: 18pt; height: 18pt; line-height: 18pt; text-align: center; border-radius: 99pt; background: #c75109; color: #fff; font-weight: 700; font-size: 9pt; margin-right: 5pt; }
+  .cover { background: linear-gradient(150deg, #22304f, #0b1220); color: #fff; border-radius: 10pt; padding: 44pt 36pt 38pt; margin-top: 8pt; }
+  .cover h1 { color: #fff; font-size: 30pt; margin: 14pt 0 4pt; }
+  .cover h1 .accent { color: #ff8a3d; }
+  .cover .sub { color: #c9d2e4; font-size: 12pt; margin: 0; }
+  .cover .for { margin-top: 26pt; color: #e8edf7; font-size: 10.5pt; }
+  .cover .for span { display: inline-block; border: 1px solid #5b6b8c; border-radius: 99pt; padding: 3pt 10pt; margin: 2pt 3pt 2pt 0; font-size: 9pt; }
+  .toc td:first-child { font-family: 'IBM Plex Mono', monospace; font-weight: 600; width: 28pt; color: #a94508; }
+  .flow td:first-child { font-family: 'IBM Plex Mono', monospace; font-size: 8.5pt; white-space: nowrap; color: #a94508; font-weight: 600; }
+  .phrase td:first-child { font-family: 'IBM Plex Mono', monospace; font-weight: 600; white-space: nowrap; width: 30%; }
+</style>
+</head>
+<body>
+
+<!-- COVER -->
+<section class="cover">
+  <svg width="64" height="64" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+    <defs><linearGradient id="lg" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#2b3d63"/><stop offset="1" stop-color="#16233e"/></linearGradient></defs>
+    <rect width="64" height="64" rx="15" fill="url(#lg)"/>
+    <path fill-rule="evenodd" clip-rule="evenodd" d="M20 13h11c10 0 17 8 17 19s-7 19-17 19H20V13Zm7 7v24h4c6 0 10-5 10-12s-4-12-10-12h-4Z" fill="#ffffff"/>
+    <polyline points="5,32 19,32 24,21 30,43 35,32 59,32" stroke="#ff8a3d" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+  </svg>
+  <h1>Dr <span class="accent">Oryx</span></h1>
+  <p class="sub">Clinic Guide — for everyone who uses the system every day</p>
+  <p class="sub" style="font-size:10.5pt; margin-top:10pt;">Reception &amp; triage · Doctors &amp; nurses · Laboratory · Pharmacy · Billing &amp; accounts</p>
+  <div class="for">
+    <span>Getting started tour</span><span>Daily walkthrough</span><span>One patient, start to finish</span><span>Best practice by role</span>
+  </div>
+  <p style="color:#93a2bd; font-size:9.5pt; margin-top:30pt;">Print this guide and keep it at the front desk and in the lab/pharmacy. Tip: in Settings you can add your clinic's name, logo and contacts — they then appear on every printed invoice and lab result.</p>
+</section>
+
+<!-- CONTENTS + WORDS TO KNOW -->
+<section>
+  <h2>Contents</h2>
+  <table class="toc">
+    <tr><td>1</td><td>Getting started — a tour of the system</td></tr>
+    <tr><td>2</td><td>One full day — reception to payment</td></tr>
+    <tr><td>3</td><td>Follow one patient: Grace's visit, step by step</td></tr>
+    <tr><td>4</td><td>Best practice for each role</td></tr>
+    <tr><td>5</td><td>Words to know (plain-English glossary)</td></tr>
+    <tr><td>A</td><td>Appendix: note phrase list</td></tr>
+    <tr><td>B</td><td>Appendix: what the statuses mean</td></tr>
+    <tr><td>C</td><td>Appendix: when something goes wrong</td></tr>
+  </table>
+
+  <h3>Words to know (the short version — full glossary in §5)</h3>
+  <table>
+    <tr><th style="width:26%">Word</th><th>What it means here</th></tr>
+    <tr><td><b>Encounter / visit</b></td><td>One patient's one visit today, from queue to payment.</td></tr>
+    <tr><td><b>Triage</b></td><td>Quick first checks at reception: complaint + vital signs.</td></tr>
+    <tr><td><b>SOAP note</b></td><td>The doctor's visit note: Subjective, Objective, Assessment, Plan.</td></tr>
+    <tr><td><b>Diagnosis</b></td><td>The doctor's assessment. <i>Provisional</i> = working idea; <i>Confirmed</i> = established.</td></tr>
+    <tr><td><b>Sample</b></td><td>Specimen collected for a lab test (blood, urine…). Must be recorded before results can be entered.</td></tr>
+    <tr><td><b>Verified result</b></td><td>A lab result checked and approved — only then is it final and charged.</td></tr>
+    <tr><td><b>Invoice</b></td><td>The bill for a visit: consultation + lab + medicines, minus any discount.</td></tr>
+    <tr><td><b>Receipt</b></td><td>The same document once paid in full, stamped PAID.</td></tr>
+  </table>
+</section>
+
+<!-- 1 GETTING STARTED -->
+<section>
+  <h2>1 &nbsp; Getting started — a tour of the system</h2>
+  <p>Sign in with your username and password/PIN. You only see the screens for your job — that is deliberate. The left menu is the whole system:</p>
+  <table>
+    <tr><th style="width:24%">Screen</th><th style="width:30%">Who uses it</th><th>What happens there</th></tr>
+    <tr><td><b>Overview</b></td><td>Everyone</td><td>Today at a glance: waiting patients, encounters, pending prescriptions and lab orders, unpaid bills.</td></tr>
+    <tr><td><b>Patients</b></td><td>Reception, Doctor, Billing</td><td>Register a patient once (they get a number like <span class="mono">PT-000124-8</span>), search by name or number, keep allergies/conditions up to date.</td></tr>
+    <tr><td><b>Queue</b> <span class="role">RECEPTION</span><span class="role">NURSE</span></td><td>Reception, Nurse</td><td>Today's waiting list. Add walk-ins, check in appointments, record triage vitals, call patients, mark no-shows.</td></tr>
+    <tr><td><b>Consultation</b> <span class="role">CLINICIAN</span><span class="role">NURSE</span></td><td>Doctor, Nurse</td><td>The visit workspace: vitals, SOAP note, diagnoses, lab orders and prescriptions — in tabs.</td></tr>
+    <tr><td><b>Laboratory &amp; Imaging</b> <span class="role">LABORATORY</span><span class="role">CLINICIAN</span></td><td>Lab team, Doctor</td><td>Worklist of orders. Record samples, enter results, verify (which charges the patient).</td></tr>
+    <tr><td><b>Pharmacy</b> <span class="role">PHARMACY</span></td><td>Pharmacy</td><td>Dispense queue first, then medicines/stock and receiving deliveries.</td></tr>
+    <tr><td><b>Billing &amp; Finance</b> <span class="role">BILLING</span><span class="role">RECEPTION</span></td><td>Billing, Reception</td><td>Every visit's invoice: charges, discounts, payments, print receipt.</td></tr>
+    <tr><td><b>Accounts</b> <span class="role">BILLING</span></td><td>Billing</td><td>Company/insurer tabs: bills charged to the account, lump-sum payments, what's still owed.</td></tr>
+    <tr><td><b>Staff / Users / Payroll</b></td><td>Admin, manager</td><td>Staff records, login accounts and roles, monthly payroll runs.</td></tr>
+    <tr><td><b>Settings</b></td><td>Admin (some pages for all)</td><td>Clinic name/logo/contacts (printed on documents), consultation fee, lab/medicine prices live in their own screens, lab prices under Laboratory → Catalogue.</td></tr>
+  </table>
+
+  <h3>First-day setup checklist (Administrator)</h3>
+  <ol>
+    <li><b>Settings → Facility &amp; documents:</b> clinic name, address, phone, email, website, tax ID, footer text, and upload the clinic logo. These appear on every printed invoice and lab result.</li>
+    <li><b>Settings → Pricing:</b> set the consultation fee (0 = no automatic consultation charge).</li>
+    <li><b>Laboratory → Catalogue &amp; prices:</b> check lab test prices; add custom tests if needed.</li>
+    <li><b>Pharmacy → Medicines &amp; stock:</b> add medicines and prices, then <b>Receive stock</b> for each delivery (batch + expiry).</li>
+    <li><b>Users:</b> create a login per person with the right role (table on the next page). Never share logins.</li>
+    <li><b>Accounts</b> (if companies will be billed): create the account with payment terms, then link patients to it.</li>
+  </ol>
+
+  <h3>Your role decides your screens</h3>
+  <table>
+    <tr><th>Role</th><th>You mainly work in</th></tr>
+    <tr><td><b>Administrator</b></td><td>Everything, plus Settings, Users, backups.</td></tr>
+    <tr><td><b>Reception</b></td><td>Patients, Queue, Billing (payments at desk).</td></tr>
+    <tr><td><b>Nurse</b></td><td>Queue (triage), Consultation (vitals, notes support).</td></tr>
+    <tr><td><b>Clinician (Doctor/Clinical Officer)</b></td><td>Patients, Consultation, Laboratory (results &amp; orders).</td></tr>
+    <tr><td><b>Lab technologist</b></td><td>Patients (to find), Laboratory.</td></tr>
+    <tr><td><b>Pharmacist / dispenser</b></td><td>Patients (to find), Pharmacy.</td></tr>
+    <tr><td><b>Billing officer</b></td><td>Patients, Billing, Accounts.</td></tr>
+    <tr><td><b>None</b></td><td>No clinical screens — for staff/payroll records only.</td></tr>
+  </table>
+  <div class="tip"><b>Tip — searching is forgiving</b>Patient, medicine and test searches match names, numbers and codes (typing <span class="mono">PT-000124</span> or part of a name both work). You never need to memorise numbers.</div>
+</section>
+
+<!-- 2 DAILY WALKTHROUGH -->
+<section>
+  <h2>2 &nbsp; One full day — reception to payment</h2>
+
+  <h3><span class="step-num">1</span>Patient arrives — Reception</h3>
+  <ul>
+    <li>Find the patient in <b>Patients</b> (or register them — allergy and condition notes matter from minute one).</li>
+    <li><b>Queue tab → Add walk-in</b> (or check in their appointment): department, priority (Normal / Urgent / Emergency — be honest; emergencies go first by design).</li>
+  </ul>
+
+  <h3><span class="step-num">2</span>Triage — Reception or Nurse</h3>
+  <ul>
+    <li>On the queue row click <b>Triage</b>: record the chief complaint and vitals (temperature, BP, pulse, breathing, oxygen, weight…). Values outside the normal range flag themselves with a dot — double-check those.</li>
+    <li>Save. The patient becomes <b>TRIAGED</b> and the vitals summary shows on the queue.</li>
+  </ul>
+
+  <h3><span class="step-num">3</span>Doctor sees the patient — Consultation</h3>
+  <ul>
+    <li>Call the patient (Queue → <b>Call</b>), then <b>Start</b>. The encounter opens with triage vitals already adopted — nothing is re-typed.</li>
+    <li><b>Vitals tab:</b> confirm or retake readings. <b>Note tab:</b> S/O/A/P is pre-filled from triage complaint, vitals and diagnoses — edit freely, add phrase shortcuts (Appendix A), then sign when done.</li>
+    <li><b>Diagnoses tab:</b> search in everyday words (“malaria”), pick the match — the code fills itself in; wording stays editable. Mark <i>Provisional</i> while unsure.</li>
+    <li><b>Orders tab:</b> the system suggests labs/medicines for the diagnosis (tap to prefill, always check). Order lab tests, prescribe with dose/frequency/duration — quantity can be auto-suggested.</li>
+    <li>Close the encounter when finished.</li>
+  </ul>
+
+  <h3><span class="step-num">4</span>Laboratory — sample, results, verify</h3>
+  <ul>
+    <li>Worklist shows the order. <b>Samples tab: record the sample first</b> (results cannot be entered before this — by design).</li>
+    <li><b>Results tab:</b> type each value — flags appear live (amber = outside normal range, red = critical). Pressing Enter saves that row and jumps to the next unentered test.</li>
+    <li><b>Summary &amp; verify tab:</b> check items and total, add a comment, <b>Verify order &amp; charge</b> — the charge lands on the patient's invoice automatically. Print the result any time (Print button).</li>
+    <li>Wrong value after verifying? Use <b>Amend</b> on that result (needs a reason) — never edit history silently.</li>
+  </ul>
+
+  <h3><span class="step-num">5</span>Pharmacy — dispense</h3>
+  <ul>
+    <li><b>Dispense queue</b> lists pending prescriptions (allergy-flagged ones are marked). Open one, check allergies at the top, quantities in the middle.</li>
+    <li>Adjust quantities for partial dispensing if stock or affordability requires it — invalid quantities highlight red and block the button.</li>
+    <li><b>Dispense (FEFO)</b> picks earliest-expiring batches first, deducts stock, and charges the invoice. Print the label/receipt items as needed.</li>
+  </ul>
+
+  <h3><span class="step-num">6</span>Billing — payment</h3>
+  <ul>
+    <li><b>Billing &amp; Finance:</b> the visit invoice gathers consultation fee + verified lab charges + dispensed medicines. Open it, check the lines.</li>
+    <li>Record payment: <b>Cash</b> overpayment is fine (it records only the balance; give change from the drawer). <b>MoMo / bank / card</b> amounts cannot exceed the balance — enter the exact amount plus the transaction reference.</li>
+    <li>Discounts always need a reason. Mistake? <b>Void</b> the payment with a reason — history stays, totals recompute. Never delete.</li>
+    <li><b>Print</b> opens a preview (choose A4/A5/thermal paper), then prints — the patient gets a branded receipt with your logo and contacts.</li>
+    <li>Company patients: the invoice goes to their <b>Accounts</b> tab invoice instead; lump sums recorded there clear oldest bills first.</li>
+  </ul>
+
+  <h3><span class="step-num">7</span>End of day</h3>
+  <ul>
+    <li>Overview counts: any WAITING left behind? Pending prescriptions? Unverified lab orders? Unpaid invoices?</li>
+    <li>Stock: Medicines &amp; stock shows low quantities (red) and nearest expiries — receive new stock before it runs out.</li>
+  </ul>
+</section>
+
+<!-- 3 WORKED EXAMPLE -->
+<section>
+  <h2>3 &nbsp; Follow one patient: Grace's visit</h2>
+  <p>Grace, 34, arrives at 09:10 with fever. Here is exactly what happens to her information at each hand-off — note how many things she never has to repeat:</p>
+  <table class="flow">
+    <tr><th style="width:15%">Time</th><th style="width:20%">Who / where</th><th>What happens + what carries forward automatically</th></tr>
+    <tr><td>09:10</td><td>Reception<br>Patients → Queue</td><td>Grace registered (<span class="mono">PT-000124-8</span>), added to queue, priority <b>Urgent</b>. Her allergy “penicillin” is on her record from now on — visible to doctor and pharmacy.</td></tr>
+    <tr><td>09:15</td><td>Nurse<br>Queue → Triage</td><td>Complaint recorded: <i>“Fever and chills for 2 days.”</i> Vitals: Temp <b>38.6 °C</b> (flags amber — fever), Pulse 104, BP 118/76, SpO₂ 98%. Saved → she is <b>TRIAGED</b>.</td></tr>
+    <tr><td>09:25</td><td>Doctor<br>Consultation</td><td>Start encounter: triage vitals adopted, complaint pre-fills Subjective, vitals pre-fill Objective. Doctor confirms fever pattern, adds diagnosis <b>Malaria</b> (provisional; code B54 attaches itself from the catalogue). Assessment auto-shows “Malaria” — doctor edits freely and signs later.</td></tr>
+    <tr><td>09:35</td><td>Doctor<br>Orders</td><td>Suggestions appear for Malaria: <i>Malaria Parasite test, Haemoglobin, White Cell Count</i> and an Artemether-Lumefantrine prescription template. Doctor taps the labs, adjusts the prescription (BD × 3 days), submits both.</td></tr>
+    <tr><td>09:50</td><td>Laboratory</td><td>Sample recorded (<span class="mono">SPC-…-0001</span> — results lock until this exists). Results entered: Malaria <b>Positive 2+</b>, Hb 10.8 (low, amber), WBC 13.6 (high, amber). Verified → <b>UGX 17,000</b> of lab charges post to Grace's invoice. Result prints on clinic letterhead.</td></tr>
+    <tr><td>10:05</td><td>Pharmacy</td><td>Prescription in queue (no allergy clash). Dispensed FEFO from earliest-expiry batch → stock deducted, <b>UGX 7,000</b> (2 tablets × 3 days …) posts to the invoice.</td></tr>
+    <tr><td>10:10</td><td>Reception / Billing</td><td>Invoice: Consultation 5,000 + Labs 17,000 + Medicines 7,000 = <b>29,000</b>. Grace pays 20,000 cash (partial — balance 9,000, due date noted), rest by MoMo tomorrow with reference recorded. Receipt preview printed on A5.</td></tr>
+    <tr><td>Next day</td><td>Billing</td><td>MoMo payment recorded against the balance → invoice <b>PAID</b>, receipt reprints stamped PAID. If the amount had been typed wrong, it would be <b>voided with a reason</b>, never edited.</td></tr>
+  </table>
+  <div class="note"><b>Notice what never got re-typed</b>Complaint → Subjective. Vitals → Objective + lab flags. Diagnosis → order suggestions. Prices → invoice lines (snapshotted at charging time, so later price changes never rewrite a bill). Patient identity and allergies → every screen that touches her care.</div>
+</section>
+
+<!-- 4 BEST PRACTICE -->
+<section>
+  <h2>4 &nbsp; Best practice — by role</h2>
+
+  <h3>Everyone</h3>
+  <ul>
+    <li>Your login is your signature. Never share accounts; lock/sign out when you leave the desk.</li>
+    <li>Drafts save themselves as you type — if the power blips, reopen the same screen and your work is restored.</li>
+    <li>Nothing money- or result-related is ever deleted. Corrections are <b>voids/amends with a reason</b> — that history protects you.</li>
+    <li>If a screen is empty, check the filter chips at its top before assuming data is lost.</li>
+  </ul>
+
+  <h3>Reception</h3>
+  <ul>
+    <li>Confirm identity (name + number/DOB) and allergies at registration — every later screen trusts this record.</li>
+    <li>Set priority honestly; emergencies jump the queue by design, routine inflation delays the truly urgent.</li>
+    <li>Record the complaint in the patient's own words at triage — it becomes the doctor's Subjective.</li>
+    <li>For MoMo/bank/card payments always capture the reference — it's your proof at day-end reconciliation.</li>
+  </ul>
+
+  <h3>Nurse / triage</h3>
+  <ul>
+    <li>Take the full core set (temp, pulse, BP, resp, SpO₂, pain) every time; weight/height at least when dosing matters.</li>
+    <li>Amber/red dots mean “look again” — retake a surprising reading before saving, don't just save it.</li>
+    <li>Re-triage appends a fresh reading; it never overwrites the first — history is intentional.</li>
+  </ul>
+
+  <h3>Doctor / clinician</h3>
+  <ul>
+    <li>Write the note while it's fresh — prefilled text is a draft, not gospel. Edit it into your own words, then sign.</li>
+    <li>Keep diagnoses <i>Provisional</i> until you're confident; wording is yours to edit even after picking from the catalogue (the code follows in the background).</li>
+    <li>Use the suggestion chips as a checklist, not orders — accept, edit, or dismiss (×).</li>
+    <li>Check the allergy line before prescribing; the system warns on name matches, you make the call.</li>
+    <li>Copy from last visit via phrase shortcuts sparingly — pasted text for the wrong day is worse than none.</li>
+  </ul>
+
+  <h3>Laboratory</h3>
+  <ul>
+    <li><b>Sample first, always.</b> Results physically cannot be entered/uploaded against an order with no acceptable sample — collect, label with the accession number, then result.</li>
+    <li>Watch the flags while typing: amber = outside range, red = critical. Critical values: record who was notified before verifying.</li>
+    <li>Verify only when every component has a result. Wrong value after verify → <b>Amend</b> with a reason (creates a corrected row; original kept).</li>
+    <li>Rejected sample? Record a <i>new</i> sample — results against the rejected one stay blocked by design.</li>
+  </ul>
+
+  <h3>Pharmacy</h3>
+  <ul>
+    <li>Read the allergy banner before touching stock; “Allergy” chips in the queue mean stop and think.</li>
+    <li>Dispense FEFO (earliest expiry first) — the system picks batches; your job is quantities and the final check. Partial dispensing is fine: adjust the quantity, the rest stays pending.</li>
+    <li>Receiving: batch number + expiry on every delivery; near-expiry stock shows in the medicines table — chase usage before it dies on the shelf.</li>
+    <li>Price changes apply to future dispensing only; charged lines never change retroactively.</li>
+  </ul>
+
+  <h3>Billing / Admin</h3>
+  <ul>
+    <li>Discounts always carry a reason; big discounts are visible in the permanent history.</li>
+    <li>Mistakes: <b>void</b> the payment with a reason (never edit, never delete). The invoice reopens by that amount.</li>
+    <li>Watch the “Uncharged items” card: verified labs/dispensed medicines that landed after an invoice was paid wait there — post them so balances stay honest.</li>
+    <li>Company accounts: watch overdue counts weekly; lump sums clear oldest bills first automatically.</li>
+    <li>Keep facility details, logo, prices and user roles current in Settings/Users — they are what patients see on paper.</li>
+  </ul>
+</section>
+
+<!-- 5 GLOSSARY -->
+<section>
+  <h2>5 &nbsp; Words to know</h2>
+  <table>
+    <tr><th style="width:28%">Word</th><th>Plain-English meaning</th></tr>
+    <tr><td><b>Encounter</b></td><td>One visit, start to finish (queue → consultation → payment).</td></tr>
+    <tr><td><b>Triage</b></td><td>First assessment at arrival: complaint + vital signs, deciding urgency.</td></tr>
+    <tr><td><b>Vital signs</b></td><td>Temperature, blood pressure, pulse, breathing rate, oxygen, pain — the body's basics.</td></tr>
+    <tr><td><b>Chief complaint</b></td><td>The patient's main reason for coming, in their words.</td></tr>
+    <tr><td><b>SOAP note</b></td><td>Doctor's note structure: Subjective (patient story), Objective (findings), Assessment (impression), Plan.</td></tr>
+    <tr><td><b>Diagnosis</b></td><td>Doctor's assessment naming the problem. <i>Provisional</i> = working idea; <i>Confirmed</i> = established.</td></tr>
+    <tr><td><b>ICD-10 code</b></td><td>The standard code number behind a diagnosis (e.g. B54 for malaria) — used for records and reporting; you pick words, the code follows.</td></tr>
+    <tr><td><b>Catalogue</b></td><td>The searchable list of diagnoses (and lab tests/medicines) with standard wording, codes and synonyms.</td></tr>
+    <tr><td><b>Prescription</b></td><td>Doctor's medicine order: drug, dose, how often, how long.</td></tr>
+    <tr><td><b>FEFO</b></td><td>“First-expiry, first-out”: pharmacy picks batches expiring soonest first.</td></tr>
+    <tr><td><b>Sample / specimen</b></td><td>What leaves the patient for testing (blood, urine…). Its <span class="mono">SPC-…</span> accession number is its identity in the lab.</td></tr>
+    <tr><td><b>Reference range</b></td><td>The normal range printed beside a result (“Hb 12.0–15.5”). Outside it = flagged.</td></tr>
+    <tr><td><b>Preliminary result</b></td><td>Entered but not yet checked by a verifier — marked as such when printed.</td></tr>
+    <tr><td><b>Verified result</b></td><td>Checked and approved; final, and the charge posts to the invoice at this moment that's usually when the fee is charged.</td></tr>
+    <tr><td><b>Amend</b></td><td>Correcting a verified result: a new row is created with your reason; the original is kept, marked amended.</td></tr>
+    <tr><td><b>Invoice</b></td><td>The visit bill: consultation + lab + medicines − discount.</td></tr>
+    <tr><td><b>Partial payment</b></td><td>Paying part now, the rest by the due date you agree.</td></tr>
+    <tr><td><b>Receipt</b></td><td>The invoice once PAID, stamped as such when printed.</td></tr>
+    <tr><td><b>Void</b></td><td>Cancelling a payment as a reversal (with reason). The row stays in history; totals recompute without it.</td></tr>
+    <tr><td><b>Discount</b></td><td>Amount taken off a bill — always recorded with a reason.</td></tr>
+    <tr><td><b>Account (company)</b></td><td>A billing tab for a company/insurer: visits charge to it, lump sums clear oldest bills first, leftovers become credit.</td></tr>
+    <tr><td><b>Uncharged item</b></td><td>A verified lab or dispensed medicine that never reached an invoice (usually because it was already paid) — post it from Billing to reopen the balance.</td></tr>
+    <tr><td><b>Role</b></td><td>Your job type (Reception, Doctor, Lab…) deciding which screens you can open.</td></tr>
+    <tr><td><b>Draft</b></td><td>Your unsaved typing, auto-kept on this computer so interruptions don't lose work.</td></tr>
+    <tr><td><b>Phrase shortcut</b></td><td>Type <span class="mono">.follow-up</span> + Space in a note and it expands to the full sentence (Appendix A).</td></tr>
+  </table>
+</section>
+
+<!-- APPENDIX A -->
+<section>
+  <h2>Appendix A &nbsp; Note phrase shortcuts</h2>
+  <p>Type the trigger plus <b>Space</b> or <b>Enter</b> in any SOAP field. Personal phrases you add in Settings → Note phrases appear here too when printed from there.</p>
+  <table class="phrase">
+    <tr><th>Trigger</th><th>Expands to</th></tr>
+    <tr><td>.ros-neg · .no-symptoms · .neg-review</td><td>Denies fever, cough, vomiting, diarrhoea, chest pain and dysuria.</td></tr>
+    <tr><td>.exam-normal · .normal-exam</td><td>Alert and comfortable. Chest clear, heart sounds normal, abdomen soft and non-tender.</td></tr>
+    <tr><td>.follow-up · .review-3days · .return-if-worsening</td><td>Review in 3 days, sooner if worsening. Return if fever persists, vomiting, or signs of dehydration.</td></tr>
+    <tr><td>.malaria-test · .fever-plan</td><td>Fever pattern noted. Malaria parasite test sent; treatment per result and current guidelines.</td></tr>
+    <tr><td>.uti-symptoms</td><td>Dysuria and frequency noted. Urinalysis sent; antibiotics per result.</td></tr>
+    <tr><td>.resp-infection · .cough-cold</td><td>Cough and upper respiratory symptoms. Symptomatic treatment and safety-net advice given.</td></tr>
+    <tr><td>.diarrhoea · .gastro</td><td>Diarrhoea/vomiting noted. Hydration encouraged; ORS given.</td></tr>
+    <tr><td>.pain-relief · .pain</td><td>Analgesia given. Review if pain worsens or persists beyond 3 days.</td></tr>
+  </table>
+  <div class="tip"><b>Make your own</b>Settings → Note phrases → add an abbreviation and its text. Example: <span class="mono">.feverplan</span> → “Fever plan: fluids, paracetamol, review in 3 days.” Then print an updated reference sheet from the same card and pin it up.</div>
+</section>
+
+<!-- APPENDIX B -->
+<section>
+  <h2>Appendix B &nbsp; What the statuses mean</h2>
+  <table>
+    <tr><th style="width:26%">Status</th><th>Meaning</th></tr>
+    <tr><td><b>WAITING</b></td><td>In queue, not yet triaged.</td></tr>
+    <tr><td><b>TRIAGED</b></td><td>Complaint + vitals recorded, ready for the doctor.</td></tr>
+    <tr><td><b>CALLED</b></td><td>Doctor has called them in.</td></tr>
+    <tr><td><b>IN_PROGRESS</b></td><td>Consultation open.</td></tr>
+    <tr><td><b>Not entered</b></td><td>Lab test with no result yet.</td></tr>
+    <tr><td><b>PRELIMINARY</b></td><td>Result typed, not yet verified — prints marked preliminary.</td></tr>
+    <tr><td><b>VERIFIED / COMPLETED</b></td><td>Result checked and final; charge posted to the invoice.</td></tr>
+    <tr><td><b>PENDING (Rx)</b></td><td>Prescription waiting for pharmacy.</td></tr>
+    <tr><td><b>PARTIAL (Rx)</b></td><td>Some items dispensed, rest still owed.</td></tr>
+    <tr><td><b>DISPENSED</b></td><td>Completed and charged.</td></tr>
+    <tr><td><b>UNPAID</b></td><td>Invoice issued, nothing paid yet.</td></tr>
+    <tr><td><b>PARTIALLY_PAID</b></td><td>Some paid; balance remains (due date on the invoice).</td></tr>
+    <tr><td><b>PAID</b></td><td>Settled in full — prints as a Receipt stamped PAID.</td></tr>
+    <tr><td><b>Voided</b></td><td>A payment reversed with a reason; shown struck-through with its reason, excluded from totals.</td></tr>
+    <tr><td><b>OVERDUE</b></td><td>Invoice past its due date and not paid (Accounts screen counts these).</td></tr>
+  </table>
+</section>
+
+<!-- APPENDIX C -->
+<section>
+  <h2>Appendix C &nbsp; When something goes wrong</h2>
+  <table>
+    <tr><th style="width:34%">Situation</th><th>What to do</th></tr>
+    <tr><td>Forgot password / locked out</td><td>Ask an Administrator to reset it (Users screen). Repeated wrong tries lock temporarily.</td></tr>
+    <tr><td>“Disconnected from the host” banner</td><td>The clinic computer is unreachable — work already saved on screen is protected as drafts. Tell the admin; don't force-close repeatedly.</td></tr>
+    <tr><td>Print popup blocked</td><td>Allow popups for this site in the browser, then print again. Print preview shows paper choices (A4/A5/thermal).</td></tr>
+    <tr><td>Payment recorded wrong</td><td>Open the invoice → <b>Void</b> that payment with the reason → record the correct payment. Never edit amounts in place (there is no edit — by design).</td></tr>
+    <tr><td>Wrong discount applied</td><td>Re-apply with the correct amount/reason while the invoice is unpaid; if already paid, ask the admin — paid invoices are locked.</td></tr>
+    <tr><td>Lab result typed wrong</td><td>Before verifying: just retype and save the row. After verifying: <b>Amend</b> with a reason (creates a corrected, verified row).</td></tr>
+    <tr><td>Sample rejected / haemolysed</td><td>Record a <b>new sample</b> — results stay blocked until an acceptable sample exists. Note it on the order.</td></tr>
+    <tr><td>Medicine out of stock at dispensing</td><td>Dispense what's available (adjust quantities), the rest stays pending; receive new stock, then dispense the remainder.</td></tr>
+    <tr><td>Charge missing from invoice</td><td>Check Billing for an <b>Uncharged items</b> card — post the charge; the balance reopens honestly.</td></tr>
+    <tr><td>Patient in wrong queue state</td><td>Adjust from the queue row actions (Call/Triage/Start/No-show/Cancel) — cancellations ask for confirmation.</td></tr>
+    <tr><td>Draft note disappeared?</td><td>Drafts are per-computer. Reopen the same patient's encounter on the same machine — the draft restores. Editing a signed note starts from the saved text.</td></tr>
+  </table>
+  <div class="note"><b>Golden rule</b>If something looks wrong, don't work around it with a second record. Use the built-in correction (Void, Amend, Re-triage, Post charge) — it keeps the history straight and protects the next person who reads the file.</div>
+  <p class="muted small" style="margin-top:20pt;">Dr Oryx — clinic operations guide. Facility name, logo and contacts shown in examples come from your Settings → Facility &amp; documents; update them there and every printed page follows.</p>
+</section>
+
+</body>
+</html>
