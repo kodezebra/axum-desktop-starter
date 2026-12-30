@@ -54,7 +54,7 @@ pub fn role_hint(role: &str) -> String {
                 .to_string()
         }
         "CLINICIAN" => {
-            "Doctor/dentist/surgeon: patients, queue, consultation and laboratory orders. PIN login."
+            "Doctor/dentist/surgeon: patients, queue, consultation, laboratory and pharmacy. PIN login."
                 .to_string()
         }
         "NURSE" => "Nursing station: queue and vitals in consultation. PIN login.".to_string(),
@@ -116,7 +116,10 @@ pub fn role_can(role: &str, area: &str) -> bool {
     }
     match role {
         "RECEPTION" => matches!(area, "patients" | "queue" | "billing"),
-        "CLINICIAN" => matches!(area, "patients" | "queue" | "consultation" | "laboratory"),
+        "CLINICIAN" => matches!(
+            area,
+            "patients" | "queue" | "consultation" | "laboratory" | "pharmacy"
+        ),
         "NURSE" => matches!(area, "queue" | "consultation"),
         "PHARMACY" => matches!(area, "patients" | "pharmacy"),
         "BILLING" => matches!(area, "patients" | "billing" | "accounts"),
@@ -249,7 +252,8 @@ mod tests {
         assert!(!role_can("RECEPTION", "payroll"));
         assert!(role_can("CLINICIAN", "queue"));
         assert!(role_can("CLINICIAN", "consultation"));
-        assert!(!role_can("CLINICIAN", "pharmacy"));
+        assert!(role_can("CLINICIAN", "laboratory"));
+        assert!(role_can("CLINICIAN", "pharmacy"));
         assert!(role_can("PHARMACY", "pharmacy"));
         assert!(role_can("BILLING", "accounts"));
         assert!(!role_can("BILLING", "payroll"));
