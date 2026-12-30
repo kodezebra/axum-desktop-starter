@@ -18,6 +18,9 @@ references/curated/.icd11-fetch-state.json*
 web/test-results/
 web/playwright-report/
 
+# generated promo / demo media
+content/
+
 __pycache__/
 
 # Reference-library build intermediates
