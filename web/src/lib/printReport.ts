@@ -358,7 +358,7 @@ export function clinicalNoteBody(args: {
   const hasStructured = [note.chief_complaint, note.hpi, note.ros, note.exam_general, note.exam_local].some((v) => (v ?? '').trim());
   const history = hasStructured
     ? section("Pt's complaints (Chief complaint)", note.chief_complaint) +
-      section('History of presenting complaints (HPI)', note.hpi) +
+      section('History of presenting complaint (HPC)', note.hpi) +
       section('Review of systems (ROS)', note.ros)
     : section('History / complaints', note.subjective);
   const examGeneral = section('General examination', note.exam_general);

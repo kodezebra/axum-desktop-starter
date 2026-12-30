@@ -136,7 +136,7 @@ import { Badge } from '../lib/components/ui/badge/index.js';
   function composeNote(n: NoteForm) {
     const parts = (rows: [string, string][]) =>
       rows.filter(([, v]) => v.trim()).map(([label, v]) => `${label}:\n${v.trim()}`).join('\n\n');
-    const subjective = parts([["Chief complaint", n.chief_complaint], ['History of presenting complaints (HPI)', n.hpi], ['Review of systems (ROS)', n.ros]]);
+    const subjective = parts([["Chief complaint", n.chief_complaint], ['History of presenting complaint (HPC)', n.hpi], ['Review of systems (ROS)', n.ros]]);
     const objective = parts([['General examination', n.exam_general], ['Local examination', n.exam_local]]);
     return { ...n, subjective, objective };
   }
@@ -1502,7 +1502,7 @@ import { Badge } from '../lib/components/ui/badge/index.js';
               {/each}
             </div>
           </Field>
-          <Field label="History of presenting complaints (HPI)" forId="co-hpi">
+          <Field label="History of presenting complaint (HPC)" forId="co-hpi">
             <Textarea id="co-hpi" class="min-h-8" rows={3} placeholder="Onset, course, severity, associated symptoms, what helps or worsens…" bind:value={note.hpi} onkeydown={(e) => onNoteKeydown(e, 'hpi')} />
           </Field>
           <Field label="Review of other systems (ROS)" forId="co-ros">
@@ -1614,7 +1614,7 @@ import { Badge } from '../lib/components/ui/badge/index.js';
             </div>
             {#if structured}
               {#if n.chief_complaint}<p class="text-sm whitespace-pre-wrap"><strong>Chief complaint:</strong> {n.chief_complaint}</p>{/if}
-              {#if n.hpi}<p class="text-sm whitespace-pre-wrap"><strong>HPI:</strong> {n.hpi}</p>{/if}
+              {#if n.hpi}<p class="text-sm whitespace-pre-wrap"><strong>HPC:</strong> {n.hpi}</p>{/if}
               {#if n.ros}<p class="text-sm whitespace-pre-wrap"><strong>ROS:</strong> {n.ros}</p>{/if}
               {#if n.exam_general || n.exam_local}
                 <p class="text-sm font-semibold mt-1">On examination</p>
