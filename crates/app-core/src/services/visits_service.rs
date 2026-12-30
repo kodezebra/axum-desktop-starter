@@ -297,8 +297,12 @@ impl VisitsService {
                 entry.status
             )));
         }
+        let existing = visits_repo::list_triage_vitals(&tx, queue_id)?
+            .into_iter()
+            .rev()
+            .find(|t| t.encounter_id.is_none());
         let row = TriageVitals {
-            id: Uuid::new_v4(),
+            id: existing.as_ref().map(|t| t.id).unwrap_or_else(Uuid::new_v4),
             queue_id,
             encounter_id: None,
             chief_complaint: complaint.clone(),
@@ -315,7 +319,11 @@ impl VisitsService {
             pain_score: input.vitals.pain_score,
             recorded_at: Utc::now(),
         };
-        visits_repo::insert_triage_vitals(&tx, &row)?;
+        if existing.is_some() {
+            visits_repo::update_triage_vitals(&tx, &row)?;
+        } else {
+            visits_repo::insert_triage_vitals(&tx, &row)?;
+        }
         if entry.status == QUEUE_WAITING {
             queue_repo::set_queue_status(&tx, queue_id, QUEUE_TRIAGED, None, None, None)?;
         }

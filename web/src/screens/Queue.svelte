@@ -365,10 +365,14 @@ import { Badge } from '../lib/components/ui/badge/index.js';
   // the visit, which adopts these readings.
   async function submitTriage(values: Record<string, unknown>) {
     if (!triageEntry || savingTriage) return;
+    if (!isActive(triageEntry)) {
+      showToast('Triage can only be edited while the patient is in the queue', 'err');
+      return;
+    }
     savingTriage = true;
     try {
       await recordTriageVitals(triageEntry.id, values);
-      showToast(canOpenConsultation ? 'Triaged — ready. Next: Start encounter' : 'Triaged — ready for the clinician');
+      showToast(canOpenConsultation ? 'Triage saved — ready. Next: Start encounter' : 'Triage saved — ready for the clinician');
       await qc.invalidateQueries({ queryKey: ['triage-vitals', triageEntry.id] });
       await load();
     } catch (e) {
@@ -555,7 +559,7 @@ import { Badge } from '../lib/components/ui/badge/index.js';
                   idPrefix="tr"
                   showComplaint
                   draftKey={`triage-draft-${triageEntry.id}`}
-                  submitLabel="Save triage vitals"
+                  submitLabel={triageVitalsQuery.data ? 'Update triage vitals' : 'Save triage vitals'}
                   saving={savingTriage}
                   initial={triageVitalsQuery.data ?? null}
                   keepValuesAfterSubmit
@@ -720,6 +724,9 @@ import { Badge } from '../lib/components/ui/badge/index.js';
               </div>
             {:else}
               <span class="flex shrink-0 flex-wrap items-center gap-1.5">
+                {#if isActive(q)}
+                  <Button variant="secondary" class="min-h-8" aria-label={`Triage ${who(q)}`} onclick={(e) => openTriage(q, e)}>Triage</Button>
+                {/if}
                 {#if canCollectPayment && q.invoice_id && (q.invoice_balance ?? 0) > 0 && !q.has_billing_account}
                   <Button variant="secondary" class="min-h-8" onclick={() => openCollectPayment(q)}>Collect payment</Button>
                 {/if}
