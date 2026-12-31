@@ -35,6 +35,7 @@ import { Badge } from '../lib/components/ui/badge/index.js';
   import * as ToggleGroup from '../lib/components/ui/toggle-group/index.js';
   import VitalsForm from '../lib/components/VitalsForm.svelte';
   import EditQueueDialog from './queue/EditQueueDialog.svelte';
+  import CollectPaymentDialog from './queue/CollectPaymentDialog.svelte';
   import { roleCan, selectPatient, showToast, store } from '../lib/store.svelte';
   import { Input } from '../lib/components/ui/input/index.js';
   let searchRef = $state<HTMLInputElement | null>(null);
@@ -1116,63 +1117,7 @@ import { Badge } from '../lib/components/ui/badge/index.js';
   </AlertDialog.Portal>
 </AlertDialog.Root>
 
-<Dialog.Root bind:open={collectOpen}>
-  <Dialog.Portal>
-    <Dialog.Overlay class="bg-black/50" />
-    <Dialog.Content
-      showCloseButton={false}
-      onOpenAutoFocus={focusFirstField}
-      class="bg-card text-card-foreground gap-0 p-0 max-w-none sm:max-w-none flex max-h-[88vh] w-[min(92vw,580px)] flex-col overflow-hidden rounded-xl border border-border shadow-xl"
-    >
-      <div class="flex shrink-0 items-start gap-3 px-5 pt-5 pb-4">
-        <div class="min-w-0 flex-1">
-          <Dialog.Title class="text-lg font-semibold">{collectTarget ? `Collect payment — ${collectTarget.label}` : 'Collect payment'}</Dialog.Title>
-          <Dialog.Description class="sr-only">{collectTarget ? `Collect payment — ${collectTarget.label}` : 'Collect payment'}</Dialog.Description>
-        </div>
-        <Button variant="ghost" size="icon-sm" class="shrink-0" aria-label="Close" onclick={() => (collectOpen = false)}><X size={16} /></Button>
-      </div>
-      <div class="min-h-0 flex-1 overflow-y-auto px-5 pb-5 @container">
-  {#if collectTarget}
-    <form class="space-y-3" onsubmit={collectQueuePayment}>
-      <div>
-        <Label>Method</Label>
-        <ToggleGroup.Root
-          type="single"
-          value={prepaidMethod}
-          onValueChange={(v) => {
-            if (v) prepaidMethod = v;
-          }}
-          aria-label="Payment method"
-          class="flex flex-wrap gap-2"
-        >
-          {#each [
-            { value: 'CASH', label: 'Cash' },
-            { value: 'MOBILE_MONEY', label: 'MoMo' },
-            { value: 'CARD', label: 'Card' },
-            { value: 'BANK_TRANSFER', label: 'Bank' },
-          ] as opt (opt.value)}
-            <ToggleGroup.Item value={opt.value}>{opt.label}</ToggleGroup.Item>
-          {/each}
-        </ToggleGroup.Root>
-      </div>
-      <Field label="Amount UGX" forId="qu-collect-amount" required>
-        <Input id="qu-collect-amount" class="min-h-8 text-right font-mono" type="text" inputmode="numeric" required bind:value={collectTarget.amount} onfocus={(e) => e.currentTarget.select()} />
-      </Field>
-      {#if prepaidMethod !== 'CASH'}
-        <Field label="Reference" forId="qu-collect-ref" required hint="MoMo / bank transaction reference">
-          <Input id="qu-collect-ref" class="min-h-8" required bind:value={prepaidRef} />
-        </Field>
-      {/if}
-      <div class="flex gap-2">
-        <Button variant="default" class="min-h-8" type="submit" disabled={payingPrepaid} aria-busy={payingPrepaid || undefined}>{#if payingPrepaid}<LoaderCircle class="animate-spin" />{/if}Collect payment</Button>
-        <Button variant="ghost" class="min-h-8" type="button" onclick={() => { collectOpen = false; collectTarget = null; }}>Cancel</Button>
-      </div>
-    </form>
-  {/if}
-      </div>
-    </Dialog.Content>
-  </Dialog.Portal>
-</Dialog.Root>
+<CollectPaymentDialog bind:open={collectOpen} bind:target={collectTarget} bind:method={prepaidMethod} bind:reference={prepaidRef} saving={payingPrepaid} onsubmit={collectQueuePayment} />
 
 <EditQueueDialog bind:open={editQueueOpen} entry={editQueueFor} saving={savingQueueEdit} onsave={submitQueueEdit} />
 
