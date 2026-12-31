@@ -301,7 +301,7 @@ impl ClinicalService {
             assessment: input.assessment,
             plan: input.plan,
             chief_complaint: input.chief_complaint,
-            hpi: input.hpi,
+            hpc: input.hpc,
             ros: input.ros,
             exam_general: input.exam_general,
             exam_local: input.exam_local,
@@ -342,7 +342,7 @@ impl ClinicalService {
         note.assessment = input.assessment;
         note.plan = input.plan;
         note.chief_complaint = input.chief_complaint;
-        note.hpi = input.hpi;
+        note.hpc = input.hpc;
         note.ros = input.ros;
         note.exam_general = input.exam_general;
         note.exam_local = input.exam_local;

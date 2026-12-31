@@ -722,6 +722,16 @@ fn triage_vitals_are_adopted_when_the_clinician_starts_the_encounter() {
 }
 
 #[test]
+fn note_input_accepts_legacy_hpi_key() {
+    // Clients/drafts from before the hpi → hpc rename still parse.
+    let legacy: ClinicalNoteInput =
+        serde_json::from_str(r#"{"hpi":"fever since Monday"}"#).unwrap();
+    assert_eq!(legacy.hpc, "fever since Monday");
+    let modern: ClinicalNoteInput = serde_json::from_str(r#"{"hpc":"now"}"#).unwrap();
+    assert_eq!(modern.hpc, "now");
+}
+
+#[test]
 fn triage_without_vitals_or_complaint_and_no_show_paths() {
     let (svc, actor, queue, patient) = setup_queue();
     let c = &svc.clinic;

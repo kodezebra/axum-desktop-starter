@@ -281,8 +281,8 @@ pub struct ClinicalNote {
     /// alongside the composed subjective/objective text above.
     #[serde(default)]
     pub chief_complaint: String,
-    #[serde(default)]
-    pub hpi: String,
+    #[serde(default, alias = "hpi")]
+    pub hpc: String,
     #[serde(default)]
     pub ros: String,
     #[serde(default)]
@@ -370,8 +370,8 @@ pub struct ClinicalNoteInput {
     pub plan: String,
     #[serde(default)]
     pub chief_complaint: String,
-    #[serde(default)]
-    pub hpi: String,
+    #[serde(default, alias = "hpi")]
+    pub hpc: String,
     #[serde(default)]
     pub ros: String,
     #[serde(default)]
@@ -388,7 +388,7 @@ impl ClinicalNoteInput {
             (&self.assessment, "assessment"),
             (&self.plan, "plan"),
             (&self.chief_complaint, "chief complaint"),
-            (&self.hpi, "hpi"),
+            (&self.hpc, "hpc"),
             (&self.ros, "review of systems"),
             (&self.exam_general, "general examination"),
             (&self.exam_local, "local examination"),

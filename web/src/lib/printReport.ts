@@ -334,7 +334,7 @@ export function clinicalNoteBody(args: {
   encounterNumber: string;
   note: {
     chief_complaint?: string;
-    hpi?: string;
+    hpc?: string;
     ros?: string;
     exam_general?: string;
     exam_local?: string;
@@ -355,10 +355,10 @@ export function clinicalNoteBody(args: {
     if (!v) return '';
     return `<h3 class="section">${escapeHtml(label)}</h3><p>${escapeHtml(v).replaceAll('\n', '<br/>')}</p>`;
   };
-  const hasStructured = [note.chief_complaint, note.hpi, note.ros, note.exam_general, note.exam_local].some((v) => (v ?? '').trim());
+  const hasStructured = [note.chief_complaint, note.hpc, note.ros, note.exam_general, note.exam_local].some((v) => (v ?? '').trim());
   const history = hasStructured
     ? section("Pt's complaints (Chief complaint)", note.chief_complaint) +
-      section('History of presenting complaint (HPC)', note.hpi) +
+      section('History of presenting complaint (HPC)', note.hpc) +
       section('Review of systems (ROS)', note.ros)
     : section('History / complaints', note.subjective);
   const examGeneral = section('General examination', note.exam_general);

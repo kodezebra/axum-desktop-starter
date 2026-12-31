@@ -123,7 +123,7 @@ import { Badge } from '../lib/components/ui/badge/index.js';
 
   const blankNote = () => ({
     chief_complaint: '',
-    hpi: '',
+    hpc: '',
     ros: '',
     exam_general: '',
     exam_local: '',
@@ -136,18 +136,18 @@ import { Badge } from '../lib/components/ui/badge/index.js';
   function composeNote(n: NoteForm) {
     const parts = (rows: [string, string][]) =>
       rows.filter(([, v]) => v.trim()).map(([label, v]) => `${label}:\n${v.trim()}`).join('\n\n');
-    const subjective = parts([["Chief complaint", n.chief_complaint], ['History of presenting complaint (HPC)', n.hpi], ['Review of systems (ROS)', n.ros]]);
+    const subjective = parts([["Chief complaint", n.chief_complaint], ['History of presenting complaint (HPC)', n.hpc], ['Review of systems (ROS)', n.ros]]);
     const objective = parts([['General examination', n.exam_general], ['Local examination', n.exam_local]]);
     return { ...n, subjective, objective };
   }
   // Load a saved note into the form: prefer structured fields; fall back to
   // the legacy composed text so old notes remain editable/printable.
   function noteToForm(n: ClinicalNote): NoteForm {
-    const hasStructured = [n.chief_complaint, n.hpi, n.ros, n.exam_general, n.exam_local].some((v) => (v ?? '').trim());
+    const hasStructured = [n.chief_complaint, n.hpc, n.ros, n.exam_general, n.exam_local].some((v) => (v ?? '').trim());
     if (hasStructured) {
       return {
         chief_complaint: n.chief_complaint ?? '',
-        hpi: n.hpi ?? '',
+        hpc: n.hpc ?? '',
         ros: n.ros ?? '',
         exam_general: n.exam_general ?? '',
         exam_local: n.exam_local ?? '',
@@ -157,7 +157,7 @@ import { Badge } from '../lib/components/ui/badge/index.js';
     }
     return {
       chief_complaint: '',
-      hpi: n.subjective ?? '',
+      hpc: n.subjective ?? '',
       ros: '',
       exam_general: n.objective ?? '',
       exam_local: '',
@@ -174,7 +174,7 @@ import { Badge } from '../lib/components/ui/badge/index.js';
   let noteBackup = $state<NoteForm | null>(null);
   let draftSavedAt = $state('');
   let allNotesShown = $state(false);
-  const noteDirty = $derived(Boolean(note.chief_complaint || note.hpi || note.ros || note.exam_general || note.exam_local || note.assessment || note.plan));
+  const noteDirty = $derived(Boolean(note.chief_complaint || note.hpc || note.ros || note.exam_general || note.exam_local || note.assessment || note.plan));
   let diagnosis = $state({ icd10_code: '', description: '', diagnosis_type: 'PROVISIONAL', catalogue_id: '' });
   let rx = $state(blankRx());
   const rxMutation = createMutation(() => ({
@@ -486,7 +486,7 @@ import { Badge } from '../lib/components/ui/badge/index.js';
     if (!d || !encId || prefilledFor === encId || editingNoteId) return;
     prefilledFor = encId;
     const patch: Partial<NoteForm> = {};
-    if (!note.chief_complaint && !note.hpi && d.triage_complaint) patch.chief_complaint = d.triage_complaint;
+    if (!note.chief_complaint && !note.hpc && d.triage_complaint) patch.chief_complaint = d.triage_complaint;
     if (!note.exam_general && latestVitalsText) patch.exam_general = latestVitalsText;
     if (!note.assessment && d.diagnoses.length) {
       patch.assessment = d.diagnoses.map((x) => x.description).join('\n');
@@ -502,9 +502,13 @@ import { Badge } from '../lib/components/ui/badge/index.js';
         const parsed = JSON.parse(raw) as Record<string, string>;
         // Migrate old SOAP-shaped drafts into the structured form.
         if ('subjective' in parsed && !('chief_complaint' in parsed)) {
-          note = { ...blankNote(), hpi: parsed.subjective ?? '', exam_general: parsed.objective ?? '', assessment: parsed.assessment ?? '', plan: parsed.plan ?? '' };
+          note = { ...blankNote(), hpc: parsed.subjective ?? '', exam_general: parsed.objective ?? '', assessment: parsed.assessment ?? '', plan: parsed.plan ?? '' };
         } else {
-          note = { ...blankNote(), ...parsed } as NoteForm;
+          const restored = { ...blankNote(), ...parsed } as NoteForm;
+          // Drafts saved before the hpi → hpc rename carry the old key.
+          const legacyHpc = (parsed as { hpi?: string }).hpi;
+          if (legacyHpc && !restored.hpc) restored.hpc = legacyHpc;
+          note = restored;
         }
       }
     } catch {
@@ -721,7 +725,7 @@ import { Badge } from '../lib/components/ui/badge/index.js';
     const pos = el?.selectionStart ?? cur.length;
     const before = cur.slice(0, pos);
     const after = cur.slice(pos);
-    const listField = field === 'chief_complaint' || field === 'hpi' || field === 'assessment';
+    const listField = field === 'chief_complaint' || field === 'hpc' || field === 'assessment';
     const joinBefore = !before || /\s$/.test(before) ? '' : /[,.;]$/.test(before) ? ' ' : listField ? ', ' : '\n';
     const joinAfter = after && !/^\s/.test(after) ? ' ' : '';
     const inserted = joinBefore + text + joinAfter;
@@ -1502,8 +1506,8 @@ import { Badge } from '../lib/components/ui/badge/index.js';
               {/each}
             </div>
           </Field>
-          <Field label="History of presenting complaint (HPC)" forId="co-hpi">
-            <Textarea id="co-hpi" class="min-h-8" rows={3} placeholder="Onset, course, severity, associated symptoms, what helps or worsens…" bind:value={note.hpi} onkeydown={(e) => onNoteKeydown(e, 'hpi')} />
+          <Field label="History of presenting complaint (HPC)" forId="co-hpc">
+            <Textarea id="co-hpc" class="min-h-8" rows={3} placeholder="Onset, course, severity, associated symptoms, what helps or worsens…" bind:value={note.hpc} onkeydown={(e) => onNoteKeydown(e, 'hpc')} />
           </Field>
           <Field label="Review of other systems (ROS)" forId="co-ros">
             <Textarea id="co-ros" class="min-h-8" rows={2} placeholder="Relevant positives/negatives from other systems…" bind:value={note.ros} onkeydown={(e) => onNoteKeydown(e, 'ros')} />
@@ -1605,7 +1609,7 @@ import { Badge } from '../lib/components/ui/badge/index.js';
           {/if}
         {/if}
         {#each (allNotesShown ? detail.notes : detail.notes.slice(-1)) as n (n.id)}
-          {@const structured = [n.chief_complaint, n.hpi, n.ros, n.exam_general, n.exam_local].some((v) => (v ?? '').trim())}
+          {@const structured = [n.chief_complaint, n.hpc, n.ros, n.exam_general, n.exam_local].some((v) => (v ?? '').trim())}
           <div class="mt-3 border-t pt-2 border-border">
             <div class="flex flex-wrap items-center gap-2 text-sm">
               <Badge variant={badgeVariant(n.status)}>{n.status}</Badge>
@@ -1614,7 +1618,7 @@ import { Badge } from '../lib/components/ui/badge/index.js';
             </div>
             {#if structured}
               {#if n.chief_complaint}<p class="text-sm whitespace-pre-wrap"><strong>Chief complaint:</strong> {n.chief_complaint}</p>{/if}
-              {#if n.hpi}<p class="text-sm whitespace-pre-wrap"><strong>HPC:</strong> {n.hpi}</p>{/if}
+              {#if n.hpc}<p class="text-sm whitespace-pre-wrap"><strong>HPC:</strong> {n.hpc}</p>{/if}
               {#if n.ros}<p class="text-sm whitespace-pre-wrap"><strong>ROS:</strong> {n.ros}</p>{/if}
               {#if n.exam_general || n.exam_local}
                 <p class="text-sm font-semibold mt-1">On examination</p>
