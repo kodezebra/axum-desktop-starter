@@ -218,6 +218,7 @@ export const ARTICLES: HelpArticle[] = [
     steps: [
       'In Appointments & Queue, press "Call" on the patient\'s row so they know it is their turn.',
       'Open the patient (click their name) to reach the triage view. The vitals form is always shown there and populated with any readings already saved for that visit; recording vitals is optional. The clinician takes over from there.',
+      'Visit already started? Reception and nurses can still open the row (the "Vitals" button) until the clinician closes the visit: saving adds a new reading straight into the encounter, and nurses/clinicians can also use "Record vitals" at the top of the Consultation screen. After closing, vitals are locked.',
       'If triaging, record the chief complaint in the patient\'s own words, then enter each vital sign you measured. Leave anything you did not measure blank — never guess a value.',
       'Check any flagged (highlighted) values. Nurses and clinicians can press "Start encounter" to open the consultation with these vitals carried over; reception completes the hand-off without opening the consultation.',
       'If the patient has left or will not be seen, open the row\'s ⋯ menu and use "Mark no-show" or "Cancel visit", then confirm.',

@@ -37,6 +37,13 @@ describe('invalidateForEntities', () => {
     expect(keys).toContain('patient-encounters');
   });
 
+  it('maps queue and encounter changes to triage vitals', () => {
+    // Vitals recorded on one surface (Queue triage after Start, or
+    // Consultation) must refresh the other surface's saved readings.
+    expect(invalidatedPrefixes('queue')).toContain('triage-vitals');
+    expect(invalidatedPrefixes('encounter')).toContain('triage-vitals');
+  });
+
   it('invalidates everything for the wildcard entity', () => {
     expect(invalidatedPrefixes('*')).toEqual([undefined]);
   });

@@ -3,6 +3,7 @@
   import { Label } from '../lib/components/ui/label/index.js';
   import {
     addDiagnosis,
+    addVitals,
     closeEncounter,
     createClinicalNote,
     listNotePhrases,
@@ -41,6 +42,8 @@
   import { buildPhraseMap, expandPhraseToken } from '../lib/phrases';
   import NameId from '../lib/components/NameId.svelte';
   import PatientVitalsStrip from '../lib/components/PatientVitalsStrip.svelte';
+  import VitalsForm from '../lib/components/VitalsForm.svelte';
+  import * as Sheet from '../lib/components/ui/sheet/index.js';
   import { Button } from '../lib/components/ui/button/index.js';
   import Field from '../lib/components/ui/Field.svelte';
   import EncounterPicker from '../lib/components/EncounterPicker.svelte';
@@ -87,6 +90,13 @@ import { Badge } from '../lib/components/ui/badge/index.js';
   const selectedPatientAge = $derived(patientAge(store.patient?.date_of_birth, store.patient?.dob_estimated));
   const selectedPatientAgeMonths = $derived(ageMonthsFromDob(store.patient?.date_of_birth));
   const latestWeightKg = $derived(detail?.vitals.at(-1)?.weight ?? null);
+  const latestVitals = $derived(detail?.vitals.at(-1) ?? null);
+  let showVitalsForm = $state(false);
+  let savingVitals = $state(false);
+  $effect(() => {
+    void store.encounterId;
+    showVitalsForm = false;
+  });
   // Read-only visit-bill pill (cashier collects; this screen never does).
   const billQuery = createQuery(() => ({
     queryKey: ['encounter-bill', store.encounterId],
@@ -114,7 +124,7 @@ import { Badge } from '../lib/components/ui/badge/index.js';
 
   const blankNote = () => ({
     chief_complaint: '',
-    hpi: '',
+    hpc: '',
     ros: '',
     exam_general: '',
     exam_local: '',
@@ -127,18 +137,18 @@ import { Badge } from '../lib/components/ui/badge/index.js';
   function composeNote(n: NoteForm) {
     const parts = (rows: [string, string][]) =>
       rows.filter(([, v]) => v.trim()).map(([label, v]) => `${label}:\n${v.trim()}`).join('\n\n');
-    const subjective = parts([["Chief complaint", n.chief_complaint], ['History of presenting complaints (HPI)', n.hpi], ['Review of systems (ROS)', n.ros]]);
+    const subjective = parts([["Chief complaint", n.chief_complaint], ['History of presenting complaint (HPC)', n.hpc], ['Review of systems (ROS)', n.ros]]);
     const objective = parts([['General examination', n.exam_general], ['Local examination', n.exam_local]]);
     return { ...n, subjective, objective };
   }
   // Load a saved note into the form: prefer structured fields; fall back to
   // the legacy composed text so old notes remain editable/printable.
   function noteToForm(n: ClinicalNote): NoteForm {
-    const hasStructured = [n.chief_complaint, n.hpi, n.ros, n.exam_general, n.exam_local].some((v) => (v ?? '').trim());
+    const hasStructured = [n.chief_complaint, n.hpc, n.ros, n.exam_general, n.exam_local].some((v) => (v ?? '').trim());
     if (hasStructured) {
       return {
         chief_complaint: n.chief_complaint ?? '',
-        hpi: n.hpi ?? '',
+        hpc: n.hpc ?? '',
         ros: n.ros ?? '',
         exam_general: n.exam_general ?? '',
         exam_local: n.exam_local ?? '',
@@ -148,7 +158,7 @@ import { Badge } from '../lib/components/ui/badge/index.js';
     }
     return {
       chief_complaint: '',
-      hpi: n.subjective ?? '',
+      hpc: n.subjective ?? '',
       ros: '',
       exam_general: n.objective ?? '',
       exam_local: '',
@@ -165,7 +175,7 @@ import { Badge } from '../lib/components/ui/badge/index.js';
   let noteBackup = $state<NoteForm | null>(null);
   let draftSavedAt = $state('');
   let allNotesShown = $state(false);
-  const noteDirty = $derived(Boolean(note.chief_complaint || note.hpi || note.ros || note.exam_general || note.exam_local || note.assessment || note.plan));
+  const noteDirty = $derived(Boolean(note.chief_complaint || note.hpc || note.ros || note.exam_general || note.exam_local || note.assessment || note.plan));
   let diagnosis = $state({ icd10_code: '', description: '', diagnosis_type: 'PROVISIONAL', catalogue_id: '' });
   let rx = $state(blankRx());
   const rxMutation = createMutation(() => ({
@@ -477,7 +487,7 @@ import { Badge } from '../lib/components/ui/badge/index.js';
     if (!d || !encId || prefilledFor === encId || editingNoteId) return;
     prefilledFor = encId;
     const patch: Partial<NoteForm> = {};
-    if (!note.chief_complaint && !note.hpi && d.triage_complaint) patch.chief_complaint = d.triage_complaint;
+    if (!note.chief_complaint && !note.hpc && d.triage_complaint) patch.chief_complaint = d.triage_complaint;
     if (!note.exam_general && latestVitalsText) patch.exam_general = latestVitalsText;
     if (!note.assessment && d.diagnoses.length) {
       patch.assessment = d.diagnoses.map((x) => x.description).join('\n');
@@ -493,9 +503,13 @@ import { Badge } from '../lib/components/ui/badge/index.js';
         const parsed = JSON.parse(raw) as Record<string, string>;
         // Migrate old SOAP-shaped drafts into the structured form.
         if ('subjective' in parsed && !('chief_complaint' in parsed)) {
-          note = { ...blankNote(), hpi: parsed.subjective ?? '', exam_general: parsed.objective ?? '', assessment: parsed.assessment ?? '', plan: parsed.plan ?? '' };
+          note = { ...blankNote(), hpc: parsed.subjective ?? '', exam_general: parsed.objective ?? '', assessment: parsed.assessment ?? '', plan: parsed.plan ?? '' };
         } else {
-          note = { ...blankNote(), ...parsed } as NoteForm;
+          const restored = { ...blankNote(), ...parsed } as NoteForm;
+          // Drafts saved before the hpi → hpc rename carry the old key.
+          const legacyHpc = (parsed as { hpi?: string }).hpi;
+          if (legacyHpc && !restored.hpc) restored.hpc = legacyHpc;
+          note = restored;
         }
       }
     } catch {
@@ -516,8 +530,30 @@ import { Badge } from '../lib/components/ui/badge/index.js';
     }
   }
 
-  // Vitals are captured at triage (Queue); the consultation page only
-  // displays them.
+  // Vitals are captured at triage (Queue) and can be appended here
+  // while the encounter is open; the strip above shows the latest.
+  async function submitEncounterVitals(values: Record<string, unknown>) {
+    if (!store.encounterId || savingVitals) return;
+    if (detail && detail.encounter.status !== 'IN_PROGRESS') {
+      showToast('Encounter is closed', 'err');
+      throw new Error('Encounter is closed');
+    }
+    savingVitals = true;
+    try {
+      const vitals = { ...values };
+      delete vitals.chief_complaint;
+      await addVitals(store.encounterId, vitals);
+      showToast('Vitals recorded');
+      showVitalsForm = false;
+      await qc.invalidateQueries({ queryKey: ['encounter-detail', store.encounterId] });
+      await qc.invalidateQueries({ queryKey: ['queue'] });
+    } catch (e) {
+      showToast(e instanceof Error ? e.message : 'Recording vitals failed', 'err');
+      throw e;
+    } finally {
+      savingVitals = false;
+    }
+  }
 
   function startEditNote(n: ClinicalNote) {
     // Preserve any in-progress new-note draft while editing a saved note.
@@ -690,7 +726,7 @@ import { Badge } from '../lib/components/ui/badge/index.js';
     const pos = el?.selectionStart ?? cur.length;
     const before = cur.slice(0, pos);
     const after = cur.slice(pos);
-    const listField = field === 'chief_complaint' || field === 'hpi' || field === 'assessment';
+    const listField = field === 'chief_complaint' || field === 'hpc' || field === 'assessment';
     const joinBefore = !before || /\s$/.test(before) ? '' : /[,.;]$/.test(before) ? ' ' : listField ? ', ' : '\n';
     const joinAfter = after && !/^\s/.test(after) ? ' ' : '';
     const inserted = joinBefore + text + joinAfter;
@@ -1334,8 +1370,36 @@ import { Badge } from '../lib/components/ui/badge/index.js';
         {#if store.patient.chronic_conditions} · {store.patient.chronic_conditions}{/if}
       </p>
       {#if detail}
-        <div class="mt-2"><PatientVitalsStrip vitals={detail.vitals} /></div>
+        <div class="mt-2"><PatientVitalsStrip vitals={detail.vitals} onRecordVitals={() => (showVitalsForm = true)} /></div>
       {/if}
+      {#if detail?.encounter.status === 'IN_PROGRESS'}
+        <div class="mt-2">
+          <Button variant="secondary" class="min-h-8" aria-expanded={showVitalsForm} onclick={() => (showVitalsForm = true)}>
+            Record vitals
+          </Button>
+        </div>
+      {/if}
+      <Sheet.Root bind:open={() => showVitalsForm, (v) => { if (!v && !savingVitals) showVitalsForm = false; }}>
+        <Sheet.Content side="right" class="w-full gap-0 sm:max-w-md">
+          <Sheet.Header class="border-b border-border">
+            <Sheet.Title>Record vitals</Sheet.Title>
+            <Sheet.Description>Saved into this encounter straight away — the latest readings are prefilled, so edit or add what changed.</Sheet.Description>
+          </Sheet.Header>
+          <div class="min-h-0 flex-1 overflow-y-auto px-4 pb-4">
+            {#key store.encounterId}
+              <VitalsForm
+                idPrefix="co"
+                draftKey={`encounter-vitals-draft-${store.encounterId}`}
+                submitLabel="Record vitals"
+                saving={savingVitals}
+                initial={latestVitals}
+                copyForward={{ weight: latestVitals?.weight ?? null, height: latestVitals?.height ?? null }}
+                onsubmit={submitEncounterVitals}
+              />
+            {/key}
+          </div>
+        </Sheet.Content>
+      </Sheet.Root>
       {#if detail}
         <p class="text-muted-foreground text-sm">
           {detail.encounter.status} · {fmtDate(detail.encounter.started_at)} · <span class="font-mono text-xs" title="Encounter number">{detail.encounter.encounter_number}</span>
@@ -1448,8 +1512,8 @@ import { Badge } from '../lib/components/ui/badge/index.js';
               {/each}
             </div>
           </Field>
-          <Field label="History of presenting complaints (HPI)" forId="co-hpi">
-            <Textarea id="co-hpi" class="min-h-8" rows={3} placeholder="Onset, course, severity, associated symptoms, what helps or worsens…" bind:value={note.hpi} onkeydown={(e) => onNoteKeydown(e, 'hpi')} />
+          <Field label="History of presenting complaint (HPC)" forId="co-hpc">
+            <Textarea id="co-hpc" class="min-h-8" rows={3} placeholder="Onset, course, severity, associated symptoms, what helps or worsens…" bind:value={note.hpc} onkeydown={(e) => onNoteKeydown(e, 'hpc')} />
           </Field>
           <Field label="Review of other systems (ROS)" forId="co-ros">
             <Textarea id="co-ros" class="min-h-8" rows={2} placeholder="Relevant positives/negatives from other systems…" bind:value={note.ros} onkeydown={(e) => onNoteKeydown(e, 'ros')} />
@@ -1551,7 +1615,7 @@ import { Badge } from '../lib/components/ui/badge/index.js';
           {/if}
         {/if}
         {#each (allNotesShown ? detail.notes : detail.notes.slice(-1)) as n (n.id)}
-          {@const structured = [n.chief_complaint, n.hpi, n.ros, n.exam_general, n.exam_local].some((v) => (v ?? '').trim())}
+          {@const structured = [n.chief_complaint, n.hpc, n.ros, n.exam_general, n.exam_local].some((v) => (v ?? '').trim())}
           <div class="mt-3 border-t pt-2 border-border">
             <div class="flex flex-wrap items-center gap-2 text-sm">
               <Badge variant={badgeVariant(n.status)}>{n.status}</Badge>
@@ -1560,7 +1624,7 @@ import { Badge } from '../lib/components/ui/badge/index.js';
             </div>
             {#if structured}
               {#if n.chief_complaint}<p class="text-sm whitespace-pre-wrap"><strong>Chief complaint:</strong> {n.chief_complaint}</p>{/if}
-              {#if n.hpi}<p class="text-sm whitespace-pre-wrap"><strong>HPI:</strong> {n.hpi}</p>{/if}
+              {#if n.hpc}<p class="text-sm whitespace-pre-wrap"><strong>HPC:</strong> {n.hpc}</p>{/if}
               {#if n.ros}<p class="text-sm whitespace-pre-wrap"><strong>ROS:</strong> {n.ros}</p>{/if}
               {#if n.exam_general || n.exam_local}
                 <p class="text-sm font-semibold mt-1">On examination</p>

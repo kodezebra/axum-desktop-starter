@@ -450,6 +450,11 @@ async fn check_host(
     // every consultation screen refetch its encounter detail).
     if is_mutation && path.starts_with("/api/v1/") && response.status().is_success() {
         publish(&state, entity_for_path(&path), "", "resync");
+        // A triage-vitals save after the encounter started appends to
+        // that encounter, so an open consultation must refetch too.
+        if path.ends_with("/triage-vitals") {
+            publish(&state, "encounter", "", "resync");
+        }
     }
     response
 }
@@ -794,7 +799,7 @@ mod tests {
     }
 
     #[test]
-    fn medicine_listing_is_shared_but_pharmacy_writes_stay_pharmacy_only() {
+    fn medicine_listing_is_shared_and_clinician_has_pharmacy_access() {
         // The consultation prescription picker (clinician/nurse) and
         // the pharmacy desk both list the catalogue.
         for role in ["PHARMACY", "CLINICIAN", "NURSE", "ADMIN"] {
@@ -803,8 +808,9 @@ mod tests {
                 "{role} should list medicines"
             );
         }
-        // Catalogue writes, stock receiving, the pending queue and
-        // dispensing remain pharmacy-desk only.
+        // Clinicians hold the pharmacy area (catalogue writes, stock
+        // receiving, the pending queue and dispensing included);
+        // nurses can list for prescribing but stay off the pharmacy desk.
         for (path, method) in [
             ("/api/v1/medicines", Method::POST),
             ("/api/v1/stock-batches", Method::POST),
@@ -813,12 +819,16 @@ mod tests {
             ("/api/v1/prescriptions/some-id/dispense", Method::POST),
         ] {
             assert!(
-                !role_allowed("CLINICIAN", path, &method),
-                "CLINICIAN should not access {method} {path}"
+                role_allowed("CLINICIAN", path, &method),
+                "CLINICIAN should access {method} {path}"
             );
             assert!(
                 role_allowed("PHARMACY", path, &method),
                 "PHARMACY should access {method} {path}"
+            );
+            assert!(
+                !role_allowed("NURSE", path, &method),
+                "NURSE should not access {method} {path}"
             );
         }
         // Creating a prescription on an encounter is consultation work.

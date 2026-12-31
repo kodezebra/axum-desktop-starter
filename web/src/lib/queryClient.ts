@@ -30,7 +30,7 @@ export const queryClient = new QueryClient({
  * crates/app/src/api/mod.rs — note stock batches publish as
  * "stock", not "stock_batch"). */
 const ENTITY_KEYS: Record<string, string[]> = {
-  encounter: ['encounter-detail', 'queue', 'dashboard', 'patients', 'patient-encounters', 'lab-order-detail'],
+  encounter: ['encounter-detail', 'queue', 'triage-vitals', 'dashboard', 'patients', 'patient-encounters', 'lab-order-detail'],
   prescription: ['encounter-detail', 'pending-prescriptions', 'prescription-detail', 'medicines-all', 'medicines-admin', 'dashboard'],
   medicine: ['medicines-all', 'medicines-admin', 'medicines-search', 'pending-prescriptions', 'dashboard'],
   stock: ['medicines-all', 'medicines-admin', 'medicines-search', 'medicines-search-admin', 'dashboard'],
@@ -44,7 +44,7 @@ const ENTITY_KEYS: Record<string, string[]> = {
   payment: ['invoices', 'invoice-detail', 'accounts', 'account-detail', 'account-invoices', 'uncharged-charges', 'lab-orders', 'lab-order-detail', 'queue', 'encounter-bill', 'dashboard'],
   account: ['accounts', 'account-detail', 'account-invoices', 'invoices', 'invoice-detail', 'dashboard'],
   appointment: ['appointments', 'queue'],
-  queue: ['queue', 'appointments', 'dashboard'],
+  queue: ['queue', 'appointments', 'triage-vitals', 'dashboard'],
   staff: ['staff', 'app-users', 'payroll-runs'],
   payroll: ['payroll-runs', 'payroll-run-detail', 'dashboard'],
   user: ['app-users'],

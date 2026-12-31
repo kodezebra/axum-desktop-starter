@@ -159,7 +159,7 @@ export interface ClinicalNote {
   assessment: string;
   plan: string;
   chief_complaint: string;
-  hpi: string;
+  hpc: string;
   ros: string;
   exam_general: string;
   exam_local: string;

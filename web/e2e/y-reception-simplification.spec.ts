@@ -48,7 +48,7 @@ test('reception: role-focused overview and register straight into queue', async 
   // Triage vitals are visible (optional) in the detail; clinical hand-off belongs to other roles.
   await page.locator('[aria-label="Today\'s queue"] button', { hasText: 'Front Desk Simplify' }).first().click();
   await expect(page.getByText(/Triage vitals/)).toBeVisible();
-  await expect(page.getByRole('button', { name: /^Call Front Desk Simplify/ })).toBeVisible();
+  await expect(page.getByRole('dialog').getByRole('button', { name: /^Call Front Desk Simplify/ })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Start encounter' })).toHaveCount(0);
   await expect(page.getByText('Open in Consultation →')).toHaveCount(0);
 
@@ -62,7 +62,7 @@ test('reception: role-focused overview and register straight into queue', async 
   await expect(page.getByText(/Triage vitals/)).toBeVisible();
 
   // Adding the same patient again is blocked before submit by the duplicate guard.
-  await page.getByRole('button', { name: 'Queue', exact: true }).last().click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Close' }).click();
   await page.getByRole('button', { name: 'Add walk-in' }).click();
   const dupDialog = page.getByRole('dialog', { name: 'Add walk-in' });
   await expect(dupDialog.getByText(/Already in today's queue/)).toBeVisible();

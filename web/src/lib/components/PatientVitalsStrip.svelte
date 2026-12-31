@@ -4,7 +4,7 @@
   import { DEFAULT_VITALS, loadVitalsDefaults, vitalChips, vitalFlagLabels } from '../vitalsDefaults';
   import { store } from '../store.svelte';
 
-  let { vitals = [], loading = false }: { vitals?: Vitals[]; loading?: boolean } = $props();
+  let { vitals = [], loading = false, onRecordVitals = undefined }: { vitals?: Vitals[]; loading?: boolean; onRecordVitals?: () => void } = $props();
 
   let defaults = $state<VitalsDefaults>(DEFAULT_VITALS);
   $effect(() => {
@@ -50,7 +50,7 @@
     <span>
       <strong>No vitals recorded.</strong>
       <span class="text-muted-foreground">Record triage vitals before proceeding when possible.</span>
-      <button type="button" class="ml-1 font-semibold underline decoration-dotted underline-offset-2 hover:text-foreground" onclick={() => { store.screen = 'queue'; }}>Triage</button>
+      <button type="button" class="ml-1 font-semibold underline decoration-dotted underline-offset-2 hover:text-foreground" onclick={() => { if (onRecordVitals) onRecordVitals(); else store.screen = 'queue'; }}>Triage</button>
     </span>
   </div>
 {/if}

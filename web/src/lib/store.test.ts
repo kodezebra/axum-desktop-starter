@@ -17,7 +17,7 @@ describe('roleCan', () => {
     expect(roleCan('RECEPTION', 'consultation')).toBe(false);
     expect(roleCan('CLINICIAN', 'queue')).toBe(true);
     expect(roleCan('CLINICIAN', 'consultation')).toBe(true);
-    expect(roleCan('CLINICIAN', 'pharmacy')).toBe(false);
+    expect(roleCan('CLINICIAN', 'pharmacy')).toBe(true);
     expect(roleCan('NURSE', 'queue')).toBe(true);
     expect(roleCan('NURSE', 'billing')).toBe(false);
     expect(roleCan('PHARMACY', 'pharmacy')).toBe(true);
