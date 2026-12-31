@@ -19,7 +19,7 @@ import { LoaderCircle, X } from '@lucide/svelte';
   import { Badge } from '../lib/components/ui/badge/index.js';
   import Field from '../lib/components/ui/Field.svelte';
   import * as Dialog from '../lib/components/ui/dialog/index.js';
-  import * as AlertDialog from '../lib/components/ui/alert-dialog/index.js';
+import DiscardDialog from '../lib/components/DiscardDialog.svelte';
   import { cn, focusFirstField } from '../lib/utils.js';
   import { Input } from '../lib/components/ui/input/index.js';
   import { Textarea } from '../lib/components/ui/textarea/index.js';
@@ -392,25 +392,5 @@ import { LoaderCircle, X } from '@lucide/svelte';
     </Dialog.Portal>
   </Dialog.Root>
 
-  <AlertDialog.Root bind:open={discardOpen}>
-    <AlertDialog.Portal>
-      <AlertDialog.Overlay class="bg-black/50" />
-      <AlertDialog.Content class="w-[min(92vw,440px)] bg-card text-card-foreground p-5 gap-0 data-[size=default]:max-w-[440px] data-[size=default]:sm:max-w-[440px]">
-        <AlertDialog.Header class="text-left place-items-start">
-          <AlertDialog.Title class="text-lg font-semibold">Discard changes?</AlertDialog.Title>
-          <AlertDialog.Description>You have unsaved changes. Discard them and close?</AlertDialog.Description>
-        </AlertDialog.Header>
-        <AlertDialog.Footer class="mx-0 mb-0 mt-5 border-t-0 bg-transparent p-0 rounded-none flex-row justify-end">
-          <AlertDialog.Cancel>Keep editing</AlertDialog.Cancel>
-          <AlertDialog.Action
-            variant="destructive"
-            onclick={() => {
-              discardOpen = false;
-              dialogOpen = false;
-            }}>Discard changes</AlertDialog.Action
-          >
-        </AlertDialog.Footer>
-      </AlertDialog.Content>
-    </AlertDialog.Portal>
-  </AlertDialog.Root>
+  <DiscardDialog bind:open={discardOpen} onconfirm={() => (dialogOpen = false)} />
 </div>
