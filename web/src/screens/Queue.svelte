@@ -34,6 +34,7 @@
 import { Badge } from '../lib/components/ui/badge/index.js';
   import * as ToggleGroup from '../lib/components/ui/toggle-group/index.js';
   import VitalsForm from '../lib/components/VitalsForm.svelte';
+  import EditQueueDialog from './queue/EditQueueDialog.svelte';
   import { roleCan, selectPatient, showToast, store } from '../lib/store.svelte';
   import { Input } from '../lib/components/ui/input/index.js';
   let searchRef = $state<HTMLInputElement | null>(null);
@@ -429,29 +430,27 @@ import { Badge } from '../lib/components/ui/badge/index.js';
   // Edit priority / department while a patient is still in the queue.
   let editQueueFor = $state<QueueEntryView | null>(null);
   let editQueueOpen = $state(false);
-  let editPriority = $state('NORMAL');
-  let editDepartment = $state('');
   let savingQueueEdit = $state(false);
 
   function openQueueEdit(q: QueueEntryView) {
     editQueueFor = q;
     editQueueOpen = true;
-    editPriority = q.priority;
-    editDepartment = q.department;
   }
 
-  async function submitQueueEdit() {
+  async function submitQueueEdit(priority: string, department: string): Promise<boolean> {
     const q = editQueueFor;
-    if (!q || savingQueueEdit) return;
+    if (!q || savingQueueEdit) return false;
     savingQueueEdit = true;
     try {
-      await updateQueueEntry(q.id, { priority: editPriority, department: editDepartment });
+      await updateQueueEntry(q.id, { priority, department });
       editQueueFor = null;
       editQueueOpen = false;
       showToast(`Updated ${who(q)}`);
       await load();
+      return true;
     } catch (e) {
       showToast(e instanceof Error ? e.message : 'Could not update queue entry', 'err');
+      return false;
     } finally {
       savingQueueEdit = false;
     }
@@ -1175,59 +1174,7 @@ import { Badge } from '../lib/components/ui/badge/index.js';
   </Dialog.Portal>
 </Dialog.Root>
 
-{#snippet queueEditFooter(requestClose: () => void)}
-  <div class="flex justify-end gap-2">
-    <Button variant="secondary" onclick={requestClose}>Cancel</Button>
-    <Button variant="default" onclick={() => void submitQueueEdit()} disabled={savingQueueEdit} aria-busy={savingQueueEdit || undefined}>{#if savingQueueEdit}<LoaderCircle class="animate-spin" />{/if}Save changes</Button>
-  </div>
-{/snippet}
-
-<Dialog.Root bind:open={editQueueOpen}>
-  <Dialog.Portal>
-    <Dialog.Overlay class="bg-black/50" />
-    <Dialog.Content
-      showCloseButton={false}
-      onOpenAutoFocus={focusFirstField}
-      class="bg-card text-card-foreground gap-0 p-0 max-w-none sm:max-w-none flex max-h-[88vh] w-[min(92vw,580px)] flex-col overflow-hidden rounded-xl border border-border shadow-xl z-[60]"
-    >
-      <div class="flex shrink-0 items-start gap-3 px-5 pt-5 pb-4">
-        <div class="min-w-0 flex-1">
-          <Dialog.Title class="text-lg font-semibold">{editQueueFor ? `Edit queue entry — ${who(editQueueFor)}` : 'Edit queue entry'}</Dialog.Title>
-          <Dialog.Description class="sr-only">{editQueueFor ? `Edit queue entry — ${who(editQueueFor)}` : 'Edit queue entry'}</Dialog.Description>
-        </div>
-        <Button variant="ghost" size="icon-sm" class="shrink-0" aria-label="Close" onclick={() => (editQueueOpen = false)}><X size={16} /></Button>
-      </div>
-      <div class="min-h-0 flex-1 overflow-y-auto px-5 pb-5 @container">
-  <div class="space-y-3">
-    <div>
-      <Label>Priority</Label>
-      <ToggleGroup.Root
-        type="single"
-        value={editPriority}
-        onValueChange={(v) => {
-          if (v) editPriority = v;
-        }}
-        aria-label="Queue priority"
-        class="flex flex-wrap gap-2"
-      >
-        {#each [
-          { value: 'NORMAL', label: 'Normal' },
-          { value: 'URGENT', label: 'Urgent' },
-          { value: 'EMERGENCY', label: 'Emergency' },
-        ] as opt (opt.value)}
-          <ToggleGroup.Item value={opt.value}>{opt.label}</ToggleGroup.Item>
-        {/each}
-      </ToggleGroup.Root>
-    </div>
-    <Field label="Department" forId="qu-edit-department">
-      <Input id="qu-edit-department" class="min-h-8" list="qu-dept-list" maxlength={80} bind:value={editDepartment} placeholder="General, Dental…" />
-    </Field>
-  </div>
-      </div>
-      <div class="shrink-0 border-t border-border bg-card px-5 py-3">{@render queueEditFooter(() => (editQueueOpen = false))}</div>
-    </Dialog.Content>
-  </Dialog.Portal>
-</Dialog.Root>
+<EditQueueDialog bind:open={editQueueOpen} entry={editQueueFor} saving={savingQueueEdit} onsave={submitQueueEdit} />
 
 <Tabs.Root bind:value={tab}>
   <Tabs.List variant="line" class="mb-5">
