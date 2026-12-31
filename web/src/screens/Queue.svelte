@@ -37,6 +37,7 @@ import { Badge } from '../lib/components/ui/badge/index.js';
   import EditQueueDialog from './queue/EditQueueDialog.svelte';
   import CollectPaymentDialog from './queue/CollectPaymentDialog.svelte';
   import BookAppointmentDialog from './queue/BookAppointmentDialog.svelte';
+  import AddWalkinDialog from './queue/AddWalkinDialog.svelte';
   import { roleCan, selectPatient, showToast, store } from '../lib/store.svelte';
   import { Input } from '../lib/components/ui/input/index.js';
   let searchRef = $state<HTMLInputElement | null>(null);
@@ -47,7 +48,6 @@ import { Badge } from '../lib/components/ui/badge/index.js';
   import * as Sheet from '../lib/components/ui/sheet/index.js';
   import * as AlertDialog from '../lib/components/ui/alert-dialog/index.js';
   import { focusFirstField } from '../lib/utils.js';
-  let discardWalkin = $state(false);
   import * as DropdownMenu from '../lib/components/ui/dropdown-menu/index.js';
 
   let tab = $state('queue');
@@ -74,9 +74,6 @@ import { Badge } from '../lib/components/ui/badge/index.js';
   );
   const canOpenConsultation = $derived(roleCan(store.user?.role, 'consultation'));
   const canCollectPayment = $derived(roleCan(store.user?.role, 'billing'));
-  let patientError = $state('');
-  let department = $state('General');
-  let priority = $state('NORMAL');
 
   // Pending action key (e.g. "call:<id>", "walkin"); guards double-submit
   // and drives Button loading/disabled while a mutation is in flight.
@@ -281,16 +278,6 @@ import { Badge } from '../lib/components/ui/badge/index.js';
     }
   }
 
-  function requirePatient(inputId: string): boolean {
-    if (store.patient) {
-      patientError = '';
-      return true;
-    }
-    patientError = 'Pick a patient first';
-    document.getElementById(inputId)?.focus();
-    return false;
-  }
-
   async function bookAppointment(input: { date: string; time: string; reason: string }) {
     await run(
       () =>
@@ -314,12 +301,7 @@ import { Badge } from '../lib/components/ui/badge/index.js';
     requestAnimationFrame(() => triageHeading?.focus());
   }
 
-  async function walkIn() {
-    if (!requirePatient('qu-walkin-patient')) return;
-    if (existingQueueEntry) {
-      patientError = `${store.patient?.first_name ?? 'This patient'} is already in today's queue (${existingQueueEntry.status.replaceAll('_', ' ')}).`;
-      return;
-    }
+  async function walkIn(department: string, priority: string) {
     await checkIn(
       () =>
         createQueueEntry({
@@ -332,7 +314,6 @@ import { Badge } from '../lib/components/ui/badge/index.js';
       'walkin',
       'walk-in patient',
     );
-    addWalkinOpen = false;
   }
 
   function openTriage(entry: QueueEntryView, e: MouseEvent) {
@@ -869,131 +850,10 @@ import { Badge } from '../lib/components/ui/badge/index.js';
   </Card>
 {/if}
 
-{#snippet walkinFooter(requestClose: () => void)}
-  <div class="flex justify-end gap-2">
-    <Button variant="secondary" type="button" class="min-h-8" onclick={requestClose}>Cancel</Button>
-    <Button variant="default" class="min-h-8" disabled={(pendingKey === 'walkin') || (anyPending || !!existingQueueEntry)} onclick={() => void walkIn()} aria-busy={pendingKey === 'walkin' || undefined}>{#if pendingKey === 'walkin'}<LoaderCircle class="animate-spin" />{/if}<Plus size={14} aria-hidden="true" /> Add to queue</Button>
-  </div>
-{/snippet}
 
 
-<Dialog.Root bind:open={addWalkinOpen}>
-  <Dialog.Portal>
-    <Dialog.Overlay class="bg-black/50" />
-    <Dialog.Content
-      showCloseButton={false}
-      onOpenAutoFocus={focusFirstField}
-      onInteractOutside={(e) => {
-        if (store.patient) {
-          e.preventDefault();
-          discardWalkin = true;
-        }
-      }}
-      onEscapeKeydown={(e) => {
-        if (store.patient) {
-          e.preventDefault();
-          discardWalkin = true;
-        }
-      }}
-      class="bg-card text-card-foreground gap-0 p-0 max-w-none sm:max-w-none top-auto inset-x-0 bottom-0 flex max-h-[88vh] translate-x-0 translate-y-0 flex-col rounded-t-xl border-t border-border shadow-xl sm:top-0 sm:left-auto sm:h-full sm:max-h-none sm:w-[min(92vw,600px)] sm:rounded-none sm:border-t-0 sm:border-l"
-    >
-      <div class="flex shrink-0 items-start gap-3 px-5 pt-5 pb-4">
-        <div class="min-w-0 flex-1">
-          <Dialog.Title class="text-lg font-semibold">Add walk-in</Dialog.Title>
-          <Dialog.Description class="sr-only">Add walk-in</Dialog.Description>
-        </div>
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          class="shrink-0"
-          aria-label="Close"
-          onclick={() => {
-            if (store.patient) discardWalkin = true;
-            else addWalkinOpen = false;
-          }}><X size={16} /></Button
-        >
-      </div>
-      <div class="min-h-0 flex-1 overflow-y-auto px-5 pb-5 @container">
-  <div class="space-y-3">
-    <PatientPicker
-      inputId="qu-walkin-patient"
-      initial={store.patient}
-      onselect={(p) => {
-        patientError = '';
-        selectPatient(p);
-      }}
-      onclear={() => { patientError = ''; selectPatient(null); }}
-    />
-    {#if patientError}
-      <p class="flex items-center gap-1 text-sm text-destructive" role="alert">
-        <TriangleAlert size={14} aria-hidden="true" />{patientError}
-      </p>
-    {/if}
-    {#if existingQueueEntry}
-      <div class="flex flex-wrap items-center gap-2 rounded-lg border border-warning bg-accent p-2 text-sm" role="alert">
-        <TriangleAlert size={14} aria-hidden="true" />
-        <span>Already in today's queue ({existingQueueEntry.status.replaceAll('_', ' ')}).</span>
-        <Button variant="secondary" size="sm" class="ml-auto" onclick={openExistingQueueEntry}>Open existing entry</Button>
-      </div>
-    {/if}
-    <Field label="Department" forId="qu-department">
-      <Input id="qu-department" list="qu-dept-list" bind:value={department} placeholder="General, Dental…" onkeydown={(e) => { if (e.key === 'Enter') { e.preventDefault(); void walkIn(); } }} />
-      <span class="mt-1 flex flex-wrap gap-1">
-        {#each ['General', 'Dental', 'Outpatient'] as d (d)}
-          <button type="button" aria-pressed={department === d} class="min-h-7 rounded-full border border-border px-3 text-xs {department === d ? 'border-primary bg-primary text-primary-foreground' : ''}" onclick={() => (department = d)}>{d}</button>
-        {/each}
-      </span>
-    </Field>
-    <datalist id="qu-dept-list">
-      {#each ['General', 'Dental', 'Outpatient'] as d (d)}<option value={d}></option>{/each}
-    </datalist>
-    <Field label="Priority">
-      <ToggleGroup.Root
-        type="single"
-        value={priority}
-        onValueChange={(v) => {
-          if (v) priority = v;
-        }}
-        aria-label="Priority"
-        class="flex flex-wrap gap-2"
-      >
-        {#each [
-          { value: 'NORMAL', label: 'Normal' },
-          { value: 'URGENT', label: 'Urgent' },
-          { value: 'EMERGENCY', label: 'Emergency' },
-        ] as opt (opt.value)}
-          <ToggleGroup.Item value={opt.value}>{opt.label}</ToggleGroup.Item>
-        {/each}
-      </ToggleGroup.Root>
-    </Field>
-  </div>
-      </div>
-      <div class="shrink-0 border-t border-border bg-card px-5 py-3">{@render walkinFooter(() => { if (store.patient) discardWalkin = true; else addWalkinOpen = false; })}</div>
-    </Dialog.Content>
-  </Dialog.Portal>
-</Dialog.Root>
+<AddWalkinDialog bind:open={addWalkinOpen} existingEntry={existingQueueEntry} busy={anyPending} submitting={pendingKey === 'walkin'} onsubmit={walkIn} onOpenExisting={openExistingQueueEntry} />
 
-<AlertDialog.Root bind:open={discardWalkin}>
-  <AlertDialog.Portal>
-    <AlertDialog.Overlay class="bg-black/50" />
-    <AlertDialog.Content class="w-[min(92vw,440px)] bg-card text-card-foreground p-5 gap-0 data-[size=default]:max-w-[440px] data-[size=default]:sm:max-w-[440px]">
-      <AlertDialog.Header class="text-left place-items-start">
-        <AlertDialog.Title class="text-lg font-semibold">Discard changes?</AlertDialog.Title>
-        <AlertDialog.Description>You have unsaved changes. Discard them and close?</AlertDialog.Description>
-      </AlertDialog.Header>
-      <AlertDialog.Footer class="mx-0 mb-0 mt-5 border-t-0 bg-transparent p-0 rounded-none flex-row justify-end">
-        <AlertDialog.Cancel>Keep editing</AlertDialog.Cancel>
-        <AlertDialog.Action
-          variant="destructive"
-          onclick={() => {
-            discardWalkin = false;
-            addWalkinOpen = false;
-          }}>Discard changes</AlertDialog.Action
-        >
-      </AlertDialog.Footer>
-    </AlertDialog.Content>
-  </AlertDialog.Portal>
-</AlertDialog.Root>
 
 <BookAppointmentDialog bind:open={bookApptOpen} busy={anyPending} submitting={pendingKey === 'book'} onsave={bookAppointment} />
 
