@@ -42,8 +42,9 @@ fn rule_id(rule: &DoseRule) -> Uuid {
 }
 
 pub fn seed_drugs(conn: &Connection) -> Result<()> {
+    let tx = conn.unchecked_transaction()?;
     for (inn, aliases, atc, aware) in INGREDIENTS {
-        conn.execute(
+        tx.execute(
             "INSERT INTO drug_ingredients (id, inn, aliases, atc, aware_class, is_seeded)
              VALUES (?1, ?2, ?3, ?4, ?5, 1)
              ON CONFLICT(id) DO UPDATE SET aliases = excluded.aliases,
@@ -53,7 +54,7 @@ pub fn seed_drugs(conn: &Connection) -> Result<()> {
     }
     for (brand, form, min_age, aliases, composition) in PRODUCTS {
         let pid = product_id(brand, form);
-        conn.execute(
+        tx.execute(
             "INSERT INTO drug_products (id, brand, dosage_form, min_age_months, aliases, is_seeded, is_active)
              VALUES (?1, ?2, ?3, ?4, ?5, 1, 1)
              ON CONFLICT(id) DO UPDATE SET brand = excluded.brand,
@@ -61,12 +62,12 @@ pub fn seed_drugs(conn: &Connection) -> Result<()> {
                  aliases = excluded.aliases, is_active = 1",
             params![pid.to_string(), brand, form, min_age, aliases],
         )?;
-        conn.execute(
+        tx.execute(
             "DELETE FROM drug_product_ingredients WHERE product_id = ?1",
             params![pid.to_string()],
         )?;
         for (inn, amount, unit) in *composition {
-            conn.execute(
+            tx.execute(
                 "INSERT INTO drug_product_ingredients (product_id, ingredient_id, amount, amount_unit)
                  VALUES (?1, ?2, ?3, ?4)",
                 params![pid.to_string(), ingredient_id(inn).to_string(), amount, unit],
@@ -96,7 +97,7 @@ pub fn seed_drugs(conn: &Connection) -> Result<()> {
             instructions: r.18.to_string(),
             source: r.19.to_string(),
         };
-        conn.execute(
+        tx.execute(
             "INSERT INTO drug_dose_rules (id, ingredient_id, indication, icd10_prefix, combo_with_id,
                 age_min_months, age_max_months, weight_min_kg, weight_max_kg,
                 mg_per_kg_per_dose, fixed_mg_per_dose, doses_per_day, frequency, route,
@@ -141,7 +142,7 @@ pub fn seed_drugs(conn: &Connection) -> Result<()> {
             ],
         )?;
     }
-    conn.execute(
+    tx.execute(
         "INSERT INTO ref_versions (dataset, source, version, updated_at)
          VALUES ('drug_reference',
                  'WHO AWaRe Antibiotic Book 2022; MSF Essential Drugs guide 2024; WHO Model Formulary for Children',
@@ -152,7 +153,8 @@ pub fn seed_drugs(conn: &Connection) -> Result<()> {
     )?;
     // Link existing clinic medicines to products where the match is
     // unambiguous (brand/INN appears in name, generic, or aliases).
-    crate::db::drug_repo::auto_link_medicines(conn)?;
+    crate::db::drug_repo::auto_link_medicines(&tx)?;
+    tx.commit()?;
     Ok(())
 }
 

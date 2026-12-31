@@ -39,7 +39,7 @@ fn patient_input() -> PatientInput {
 
 #[test]
 fn full_clinic_workflow_and_idempotency() {
-    let svc = Services::in_memory();
+    let svc = Services::in_memory_lite();
     let c = &svc.clinic;
 
     // Bootstrap + login + session validation.
@@ -221,7 +221,7 @@ fn full_clinic_workflow_and_idempotency() {
 
 /// Bootstrap admin -> patient -> queue -> started encounter.
 fn setup_encounter() -> (Services, String, Encounter) {
-    let svc = Services::in_memory();
+    let svc = Services::in_memory_lite();
     let (actor, encounter) = {
         let c = &svc.clinic;
         c.users
@@ -419,7 +419,7 @@ fn cash_overpayment_records_balance_as_paid_with_change_due_to_patient() {
 
 /// Bootstrap admin -> patient -> waiting queue entry (no encounter).
 fn setup_queue() -> (Services, String, QueueEntry, Patient) {
-    let svc = Services::in_memory();
+    let svc = Services::in_memory_lite();
     let (actor, queue, patient) = {
         let c = &svc.clinic;
         c.users
@@ -2233,7 +2233,7 @@ fn lab_rejected_sample_blocks_results_and_charge_lands_once() {
 
 #[test]
 fn prepaid_consultation_at_checkin_mode_setting_and_pending_lab_cancel() {
-    let svc = Services::in_memory();
+    let svc = Services::in_memory_lite();
     let c = &svc.clinic;
     c.users
         .bootstrap_admin(CreateUserInput {
@@ -2316,7 +2316,7 @@ fn prepaid_consultation_at_checkin_mode_setting_and_pending_lab_cancel() {
 
 #[test]
 fn login_lockout_after_repeated_failures() {
-    let svc = Services::in_memory();
+    let svc = Services::in_memory_lite();
     let c = &svc.clinic;
     c.users
         .bootstrap_admin(CreateUserInput {
@@ -2346,7 +2346,7 @@ fn login_lockout_after_repeated_failures() {
 
 #[test]
 fn archived_patient_is_hidden_not_deleted_and_cannot_queue() {
-    let svc = Services::in_memory();
+    let svc = Services::in_memory_lite();
     let c = &svc.clinic;
     let admin = c
         .users
@@ -2407,7 +2407,7 @@ fn archived_patient_is_hidden_not_deleted_and_cannot_queue() {
 
 #[test]
 fn patient_search_uses_fts_index_name_order_and_number() {
-    let svc = Services::in_memory();
+    let svc = Services::in_memory_lite();
     let c = &svc.clinic;
     let admin = c
         .users

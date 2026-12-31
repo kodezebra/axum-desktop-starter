@@ -88,30 +88,42 @@ impl Services {
     /// reference library, no files. Keeps the seeded working catalogues
     /// (the shape of an upgraded installation).
     pub fn in_memory() -> Self {
-        Self::in_memory_with(false)
+        Self::in_memory_with(false, false)
     }
 
     /// In-memory database shaped like a brand-new install: standard
     /// library present, working catalogues disabled until enabled.
     pub fn in_memory_fresh() -> Self {
-        Self::in_memory_with(true)
+        Self::in_memory_with(true, false)
     }
 
-    fn in_memory_with(fresh: bool) -> Self {
+    /// Like `in_memory()` — same production schema and seeded working
+    /// catalogues — but skips the reference-library import and link
+    /// sync. For clinic-workflow tests that never touch references;
+    /// several times cheaper per test than the full fixture.
+    pub fn in_memory_lite() -> Self {
+        Self::in_memory_with(false, true)
+    }
+
+    fn in_memory_with(fresh: bool, lite: bool) -> Self {
         let conn = Connection::open_in_memory().expect("in-memory db");
         crate::db::init_schema(&conn).expect("clinic schema");
         let _ = conn.pragma_update(None, "user_version", crate::db::SCHEMA_VERSION);
         let store = crate::references::ReferenceStore::in_memory().expect("reference library");
-        store.import_builtin_if_empty(&conn).expect("reference seed");
+        if !lite {
+            store.import_builtin_if_empty(&conn).expect("reference seed");
+        }
         if fresh {
             crate::db::deactivate_catalogues_for_fresh_install(&conn)
                 .expect("fresh catalogue state");
         }
         let db = Arc::new(Mutex::new(conn));
         let references = reference_service::ReferenceService::new(store, db.clone());
-        references
-            .sync_local_links()
-            .expect("reference catalogue links");
+        if !lite {
+            references
+                .sync_local_links()
+                .expect("reference catalogue links");
+        }
         Self {
             clinic: ClinicServices::new(db.clone()),
             references,

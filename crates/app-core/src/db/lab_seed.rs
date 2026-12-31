@@ -59,14 +59,16 @@ fn seeded_test(seed: &crate::domain::lab_catalog::SeedTest, index: usize, now: D
 /// sets them in the price list; staff edits are never overwritten.
 pub fn backfill_imaging_catalogue(conn: &Connection) -> Result<()> {
     let now = Utc::now();
+    let tx = conn.unchecked_transaction()?;
     for (i, seed) in SEED_TESTS.iter().enumerate() {
         if seed.category != "Imaging" {
             continue;
         }
-        if lab_repo::get_test_by_code(conn, seed.code)?.is_none() {
-            lab_repo::insert_test(conn, &seeded_test(seed, i, now))?;
+        if lab_repo::get_test_by_code(&tx, seed.code)?.is_none() {
+            lab_repo::insert_test(&tx, &seeded_test(seed, i, now))?;
         }
     }
+    tx.commit()?;
     Ok(())
 }
 
@@ -80,21 +82,23 @@ pub fn seed_catalogue(conn: &Connection) -> Result<()> {
         return Ok(());
     }
     let now = Utc::now();
+    let tx = conn.unchecked_transaction()?;
     for (i, seed) in SEED_TESTS.iter().enumerate() {
-        lab_repo::insert_test(conn, &seeded_test(seed, i, now))?;
+        lab_repo::insert_test(&tx, &seeded_test(seed, i, now))?;
     }
     for (panel_code, component_codes) in SEED_PANELS {
-        let Some(panel) = lab_repo::get_test_by_code(conn, panel_code)? else {
+        let Some(panel) = lab_repo::get_test_by_code(&tx, panel_code)? else {
             continue;
         };
         let mut components = Vec::new();
         for code in *component_codes {
-            if let Some(comp) = lab_repo::get_test_by_code(conn, code)? {
+            if let Some(comp) = lab_repo::get_test_by_code(&tx, code)? {
                 components.push(comp);
             }
         }
-        lab_repo::insert_panel_items(conn, panel.id, &components)?;
+        lab_repo::insert_panel_items(&tx, panel.id, &components)?;
     }
+    tx.commit()?;
     Ok(())
 }
 
@@ -102,13 +106,15 @@ pub fn seed_catalogue(conn: &Connection) -> Result<()> {
 /// quick comments existed: fill only still-empty ones (staff edits
 /// that set phrases are never overwritten).
 pub fn backfill_quick_comments(conn: &Connection) -> Result<()> {
+    let tx = conn.unchecked_transaction()?;
     for (code, phrases) in SEED_QUICK_COMMENTS {
         let json = serde_json::to_string(&phrases).unwrap_or_else(|_| "[]".into());
-        conn.execute(
+        tx.execute(
             "UPDATE lab_tests SET quick_comments = ?2 WHERE local_code = ?1 \
              AND is_seeded = 1 AND (quick_comments IS NULL OR quick_comments IN ('', '[]'))",
             rusqlite::params![code, json],
         )?;
     }
+    tx.commit()?;
     Ok(())
 }

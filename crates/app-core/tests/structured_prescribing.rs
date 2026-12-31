@@ -27,7 +27,7 @@ fn medicine_input(name: &str) -> MedicineInput {
 
 #[test]
 fn structured_prescription_snapshots_identity_and_enforces_caps() {
-    let svc = Services::in_memory();
+    let svc = Services::in_memory_lite();
     let c = &svc.clinic;
     let patient = c
         .patients
