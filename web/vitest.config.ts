@@ -12,7 +12,9 @@ export default defineConfig({
     alias: { $lib: fileURLToPath(new URL('./src/lib', import.meta.url)) },
   },
   test: {
-    environment: 'jsdom',
+    // Pure-logic suites: no DOM needed. Files that ever need one can
+    // opt back in with a `// @vitest-environment jsdom` docblock.
+    environment: 'node',
     include: ['src/**/*.test.ts'],
   },
 });

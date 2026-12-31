@@ -27,6 +27,7 @@ fn seed_uuid(code: &str) -> Uuid {
 
 pub fn seed_catalogue(conn: &Connection) -> Result<()> {
     let now = Utc::now();
+    let tx = conn.unchecked_transaction()?;
     for seed in seed_diagnoses() {
         let entry = DiagnosisCatalogueEntry {
             id: seed_uuid(seed.code),
@@ -41,14 +42,15 @@ pub fn seed_catalogue(conn: &Connection) -> Result<()> {
             created_by: None,
             created_at: now,
         };
-        match diagnosis_catalog_repo::get_by_code(conn, seed.code)? {
-            None => diagnosis_catalog_repo::insert_entry(conn, &entry)?,
+        match diagnosis_catalog_repo::get_by_code(&tx, seed.code)? {
+            None => diagnosis_catalog_repo::insert_entry(&tx, &entry)?,
             Some(existing) if existing.is_seeded => {
-                diagnosis_catalog_repo::update_seeded_entry(conn, &entry)?
+                diagnosis_catalog_repo::update_seeded_entry(&tx, &entry)?
             }
             // A clinic-added entry already owns this code; leave it.
             Some(_) => {}
         }
     }
+    tx.commit()?;
     Ok(())
 }

@@ -9,3 +9,8 @@ edition = "2021"
 [profile.release]
 strip = true
 lto = true
+
+# Tests run the full service stack (seeding, argon2) — unoptimised
+# debug code dominates suite time, so optimise test builds at level 1.
+[profile.test]
+opt-level = 1
