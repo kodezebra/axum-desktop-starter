@@ -43,6 +43,7 @@
   import NameId from '../lib/components/NameId.svelte';
   import PatientVitalsStrip from '../lib/components/PatientVitalsStrip.svelte';
   import VitalsForm from '../lib/components/VitalsForm.svelte';
+  import * as Sheet from '../lib/components/ui/sheet/index.js';
   import { Button } from '../lib/components/ui/button/index.js';
   import Field from '../lib/components/ui/Field.svelte';
   import EncounterPicker from '../lib/components/EncounterPicker.svelte';
@@ -1373,12 +1374,18 @@ import { Badge } from '../lib/components/ui/badge/index.js';
       {/if}
       {#if detail?.encounter.status === 'IN_PROGRESS'}
         <div class="mt-2">
-          <Button variant="secondary" class="min-h-8" aria-expanded={showVitalsForm} onclick={() => (showVitalsForm = !showVitalsForm)}>
-            {showVitalsForm ? 'Close vitals form' : 'Record vitals'}
+          <Button variant="secondary" class="min-h-8" aria-expanded={showVitalsForm} onclick={() => (showVitalsForm = true)}>
+            Record vitals
           </Button>
         </div>
-        {#if showVitalsForm}
-          <div class="mt-2 rounded-lg border border-border p-3">
+      {/if}
+      <Sheet.Root bind:open={() => showVitalsForm, (v) => { if (!v && !savingVitals) showVitalsForm = false; }}>
+        <Sheet.Content side="right" class="w-full gap-0 sm:max-w-md">
+          <Sheet.Header class="border-b border-border">
+            <Sheet.Title>Record vitals</Sheet.Title>
+            <Sheet.Description>Saved into this encounter straight away — the latest readings are prefilled, so edit or add what changed.</Sheet.Description>
+          </Sheet.Header>
+          <div class="min-h-0 flex-1 overflow-y-auto px-4 pb-4">
             {#key store.encounterId}
               <VitalsForm
                 idPrefix="co"
@@ -1390,10 +1397,9 @@ import { Badge } from '../lib/components/ui/badge/index.js';
                 onsubmit={submitEncounterVitals}
               />
             {/key}
-            <p class="text-muted-foreground mt-2 text-xs">Saved into this encounter straight away — the latest readings are prefilled, so edit or add what changed.</p>
           </div>
-        {/if}
-      {/if}
+        </Sheet.Content>
+      </Sheet.Root>
       {#if detail}
         <p class="text-muted-foreground text-sm">
           {detail.encounter.status} · {fmtDate(detail.encounter.started_at)} · <span class="font-mono text-xs" title="Encounter number">{detail.encounter.encounter_number}</span>

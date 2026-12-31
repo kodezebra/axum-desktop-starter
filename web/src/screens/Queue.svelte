@@ -39,8 +39,9 @@ import { Badge } from '../lib/components/ui/badge/index.js';
   let searchRef = $state<HTMLInputElement | null>(null);
   let searchRef2 = $state<HTMLInputElement | null>(null);
   import { createQuery, useQueryClient } from '@tanstack/svelte-query';
-  import { ArrowLeft, ChevronRight, MoreHorizontal, Plus, TriangleAlert, LoaderCircle, X } from '@lucide/svelte';
+  import { ChevronRight, MoreHorizontal, Plus, TriangleAlert, LoaderCircle, X } from '@lucide/svelte';
   import * as Dialog from '../lib/components/ui/dialog/index.js';
+  import * as Sheet from '../lib/components/ui/sheet/index.js';
   import * as AlertDialog from '../lib/components/ui/alert-dialog/index.js';
   import { focusFirstField } from '../lib/utils.js';
   let discardWalkin = $state(false);
@@ -154,9 +155,7 @@ import { Badge } from '../lib/components/ui/badge/index.js';
     queryFn: () => getTriageVitals(triageId),
     enabled: !!triageId,
   }));
-  let triageHeading = $state<HTMLHeadingElement | null>(null);
-  let listEl = $state<HTMLElement | null>(null);
-  let detailEl = $state<HTMLElement | null>(null);
+  let triageHeading = $state<HTMLElement | null>(null);
   let addWalkinOpen = $state(false);
   let bookApptOpen = $state(false);
   // Patients / sidebar can hand a selected patient straight to Add walk-in.
@@ -355,9 +354,11 @@ import { Badge } from '../lib/components/ui/badge/index.js';
   }
 
   function closeTriage() {
+    if (savingTriage) return;
     triageId = '';
     store.selectedQueueId = '';
-    requestAnimationFrame(() => listEl?.scrollIntoView({ block: 'start' }));
+    const back = triageReturn;
+    requestAnimationFrame(() => back?.focus());
   }
 
   // Triage (reception/nurse station): vitals against the queue
@@ -503,108 +504,7 @@ import { Badge } from '../lib/components/ui/badge/index.js';
 
 
 {#snippet queuePanel()}
-  {#if triageEntry}
-    <Card class="gap-0 p-4 scroll-mt-2" bind:ref={detailEl}>
-      <div class="sticky top-0 z-10 -mx-4 -mt-4 mb-3 flex flex-wrap items-center gap-2 border-b border-border bg-card px-4 pt-4 pb-3">
-        <Button variant="secondary" class="min-h-8" onclick={closeTriage}><ArrowLeft size={14} aria-hidden="true" /> Queue</Button>
-        <h2 id="qu-triage-heading" tabindex="-1" bind:this={triageHeading} class="font-semibold">
-          {triageEntry.patient_name} <span class="text-muted-foreground text-sm font-normal">{triageEntry.patient_number}</span>
-        </h2>
-        {@render allergyBadge(triageEntry)}
-        {@render priorityBadge(triageEntry)}
-        <span class="ml-auto text-right">{@render waitBar(waitInfo(triageEntry))}</span>
-      </div>
-      <p class="text-muted-foreground text-sm">
-        {triageEntry.department || 'General'} · {triageEntry.priority} · {triageEntry.status.replaceAll('_', ' ')}
-      </p>
-      {#if triageEntry.chief_complaint || triageEntry.vitals_summary}
-        <p class="text-muted-foreground mt-1 text-sm">
-          {#if triageEntry.chief_complaint}Complaint: “{triageEntry.chief_complaint}”{/if}
-          {#if triageEntry.vitals_summary}
-            {#if triageEntry.chief_complaint} · {/if}Latest: {triageEntry.vitals_summary}{#if triageEntry.vitals_recorded_at} · {fmtDate(triageEntry.vitals_recorded_at)}{/if}
-          {/if}
-        </p>
-      {/if}
-      {#if triageEntry.status === 'IN_PROGRESS'}
-        <div class="mt-3 flex flex-wrap items-center gap-2">
-          <p class="text-sm"><strong>In encounter</strong> <span class="text-muted-foreground">· started, not yet closed</span></p>
-          {#if canOpenConsultation}
-            <Button variant="default" class="ml-auto min-h-8" onclick={() => { if (triageEntry.encounter_id) { store.encounterId = triageEntry.encounter_id; store.screen = 'consultation'; } }}>Open encounter</Button>
-          {/if}
-        </div>
-      {:else}
-        <div class="mt-3 flex flex-wrap items-center gap-2 rounded-lg border border-border px-3 py-2">
-          <span class="text-sm">
-            {#if triageEntry.status === 'TRIAGED'}<strong>Triaged ✓</strong> <span class="text-muted-foreground">· {canOpenConsultation ? 'next: start the encounter' : 'ready for the clinician'}</span>
-            {:else if triageEntry.status === 'CALLED'}<strong>Patient called</strong> <span class="text-muted-foreground">· {canOpenConsultation ? 'next: start the encounter' : 'waiting for the clinician'}</span>
-            {:else}<strong>Waiting</strong> <span class="text-muted-foreground">· triage is optional</span>{/if}
-          </span>
-          <span class="ml-auto flex gap-2">
-            {#if triageEntry.status === 'WAITING'}
-              <Button variant="secondary" class="min-h-8" disabled={(pendingKey === `call:${triageEntry.id}`) || (anyPending)} aria-label={`Call ${who(triageEntry)}`} onclick={() => run(() => callQueue(triageEntry.id), `Called ${who(triageEntry)}`, `call:${triageEntry.id}`)} aria-busy={pendingKey === `call:${triageEntry.id}` || undefined}>{#if pendingKey === `call:${triageEntry.id}`}<LoaderCircle class="animate-spin" />{/if}Call</Button>
-            {:else if triageEntry.status === 'CALLED'}
-              <Button variant="secondary" class="min-h-8" disabled={(pendingKey === `call:${triageEntry.id}`) || (anyPending)} aria-label={`Re-call ${who(triageEntry)}`} onclick={() => run(() => callQueue(triageEntry.id), `Called ${who(triageEntry)} again`, `call:${triageEntry.id}`)} aria-busy={pendingKey === `call:${triageEntry.id}` || undefined}>{#if pendingKey === `call:${triageEntry.id}`}<LoaderCircle class="animate-spin" />{/if}Re-call</Button>
-            {/if}
-            {#if canOpenConsultation}
-              <Button variant="default" class="min-h-8" disabled={(pendingKey === `start:${triageEntry.id}`) || (anyPending)} aria-label={`Start encounter for ${who(triageEntry)}`} onclick={() => start(triageEntry)} aria-busy={pendingKey === `start:${triageEntry.id}` || undefined}>{#if pendingKey === `start:${triageEntry.id}`}<LoaderCircle class="animate-spin" />{/if}Start encounter</Button>
-            {/if}
-          </span>
-        </div>
-      {/if}
-      <section class="mt-3 rounded-lg border border-border">
-          <h3 class="border-b border-border px-3 py-2 text-sm font-semibold">
-            {#if triageEntry.status === 'IN_PROGRESS'}
-              Vitals <span class="text-muted-foreground font-normal">· recorded in this encounter</span>
-            {:else if triageEntry.vitals_summary || triageEntry.chief_complaint}
-              Triage vitals <span class="text-muted-foreground font-normal">· recorded for this visit</span>
-            {:else}
-              Triage vitals <span class="text-muted-foreground font-normal">(optional)</span>
-            {/if}
-          </h3>
-          <div class="p-3">
-            {#if triageVitalsQuery.isSuccess || triageVitalsQuery.isError}
-              {#key triageEntry.id}
-                <VitalsForm
-                  idPrefix="tr"
-                  showComplaint
-                  draftKey={`triage-draft-${triageEntry.id}`}
-                  submitLabel={triageEntry.status === 'IN_PROGRESS' ? 'Record vitals' : triageVitalsQuery.data ? 'Update triage vitals' : 'Save triage vitals'}
-                  saving={savingTriage}
-                  initial={triageVitalsQuery.data ?? null}
-                  keepValuesAfterSubmit
-                  onsubmit={submitTriage}
-                />
-              {/key}
-            {:else}
-              <p class="text-muted-foreground text-sm">Loading recorded vitals…</p>
-            {/if}
-            <p class="text-muted-foreground mt-2 text-xs">{triageEntry.status === 'IN_PROGRESS' ? 'Saved straight into the open encounter — the clinician sees new readings right away. Leave anything you did not measure blank.' : 'The clinician receives these vitals when they start the encounter. Leave anything you did not measure blank.'}</p>
-          </div>
-        </section>
-      {#if isActive(triageEntry)}
-        {#if confirmQueue?.id === triageEntry.id}
-          <div class="mt-3 rounded-lg border border-destructive/50 bg-accent p-2">
-            <p class="text-sm font-medium">
-              {confirmQueue.action === 'cancel' ? 'Cancel' : 'Mark no-show'} {who(triageEntry)}?
-            </p>
-            <div class="mt-2 flex gap-2">
-              <Button variant="secondary" class="min-h-8 flex-1 justify-center" autofocus onclick={() => (confirmQueue = null)}>Keep</Button>
-              <Button class="min-h-8 flex-1 justify-center" variant="destructive" aria-label={`${confirmQueue.action === 'cancel' ? 'Yes, cancel visit' : 'Yes, mark no-show'} for ${who(triageEntry)}`} onclick={confirmQueueRun} disabled={anyPending} aria-busy={anyPending || undefined}>{#if anyPending}<LoaderCircle class="animate-spin" />{/if}
-                Yes, {confirmQueue.action === 'cancel' ? 'cancel' : 'no-show'}
-              </Button>
-            </div>
-          </div>
-        {:else}
-          <div class="mt-3 flex flex-wrap gap-2">
-            <Button class="min-h-8" variant="ghost" disabled={anyPending} onclick={() => openQueueEdit(triageEntry)}>Edit priority / department</Button>
-            <Button class="min-h-8" variant="ghost" disabled={anyPending} onclick={() => (confirmQueue = { id: triageEntry.id, action: 'noshow' })}>Mark no-show</Button>
-            <Button class="min-h-8" variant="destructive" disabled={anyPending} onclick={() => (confirmQueue = { id: triageEntry.id, action: 'cancel' })}>Cancel visit</Button>
-          </div>
-        {/if}
-      {/if}
-    </Card>
-  {:else}
-    <Card class="gap-0 p-4" bind:ref={listEl}>
+    <Card class="gap-0 p-4">
       <div class="mb-3 flex flex-wrap items-center gap-2">
         <h2 class="font-semibold">Today's queue</h2>
         <span class="text-muted-foreground text-sm">{filteredQueue.length} shown</span>
@@ -791,7 +691,110 @@ import { Badge } from '../lib/components/ui/badge/index.js';
         {/each}
       </div>
     </Card>
-  {/if}
+  <Sheet.Root bind:open={() => !!triageEntry, (v) => { if (!v) closeTriage(); }}>
+    {#if triageEntry}
+      <Sheet.Content side="right" class="w-full gap-0 sm:max-w-md">
+        <Sheet.Header class="border-b border-border">
+          <div class="flex flex-wrap items-center gap-2 pr-10">
+            <Sheet.Title id="qu-triage-heading" class="text-base font-semibold">
+              <span tabindex="-1" bind:this={triageHeading} class="outline-none">{triageEntry.patient_name} <span class="text-muted-foreground text-sm font-normal">{triageEntry.patient_number}</span></span>
+            </Sheet.Title>
+            {@render allergyBadge(triageEntry)}
+            {@render priorityBadge(triageEntry)}
+            <span class="ml-auto text-right">{@render waitBar(waitInfo(triageEntry))}</span>
+          </div>
+          <Sheet.Description>{triageEntry.department || 'General'} · {triageEntry.priority} · {triageEntry.status.replaceAll('_', ' ')}</Sheet.Description>
+        </Sheet.Header>
+        <div class="min-h-0 flex-1 overflow-y-auto px-4 pb-4">
+      {#if triageEntry.chief_complaint || triageEntry.vitals_summary}
+        <p class="text-muted-foreground mt-1 text-sm">
+          {#if triageEntry.chief_complaint}Complaint: “{triageEntry.chief_complaint}”{/if}
+          {#if triageEntry.vitals_summary}
+            {#if triageEntry.chief_complaint} · {/if}Latest: {triageEntry.vitals_summary}{#if triageEntry.vitals_recorded_at} · {fmtDate(triageEntry.vitals_recorded_at)}{/if}
+          {/if}
+        </p>
+      {/if}
+      {#if triageEntry.status === 'IN_PROGRESS'}
+        <div class="mt-3 flex flex-wrap items-center gap-2">
+          <p class="text-sm"><strong>In encounter</strong> <span class="text-muted-foreground">· started, not yet closed</span></p>
+          {#if canOpenConsultation}
+            <Button variant="default" class="ml-auto min-h-8" onclick={() => { if (triageEntry.encounter_id) { store.encounterId = triageEntry.encounter_id; store.screen = 'consultation'; } }}>Open encounter</Button>
+          {/if}
+        </div>
+      {:else}
+        <div class="mt-3 flex flex-wrap items-center gap-2 rounded-lg border border-border px-3 py-2">
+          <span class="text-sm">
+            {#if triageEntry.status === 'TRIAGED'}<strong>Triaged ✓</strong> <span class="text-muted-foreground">· {canOpenConsultation ? 'next: start the encounter' : 'ready for the clinician'}</span>
+            {:else if triageEntry.status === 'CALLED'}<strong>Patient called</strong> <span class="text-muted-foreground">· {canOpenConsultation ? 'next: start the encounter' : 'waiting for the clinician'}</span>
+            {:else}<strong>Waiting</strong> <span class="text-muted-foreground">· triage is optional</span>{/if}
+          </span>
+          <span class="ml-auto flex gap-2">
+            {#if triageEntry.status === 'WAITING'}
+              <Button variant="secondary" class="min-h-8" disabled={(pendingKey === `call:${triageEntry.id}`) || (anyPending)} aria-label={`Call ${who(triageEntry)}`} onclick={() => run(() => callQueue(triageEntry.id), `Called ${who(triageEntry)}`, `call:${triageEntry.id}`)} aria-busy={pendingKey === `call:${triageEntry.id}` || undefined}>{#if pendingKey === `call:${triageEntry.id}`}<LoaderCircle class="animate-spin" />{/if}Call</Button>
+            {:else if triageEntry.status === 'CALLED'}
+              <Button variant="secondary" class="min-h-8" disabled={(pendingKey === `call:${triageEntry.id}`) || (anyPending)} aria-label={`Re-call ${who(triageEntry)}`} onclick={() => run(() => callQueue(triageEntry.id), `Called ${who(triageEntry)} again`, `call:${triageEntry.id}`)} aria-busy={pendingKey === `call:${triageEntry.id}` || undefined}>{#if pendingKey === `call:${triageEntry.id}`}<LoaderCircle class="animate-spin" />{/if}Re-call</Button>
+            {/if}
+            {#if canOpenConsultation}
+              <Button variant="default" class="min-h-8" disabled={(pendingKey === `start:${triageEntry.id}`) || (anyPending)} aria-label={`Start encounter for ${who(triageEntry)}`} onclick={() => start(triageEntry)} aria-busy={pendingKey === `start:${triageEntry.id}` || undefined}>{#if pendingKey === `start:${triageEntry.id}`}<LoaderCircle class="animate-spin" />{/if}Start encounter</Button>
+            {/if}
+          </span>
+        </div>
+      {/if}
+      <section class="mt-3 rounded-lg border border-border">
+          <h3 class="border-b border-border px-3 py-2 text-sm font-semibold">
+            {#if triageEntry.status === 'IN_PROGRESS'}
+              Vitals <span class="text-muted-foreground font-normal">· recorded in this encounter</span>
+            {:else if triageEntry.vitals_summary || triageEntry.chief_complaint}
+              Triage vitals <span class="text-muted-foreground font-normal">· recorded for this visit</span>
+            {:else}
+              Triage vitals <span class="text-muted-foreground font-normal">(optional)</span>
+            {/if}
+          </h3>
+          <div class="p-3">
+            {#if triageVitalsQuery.isSuccess || triageVitalsQuery.isError}
+              {#key triageEntry.id}
+                <VitalsForm
+                  idPrefix="tr"
+                  showComplaint
+                  draftKey={`triage-draft-${triageEntry.id}`}
+                  submitLabel={triageEntry.status === 'IN_PROGRESS' ? 'Record vitals' : triageVitalsQuery.data ? 'Update triage vitals' : 'Save triage vitals'}
+                  saving={savingTriage}
+                  initial={triageVitalsQuery.data ?? null}
+                  keepValuesAfterSubmit
+                  onsubmit={submitTriage}
+                />
+              {/key}
+            {:else}
+              <p class="text-muted-foreground text-sm">Loading recorded vitals…</p>
+            {/if}
+            <p class="text-muted-foreground mt-2 text-xs">{triageEntry.status === 'IN_PROGRESS' ? 'Saved straight into the open encounter — the clinician sees new readings right away. Leave anything you did not measure blank.' : 'The clinician receives these vitals when they start the encounter. Leave anything you did not measure blank.'}</p>
+          </div>
+        </section>
+      {#if isActive(triageEntry)}
+        {#if confirmQueue?.id === triageEntry.id}
+          <div class="mt-3 rounded-lg border border-destructive/50 bg-accent p-2">
+            <p class="text-sm font-medium">
+              {confirmQueue.action === 'cancel' ? 'Cancel' : 'Mark no-show'} {who(triageEntry)}?
+            </p>
+            <div class="mt-2 flex gap-2">
+              <Button variant="secondary" class="min-h-8 flex-1 justify-center" autofocus onclick={() => (confirmQueue = null)}>Keep</Button>
+              <Button class="min-h-8 flex-1 justify-center" variant="destructive" aria-label={`${confirmQueue.action === 'cancel' ? 'Yes, cancel visit' : 'Yes, mark no-show'} for ${who(triageEntry)}`} onclick={confirmQueueRun} disabled={anyPending} aria-busy={anyPending || undefined}>{#if anyPending}<LoaderCircle class="animate-spin" />{/if}
+                Yes, {confirmQueue.action === 'cancel' ? 'cancel' : 'no-show'}
+              </Button>
+            </div>
+          </div>
+        {:else}
+          <div class="mt-3 flex flex-wrap gap-2">
+            <Button class="min-h-8" variant="ghost" disabled={anyPending} onclick={() => openQueueEdit(triageEntry)}>Edit priority / department</Button>
+            <Button class="min-h-8" variant="ghost" disabled={anyPending} onclick={() => (confirmQueue = { id: triageEntry.id, action: 'noshow' })}>Mark no-show</Button>
+            <Button class="min-h-8" variant="destructive" disabled={anyPending} onclick={() => (confirmQueue = { id: triageEntry.id, action: 'cancel' })}>Cancel visit</Button>
+          </div>
+        {/if}
+      {/if}
+        </div>
+      </Sheet.Content>
+    {/if}
+  </Sheet.Root>
 {/snippet}
 
 {#snippet appointmentsPanel()}
@@ -1185,7 +1188,7 @@ import { Badge } from '../lib/components/ui/badge/index.js';
     <Dialog.Content
       showCloseButton={false}
       onOpenAutoFocus={focusFirstField}
-      class="bg-card text-card-foreground gap-0 p-0 max-w-none sm:max-w-none flex max-h-[88vh] w-[min(92vw,580px)] flex-col overflow-hidden rounded-xl border border-border shadow-xl"
+      class="bg-card text-card-foreground gap-0 p-0 max-w-none sm:max-w-none flex max-h-[88vh] w-[min(92vw,580px)] flex-col overflow-hidden rounded-xl border border-border shadow-xl z-[60]"
     >
       <div class="flex shrink-0 items-start gap-3 px-5 pt-5 pb-4">
         <div class="min-w-0 flex-1">

@@ -84,8 +84,8 @@ test('capture help screenshots with demo data', async ({ page }) => {
   // Start the encounter from the queue and write a short demo SOAP note.
   // The queue row opens the triage detail, which holds Start encounter.
   await page.getByRole('button', { name: /Amina Demo/ }).first().click();
-  await expect(page.getByRole('button', { name: 'Start encounter' }).first()).toBeVisible();
-  await page.getByRole('button', { name: 'Start encounter' }).first().click();
+  await expect(page.getByRole('dialog').getByRole('button', { name: 'Start encounter' })).toBeVisible();
+  await page.getByRole('dialog').getByRole('button', { name: 'Start encounter' }).click();
   // Subjective/Objective render collapsed; Assessment + Plan are the
   // visible note fields on this path. Fill those, then sign.
   await expect(page.getByRole('textbox', { name: 'Assessment', exact: true })).toBeVisible();
